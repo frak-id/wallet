@@ -15,6 +15,7 @@ describe("useReward", () => {
 
     afterEach(() => {
         vi.restoreAllMocks();
+        document.documentElement.lang = "";
     });
 
     it("should return undefined reward initially", () => {
@@ -578,4 +579,56 @@ describe("useReward", () => {
             expect(result.current.reward).toContain("5");
         });
     });
+
+    it.each([
+        ["en", "up to "],
+        ["fr", "jusqu'à "],
+    ] as const)(
+        "words a subscription plan as a ceiling in %s",
+        async (lang, prefix) => {
+            document.documentElement.lang = lang;
+            vi.mocked(getMerchantRewards).mockResolvedValue([
+                {
+                    campaignId: "sub",
+                    name: "Sub",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: {
+                        payoutType: "fixed",
+                        amount: {
+                            amount: 10,
+                            eurAmount: 10,
+                            usdAmount: 10,
+                            gbpAmount: 10,
+                        },
+                    },
+                    subscription: {
+                        steps: [
+                            {
+                                from: 1,
+                                to: 3,
+                                referrer: {
+                                    payoutType: "fixed",
+                                    amount: {
+                                        amount: 10,
+                                        eurAmount: 10,
+                                        usdAmount: 10,
+                                        gbpAmount: 10,
+                                    },
+                                },
+                            },
+                        ],
+                    },
+                },
+            ]);
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(
+                    new RegExp(`^${prefix}30\\u00a0€$`)
+                );
+            });
+        }
+    );
 });
