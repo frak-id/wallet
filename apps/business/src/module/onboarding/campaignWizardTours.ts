@@ -7,10 +7,8 @@ import {
     MAX_REWARDED_LEVELS,
     MIN_DEPERDITION_PER_LEVEL,
 } from "@/module/campaigns/component/Creation/ReferralChainCampaign/utils";
-import {
-    FRAK_COMMISSION_PERCENT,
-    supportsMatchedBasis,
-} from "@/module/campaigns/component/Creation/RewardCampaign/utils";
+import { FRAK_COMMISSION_PERCENT } from "@/module/campaigns/component/Creation/RewardCampaign/cpa";
+import { supportsMatchedBasis } from "@/module/campaigns/component/Creation/RewardCampaign/utils";
 import { campaignStore, isPurchaseCampaign } from "@/stores/campaignStore";
 import {
     onboardingTourStore,
