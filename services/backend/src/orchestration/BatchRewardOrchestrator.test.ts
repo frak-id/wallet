@@ -33,6 +33,7 @@ vi.mock("../infrastructure/persistence/postgres", () => {
         db: {
             transaction: async (fn: (t: typeof tx) => Promise<unknown>) =>
                 fn(tx),
+            update: tx.update,
         },
     };
 });
@@ -92,6 +93,7 @@ function makeOrchestrator(opts: {
     chain?: { identityGroupId: string; depth: number }[];
     boosts?: PlannedBoost[];
     reserved?: PlannedBoost[];
+    payload?: unknown;
 }) {
     const assetLogRepository = {
         hasLiveWelcomeBonus: vi
@@ -124,7 +126,11 @@ function makeOrchestrator(opts: {
 
     const orchestrator = new BatchRewardOrchestrator(
         {
-            findUnprocessedForRewards: vi.fn().mockResolvedValue([purchase]),
+            findUnprocessedForRewards: vi
+                .fn()
+                .mockResolvedValue([
+                    { ...purchase, payload: opts.payload ?? purchase.payload },
+                ]),
         } as never,
         assetLogRepository as never,
         { evaluateRules } as never,
@@ -430,5 +436,71 @@ describe("BatchRewardOrchestrator promotion boosts", () => {
 
         expect(promotionOrchestrator.planBoosts).not.toHaveBeenCalled();
         expect(txInsert).not.toHaveBeenCalled();
+    });
+});
+
+describe("BatchRewardOrchestrator subscription interactions", () => {
+    beforeEach(() => {
+        txInsert.mockImplementation(async (rows: AssetLogInsert[]) => rows);
+        txUpdate.mockReset();
+        txUpdate.mockResolvedValue(undefined);
+    });
+
+    const resolvedPayload = (kind: "checkout" | "renewal") => ({
+        subscription: {
+            state: "resolved",
+            kind,
+            cyclesCovered: 1,
+            merchandiseAmount: 30,
+            counted: true,
+            providerSubscriptionIds: ["sub-1"],
+        },
+    });
+
+    it("defers an interaction whose subscription is still pending", async () => {
+        const { orchestrator, evaluateRules } = makeOrchestrator({
+            rewards: [refereeReward],
+            referrer: null,
+            payload: { subscription: { state: "pending" } },
+        });
+
+        const result = await orchestrator.processPendingInteractions({
+            limit: 10,
+        });
+
+        expect(result).toMatchObject({ deferredCount: 1, processedCount: 0 });
+        expect(evaluateRules).not.toHaveBeenCalled();
+        expect(txInsert).not.toHaveBeenCalled();
+    });
+
+    it("never evaluates a renewal as a purchase", async () => {
+        const { orchestrator, evaluateRules } = makeOrchestrator({
+            rewards: [refereeReward],
+            referrer: null,
+            payload: resolvedPayload("renewal"),
+        });
+
+        const result = await orchestrator.processPendingInteractions({
+            limit: 10,
+        });
+
+        expect(result).toMatchObject({
+            processedCount: 1,
+            rewardsCreated: 0,
+        });
+        expect(evaluateRules).not.toHaveBeenCalled();
+        expect(txUpdate).toHaveBeenCalledOnce();
+    });
+
+    it("still evaluates a subscription checkout as a purchase", async () => {
+        const { orchestrator, evaluateRules } = makeOrchestrator({
+            rewards: [refereeReward],
+            referrer: null,
+            payload: resolvedPayload("checkout"),
+        });
+
+        await orchestrator.processPendingInteractions({ limit: 10 });
+
+        expect(evaluateRules).toHaveBeenCalledOnce();
     });
 });
