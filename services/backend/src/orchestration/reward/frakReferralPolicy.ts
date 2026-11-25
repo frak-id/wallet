@@ -13,8 +13,8 @@ type FrakShareFilterParams = {
 /**
  * Frak never keeps a reward. Built once per interaction, the filter keeps the
  * first direct Frak share across campaigns when the welcome bonus is payable,
- * and drops every other Frak share. `isBonusPayable` runs at most once, and
- * only when a campaign yields a direct Frak share.
+ * and drops every other Frak share, a plan step's included. `isBonusPayable`
+ * runs at most once, and only when a campaign yields a direct Frak share.
  */
 export function createFrakShareFilter({
     frakIdentityGroupId,
@@ -54,6 +54,7 @@ export function payFrakShareAsWelcomeBonus(
 
 function isDirectReferrerShare(reward: CalculatedReward): boolean {
     return (
+        reward.planStep === undefined &&
         reward.recipient === "referrer" &&
         (reward.chainDepth === undefined || reward.chainDepth === 1)
     );
