@@ -332,6 +332,35 @@ function ChainPreview({
     );
 }
 
+/** Why Continue is disabled on this step; `undefined` when it isn't. */
+function chainDisabledReason(
+    t: TFunction,
+    hasReferrer: boolean,
+    values: {
+        enabled?: boolean;
+        deperditionPerLevel?: number | "";
+        maxDepth?: number | "";
+    }
+): string | undefined {
+    if (!values.enabled) return undefined;
+    if (!hasReferrer) return t("campaigns.create.referralChain.noReferrer");
+    const decrease =
+        values.deperditionPerLevel ??
+        DEFAULT_REFERRAL_CHAIN_FORM.deperditionPerLevel;
+    if (!isDecreaseValid(decrease)) {
+        return t("campaigns.create.referralChain.disabledReason.decrease", {
+            min: MIN_DEPERDITION_PER_LEVEL,
+            max: MAX_DEPERDITION_PER_LEVEL,
+        });
+    }
+    if (!isMaxDepthValid(values.maxDepth)) {
+        return t("campaigns.create.referralChain.disabledReason.levels", {
+            max: MAX_REWARDED_LEVELS,
+        });
+    }
+    return undefined;
+}
+
 export function ReferralChainCampaign() {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -365,25 +394,8 @@ export function ReferralChainCampaign() {
         "referralChain",
         enabled && hasReferrer ? "enabled" : undefined
     );
-    const decreaseValue = Number(
-        watched.deperditionPerLevel ??
-            DEFAULT_REFERRAL_CHAIN_FORM.deperditionPerLevel
-    );
-    const decreaseOk = isDecreaseValid(decreaseValue);
-    const disabledReason = enabled
-        ? !hasReferrer
-            ? t("campaigns.create.referralChain.noReferrer")
-            : !decreaseOk
-              ? t("campaigns.create.referralChain.disabledReason.decrease", {
-                    min: MIN_DEPERDITION_PER_LEVEL,
-                    max: MAX_DEPERDITION_PER_LEVEL,
-                })
-              : !isMaxDepthValid(watched.maxDepth)
-                ? t("campaigns.create.referralChain.disabledReason.levels", {
-                      max: MAX_REWARDED_LEVELS,
-                  })
-                : undefined
-        : undefined;
+    const isSubscription = draft.rule.subscription !== undefined;
+    const disabledReason = chainDisabledReason(t, hasReferrer, watched);
     const rewardForm = draftToRewardForm(draft);
     const rewardBase =
         rewardForm.model === "fixed" ? rewardForm.ambassadorAmount : undefined;
@@ -450,13 +462,19 @@ export function ReferralChainCampaign() {
                                 <Switch
                                     checked={field.value ?? false}
                                     onCheckedChange={field.onChange}
-                                    disabled={!hasReferrer}
+                                    disabled={!hasReferrer || isSubscription}
                                 />
                             )}
                         />
                     </Inline>
 
-                    {!hasReferrer && (
+                    {isSubscription && (
+                        <InfoBanner>
+                            {t("campaigns.create.referralChain.subscription")}
+                        </InfoBanner>
+                    )}
+
+                    {!hasReferrer && !isSubscription && (
                         <InfoBanner>
                             {t("campaigns.create.referralChain.noReferrer")}
                         </InfoBanner>
