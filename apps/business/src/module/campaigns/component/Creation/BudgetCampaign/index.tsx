@@ -30,6 +30,7 @@ import {
 } from "@/stores/campaignStore";
 import { DistributionBar } from "../DistributionBar";
 import { shouldShowError } from "../fieldError";
+import { InfoBanner } from "../InfoBanner";
 import { NumberStepper } from "../RewardCampaign/StepperField";
 import { WizardFieldCard } from "../WizardFieldCard";
 import { WizardStep } from "../WizardStep";
@@ -475,6 +476,9 @@ export function BudgetCampaign() {
     const merchantId = useActiveMerchantId();
     const draft = campaignStore((s) => s.draft);
     const updateDraft = campaignStore((s) => s.updateDraft);
+    const isSubscription = campaignStore(
+        (s) => s.draft.rule.subscription !== undefined
+    );
     const saveCampaign = useSaveCampaign();
 
     const defaultValues = useMemo(() => draftToBudgetValues(draft), [draft]);
@@ -535,6 +539,12 @@ export function BudgetCampaign() {
                     <WizardFieldCard dataTour="campaign-budget-amount">
                         <BudgetCapField control={form.control} />
                     </WizardFieldCard>
+
+                    {isSubscription && (
+                        <InfoBanner>
+                            {t("campaigns.create.budget.subscriptionReserve")}
+                        </InfoBanner>
+                    )}
 
                     <WizardFieldCard
                         dataTour="campaign-budget-schedule"
