@@ -1,6 +1,7 @@
 import {
     and,
     count,
+    countDistinct,
     eq,
     gte,
     inArray,
@@ -17,6 +18,7 @@ import { merchantsTable } from "../domain/merchant/db/schema";
 import {
     assetLogsTable,
     interactionLogsTable,
+    unearnedPlanStep,
 } from "../domain/rewards/db/schema";
 import { db } from "../infrastructure/persistence/postgres";
 import type { PricingRepository } from "../infrastructure/pricing/PricingRepository";
@@ -46,6 +48,57 @@ export type MemberQueryParams = {
     currency?: string;
 };
 
+/**
+ * One row per identity group with its interaction totals. Rewards are
+ * aggregated apart from it ({@link rewardStats}): joining both tables on the
+ * group multiplies each side by the rows of the other.
+ */
+function interactionStats(merchantIds: string[]) {
+    return db
+        .select({
+            groupId: interactionLogsTable.identityGroupId,
+            totalInteractions: count().as("total_interactions"),
+            firstInteraction: min(interactionLogsTable.createdAt).as(
+                "first_interaction"
+            ),
+            merchantIdsAgg: sql<
+                string[]
+            >`ARRAY_AGG(DISTINCT ${interactionLogsTable.merchantId})`.as(
+                "merchant_ids"
+            ),
+        })
+        .from(interactionLogsTable)
+        .where(inArray(interactionLogsTable.merchantId, merchantIds))
+        .groupBy(interactionLogsTable.identityGroupId)
+        .as("interaction_stats");
+}
+
+type InteractionStats = ReturnType<typeof interactionStats>;
+
+/** Earned rewards per identity group: cancelled rows and reserved plan steps are no reward yet. */
+function rewardStats(merchantIds: string[], fiatRewardsExpr: SQL) {
+    return db
+        .select({
+            groupId: assetLogsTable.identityGroupId,
+            totalRewardsFiat:
+                sql<string>`COALESCE(SUM(${fiatRewardsExpr}), 0)`.as(
+                    "total_rewards_fiat"
+                ),
+        })
+        .from(assetLogsTable)
+        .where(
+            and(
+                inArray(assetLogsTable.merchantId, merchantIds),
+                isNull(assetLogsTable.cancelledAt),
+                sql`NOT ${unearnedPlanStep}`
+            )
+        )
+        .groupBy(assetLogsTable.identityGroupId)
+        .as("reward_stats");
+}
+
+type RewardStats = ReturnType<typeof rewardStats>;
+
 export class MemberQueryOrchestrator {
     constructor(private readonly pricingRepository: PricingRepository) {}
 
@@ -56,25 +109,6 @@ export class MemberQueryOrchestrator {
         if (!filter || filter.length === 0) return accessible;
         const accessibleSet = new Set(accessible);
         return filter.filter((id) => accessibleSet.has(id));
-    }
-
-    // Kept even where asset_logs columns aren't selected, so the join fan-out
-    // (and thus `having` filtering) matches between queryMembers/countMembers.
-    private interactionJoinCondition(merchantIds: string[]): SQL | undefined {
-        return and(
-            eq(
-                interactionLogsTable.identityGroupId,
-                identityNodesTable.groupId
-            ),
-            inArray(interactionLogsTable.merchantId, merchantIds)
-        );
-    }
-
-    private assetLogsJoinCondition(merchantIds: string[]): SQL | undefined {
-        return and(
-            eq(assetLogsTable.identityGroupId, identityNodesTable.groupId),
-            inArray(assetLogsTable.merchantId, merchantIds)
-        );
     }
 
     private audienceWhereCondition(): SQL | undefined {
@@ -108,43 +142,29 @@ export class MemberQueryOrchestrator {
         );
         const fiatRewardsExpr = buildRewardsExpression(tokenPrices);
 
-        const havingConditions = this.buildHavingConditions(params.filter);
-        const sortExpr = this.buildSortExpression(params.sort, fiatRewardsExpr);
+        const interactions = interactionStats(merchantIds);
+        const rewards = rewardStats(merchantIds, fiatRewardsExpr);
+        const filterConditions = this.buildFilterConditions(
+            params.filter,
+            interactions
+        );
+        const sortExpr = this.buildSortExpression(
+            params.sort,
+            interactions,
+            rewards
+        );
 
         const limit = params.limit ?? 20;
         const offset = params.offset ?? 0;
 
-        const countQuery = db.select({ total: count() }).from(
-            db
-                .select({
-                    groupId: identityNodesTable.groupId,
-                    totalInteractions: count(interactionLogsTable.id).as(
-                        "total_interactions"
-                    ),
-                    totalRewardsFiat:
-                        sql<number>`COALESCE(SUM(${fiatRewardsExpr}), 0)`.as(
-                            "total_rewards_fiat"
-                        ),
-                    firstInteraction: min(interactionLogsTable.createdAt).as(
-                        "first_interaction"
-                    ),
-                })
-                .from(identityNodesTable)
-                .innerJoin(
-                    interactionLogsTable,
-                    this.interactionJoinCondition(merchantIds)
-                )
-                .leftJoin(
-                    assetLogsTable,
-                    this.assetLogsJoinCondition(merchantIds)
-                )
-                .where(this.audienceWhereCondition())
-                .groupBy(identityNodesTable.groupId)
-                .having(havingConditions)
-                .as("counted_members")
-        );
-
-        const [countResult] = await countQuery;
+        const [countResult] = await db
+            .select({ total: countDistinct(identityNodesTable.groupId) })
+            .from(identityNodesTable)
+            .innerJoin(
+                interactions,
+                eq(interactions.groupId, identityNodesTable.groupId)
+            )
+            .where(and(this.audienceWhereCondition(), filterConditions));
         const totalResult = countResult?.total ?? 0;
 
         if (totalResult === 0) {
@@ -158,34 +178,21 @@ export class MemberQueryOrchestrator {
                         "wallet_address"
                     ),
                 groupId: identityNodesTable.groupId,
-                totalInteractions: count(interactionLogsTable.id).as(
-                    "total_interactions"
-                ),
+                totalInteractions: interactions.totalInteractions,
                 totalRewardsFiat:
-                    sql<number>`ROUND(COALESCE(SUM(${fiatRewardsExpr}), 0)::NUMERIC, 2)`.as(
+                    sql<number>`ROUND(COALESCE(${rewards.totalRewardsFiat}, 0)::NUMERIC, 2)`.as(
                         "total_rewards_fiat"
                     ),
-                firstInteraction: min(interactionLogsTable.createdAt).as(
-                    "first_interaction"
-                ),
-                merchantIdsAgg: sql<
-                    string[]
-                >`ARRAY_AGG(DISTINCT ${interactionLogsTable.merchantId})`.as(
-                    "merchant_ids"
-                ),
+                firstInteraction: interactions.firstInteraction,
+                merchantIdsAgg: interactions.merchantIdsAgg,
             })
             .from(identityNodesTable)
             .innerJoin(
-                interactionLogsTable,
-                this.interactionJoinCondition(merchantIds)
+                interactions,
+                eq(interactions.groupId, identityNodesTable.groupId)
             )
-            .leftJoin(assetLogsTable, this.assetLogsJoinCondition(merchantIds))
-            .where(this.audienceWhereCondition())
-            .groupBy(
-                identityNodesTable.groupId,
-                identityNodesTable.identityValue
-            )
-            .having(havingConditions)
+            .leftJoin(rewards, eq(rewards.groupId, identityNodesTable.groupId))
+            .where(and(this.audienceWhereCondition(), filterConditions))
             .orderBy(sortExpr)
             .limit(limit)
             .offset(offset);
@@ -234,33 +241,20 @@ export class MemberQueryOrchestrator {
         );
         if (merchantIds.length === 0) return 0;
 
-        const havingConditions = this.buildHavingConditions(filter);
-
-        const [result] = await db.select({ total: count() }).from(
-            db
-                .select({
-                    groupId: identityNodesTable.groupId,
-                    totalInteractions: count(interactionLogsTable.id).as(
-                        "total_interactions"
-                    ),
-                    firstInteraction: min(interactionLogsTable.createdAt).as(
-                        "first_interaction"
-                    ),
-                })
-                .from(identityNodesTable)
-                .innerJoin(
-                    interactionLogsTable,
-                    this.interactionJoinCondition(merchantIds)
+        const interactions = interactionStats(merchantIds);
+        const [result] = await db
+            .select({ total: countDistinct(identityNodesTable.groupId) })
+            .from(identityNodesTable)
+            .innerJoin(
+                interactions,
+                eq(interactions.groupId, identityNodesTable.groupId)
+            )
+            .where(
+                and(
+                    this.audienceWhereCondition(),
+                    this.buildFilterConditions(filter, interactions)
                 )
-                .leftJoin(
-                    assetLogsTable,
-                    this.assetLogsJoinCondition(merchantIds)
-                )
-                .where(this.audienceWhereCondition())
-                .groupBy(identityNodesTable.groupId)
-                .having(havingConditions)
-                .as("counted_members")
-        );
+            );
 
         return result?.total ?? 0;
     }
@@ -280,40 +274,42 @@ export class MemberQueryOrchestrator {
         );
         if (merchantIds.length === 0) return [];
 
+        const interactions = interactionStats(merchantIds);
         const rows = await db
-            .select({
+            .selectDistinct({
                 wallet: sql<Address>`${identityNodesTable.identityValue}`.as(
                     "wallet_address"
                 ),
             })
             .from(identityNodesTable)
             .innerJoin(
-                interactionLogsTable,
-                this.interactionJoinCondition(merchantIds)
+                interactions,
+                eq(interactions.groupId, identityNodesTable.groupId)
             )
-            .where(this.audienceWhereCondition())
-            .groupBy(
-                identityNodesTable.groupId,
-                identityNodesTable.identityValue
-            )
-            .having(this.buildHavingConditions(filter));
+            .where(
+                and(
+                    this.audienceWhereCondition(),
+                    this.buildFilterConditions(filter, interactions)
+                )
+            );
 
         return rows.map((row) => getAddress(row.wallet));
     }
 
-    private buildHavingConditions(
-        filter: MemberQueryFilter | undefined
+    private buildFilterConditions(
+        filter: MemberQueryFilter | undefined,
+        interactions: InteractionStats
     ): SQL | undefined {
         const conditions: SQL[] = [];
 
         if (filter?.interactions?.min !== undefined) {
             conditions.push(
-                sql`COUNT(${interactionLogsTable.id}) >= ${filter.interactions.min}`
+                gte(interactions.totalInteractions, filter.interactions.min)
             );
         }
         if (filter?.interactions?.max !== undefined) {
             conditions.push(
-                sql`COUNT(${interactionLogsTable.id}) <= ${filter.interactions.max}`
+                lte(interactions.totalInteractions, filter.interactions.max)
             );
         }
 
@@ -321,13 +317,13 @@ export class MemberQueryOrchestrator {
             const minDate = new Date(
                 filter.firstInteractionTimestamp.min * 1000
             );
-            conditions.push(gte(min(interactionLogsTable.createdAt), minDate));
+            conditions.push(gte(interactions.firstInteraction, minDate));
         }
         if (filter?.firstInteractionTimestamp?.max !== undefined) {
             const maxDate = new Date(
                 filter.firstInteractionTimestamp.max * 1000
             );
-            conditions.push(lte(min(interactionLogsTable.createdAt), maxDate));
+            conditions.push(lte(interactions.firstInteraction, maxDate));
         }
 
         if (conditions.length === 0) return undefined;
@@ -336,19 +332,18 @@ export class MemberQueryOrchestrator {
 
     private buildSortExpression(
         sort: MemberQuerySort | undefined,
-        fiatRewardsExpr: SQL
+        interactions: InteractionStats,
+        rewards: RewardStats
     ): SQL {
         const direction = sort?.order === "asc" ? sql`ASC` : sql`DESC`;
 
         switch (sort?.by) {
             case "totalInteractions":
-                return sql`COUNT(${interactionLogsTable.id}) ${direction}`;
+                return sql`${interactions.totalInteractions} ${direction}`;
             case "totalRewardsFiat":
-                return sql`COALESCE(SUM(${fiatRewardsExpr}), 0) ${direction}`;
-            case "firstInteractionTimestamp":
-                return sql`MIN(${interactionLogsTable.createdAt}) ${direction}`;
+                return sql`COALESCE(${rewards.totalRewardsFiat}, 0) ${direction}`;
             default:
-                return sql`MIN(${interactionLogsTable.createdAt}) ${direction}`;
+                return sql`${interactions.firstInteraction} ${direction}`;
         }
     }
 

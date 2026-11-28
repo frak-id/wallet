@@ -1,3 +1,4 @@
+import { log } from "@backend-infrastructure";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { AssetLogRepository } from "../../rewards/repositories/AssetLogRepository";
 import type { CampaignRuleSelect } from "../db/schema";
@@ -314,6 +315,71 @@ describe("RuleEngineService", () => {
             expect(
                 mockAssetLogRepository.countByCampaignsAndUserAsReferee
             ).not.toHaveBeenCalled();
+        });
+
+        it("warns with the campaign id when its budget cannot reserve a whole plan", async () => {
+            const mockRepository = createMockRepository();
+            const mockConditionEvaluator = createMockConditionEvaluator();
+            const mockRewardCalculator = createMockRewardCalculator();
+            const campaign = createMockCampaign({
+                rule: {
+                    trigger: "purchase",
+                    conditions: [],
+                    subscription: {},
+                    rewards: [
+                        {
+                            recipient: "referee",
+                            type: "token",
+                            amountType: "fixed",
+                            amount: 5,
+                            cycles: { from: 1, to: 4 },
+                        },
+                    ],
+                },
+            });
+            vi.mocked(mockRepository.findActiveByMerchant).mockResolvedValue([
+                campaign,
+            ]);
+            vi.mocked(mockConditionEvaluator.evaluate).mockReturnValue(true);
+            mockRewardCalculator.calculatePlan = vi.fn().mockResolvedValue({
+                calculated: [createMockCalculatedReward({ amount: 20 })],
+                errors: [],
+                deferForUnpriceableReward: false,
+            });
+            vi.mocked(mockRepository.consumeBudget).mockResolvedValue({
+                success: false,
+                reason: "budget_exceeded",
+            });
+            vi.mocked(log.warn).mockClear();
+
+            const result = await new RuleEngineService(
+                mockRepository,
+                mockConditionEvaluator,
+                mockRewardCalculator,
+                createMockAssetLogRepository()
+            ).evaluateRules({
+                merchantId: "merchant-1",
+                trigger: "purchase",
+                context: createMockContext({
+                    purchase: {
+                        orderId: "order-1",
+                        amount: 30,
+                        currency: "EUR",
+                        items: [],
+                        subscription: {
+                            kind: "checkout",
+                            cyclesCovered: 1,
+                            cycleAmount: 30,
+                        },
+                    },
+                }),
+            });
+
+            expect(result.budgetExceeded).toBe(true);
+            expect(log.warn).toHaveBeenCalledWith(
+                expect.objectContaining({ campaignId: "campaign-1" }),
+                expect.stringContaining("Subscription plan not created")
+            );
         });
 
         it("should respect custom cap value of 5", async () => {

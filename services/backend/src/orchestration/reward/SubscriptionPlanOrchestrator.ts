@@ -21,15 +21,16 @@ import { roundAmount } from "../../utils/numeric";
 import type { IdentityOrchestrator } from "../identity";
 import {
     cyclesSinceAnchor,
-    definitionFor,
     expiryAfter,
     findRearmable,
     inactivityDaysOf,
     isHeld,
     isReleasedUnsettled,
+    isSpendOpen,
     MS_PER_DAY,
     mapSteps,
     planLengthOf,
+    repriceTarget,
     type StepCycle,
 } from "./subscriptionPlan";
 
@@ -38,8 +39,8 @@ const DEFAULT_GRACE_DAYS = 90;
 type SyncOptions = {
     /** Plan creation announces itself with `reward_pending`; only later steps unlock. */
     notifyUnlocks?: boolean;
-    /** Only a refund takes released steps back; an ordinary sync never does. */
-    rehold?: boolean;
+    /** The refunded cycle's interaction: only a refund takes released steps back, and only that cycle's. */
+    refundedInteractionId?: string;
 };
 
 export type PlanSyncResult = {
@@ -47,19 +48,20 @@ export type PlanSyncResult = {
     deferred: boolean;
 };
 
-type BudgetLedger = {
-    consumed: Map<string, number>;
-    toRestore: Map<string, number>;
-};
-
 type TxOutcome = {
     released: AssetLogSelect[];
+    /** Rows inserted to wake a dormant plan. */
+    rearmedIds: string[];
+    /** Analytics events, emitted once the transaction has committed. */
+    afterCommit: (() => void)[];
 };
 
 type PlanPrefetch = {
     campaign: CampaignRuleSelect;
     /** Reward-token amount of each cycle an amount plan counts; absent for other plans. */
     tokenAmounts: Map<string, number> | undefined;
+    /** Re-priced amount of a percentage step on its cycle (`null` keeps the estimate), by {@link priceKey}. */
+    prices: Map<string, number | null>;
 };
 
 type Prefetch = {
@@ -67,15 +69,25 @@ type Prefetch = {
     plans: Map<string, PlanPrefetch>;
 };
 
-/** Thrown so a deferral rolls everything back. */
-class PlanDeferred extends Error {}
+type PlanDeferral = Error & { deferred: true };
+
+/** Thrown so a deferral rolls the whole sync back. */
+const planDeferral = (): PlanDeferral =>
+    Object.assign(new Error("Plan step not priceable yet"), {
+        deferred: true as const,
+    });
+
+const isPlanDeferral = (error: unknown): error is PlanDeferral =>
+    error instanceof Error && "deferred" in error && error.deferred === true;
 
 const planKey = (row: AssetLogSelect) =>
     `${row.interactionLogId}:${row.campaignRuleId}`;
 
-function add(map: Map<string, number>, key: string, amount: number): void {
-    map.set(key, (map.get(key) ?? 0) + amount);
-}
+const compareStrings = (a: string, b: string): number =>
+    a < b ? -1 : a > b ? 1 : 0;
+
+const priceKey = (row: AssetLogSelect, stepCycle: StepCycle) =>
+    `${row.recipientType}:${row.planStep}:${stepCycle.cycle.interactionLogId}`;
 
 /**
  * The one reconciler of subscription plans: from the paid cycles of a
@@ -102,26 +114,24 @@ export class SubscriptionPlanOrchestrator {
         refereeGroupId: string,
         options: SyncOptions = {}
     ): Promise<PlanSyncResult> {
-        const ledger: BudgetLedger = {
-            consumed: new Map(),
-            toRestore: new Map(),
-        };
-
         let outcome: TxOutcome;
         try {
-            const prefetch = await this.prefetch(merchantId, refereeGroupId);
+            const prefetch = await this.prefetch(
+                merchantId,
+                refereeGroupId,
+                options.refundedInteractionId
+            );
+            if (!prefetch) return { deferred: false };
             outcome = await db.transaction((tx) =>
                 this.reconcile(tx, {
                     merchantId,
                     refereeGroupId,
                     prefetch,
-                    ledger,
-                    rehold: options.rehold === true,
+                    refundedInteractionId: options.refundedInteractionId,
                 })
             );
         } catch (error) {
-            await this.restoreAll(ledger.consumed);
-            if (error instanceof PlanDeferred) {
+            if (isPlanDeferral(error)) {
                 log.info(
                     { merchantId, refereeGroupId },
                     "Plan sync deferred: step not priceable yet"
@@ -131,10 +141,15 @@ export class SubscriptionPlanOrchestrator {
             throw error;
         }
 
-        await this.restoreAll(ledger.toRestore);
+        for (const emit of outcome.afterCommit) emit();
         if (options.notifyUnlocks !== false) {
-            await this.announceUnlocks(merchantId, outcome.released);
-            for (const row of outcome.released) {
+            // Plan creation announced step 1 already; only a re-armed one is news.
+            const rearmed = new Set(outcome.rearmedIds);
+            const unlocked = outcome.released.filter(
+                (row) => row.planStep !== 1 || rearmed.has(row.id)
+            );
+            await this.announceUnlocks(merchantId, unlocked);
+            for (const row of unlocked) {
                 productEvents.track(
                     "subscription_step_unlocked",
                     row.identityGroupId,
@@ -148,17 +163,24 @@ export class SubscriptionPlanOrchestrator {
         return { deferred: false };
     }
 
-    /** Everything that needs a campaign read or an FX call, gathered before the row locks are taken. */
+    /**
+     * Everything that needs a campaign read or an FX call, gathered before the
+     * row locks are taken. `null`: a refund with no released step to take back.
+     */
     private async prefetch(
         merchantId: string,
-        refereeGroupId: string
-    ): Promise<Prefetch> {
+        refereeGroupId: string,
+        refundedInteractionId: string | undefined
+    ): Promise<Prefetch | null> {
         const plans = new Map<string, PlanPrefetch>();
         const rows = await this.assetLogRepository.findPlanRows(
             db,
             merchantId,
             refereeGroupId
         );
+        if (refundedInteractionId && !rows.some(isReleasedUnsettled)) {
+            return null;
+        }
         const merchantToken =
             (await this.merchantRepository.getDefaultRewardToken(merchantId)) ??
             undefined;
@@ -166,26 +188,118 @@ export class SubscriptionPlanOrchestrator {
 
         const cycles = await this.interactionLogRepository.findCountedCycles(
             merchantId,
-            refereeGroupId
+            refereeGroupId,
+            db,
+            refundedInteractionId
         );
         for (const [key, planRows] of this.groupPlans(rows)) {
-            const [first] = planRows;
-            if (!first?.interactionLogId || !first.campaignRuleId) continue;
-            const campaign = await this.campaignRuleRepository.findById(
-                first.campaignRuleId
-            );
-            if (!campaign) continue;
-            const tokenAmounts =
-                subscriptionStepBy(campaign.rule) === "amount"
-                    ? await this.tokenAmounts(
-                          cyclesSinceAnchor(cycles, first.interactionLogId),
-                          planRows,
-                          merchantToken
-                      )
-                    : undefined;
-            plans.set(key, { campaign, tokenAmounts });
+            const planPrefetch = await this.prefetchPlan({
+                rows: planRows,
+                cycles,
+                refundedInteractionId,
+                refereeGroupId,
+                merchantToken,
+            });
+            if (planPrefetch) plans.set(key, planPrefetch);
         }
         return { merchantToken, plans };
+    }
+
+    /**
+     * A refund prices no cycle step: it only takes steps back, and the next
+     * sync re-prices. An amount plan still needs its payments in token units.
+     */
+    private async prefetchPlan(params: {
+        rows: AssetLogSelect[];
+        cycles: SubscriptionCycle[];
+        refundedInteractionId: string | undefined;
+        refereeGroupId: string;
+        merchantToken: Address | undefined;
+    }): Promise<PlanPrefetch | null> {
+        const { rows, cycles, refundedInteractionId, merchantToken } = params;
+        const [first] = rows;
+        if (!first?.interactionLogId || !first.campaignRuleId) return null;
+        // A refunded checkout has already cancelled its whole plan.
+        if (first.interactionLogId === refundedInteractionId) return null;
+        const campaign = await this.campaignRuleRepository.findById(
+            first.campaignRuleId
+        );
+        if (!campaign) return null;
+
+        const anchorId = first.interactionLogId;
+        const stepBy = subscriptionStepBy(campaign.rule);
+        if (stepBy === "amount") {
+            return {
+                campaign,
+                tokenAmounts: await this.tokenAmounts(
+                    cyclesSinceAnchor(cycles, anchorId),
+                    rows,
+                    merchantToken
+                ),
+                prices: new Map(),
+            };
+        }
+        if (stepBy !== "cycle" || refundedInteractionId) {
+            return { campaign, tokenAmounts: undefined, prices: new Map() };
+        }
+        return {
+            campaign,
+            tokenAmounts: undefined,
+            prices: await this.prefetchPrices({
+                campaign,
+                rows,
+                cycles,
+                anchorId,
+                refereeGroupId: params.refereeGroupId,
+                merchantToken,
+            }),
+        };
+    }
+
+    /** Prices, outside any lock, what the sync may re-price: the held steps and the ones a re-arm would wake. */
+    private async prefetchPrices(params: {
+        campaign: CampaignRuleSelect;
+        rows: AssetLogSelect[];
+        cycles: SubscriptionCycle[];
+        anchorId: string;
+        refereeGroupId: string;
+        merchantToken: Address | undefined;
+    }): Promise<Map<string, number | null>> {
+        const { campaign, rows, cycles, anchorId } = params;
+        const prices = new Map<string, number | null>();
+        const { rewards, subscription } = campaign.rule;
+        const lastCycle = cyclesSinceAnchor(cycles, anchorId).at(-1);
+        if (!lastCycle) return prices;
+
+        const stepCycles = mapSteps({
+            subscription,
+            cycles,
+            anchorInteractionId: anchorId,
+            planLength: planLengthOf(rewards),
+            amountOf: (cycle) => cycle.merchandiseAmount,
+        });
+        const expiry = expiryAfter(lastCycle, inactivityDaysOf(campaign.rule));
+        const candidates = [
+            ...rows.filter(isHeld),
+            ...findRearmable(rows, expiry),
+        ];
+        for (const row of candidates) {
+            const target = repriceTarget(rewards, row, stepCycles);
+            if (!target) continue;
+            const key = priceKey(row, target.stepCycle);
+            if (prices.has(key)) continue;
+            prices.set(
+                key,
+                await this.priceStep(
+                    target.definition,
+                    target.stepCycle,
+                    params.refereeGroupId,
+                    params.merchantToken,
+                    row
+                )
+            );
+        }
+        return prices;
     }
 
     private async reconcile(
@@ -194,12 +308,15 @@ export class SubscriptionPlanOrchestrator {
             merchantId: string;
             refereeGroupId: string;
             prefetch: Prefetch;
-            ledger: BudgetLedger;
-            rehold: boolean;
+            refundedInteractionId: string | undefined;
         }
     ): Promise<TxOutcome> {
-        const { merchantId, refereeGroupId, prefetch, ledger } = params;
-        const outcome: TxOutcome = { released: [] };
+        const { merchantId, refereeGroupId, prefetch } = params;
+        const outcome: TxOutcome = {
+            released: [],
+            rearmedIds: [],
+            afterCommit: [],
+        };
         const rows = await this.assetLogRepository.findPlanRows(
             tx,
             merchantId,
@@ -211,7 +328,8 @@ export class SubscriptionPlanOrchestrator {
         const cycles = await this.interactionLogRepository.findCountedCycles(
             merchantId,
             refereeGroupId,
-            tx
+            tx,
+            params.refundedInteractionId
         );
 
         for (const [key, planRows] of this.groupPlans(rows)) {
@@ -221,64 +339,74 @@ export class SubscriptionPlanOrchestrator {
 
             const part = await this.reconcilePlan({
                 tx,
-                campaign: planPrefetch.campaign,
-                tokenAmounts: planPrefetch.tokenAmounts,
+                prefetched: planPrefetch,
                 anchorId: first.interactionLogId,
                 rows: planRows,
                 cycles,
-                refereeGroupId,
-                merchantToken: prefetch.merchantToken,
-                ledger,
-                rehold: params.rehold,
+                refundedInteractionId: params.refundedInteractionId,
             });
             outcome.released.push(...part.released);
+            outcome.rearmedIds.push(...part.rearmedIds);
+            outcome.afterCommit.push(...part.afterCommit);
         }
         return outcome;
     }
 
-    private groupPlans(rows: AssetLogSelect[]): Map<string, AssetLogSelect[]> {
+    /** In campaign order: syncs lock campaign rows plan by plan, so every sync must take them in the same order. */
+    private groupPlans(rows: AssetLogSelect[]): [string, AssetLogSelect[]][] {
         const plans = new Map<string, AssetLogSelect[]>();
         for (const row of rows) {
             const key = planKey(row);
             plans.set(key, [...(plans.get(key) ?? []), row]);
         }
-        return plans;
+        return [...plans.entries()].sort(
+            ([keyA, [firstA]], [keyB, [firstB]]) =>
+                compareStrings(
+                    firstA?.campaignRuleId ?? "",
+                    firstB?.campaignRuleId ?? ""
+                ) || compareStrings(keyA, keyB)
+        );
     }
 
     private async reconcilePlan(params: {
         tx: PgTx;
-        campaign: CampaignRuleSelect;
-        tokenAmounts: Map<string, number> | undefined;
+        prefetched: PlanPrefetch;
         anchorId: string;
         rows: AssetLogSelect[];
+        /** Counted cycles, the refunded one still among them. */
         cycles: SubscriptionCycle[];
-        refereeGroupId: string;
-        merchantToken: Address | undefined;
-        ledger: BudgetLedger;
-        rehold: boolean;
+        refundedInteractionId: string | undefined;
     }): Promise<TxOutcome> {
-        const { tx, campaign, anchorId, cycles, ledger, tokenAmounts } = params;
+        const { tx, anchorId, prefetched } = params;
+        const { campaign, tokenAmounts } = prefetched;
         const { rewards, subscription } = campaign.rule;
-        const empty: TxOutcome = { released: [] };
+        const afterCommit: (() => void)[] = [];
+        const empty: TxOutcome = { released: [], rearmedIds: [], afterCommit };
+        const cycles = params.cycles.filter(
+            (cycle) => cycle.interactionLogId !== params.refundedInteractionId
+        );
         // Every paid cycle keeps the plan alive, whether or not it earns a step.
         const lastCycle = cyclesSinceAnchor(cycles, anchorId).at(-1);
         if (!lastCycle) return empty;
 
-        const stepCycles = mapSteps({
-            subscription,
-            cycles,
-            anchorInteractionId: anchorId,
-            planLength: planLengthOf(rewards),
-            amountOf: (cycle) => {
-                const amount = tokenAmounts
-                    ? tokenAmounts.get(cycle.interactionLogId)
-                    : cycle.merchandiseAmount;
-                if (amount === undefined) throw new PlanDeferred();
-                return amount;
-            },
-        });
+        const stepsOf = (paid: SubscriptionCycle[]) =>
+            mapSteps({
+                subscription,
+                cycles: paid,
+                anchorInteractionId: anchorId,
+                planLength: planLengthOf(rewards),
+                amountOf: (cycle) => {
+                    const amount = tokenAmounts
+                        ? tokenAmounts.get(cycle.interactionLogId)
+                        : cycle.merchandiseAmount;
+                    if (amount === undefined) throw planDeferral();
+                    return amount;
+                },
+            });
+        const stepCycles = stepsOf(cycles);
         const earned = stepCycles.length;
         const expiry = expiryAfter(lastCycle, inactivityDaysOf(campaign.rule));
+        const spendOpen = isSpendOpen(campaign);
         let rows = params.rows;
 
         await this.assetLogRepository.extendHeldExpiry(
@@ -287,19 +415,17 @@ export class SubscriptionPlanOrchestrator {
             expiry
         );
 
-        const rearmed = await this.rearm(
-            tx,
-            campaign,
-            rows,
-            lastCycle,
-            expiry,
-            ledger
-        );
+        const rearmed = spendOpen
+            ? await this.rearm(tx, campaign, rows, expiry, afterCommit)
+            : [];
         rows = [...rows, ...rearmed];
 
         // Only cycle steps follow their cycle's payment; the others were exact at creation.
+        const byCycle = subscriptionStepBy(campaign.rule) === "cycle";
+        // A refund needs no FX: steps still waiting for their cycle's price stay held until the next sync.
+        const refunding = params.refundedInteractionId !== undefined;
         const repricedAmounts =
-            subscriptionStepBy(campaign.rule) === "cycle"
+            byCycle && !refunding
                 ? await this.reprice({
                       tx,
                       campaign,
@@ -307,9 +433,9 @@ export class SubscriptionPlanOrchestrator {
                           (row) => isHeld(row) && (row.planStep ?? 0) <= earned
                       ),
                       stepCycles,
-                      refereeGroupId: params.refereeGroupId,
-                      merchantToken: params.merchantToken,
-                      ledger,
+                      prices: prefetched.prices,
+                      spendOpen,
+                      afterCommit,
                   })
                 : new Map<string, string>();
 
@@ -318,14 +444,28 @@ export class SubscriptionPlanOrchestrator {
             amount: repricedAmounts.get(row.id) ?? row.amount,
         }));
 
+        const earnedHeld = rows.filter(
+            (row) => isHeld(row) && (row.planStep ?? 0) <= earned
+        );
         const released = await this.releaseEarned(
             tx,
             campaign,
-            rows.filter((row) => isHeld(row) && (row.planStep ?? 0) <= earned),
+            byCycle && refunding
+                ? earnedHeld.filter(
+                      (row) => !repriceTarget(rewards, row, stepCycles)
+                  )
+                : earnedHeld,
             stepCycles
         );
-        if (params.rehold) await this.reholdUnearned(tx, rows, earned);
-        return { released };
+        if (params.refundedInteractionId) {
+            // Both counts use today's rates, so only the refunded cycle's steps fall in between.
+            await this.reholdRefunded(tx, rows, earned, stepsOf(params.cycles));
+        }
+        return {
+            released,
+            rearmedIds: rearmed.map((row) => row.id),
+            afterCommit,
+        };
     }
 
     private async releaseEarned(
@@ -356,17 +496,22 @@ export class SubscriptionPlanOrchestrator {
         return toRelease.filter((row) => releasedIds.has(row.id));
     }
 
-    private async reholdUnearned(
+    private async reholdRefunded(
         tx: PgTx,
         rows: AssetLogSelect[],
-        earned: number
+        earned: number,
+        stepsBeforeRefund: StepCycle[]
     ): Promise<void> {
         await this.assetLogRepository.reholdReleased(
             rows
-                .filter(
-                    (row) =>
-                        isReleasedUnsettled(row) && (row.planStep ?? 0) > earned
-                )
+                .filter((row) => {
+                    const step = row.planStep ?? 0;
+                    return (
+                        isReleasedUnsettled(row) &&
+                        step > earned &&
+                        step <= stepsBeforeRefund.length
+                    );
+                })
                 .map((row) => row.id),
             tx
         );
@@ -392,14 +537,14 @@ export class SubscriptionPlanOrchestrator {
                 amounts.set(cycle.interactionLogId, 0);
                 continue;
             }
-            if (!token) throw new PlanDeferred();
+            if (!token) throw planDeferral();
             const conversion =
                 await this.pricingRepository.convertFiatToTokenAmount({
                     token,
                     fiatAmount: cycle.merchandiseAmount,
                     currency: cycle.currency,
                 });
-            if (!conversion.converted) throw new PlanDeferred();
+            if (!conversion.converted) throw planDeferral();
             amounts.set(cycle.interactionLogId, conversion.tokenAmount);
         }
         return amounts;
@@ -410,11 +555,10 @@ export class SubscriptionPlanOrchestrator {
         tx: PgTx,
         campaign: CampaignRuleSelect,
         rows: AssetLogSelect[],
-        lastCycle: StepCycle["cycle"],
         expiresAt: Date,
-        ledger: BudgetLedger
+        afterCommit: (() => void)[]
     ): Promise<AssetLogSelect[]> {
-        const candidates = findRearmable(rows, lastCycle);
+        const candidates = findRearmable(rows, expiresAt);
         if (candidates.length === 0) return [];
 
         const total = roundAmount(
@@ -422,7 +566,8 @@ export class SubscriptionPlanOrchestrator {
         );
         const budget = await this.campaignRuleRepository.consumeBudget(
             campaign.id,
-            total
+            total,
+            tx
         );
         if (!budget.success) {
             log.warn(
@@ -431,7 +576,6 @@ export class SubscriptionPlanOrchestrator {
             );
             return [];
         }
-        add(ledger.consumed, campaign.id, total);
 
         const now = new Date();
         const inserts: AssetLogInsert[] = candidates.map((row) => ({
@@ -455,10 +599,12 @@ export class SubscriptionPlanOrchestrator {
             tx,
             inserts
         );
-        productEvents.track("subscription_plan_rearmed", null, {
-            campaign_id: campaign.id,
-            steps: created.length,
-        });
+        afterCommit.push(() =>
+            productEvents.track("subscription_plan_rearmed", null, {
+                campaign_id: campaign.id,
+                steps: created.length,
+            })
+        );
         return created;
     }
 
@@ -468,11 +614,11 @@ export class SubscriptionPlanOrchestrator {
         campaign: CampaignRuleSelect;
         rows: AssetLogSelect[];
         stepCycles: StepCycle[];
-        refereeGroupId: string;
-        merchantToken: Address | undefined;
-        ledger: BudgetLedger;
+        prices: Map<string, number | null>;
+        spendOpen: boolean;
+        afterCommit: (() => void)[];
     }): Promise<Map<string, string>> {
-        const { tx, campaign, stepCycles, ledger } = params;
+        const { tx, campaign, stepCycles, prices } = params;
         const changes: {
             row: AssetLogSelect;
             amount: number;
@@ -480,36 +626,27 @@ export class SubscriptionPlanOrchestrator {
         }[] = [];
 
         for (const row of params.rows) {
-            const step = row.planStep ?? 0;
-            const stepCycle = stepCycles[step - 1];
-            const definition = definitionFor(
+            const target = repriceTarget(
                 campaign.rule.rewards,
-                row.recipientType,
-                step
+                row,
+                stepCycles
             );
-            // A step priced at plan creation already sits on its own cycle.
-            if (
-                !definition ||
-                definition.amountType === "fixed" ||
-                !stepCycle ||
-                stepCycle.cycle.interactionLogId === row.interactionLogId
-            ) {
-                continue;
-            }
+            if (!target) continue;
 
-            const amount = await this.priceStep(
-                definition,
-                stepCycle,
-                params.refereeGroupId,
-                params.merchantToken,
-                row.id
-            );
+            const amount = prices.get(priceKey(row, target.stepCycle));
+            // Priced nowhere before the locks: the plan moved since, so retry later.
+            if (amount === undefined) throw planDeferral();
             if (amount === null) continue;
             const delta = roundAmount(amount - Number(row.amount));
             if (delta !== 0) changes.push({ row, amount, delta });
         }
 
-        const approved = await this.reserveDeltas(campaign.id, changes, ledger);
+        const approved = await this.reserveDeltas(
+            tx,
+            campaign.id,
+            changes,
+            params.spendOpen
+        );
         const repriced = new Map<string, string>();
         for (const { row, amount, delta } of changes) {
             if (!approved.has(row.id)) continue;
@@ -518,31 +655,39 @@ export class SubscriptionPlanOrchestrator {
                 row.id,
                 String(amount)
             );
-            productEvents.track(
-                "subscription_step_repriced",
-                row.identityGroupId,
-                {
-                    recipient_type: row.recipientType,
-                    step: row.planStep ?? 0,
-                    delta,
-                }
+            params.afterCommit.push(() =>
+                productEvents.track(
+                    "subscription_step_repriced",
+                    row.identityGroupId,
+                    {
+                        recipient_type: row.recipientType,
+                        step: row.planStep ?? 0,
+                        delta,
+                    }
+                )
             );
             repriced.set(row.id, String(amount));
         }
         return repriced;
     }
 
-    /** Null keeps the estimate; a step that cannot be priced yet defers the whole sync. */
+    /**
+     * Null keeps the estimate; a step that cannot be priced yet defers the
+     * whole sync. The row's own token prices it, whatever the merchant's
+     * default has become.
+     */
     private async priceStep(
         definition: RewardDefinition,
         stepCycle: StepCycle,
         refereeGroupId: string,
         merchantToken: Address | undefined,
-        rowId: string
+        row: AssetLogSelect
     ): Promise<number | null> {
         const { paidAt, interactionLogId, currency } = stepCycle.cycle;
         const result = await this.rewardCalculator.calculate(
-            definition,
+            row.tokenAddress
+                ? { ...definition, token: row.tokenAddress }
+                : definition,
             {
                 purchase: {
                     orderId: interactionLogId,
@@ -561,52 +706,63 @@ export class SubscriptionPlanOrchestrator {
             merchantToken
         );
         if (result.success) return result.amount;
-        if ("defer" in result) throw new PlanDeferred();
+        if ("defer" in result) throw planDeferral();
         log.warn(
-            { rowId, error: result.error },
+            { rowId: row.id, error: result.error },
             "Plan step kept at its estimate: cycle not priceable"
         );
         return null;
     }
 
     /**
-     * Rises are reserved in one consumption for the campaign, falls are given
-     * back once the sync commits. A short budget falls back to row by row, so
-     * only the rises that do not fit keep their estimate.
+     * Falls are given back and rises reserved in the sync's own transaction,
+     * so a rollback undoes both. Rises are one consumption for the campaign; a
+     * short budget falls back to row by row, so only the rises that do not fit
+     * keep their estimate. A closed campaign takes no new rise.
      */
     private async reserveDeltas(
+        tx: PgTx,
         campaignId: string,
         changes: { row: AssetLogSelect; delta: number }[],
-        ledger: BudgetLedger
+        spendOpen: boolean
     ): Promise<Set<string>> {
         const approved = new Set<string>();
         const rises = [];
+        let given = 0;
         for (const { row, delta } of changes) {
             if (delta < 0) {
-                add(ledger.toRestore, campaignId, -delta);
+                given -= delta;
                 approved.add(row.id);
             } else {
                 rises.push({ row, delta });
             }
         }
-        if (rises.length === 0) return approved;
+        if (given > 0) {
+            await this.campaignRuleRepository.restoreBudget(
+                campaignId,
+                roundAmount(given),
+                tx
+            );
+        }
+        if (rises.length === 0 || !spendOpen) return approved;
 
         const total = roundAmount(
             rises.reduce((sum, rise) => sum + rise.delta, 0)
         );
         const all = await this.campaignRuleRepository.consumeBudget(
             campaignId,
-            total
+            total,
+            tx
         );
         if (all.success) {
-            add(ledger.consumed, campaignId, total);
             for (const { row } of rises) approved.add(row.id);
             return approved;
         }
         for (const { row, delta } of rises) {
             const one = await this.campaignRuleRepository.consumeBudget(
                 campaignId,
-                delta
+                delta,
+                tx
             );
             if (!one.success) {
                 log.warn(
@@ -615,26 +771,9 @@ export class SubscriptionPlanOrchestrator {
                 );
                 continue;
             }
-            add(ledger.consumed, campaignId, delta);
             approved.add(row.id);
         }
         return approved;
-    }
-
-    private async restoreAll(amounts: Map<string, number>): Promise<void> {
-        for (const [campaignId, amount] of amounts) {
-            try {
-                await this.campaignRuleRepository.restoreBudget(
-                    campaignId,
-                    amount
-                );
-            } catch (error) {
-                log.warn(
-                    { error, campaignId, amount },
-                    "Failed to restore plan budget"
-                );
-            }
-        }
     }
 
     /** One push per recipient and sync, however many steps unlocked. */
@@ -663,10 +802,6 @@ export class SubscriptionPlanOrchestrator {
                     wallets: [wallet],
                     merchantId,
                     rewardCount: group.length,
-                    role:
-                        first.recipientType === "referrer"
-                            ? ("referrer" as const)
-                            : ("referee" as const),
                     eurAmount: await this.eurTotal(group),
                 });
             }

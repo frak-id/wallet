@@ -9,7 +9,10 @@ import {
     decompressJsonFromB64,
     sanitizeProductDetailsList,
 } from "@frak-labs/core-sdk";
-import { selectBestReward } from "@frak-labs/core-sdk/rewards";
+import {
+    type SelectDisplayCampaignOptions,
+    selectBestReward,
+} from "@frak-labs/core-sdk/rewards";
 import { Elysia, status } from "elysia";
 import { CampaignContext } from "../../../domain/campaign/context";
 import { EstimatedRewardsResultSchema } from "../../../domain/campaign/schemas";
@@ -76,6 +79,21 @@ export function decodeProductsQueryParam(
     return sanitized.length > PRODUCTS_MAX_ENTRIES
         ? sanitized.slice(0, PRODUCTS_MAX_ENTRIES)
         : sanitized;
+}
+
+/**
+ * The `best` block of the response. Plans are left out unless the caller sent
+ * `plans=1`: a client that cannot word the figure "up to" would read a plan total as a flat reward.
+ */
+export function pickBestReward(
+    rewards: MerchantReward[],
+    options: SelectDisplayCampaignOptions,
+    withPlans: boolean
+) {
+    const candidates = withPlans
+        ? rewards
+        : rewards.filter((reward) => !reward.subscription);
+    return selectBestReward(candidates, options);
 }
 
 // `t.Object` can't express "required only when packageId is set".
@@ -167,6 +185,7 @@ export const userMerchantApi = new Elysia({ prefix: "/merchant" })
                 targetInteraction,
                 audience,
                 products,
+                plans,
             },
         }) => {
             const result =
@@ -181,12 +200,16 @@ export const userMerchantApi = new Elysia({ prefix: "/merchant" })
             // Casts because `interactionTypeKey` is an open string here and a
             // closed union in the SDK. Unchecked is fine: the SDK only compares
             // it by equality, so an unknown value simply never matches.
-            const best = selectBestReward(result.rewards as MerchantReward[], {
-                currency,
-                targetInteraction: targetInteraction as InteractionTypeKey,
-                audience,
-                products: decodeProductsQueryParam(products),
-            });
+            const best = pickBestReward(
+                result.rewards as MerchantReward[],
+                {
+                    currency,
+                    targetInteraction: targetInteraction as InteractionTypeKey,
+                    audience,
+                    products: decodeProductsQueryParam(products),
+                },
+                plans === "1"
+            );
 
             return { ...result, ...(best && { best }) };
         },
@@ -198,6 +221,8 @@ export const userMerchantApi = new Elysia({ prefix: "/merchant" })
                 currency: t.Optional(CurrencySchema),
                 targetInteraction: t.Optional(t.String()),
                 audience: t.Optional(AudienceSchema),
+                // Opt-in to subscription plans in `best`, which then carries `upTo` and `subscription`.
+                plans: t.Optional(t.Literal("1")),
                 // base64url(utf8(JSON.stringify(ProductDetails[]))) — see
                 // `decodeProductsQueryParam` above. `t.String` not `t.Array`: this rides in
                 // a GET query string, where a merchant's own reverse proxy or CDN may cap

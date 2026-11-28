@@ -1750,6 +1750,15 @@
             }
           },
           {
+            "name": "plans",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "const": "1",
+              "type": "string"
+            }
+          },
+          {
             "name": "products",
             "in": "query",
             "required": false,
@@ -3848,6 +3857,12 @@
                               ]
                             }
                           }
+                        },
+                        "upTo": {
+                          "type": "boolean"
+                        },
+                        "from": {
+                          "type": "boolean"
                         },
                         "minPurchaseValue": {
                           "type": "number"

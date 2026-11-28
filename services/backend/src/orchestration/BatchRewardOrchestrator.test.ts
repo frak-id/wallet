@@ -1,3 +1,5 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import type { Address } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalculatedReward } from "../domain/campaign";
@@ -26,7 +28,11 @@ vi.mock("../infrastructure/persistence/postgres", () => {
                 returning: async () => txInsert(rows),
             }),
         }),
-        update: () => ({ set: () => ({ where: async () => txUpdate() }) }),
+        update: () => ({
+            set: () => ({
+                where: async (condition: SQL) => txUpdate(condition),
+            }),
+        }),
     };
     return {
         db: {
@@ -275,6 +281,23 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
         expect(txUpdate).toHaveBeenCalledOnce();
     });
 
+    it("only closes a renewal still in the group the plan was synced for", async () => {
+        const { orchestrator } = makeOrchestrator({
+            rewards: [],
+            referrer: null,
+            payload: resolvedPayload("renewal"),
+        });
+
+        await orchestrator.processPendingInteractions({ limit: 10 });
+
+        const query = new PgDialect().sqlToQuery(txUpdate.mock.calls[0]?.[0]);
+        const sql = query.sql.replaceAll('"', "");
+        const { params } = query;
+        expect(sql).toContain("interaction_logs.identity_group_id =");
+        expect(sql).toContain("interaction_logs.processed_at is null");
+        expect(params).toContain(USER);
+    });
+
     it("leaves a renewal unprocessed while a step cannot be priced", async () => {
         const { orchestrator } = makeOrchestrator({
             rewards: [],
@@ -306,6 +329,28 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
         expect(planOrchestrator.hasPlan).toHaveBeenCalledWith(MERCHANT, USER);
         expect(planOrchestrator.syncPlan).toHaveBeenCalledWith(MERCHANT, USER);
         expect(ruleEngine.evaluateRules).not.toHaveBeenCalled();
+    });
+
+    it("syncs, without evaluating, a plan's anchor checkout reopened by an identity merge", async () => {
+        const { orchestrator, ruleEngine, planOrchestrator } = makeOrchestrator(
+            {
+                rewards: [planReward(1), planReward(2)],
+                referrer: null,
+                payload: resolvedPayload("checkout"),
+                hasPlan: true,
+            }
+        );
+
+        const result = await orchestrator.processPendingInteractions({
+            limit: 10,
+        });
+
+        expect(result).toMatchObject({ processedCount: 1, rewardsCreated: 0 });
+        expect(planOrchestrator.syncPlan).toHaveBeenCalledOnce();
+        expect(planOrchestrator.syncPlan).toHaveBeenCalledWith(MERCHANT, USER);
+        expect(ruleEngine.evaluateRules).not.toHaveBeenCalled();
+        expect(txInsert).not.toHaveBeenCalled();
+        expect(txUpdate).toHaveBeenCalledOnce();
     });
 
     it("evaluates the first checkout of a subscriber and opens the plan", async () => {

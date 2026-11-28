@@ -85,45 +85,47 @@ export class RewardHistoryService {
         const rule = first.campaignRuleId
             ? enrichment.planRules?.get(first.campaignRuleId)
             : undefined;
-        const steps = this.latestRowPerStep(rows).map((row) =>
+        const latest = this.latestRowPerStep(rows);
+        const steps = latest.map((row) =>
             this.buildPlanStep(row, enrichment, rule)
         );
         const plan = this.summarizePlan(steps, rule);
         const total = this.sumAmounts(
             steps.filter((step) => step.status !== "expired")
         );
-        const next = steps.find(
-            (step) => step.status !== "paid" && step.status !== "expired"
-        );
 
         return {
             ...base,
             amount: total,
-            status: this.aggregateStatus(plan, next, first),
+            status: this.aggregateStatus(plan, latest),
             settledAt:
                 plan.stepsEarned > 0 ? this.lastSettled(steps) : undefined,
-            availableAt: next?.availableAt,
+            availableAt: steps.find((step) => step.status === "unlocking")
+                ?.availableAt,
             plan,
         };
     }
 
-    /** A re-armed step has an expired row and a live one: the live one speaks. */
+    /** A re-armed step has dead rows and a live one: the live one speaks, else the latest. */
     private latestRowPerStep(rows: DetailedAssetLog[]): DetailedAssetLog[] {
         const byStep = new Map<number, DetailedAssetLog>();
         for (const row of rows) {
             const step = row.planStep ?? 0;
             const known = byStep.get(step);
-            if (
-                !known ||
-                (DEAD_STATUSES.has(known.status) &&
-                    !DEAD_STATUSES.has(row.status))
-            ) {
-                byStep.set(step, row);
-            }
+            if (!known || this.supersedes(row, known)) byStep.set(step, row);
         }
         return [...byStep.values()].sort(
             (a, b) => (a.planStep ?? 0) - (b.planStep ?? 0)
         );
+    }
+
+    private supersedes(
+        row: DetailedAssetLog,
+        known: DetailedAssetLog
+    ): boolean {
+        const rowDead = DEAD_STATUSES.has(row.status);
+        if (rowDead !== DEAD_STATUSES.has(known.status)) return !rowDead;
+        return row.createdAt > known.createdAt;
     }
 
     private buildPlanStep(
@@ -184,7 +186,8 @@ export class RewardHistoryService {
                     ? rule?.subscription?.stepDays
                     : undefined,
             stepsEarned: earned.length,
-            stepsTotal: steps.length,
+            stepsTotal: steps.filter((step) => step.status !== "expired")
+                .length,
             paidAmount: this.sumAmounts(paid),
             pendingAmount: this.sumAmounts(pending),
             estimated: steps.some((step) => step.estimated),
@@ -194,22 +197,23 @@ export class RewardHistoryService {
 
     private aggregateStatus(
         plan: RewardPlan,
-        next: PlanStep | undefined,
-        first: DetailedAssetLog
+        rows: DetailedAssetLog[]
     ): RewardHistoryItem["status"] {
-        const completed =
-            plan.steps.length > 0 &&
-            plan.steps.every((step) => step.status === "paid");
-        if (completed) return "settled";
-        if (!next) {
-            return plan.stepsEarned > 0
-                ? "settled"
-                : first.status === "cancelled"
-                  ? "cancelled"
-                  : "expired";
+        const unlocking = rows
+            .filter((row) => this.stepStatus(row) === "unlocking")
+            .map((row) => row.status);
+        if (unlocking.length > 0) {
+            if (unlocking.includes("processing")) return "processing";
+            if (unlocking.includes("bank_depleted")) return "bank_depleted";
+            return "pending";
         }
-        if (next.status === "upcoming") return "locked";
-        return first.status === "processing" ? "processing" : "pending";
+        if (plan.stepsEarned > 0) return "settled";
+        if (plan.steps.some((step) => step.status === "upcoming")) {
+            return "locked";
+        }
+        return rows.some((row) => row.status === "cancelled")
+            ? "cancelled"
+            : "expired";
     }
 
     private lastSettled(steps: PlanStep[]): Date | undefined {

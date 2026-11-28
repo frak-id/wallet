@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
     db,
     type PgRunner,
@@ -248,11 +248,15 @@ export class InteractionLogRepository {
         return rows.length > 0;
     }
 
-    /** The referee's counted, uncancelled subscription cycles at a merchant, oldest first. */
+    /**
+     * The referee's counted, uncancelled subscription cycles at a merchant,
+     * oldest first; `includeCancelledId` keeps one cancelled cycle in the list.
+     */
     async findCountedCycles(
         merchantId: string,
         identityGroupId: string,
-        runner: PgRunner = db
+        runner: PgRunner = db,
+        includeCancelledId?: string
     ): Promise<SubscriptionCycle[]> {
         const rows = await runner
             .select({
@@ -271,7 +275,12 @@ export class InteractionLogRepository {
                     eq(interactionLogsTable.merchantId, merchantId),
                     eq(interactionLogsTable.identityGroupId, identityGroupId),
                     eq(interactionLogsTable.type, "purchase"),
-                    isNull(interactionLogsTable.cancelledAt),
+                    includeCancelledId
+                        ? or(
+                              isNull(interactionLogsTable.cancelledAt),
+                              eq(interactionLogsTable.id, includeCancelledId)
+                          )
+                        : isNull(interactionLogsTable.cancelledAt),
                     sql`${interactionLogsTable.payload}->'subscription'->>'counted' = 'true'`
                 )
             )

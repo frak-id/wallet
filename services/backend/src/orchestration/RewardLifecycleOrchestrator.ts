@@ -56,6 +56,9 @@ export class RewardLifecycleOrchestrator {
      * webhook arrived before any claim/identity resolution): the downstream
      * orchestrators inspect the persisted purchase status and create the
      * matching cancelled interaction themselves.
+     *
+     * A refunded subscription cycle takes its unpaid step back; when that
+     * cannot be done now this throws, and a replayed refund tries again.
      */
     async cancelForRefund(
         params: CancelForRefundParams
@@ -70,6 +73,11 @@ export class RewardLifecycleOrchestrator {
                 params,
                 "Refund cancellation: no active purchase interaction to void"
             );
+            const known =
+                await this.interactionLogRepository.findPurchaseByExternalId(
+                    params
+                );
+            if (known?.cancelledAt) await this.resyncRefundedCycle(known);
             return emptyResult();
         }
 
@@ -78,13 +86,18 @@ export class RewardLifecycleOrchestrator {
                 [cancelledInteraction.id],
                 "refund"
             );
-        await this.resyncRefundedCycle(cancelledInteraction);
-
-        return this.finalize(terminated, "refund", {
+        const result = await this.finalize(terminated, "refund", {
             ...params,
             interactionLogId: cancelledInteraction.id,
             scope: "refund",
         });
+        // Re-read: a merge since the cancel may have moved the cycle to another group.
+        const current =
+            await this.interactionLogRepository.findPurchaseByExternalId(
+                params
+            );
+        await this.resyncRefundedCycle(current ?? cancelledInteraction);
+        return result;
     }
 
     /**
@@ -100,6 +113,7 @@ export class RewardLifecycleOrchestrator {
 
     /** A refunded cycle takes its step back while the step is unpaid. */
     private async resyncRefundedCycle(interaction: {
+        id: string;
         merchantId: string | null;
         identityGroupId: string | null;
         payload: unknown;
@@ -112,38 +126,49 @@ export class RewardLifecycleOrchestrator {
         ) {
             return;
         }
-        try {
-            await this.subscriptionPlanOrchestrator.syncPlan(
-                interaction.merchantId,
-                interaction.identityGroupId,
-                { rehold: true }
-            );
-        } catch (error) {
-            log.warn(
-                { error },
-                "Failed to resync the plan of a refunded cycle"
+        const sync = await this.subscriptionPlanOrchestrator.syncPlan(
+            interaction.merchantId,
+            interaction.identityGroupId,
+            { refundedInteractionId: interaction.id }
+        );
+        if (sync.deferred) {
+            throw new Error(
+                `Plan resync of refunded cycle ${interaction.id} deferred`
             );
         }
     }
 
+    /** A plan lapses through its held steps; a released step expiring unclaimed is not the plan expiring. */
     private trackExpiredPlans(
         terminated: {
             campaignRuleId: string | null;
             identityGroupId: string;
             planStep: number | null;
+            releasedAt: Date | null;
         }[]
     ): void {
-        const byCampaign = new Map<string, { group: string; steps: number }>();
+        const byRecipient = new Map<
+            string,
+            { campaignId: string; group: string; steps: number }
+        >();
         for (const row of terminated) {
-            if (row.planStep === null || !row.campaignRuleId) continue;
-            const entry = byCampaign.get(row.campaignRuleId) ?? {
+            if (
+                row.planStep === null ||
+                row.releasedAt !== null ||
+                !row.campaignRuleId
+            ) {
+                continue;
+            }
+            const key = `${row.campaignRuleId}:${row.identityGroupId}`;
+            const entry = byRecipient.get(key) ?? {
+                campaignId: row.campaignRuleId,
                 group: row.identityGroupId,
                 steps: 0,
             };
             entry.steps++;
-            byCampaign.set(row.campaignRuleId, entry);
+            byRecipient.set(key, entry);
         }
-        for (const [campaignId, { group, steps }] of byCampaign) {
+        for (const { campaignId, group, steps } of byRecipient.values()) {
             productEvents.track("subscription_plan_expired", group, {
                 campaign_id: campaignId,
                 steps,

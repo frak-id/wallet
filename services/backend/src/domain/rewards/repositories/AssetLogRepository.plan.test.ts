@@ -46,11 +46,30 @@ describe("AssetLogRepository subscription plans", () => {
         expect(lastSql()).toContain('"asset_logs"."plan_step" = 1');
     });
 
-    it("leaves out a step 1 that a live row of the same plan replaced", async () => {
+    it("leaves out a step 1 that a live or later row of the same plan replaced", async () => {
         await repository.countByIdentityGroup("group-1");
 
         expect(lastSql()).toMatch(
-            /not exists \(select "id" from "asset_logs" "live_step_one" where .*"live_step_one"\."interaction_log_id" = "asset_logs"\."interaction_log_id".*"live_step_one"\."recipient_type" = "asset_logs"\."recipient_type".*"live_step_one"\."id" <> "asset_logs"\."id"/
+            /not exists \(select "id" from "asset_logs" "rival_step_one" where .*"rival_step_one"\."interaction_log_id" = "asset_logs"\."interaction_log_id".*"rival_step_one"\."recipient_type" = "asset_logs"\."recipient_type".*"rival_step_one"\."created_at", "rival_step_one"\."id"\) > \(.*"asset_logs"\."created_at", "asset_logs"\."id"\)/
+        );
+    });
+
+    it("leaves reserved plan steps out of the unpaid total", async () => {
+        await repository.sumUnpaidByIdentityGroup("group-1");
+
+        expect(lastSql()).toContain(
+            'NOT ("asset_logs"."plan_step" IS NOT NULL AND "asset_logs"."held_at" IS NOT NULL AND "asset_logs"."released_at" IS NULL)'
+        );
+    });
+
+    it("leaves reserved plan steps out of the merchant summary", async () => {
+        await repository.findSummaryRowsByIdentityGroupAndMerchant(
+            "group-1",
+            "merchant-1"
+        );
+
+        expect(lastSql()).toContain(
+            'NOT ("asset_logs"."plan_step" IS NOT NULL AND "asset_logs"."held_at" IS NOT NULL AND "asset_logs"."released_at" IS NULL)'
         );
     });
 

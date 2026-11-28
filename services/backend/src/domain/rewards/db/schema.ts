@@ -173,5 +173,8 @@ export const assetLogsTable = pgTable(
     ]
 );
 
+/** A reserved plan step not earned yet: money nobody can count on, so it is no spend nor pending. */
+export const unearnedPlanStep = sql`(${assetLogsTable.planStep} IS NOT NULL AND ${assetLogsTable.heldAt} IS NOT NULL AND ${assetLogsTable.releasedAt} IS NULL)`;
+
 export type AssetLogInsert = typeof assetLogsTable.$inferInsert;
 export type AssetLogSelect = typeof assetLogsTable.$inferSelect;

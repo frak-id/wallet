@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PurchaseSubscription } from "../domain/purchases";
-import { toInteractionSubscription } from "./subscriptionInteraction";
+import {
+    isWithheld,
+    toInteractionSubscription,
+} from "./subscriptionInteraction";
 
 const resolved = (
     over: Partial<PurchaseSubscription>
@@ -74,5 +77,31 @@ describe("toInteractionSubscription", () => {
             cyclesCovered: 0,
             counted: false,
         });
+    });
+});
+
+describe("isWithheld", () => {
+    const unresolved = (candidate?: "selling_plan" | "possible_renewal") =>
+        resolved({ state: "unresolved", ...(candidate ? { candidate } : {}) });
+
+    it("withholds a possible renewal the provider never classified", () => {
+        expect(isWithheld(unresolved("possible_renewal"))).toBe(true);
+    });
+
+    it("lets an order that only waited on a selling plan proceed as a purchase", () => {
+        expect(isWithheld(unresolved("selling_plan"))).toBe(false);
+    });
+
+    it("withholds a prepaid shipment but not a checkout or a renewal", () => {
+        expect(isWithheld(resolved({ kind: "prepaid_shipment" }))).toBe(true);
+        expect(isWithheld(resolved({ kind: "checkout" }))).toBe(false);
+        expect(isWithheld(resolved({ kind: "renewal" }))).toBe(false);
+    });
+
+    it("withholds nothing while the answer is pending or absent", () => {
+        expect(
+            isWithheld({ state: "pending", attempts: 0, nextAttemptAt: null })
+        ).toBe(false);
+        expect(isWithheld(null)).toBe(false);
     });
 });

@@ -1,3 +1,4 @@
+import { log } from "@backend-infrastructure";
 import { describe, expect, it, vi } from "vitest";
 import type { CampaignRuleSelect } from "../db/schema";
 import type { CampaignRuleRepository } from "../repositories/CampaignRuleRepository";
@@ -680,6 +681,173 @@ describe("CampaignManagementService draft rule save", () => {
             new CampaignManagementService(repository).publish("campaign-1")
         ).rejects.toThrow("at least one reward");
         expect(repository.publish).not.toHaveBeenCalled();
+    });
+});
+
+describe("CampaignManagementService subscription campaigns", () => {
+    const planRule: CampaignRuleDefinition = {
+        trigger: "purchase",
+        conditions: [],
+        subscription: {},
+        rewards: [
+            {
+                recipient: "referee",
+                type: "token",
+                amountType: "fixed",
+                amount: 5,
+                cycles: { from: 1, to: 4 },
+            },
+        ],
+    };
+    const serviceFor = (campaign: CampaignRuleSelect) => {
+        const repository = {
+            findById: vi.fn().mockResolvedValue(campaign),
+            publish: vi.fn().mockResolvedValue(campaign),
+            update: vi.fn().mockResolvedValue(campaign),
+        } as unknown as CampaignRuleRepository;
+        return {
+            repository,
+            service: new CampaignManagementService(repository),
+        };
+    };
+    const withBudget = (status: string, amount: number): CampaignRuleSelect =>
+        ({
+            id: "campaign-1",
+            status,
+            rule: planRule,
+            budgetConfig: [{ label: "total", durationInSeconds: null, amount }],
+        }) as unknown as CampaignRuleSelect;
+
+    it("refuses to publish a budget that cannot hold one plan", async () => {
+        const { repository, service } = serviceFor(withBudget("draft", 19));
+
+        await expect(service.publish("campaign-1")).rejects.toThrow(
+            "20 is reserved up front"
+        );
+        expect(repository.publish).not.toHaveBeenCalled();
+    });
+
+    it("publishes a budget that holds one plan", async () => {
+        const { service } = serviceFor(withBudget("draft", 20));
+
+        await expect(service.publish("campaign-1")).resolves.toBeDefined();
+    });
+
+    it("publishes a plan with an uncapped percentage step and warns about its budget", async () => {
+        const uncapped = {
+            ...withBudget("draft", 1),
+            rule: {
+                ...planRule,
+                rewards: [
+                    {
+                        recipient: "referee",
+                        type: "token",
+                        amountType: "percentage",
+                        percent: 10,
+                        percentOf: "purchase_amount",
+                        cycles: { from: 1, to: 4 },
+                    },
+                ],
+            },
+        } as unknown as CampaignRuleSelect;
+        const { service } = serviceFor(uncapped);
+        vi.mocked(log.warn).mockClear();
+
+        await expect(service.publish("campaign-1")).resolves.toBeDefined();
+
+        expect(log.warn).toHaveBeenCalledWith(
+            { campaignId: "campaign-1" },
+            expect.stringContaining("without maxAmount")
+        );
+    });
+
+    it("refuses to lower a live budget under one plan", async () => {
+        const { repository, service } = serviceFor(withBudget("active", 100));
+
+        await expect(
+            service.update("campaign-1", {
+                budgetConfig: [
+                    { label: "total", durationInSeconds: null, amount: 10 },
+                ],
+            })
+        ).rejects.toThrow("reserved up front");
+        expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    describe("amount steps and the merchant's default token", () => {
+        const MERCHANT_TOKEN = "0xAbCdEf0000000000000000000000000000000001";
+        const amountPlan = (
+            tokens: [`0x${string}` | undefined, `0x${string}` | undefined]
+        ): CampaignRuleDefinition => ({
+            ...planRule,
+            subscription: { stepBy: "amount", stepAmount: 30 },
+            rewards: tokens.map((token, index) => ({
+                recipient: index === 0 ? "referee" : "referrer",
+                type: "token",
+                amountType: "fixed",
+                amount: 5,
+                token,
+                cycles: { from: 1, to: 4 },
+            })),
+        });
+        const draft = {
+            ...withBudget("draft", 100),
+            status: "draft",
+        } as CampaignRuleSelect;
+
+        it("accepts an unset token next to the explicit default address", async () => {
+            const { service } = serviceFor(draft);
+
+            await expect(
+                service.update(
+                    "campaign-1",
+                    { rule: amountPlan([undefined, MERCHANT_TOKEN]) },
+                    MERCHANT_TOKEN.toLowerCase() as `0x${string}`
+                )
+            ).resolves.toBeDefined();
+        });
+
+        it("refuses the same plan when the default token is unknown", async () => {
+            const { service } = serviceFor(draft);
+
+            await expect(
+                service.update("campaign-1", {
+                    rule: amountPlan([undefined, MERCHANT_TOKEN]),
+                })
+            ).rejects.toThrow("same token");
+        });
+
+        it("accepts it at publish too", async () => {
+            const { service } = serviceFor({
+                ...draft,
+                rule: amountPlan([undefined, MERCHANT_TOKEN]),
+            } as CampaignRuleSelect);
+
+            await expect(
+                service.publish(
+                    "campaign-1",
+                    MERCHANT_TOKEN.toLowerCase() as `0x${string}`
+                )
+            ).resolves.toBeDefined();
+        });
+    });
+
+    it("refuses a negative product scope, which no cycle payment can satisfy", async () => {
+        const { service } = serviceFor({
+            ...withBudget("draft", 100),
+            status: "draft",
+        });
+
+        await expect(
+            service.update("campaign-1", {
+                rule: {
+                    ...planRule,
+                    productScope: [
+                        { field: "sku", operator: "neq", value: "CHEAP" },
+                    ],
+                },
+            })
+        ).rejects.toThrow("negative product scope");
     });
 });
 

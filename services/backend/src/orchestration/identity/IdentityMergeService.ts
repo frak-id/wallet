@@ -1,4 +1,4 @@
-import { db, log, type PgTx } from "@backend-infrastructure";
+import { db, eventEmitter, log, type PgTx } from "@backend-infrastructure";
 import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Address } from "viem";
 import { affiliateAttributionTable } from "../../domain/affiliate/db/schema";
@@ -41,6 +41,7 @@ import {
     type PostHogPersonLinker,
     planMergePersonLinks,
 } from "./PostHogPersonLinker";
+import { reopenPlanCheckouts } from "./planCheckouts";
 import {
     findUnreferredPurchases,
     requeueReferredPurchases,
@@ -54,6 +55,9 @@ type MergeResult = {
     migratedAssetLogs: number;
     // Purchases evaluated without a referrer that the merged group now has.
     requeuedPurchaseInteractions: number;
+    // Plan checkouts handed back to the reward cron so every plan of the
+    // anchor is synced against the merged cycles.
+    reopenedPlanCheckouts: number;
     // Affiliate-attribution counters. Identity-keyed, so they always run.
     // `deletedConflictingAffiliateAttributions` counts loser rows dropped
     // because the anchor already holds a stable token for the same
@@ -176,6 +180,9 @@ export class IdentityMergeService {
             this.referralLinkRepository.clearChainCache();
             this.invalidateMerchantCaches(result.affectedMerchantIds);
             this.sendPersonLinks(result.personLinks);
+            if (result.reopenedPlanCheckouts > 0) {
+                eventEmitter.emit("newInteraction");
+            }
         }
 
         return result;
@@ -304,6 +311,14 @@ export class IdentityMergeService {
             .where(inArray(assetLogsTable.identityGroupId, mergingGroupIds))
             .returning({ id: assetLogsTable.id });
 
+        // The loser's cycles now count for the anchor's plans, and the loser's
+        // plans for the anchor's cycles: a sync that ran before this commit
+        // saw only half of them.
+        const reopenedPlanCheckouts =
+            migratedInteractionLogsResult.length > 0
+                ? await reopenPlanCheckouts(trx, anchorGroupId)
+                : 0;
+
         // Self-loop guard: any referral_links row where BOTH endpoints
         // are in the merge set would collapse to `(anchor, anchor)` once
         // the bulk referrer/referee updates run — violating the
@@ -429,6 +444,7 @@ export class IdentityMergeService {
             migratedInteractionLogs: migratedInteractionLogsResult.length,
             migratedAssetLogs: migratedAssetLogsResult.length,
             requeuedPurchaseInteractions,
+            reopenedPlanCheckouts,
             migratedReferralLinksReferrer: migratedReferrerResult.length,
             migratedReferralLinksReferee: migratedRefereeResult.length,
             softDeletedConflictingReferralLinks: softDeletedConflicts,
@@ -1259,6 +1275,7 @@ function emptyMergeResult(): MergeResult {
         migratedInteractionLogs: 0,
         migratedAssetLogs: 0,
         requeuedPurchaseInteractions: 0,
+        reopenedPlanCheckouts: 0,
         migratedAffiliateAttributions: 0,
         deletedConflictingAffiliateAttributions: 0,
         migratedInstagramLinks: 0,

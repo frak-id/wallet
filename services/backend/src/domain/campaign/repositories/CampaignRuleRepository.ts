@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
-import { db } from "../../../infrastructure/persistence/postgres";
+import { db, type PgTx } from "../../../infrastructure/persistence/postgres";
 import {
     type CampaignRuleInsert,
     type CampaignRuleSelect,
@@ -153,6 +153,14 @@ export class CampaignRuleRepository {
             .where(eq(campaignRulesTable.id, id))
             .limit(1);
         return result ?? null;
+    }
+
+    async findByIds(ids: string[]): Promise<CampaignRuleSelect[]> {
+        if (ids.length === 0) return [];
+        return db
+            .select()
+            .from(campaignRulesTable)
+            .where(inArray(campaignRulesTable.id, ids));
     }
 
     async findActiveByMerchant(
@@ -336,89 +344,113 @@ export class CampaignRuleRepository {
         return result.length > 0;
     }
 
+    /** With `tx`, the consumption joins the caller's transaction and is undone if it rolls back. */
     async consumeBudget(
+        campaignRuleId: string,
+        amount: number,
+        tx?: PgTx
+    ): Promise<BudgetConsumptionResult> {
+        if (tx) return this.consumeBudgetIn(tx, campaignRuleId, amount);
+        return db.transaction((inner) =>
+            this.consumeBudgetIn(inner, campaignRuleId, amount)
+        );
+    }
+
+    async restoreBudget(
+        campaignRuleId: string,
+        amount: number,
+        tx?: PgTx
+    ): Promise<void> {
+        if (tx) return this.restoreBudgetIn(tx, campaignRuleId, amount);
+        await db.transaction((inner) =>
+            this.restoreBudgetIn(inner, campaignRuleId, amount)
+        );
+    }
+
+    private async consumeBudgetIn(
+        tx: PgTx,
         campaignRuleId: string,
         amount: number
     ): Promise<BudgetConsumptionResult> {
-        return db.transaction(async (tx) => {
-            const [campaign] = await tx
-                .select({
-                    budgetConfig: campaignRulesTable.budgetConfig,
-                    budgetUsed: campaignRulesTable.budgetUsed,
-                })
-                .from(campaignRulesTable)
-                .where(eq(campaignRulesTable.id, campaignRuleId))
-                .limit(1)
-                .for("update");
+        const [campaign] = await tx
+            .select({
+                budgetConfig: campaignRulesTable.budgetConfig,
+                budgetUsed: campaignRulesTable.budgetUsed,
+            })
+            .from(campaignRulesTable)
+            .where(eq(campaignRulesTable.id, campaignRuleId))
+            .limit(1)
+            .for("update");
 
-            if (!campaign) {
-                return {
-                    success: false,
-                    reason: "campaign_not_found" as const,
-                };
-            }
+        if (!campaign) {
+            return {
+                success: false,
+                reason: "campaign_not_found" as const,
+            };
+        }
 
-            if (!campaign.budgetConfig || campaign.budgetConfig.length === 0) {
-                return { success: true, remaining: {} };
-            }
+        if (!campaign.budgetConfig || campaign.budgetConfig.length === 0) {
+            return { success: true, remaining: {} };
+        }
 
-            const currentUsed = campaign.budgetUsed ?? {};
-            const result = processBudgetUsed(
-                campaign.budgetConfig,
-                currentUsed,
-                amount
-            );
+        const currentUsed = campaign.budgetUsed ?? {};
+        const result = processBudgetUsed(
+            campaign.budgetConfig,
+            currentUsed,
+            amount
+        );
 
-            if (!result.canConsume) {
-                return {
-                    success: false,
-                    reason: "budget_exceeded" as const,
-                    exceededBudget: result.exceededLabel,
-                };
-            }
+        if (!result.canConsume) {
+            return {
+                success: false,
+                reason: "budget_exceeded" as const,
+                exceededBudget: result.exceededLabel,
+            };
+        }
 
-            await tx
-                .update(campaignRulesTable)
-                .set({
-                    budgetUsed: result.updatedUsed,
-                    updatedAt: new Date(),
-                })
-                .where(eq(campaignRulesTable.id, campaignRuleId));
+        await tx
+            .update(campaignRulesTable)
+            .set({
+                budgetUsed: result.updatedUsed,
+                updatedAt: new Date(),
+            })
+            .where(eq(campaignRulesTable.id, campaignRuleId));
 
-            return { success: true, remaining: result.remaining };
-        });
+        return { success: true, remaining: result.remaining };
     }
 
-    async restoreBudget(campaignRuleId: string, amount: number): Promise<void> {
-        await db.transaction(async (tx) => {
-            const [campaign] = await tx
-                .select({
-                    budgetConfig: campaignRulesTable.budgetConfig,
-                    budgetUsed: campaignRulesTable.budgetUsed,
-                })
-                .from(campaignRulesTable)
-                .where(eq(campaignRulesTable.id, campaignRuleId))
-                .limit(1)
-                .for("update");
+    private async restoreBudgetIn(
+        tx: PgTx,
+        campaignRuleId: string,
+        amount: number
+    ): Promise<void> {
+        const [campaign] = await tx
+            .select({
+                budgetConfig: campaignRulesTable.budgetConfig,
+                budgetUsed: campaignRulesTable.budgetUsed,
+            })
+            .from(campaignRulesTable)
+            .where(eq(campaignRulesTable.id, campaignRuleId))
+            .limit(1)
+            .for("update");
 
-            if (!campaign?.budgetConfig || campaign.budgetConfig.length === 0) {
-                return;
-            }
+        if (!campaign?.budgetConfig || campaign.budgetConfig.length === 0) {
+            return;
+        }
 
-            const updatedUsed = processBudgetRestore(
-                campaign.budgetConfig,
-                campaign.budgetUsed ?? {},
-                amount
-            );
+        const updatedUsed = processBudgetRestore(
+            campaign.budgetConfig,
+            campaign.budgetUsed ?? {},
+            amount
+        );
 
-            await tx
-                .update(campaignRulesTable)
-                .set({
-                    budgetUsed: updatedUsed,
-                    updatedAt: new Date(),
-                })
-                .where(eq(campaignRulesTable.id, campaignRuleId));
-        });
+        await tx
+            .update(campaignRulesTable)
+            .set({
+                budgetUsed: updatedUsed,
+                updatedAt: new Date(),
+            })
+            .where(eq(campaignRulesTable.id, campaignRuleId));
     }
 
     /**

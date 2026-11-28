@@ -1,3 +1,4 @@
+import { eventEmitter } from "@backend-infrastructure";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatorRepository } from "../../domain/auth/repositories/AuthenticatorRepository";
 import type { WebAuthNService } from "../../domain/auth/services/WebAuthNService";
@@ -13,6 +14,7 @@ import type { WalletSessionOrchestrator } from "./WalletSessionOrchestrator";
 
 vi.mock("@backend-infrastructure", () => ({
     log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    eventEmitter: { emit: vi.fn() },
     db: { transaction: vi.fn(async (cb: (tx: unknown) => unknown) => cb({})) },
 }));
 
@@ -46,6 +48,7 @@ function makeMergeResult(
         previouslyMergedGroupIds: string[];
         affectedMerchantIds: string[];
         personLinks: PersonLinks;
+        reopenedPlanCheckouts: number;
     }> = {}
 ) {
     return {
@@ -54,6 +57,7 @@ function makeMergeResult(
         migratedPurchaseClaims: 0,
         migratedInteractionLogs: 0,
         migratedAssetLogs: 0,
+        reopenedPlanCheckouts: 0,
         migratedAffiliateAttributions: 0,
         deletedConflictingAffiliateAttributions: 0,
         migratedInstagramLinks: 0,
@@ -594,6 +598,43 @@ describe("WalletMergeOrchestrator.settle — cache invalidation ordering", () =>
         expect(
             ctx.identityMergeService.invalidateMerchantCaches
         ).toHaveBeenCalledWith(["merchant-1"]);
+    });
+
+    it("wakes the reward cron once the merge committed when plan checkouts were reopened", async () => {
+        stubFreshMergeUpTo({ winnerIsRequester: true });
+        vi.mocked(eventEmitter.emit).mockClear();
+        ctx.identityMergeService.mergeGroupsByWallet.mockResolvedValue(
+            makeMergeResult({
+                mergedGroupIds: ["group-target"],
+                reopenedPlanCheckouts: 2,
+            })
+        );
+
+        await ctx.orchestrator.settle({
+            requesterWallet: REQUESTER_WALLET,
+            requesterAuthenticatorId: REQUESTER_CRED,
+            targetAuthenticatorId: TARGET_CRED,
+            loserConsentSignature: "sig",
+        });
+
+        expect(eventEmitter.emit).toHaveBeenCalledWith("newInteraction");
+    });
+
+    it("leaves the reward cron alone when no plan checkout was reopened", async () => {
+        stubFreshMergeUpTo({ winnerIsRequester: true });
+        vi.mocked(eventEmitter.emit).mockClear();
+        ctx.identityMergeService.mergeGroupsByWallet.mockResolvedValue(
+            makeMergeResult({ mergedGroupIds: ["group-target"] })
+        );
+
+        await ctx.orchestrator.settle({
+            requesterWallet: REQUESTER_WALLET,
+            requesterAuthenticatorId: REQUESTER_CRED,
+            targetAuthenticatorId: TARGET_CRED,
+            loserConsentSignature: "sig",
+        });
+
+        expect(eventEmitter.emit).not.toHaveBeenCalled();
     });
 
     it("still invalidates the winner group's weight when the merge is a self-merge no-op (no absorbed groups)", async () => {

@@ -3,7 +3,8 @@ import type { InteractionSubscription } from "../domain/rewards/types";
 
 /**
  * The block a purchase interaction carries for its order's resolution state.
- * `none` and `unresolved` orders carry nothing: they proceed as plain purchases.
+ * `none` orders carry nothing: they proceed as plain purchases. A free-trial or
+ * fully discounted cycle is resolved but not `counted`, so it opens no plan.
  */
 export function toInteractionSubscription(
     subscription: PurchaseSubscription | null | undefined
@@ -37,4 +38,22 @@ export function toInteractionSubscription(
         default:
             return undefined;
     }
+}
+
+/**
+ * Orders that never earn a purchase reward: a prepaid shipment, and an order
+ * that may be a renewal the provider could not classify. Only an order that
+ * waited on a selling plan alone falls back to a plain purchase.
+ */
+export function isWithheld(
+    subscription: PurchaseSubscription | null | undefined
+): boolean {
+    if (!subscription) return false;
+    if (subscription.state === "resolved") {
+        return subscription.kind === "prepaid_shipment";
+    }
+    return (
+        subscription.state === "unresolved" &&
+        subscription.candidate !== "selling_plan"
+    );
 }

@@ -1,4 +1,7 @@
+import type { Address } from "viem";
+import { roundAmount } from "../../../utils/numeric";
 import {
+    type BudgetConfig,
     MAX_REWARD_CYCLES,
     MAX_SUBSCRIPTION_STEP_DAYS,
     subscriptionStepBy,
@@ -89,6 +92,24 @@ function validateStepSize(subscription: SubscriptionRule): string | null {
     }
 }
 
+// The step size is in the plan's reward token: two tokens would leave it ambiguous.
+// An unset token is the merchant default, so it equals an explicit default address.
+function validateSingleToken(
+    rewards: RewardDefinition[],
+    subscription: SubscriptionRule,
+    merchantToken: Address | undefined
+): string | null {
+    if (subscriptionStepBy({ subscription }) !== "amount") return null;
+    const tokens = new Set(
+        rewards.map((reward) =>
+            (reward.token ?? merchantToken ?? "default").toLowerCase()
+        )
+    );
+    return tokens.size > 1
+        ? "Amount steps count payments in one reward token: every reward must use the same token"
+        : null;
+}
+
 function validateNoOverlap(rewards: RewardDefinition[]): string | null {
     for (const recipient of ["referrer", "referee"] as const) {
         const ranges = rewards
@@ -119,7 +140,8 @@ function validatePaidFromFirstStep(rewards: RewardDefinition[]): string | null {
 
 /** Cycle ranges exist on subscription campaigns only, and there they are required. */
 export function validateSubscriptionRule(
-    rule: CampaignRuleDefinition
+    rule: CampaignRuleDefinition,
+    merchantToken?: Address
 ): string | null {
     const rewards = rule.rewards ?? [];
     const { subscription } = rule;
@@ -133,7 +155,9 @@ export function validateSubscriptionRule(
     if (rule.trigger !== "purchase") {
         return "Subscriptions are only valid on the purchase trigger";
     }
-    const sizeError = validateStepSize(subscription);
+    const sizeError =
+        validateStepSize(subscription) ??
+        validateSingleToken(rewards, subscription, merchantToken);
     if (sizeError) return sizeError;
     for (const reward of rewards) {
         const error =
@@ -143,4 +167,52 @@ export function validateSubscriptionRule(
         if (error) return error;
     }
     return validateNoOverlap(rewards) ?? validatePaidFromFirstStep(rewards);
+}
+
+/** What one plan reserves up front: its fixed steps, and its capped percentage steps at their cap. */
+function reservedUpFront(rewards: RewardDefinition[]): number {
+    return roundAmount(
+        rewards.reduce((sum, reward) => {
+            const { cycles } = reward;
+            if (!cycles) return sum;
+            const steps = cycles.to - cycles.from + 1;
+            switch (reward.amountType) {
+                case "fixed":
+                    return sum + reward.amount * steps;
+                case "percentage":
+                    return sum + (reward.maxAmount ?? 0) * steps;
+                default:
+                    return sum;
+            }
+        }, 0)
+    );
+}
+
+/** A percentage step without a cap has no known cost, so the budget check counts it as nothing. */
+export function hasUncappedPlanSteps(rule: CampaignRuleDefinition): boolean {
+    return (
+        rule.subscription !== undefined &&
+        (rule.rewards ?? []).some(
+            (reward) =>
+                reward.amountType === "percentage" &&
+                reward.maxAmount === undefined
+        )
+    );
+}
+
+/**
+ * A plan reserves every step at once, so each budget window must hold at least
+ * one plan. Budget given back later (expiry, re-price) lands in the window
+ * current by then, not the one that reserved it.
+ */
+export function validateSubscriptionBudget(
+    rule: CampaignRuleDefinition,
+    budgetConfig: BudgetConfig
+): string | null {
+    if (!rule.subscription) return null;
+    const needed = reservedUpFront(rule.rewards ?? []);
+    const short = budgetConfig.find((budget) => budget.amount < needed);
+    return short
+        ? `Budget "${short.label}" cannot hold one subscription plan: ${needed} is reserved up front`
+        : null;
 }

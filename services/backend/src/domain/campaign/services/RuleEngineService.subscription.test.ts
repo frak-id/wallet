@@ -199,21 +199,59 @@ describe("RuleEngineService subscription campaigns", () => {
     });
 
     it("counts a plan once against the per-user cap", async () => {
-        const capped = campaign({
-            ...subscriptionRule,
+        const regularRule: Partial<CampaignRuleDefinition> = {
             merchantMaxRewardsPerUser: 2,
-        });
-        const { service } = setup(
-            ["campaign-1", "campaign-2", "campaign-3"].map((id) => ({
-                ...capped,
-                id,
-            }))
-        );
+            rewards: [
+                {
+                    recipient: "referee",
+                    type: "token",
+                    amountType: "fixed",
+                    amount: 7,
+                },
+            ],
+        };
+        const { service } = setup([
+            campaign({ ...subscriptionRule, merchantMaxRewardsPerUser: 2 }),
+            { ...campaign(regularRule), id: "campaign-2" },
+            { ...campaign(regularRule), id: "campaign-3" },
+        ]);
 
         const { rewards } = await evaluate(service);
 
         expect(new Set(rewards.map((r) => r.campaignRuleId))).toEqual(
             new Set(["campaign-1", "campaign-2"])
+        );
+    });
+
+    it("starts one plan per checkout: the first matching campaign wins", async () => {
+        const { service, repository } = setup([
+            campaign(subscriptionRule),
+            { ...campaign(subscriptionRule), id: "campaign-2" },
+        ]);
+
+        const { rewards } = await evaluate(service);
+
+        expect(new Set(rewards.map((r) => r.campaignRuleId))).toEqual(
+            new Set(["campaign-1"])
+        );
+        expect(repository.consumeBudget).toHaveBeenCalledTimes(1);
+    });
+
+    it("falls through to the next plan when the first one does not match", async () => {
+        const { service } = setup([
+            campaign({
+                ...subscriptionRule,
+                conditions: [
+                    { field: "purchase.amount", operator: "gt", value: 1000 },
+                ],
+            }),
+            { ...campaign(subscriptionRule), id: "campaign-2" },
+        ]);
+
+        const { rewards } = await evaluate(service);
+
+        expect(new Set(rewards.map((r) => r.campaignRuleId))).toEqual(
+            new Set(["campaign-2"])
         );
     });
 });
