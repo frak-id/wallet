@@ -1,9 +1,14 @@
+import { Input as DSInput } from "@frak-labs/design-system/components/Input";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useForm } from "react-hook-form";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { campaignStore } from "@/stores/campaignStore";
 
 vi.mock("react-i18next", () => ({
-    useTranslation: () => ({ t: (key: string) => key }),
+    useTranslation: () => ({
+        t: (key: string, options?: Record<string, unknown>) =>
+            options ? `${key} ${JSON.stringify(options)}` : key,
+    }),
 }));
 
 vi.mock("@/module/campaigns/hook/useCampaignCurrencyGlyph", () => ({
@@ -14,6 +19,8 @@ import {
     BudgetCapField,
     type BudgetFormValues,
     budgetContinueHintKey,
+    PlanBudgetNotice,
+    UncappedPercentNotice,
 } from "./index";
 
 function Harness({
@@ -45,6 +52,25 @@ describe("BudgetCapField (WizardFieldCard label + hint delegated to DS InputNumb
         const label = screen.getByText("campaigns.create.budget.cap.label");
         expect(label.tagName).toBe("LABEL");
         expect(label).toHaveAttribute("for", input.id);
+    });
+
+    it("hides the native number spinner through the design-system variant", () => {
+        const { unmount } = render(
+            <DSInput
+                variant="bare"
+                spinner="hidden"
+                type="number"
+                aria-label="reference"
+            />
+        );
+        const reference = screen.getByLabelText("reference").classList;
+        unmount();
+
+        render(<Harness />);
+
+        expect(
+            screen.getByLabelText("campaigns.create.budget.cap.label")
+        ).toHaveClass(...reference);
     });
 
     it("renders the hint, associated via aria-describedby", () => {
@@ -141,5 +167,78 @@ describe("budgetContinueHintKey", () => {
         expect(
             budgetContinueHintKey({ amount: 500, scheduleMode: "range" })
         ).toBe("campaigns.create.budget.continueHint.dates");
+    });
+});
+
+describe("PlanBudgetNotice", () => {
+    function NoticeHarness({ amount }: { amount: number }) {
+        const form = useForm<BudgetFormValues>({
+            defaultValues: { period: "monthly", amount },
+        });
+        return <PlanBudgetNotice control={form.control} planCpa={20} />;
+    }
+
+    it("warns when the cap is below the cost of one plan", () => {
+        render(<NoticeHarness amount={15} />);
+
+        expect(
+            screen.getByText(
+                'campaigns.create.budget.planBelowCap {"cap":"15\u00a0€","cost":"20\u00a0€"}',
+                { normalizer: (text) => text }
+            )
+        ).toBeInTheDocument();
+    });
+
+    it("says how many new subscribers a window covers", () => {
+        render(<NoticeHarness amount={65} />);
+
+        expect(
+            screen.getByText(/campaigns\.create\.budget\.planCost .*"count":3/)
+        ).toBeInTheDocument();
+    });
+
+    it("stays silent while no cap is set", () => {
+        const { container } = render(<NoticeHarness amount={0} />);
+
+        expect(container).toBeEmptyDOMElement();
+    });
+});
+
+describe("UncappedPercentNotice", () => {
+    function draftWith(maxAmount?: number) {
+        onTestFinished(() => campaignStore.getState().reset());
+        campaignStore.getState().updateDraft((draft) => ({
+            ...draft,
+            rule: {
+                ...draft.rule,
+                rewards: [
+                    {
+                        recipient: "referrer",
+                        type: "token",
+                        amountType: "percentage",
+                        percent: 10,
+                        percentOf: "purchase_amount",
+                        cycles: { from: 2, to: 5 },
+                        ...(maxAmount === undefined ? {} : { maxAmount }),
+                    },
+                ],
+            },
+        }));
+    }
+
+    it("warns when a plan step pays a percentage with no maximum", () => {
+        draftWith();
+        render(<UncappedPercentNotice />);
+
+        expect(
+            screen.getByText("campaigns.create.budget.uncappedPercent")
+        ).toBeInTheDocument();
+    });
+
+    it("stays silent once the percentage has a maximum", () => {
+        draftWith(20);
+        const { container } = render(<UncappedPercentNotice />);
+
+        expect(container).toBeEmptyDOMElement();
     });
 });

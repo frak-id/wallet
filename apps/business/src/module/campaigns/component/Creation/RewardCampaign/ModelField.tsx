@@ -6,7 +6,6 @@ import {
     type UseFormSetValue,
 } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Tooltip } from "@/module/common/component/Tooltip";
 import { FixedReveal, PercentageReveal } from "./CpaReveal";
 import { RadioOptionCard } from "./RevealParts";
 import * as styles from "./reward.css";
@@ -83,19 +82,15 @@ export function ModelField({
                             const reason = disabledReason(m.value);
                             const disabled = reason !== undefined;
                             return (
-                                <Tooltip
+                                <RadioOptionCard
                                     key={m.value}
-                                    hidden={!disabled}
-                                    content={reason ?? ""}
-                                >
-                                    <RadioOptionCard
-                                        id={`model-${m.value}`}
-                                        value={m.value}
-                                        title={t(m.titleKey)}
-                                        description={t(m.descKey)}
-                                        disabled={disabled}
-                                    />
-                                </Tooltip>
+                                    id={`model-${m.value}`}
+                                    value={m.value}
+                                    title={t(m.titleKey)}
+                                    description={t(m.descKey)}
+                                    note={reason}
+                                    disabled={disabled}
+                                />
                             );
                         })}
                     </RadioGroup>

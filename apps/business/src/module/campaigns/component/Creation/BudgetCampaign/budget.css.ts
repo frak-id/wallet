@@ -1,6 +1,6 @@
 import { vars } from "@frak-labs/design-system/theme";
 import { alias, brand } from "@frak-labs/design-system/tokens";
-import { globalStyle, style } from "@vanilla-extract/css";
+import { style } from "@vanilla-extract/css";
 
 /* ---- budget period ---- */
 
@@ -34,19 +34,6 @@ export const capContent = style({
     display: "flex",
     flexDirection: "column",
     width: "100%",
-});
-
-/** Wrapper on the cap field: hides the native number spinner. */
-export const capInputWrapper = style({});
-globalStyle(
-    `${capInputWrapper} input::-webkit-inner-spin-button, ${capInputWrapper} input::-webkit-outer-spin-button`,
-    {
-        WebkitAppearance: "none",
-        margin: 0,
-    }
-);
-globalStyle(`${capInputWrapper} input[type="number"]`, {
-    MozAppearance: "textfield",
 });
 
 /** Stepper (double-chevron) + EUR glyph on the right of the cap field. */

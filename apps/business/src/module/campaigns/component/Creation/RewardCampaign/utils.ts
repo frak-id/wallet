@@ -24,6 +24,7 @@ import {
     DEFAULT_INACTIVITY_DAYS,
     DEFAULT_STEP_DAYS,
     emptyPeriod,
+    isIntegerIn,
     MAX_INACTIVITY_DAYS,
     MAX_STEP_DAYS,
     periodIssues,
@@ -673,12 +674,7 @@ export function rewardBlock(
     };
 }
 
-const isPositive = (value: number | "" | undefined) => Number(value) > 0;
-
-const isIntegerIn = (value: number | "", min: number, max: number) => {
-    const n = Number(value);
-    return value !== "" && Number.isInteger(n) && n >= min && n <= max;
-};
+export const isPositive = (value: number | "" | undefined) => Number(value) > 0;
 
 /** The model fits the progression, and the progression has its step size. */
 function stepByValid(values: RewardFormValues): boolean {

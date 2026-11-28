@@ -15,6 +15,7 @@ import { useReadOnlyMerchant } from "@/module/merchant/hook/useReadOnlyMerchant"
 import { AllowedDomainsSheet } from "../AllowedDomainsSheet";
 import { AllowedPackageIdsSheet } from "../AllowedPackageIdsSheet";
 import { PurchaseTrackerSheet } from "../PurchaseTrackerSheet";
+import { SubscriptionRejectedNotice } from "../SubscriptionRejectedNotice";
 import * as styles from "./integration.css";
 import { NewsletterShareLink } from "./NewsletterShareLink";
 
@@ -34,6 +35,9 @@ export function MerchantIntegration({ merchantId }: { merchantId: string }) {
 
     return (
         <EditPageLayout merchantId={merchantId} page="integration">
+            {merchant?.subscriptionStatus === "rejected" && (
+                <SubscriptionRejectedNotice />
+            )}
             {merchant && (
                 <PreviewListCard
                     title={t("merchantEdit.domains.title")}

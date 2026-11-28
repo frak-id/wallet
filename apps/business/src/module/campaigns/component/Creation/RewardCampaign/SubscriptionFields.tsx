@@ -1,3 +1,5 @@
+import { Card } from "@frak-labs/design-system/components/Card";
+import { FieldError } from "@frak-labs/design-system/components/FieldError";
 import { Inline } from "@frak-labs/design-system/components/Inline";
 import { RadioGroup } from "@frak-labs/design-system/components/RadioGroup";
 import { Stack } from "@frak-labs/design-system/components/Stack";
@@ -6,8 +8,10 @@ import { useState } from "react";
 import {
     type Control,
     Controller,
+    type ControllerFieldState,
     type UseFormGetValues,
     type UseFormSetValue,
+    useWatch,
 } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { RadioOptionCard, ToggleRow } from "./RevealParts";
@@ -15,11 +19,21 @@ import * as styles from "./reward.css";
 import { StepperField } from "./StepperField";
 import {
     allowedModels,
+    isIntegerIn,
+    MAX_INACTIVITY_DAYS,
+    MAX_STEP_DAYS,
     type PlanTotalLabels,
     STEP_BY,
     type StepBy,
 } from "./subscription";
-import type { RewardFormValues } from "./utils";
+import { isPositive, type RewardFormValues } from "./utils";
+
+/** A field that was touched or edited and holds a value the plan can't use. */
+function showsError(fieldState: ControllerFieldState, invalid: boolean) {
+    // Both flags are read up front: react-hook-form only tracks the ones a render reads.
+    const { isTouched, isDirty } = fieldState;
+    return invalid && (isTouched || isDirty);
+}
 
 /** Regular sales campaigns: keep subscription orders out of the reward. */
 export function ExcludeSubscriptionsField({
@@ -48,6 +62,21 @@ export function ExcludeSubscriptionsField({
     );
 }
 
+type StepByNotice = "modelFallback" | "percentFirstThenStep" | "percentEach";
+
+/** What a switch of progression changes under the merchant's feet, if anything. */
+function noticeFor(
+    from: StepBy,
+    to: StepBy,
+    model: RewardFormValues["model"]
+): StepByNotice | undefined {
+    if (model !== "" && !allowedModels(to).includes(model)) {
+        return "modelFallback";
+    }
+    if (model !== "percentage" || from === to) return undefined;
+    return to === "amount" ? "percentFirstThenStep" : "percentEach";
+}
+
 /** How rewards after the first payment unlock; a model the progression cannot pay falls back to fixed. */
 export function StepByField({
     control,
@@ -59,7 +88,11 @@ export function StepByField({
     getValues: UseFormGetValues<RewardFormValues>;
 }) {
     const { t } = useTranslation();
-    const [fellBack, setFellBack] = useState(false);
+    const [notice, setNotice] = useState<StepByNotice>();
+    const model = useWatch({ control, name: "model" });
+    // The fallback stays up until the merchant picks another model.
+    const shownNotice =
+        notice === "modelFallback" && model !== "fixed" ? undefined : notice;
     return (
         <Stack space="xs">
             <Controller
@@ -77,18 +110,24 @@ export function StepByField({
                                 (option) => option === value
                             );
                             if (!stepBy) return;
+                            const next = noticeFor(
+                                field.value,
+                                stepBy,
+                                getValues("model")
+                            );
                             field.onChange(stepBy);
-                            const model = getValues("model");
-                            const falls =
-                                model !== "" &&
-                                !allowedModels(stepBy).includes(model);
-                            if (falls) {
+                            if (next === "modelFallback") {
                                 setValue("model", "fixed", {
                                     shouldDirty: true,
                                     shouldValidate: true,
                                 });
                             }
-                            setFellBack(falls);
+                            setNotice(
+                                next ??
+                                    (shownNotice === "modelFallback"
+                                        ? shownNotice
+                                        : undefined)
+                            );
                         }}
                     >
                         {STEP_BY.map((stepBy) => (
@@ -107,10 +146,10 @@ export function StepByField({
                     </RadioGroup>
                 )}
             />
-            {fellBack && (
+            {shownNotice && (
                 <Text variant="caption" color="tertiary">
                     {t(
-                        "campaigns.create.reward.subscription.stepBy.modelFallback"
+                        `campaigns.create.reward.subscription.stepBy.${shownNotice}`
                     )}
                 </Text>
             )}
@@ -139,24 +178,37 @@ export function StepSizeField({
         <Controller
             control={control}
             name={name}
-            render={({ field }) => (
-                <StepperField
-                    field={field}
-                    tone="elevated"
-                    unit={unit}
-                    step={step}
-                    unitLabel={
-                        stepBy === "duration"
-                            ? t(
-                                  "campaigns.create.reward.subscription.stepDays.unit"
-                              )
-                            : undefined
-                    }
-                    placeholder={t(`${key}.placeholder`)}
-                    label={t(`${key}.label`)}
-                    hint={t(`${key}.hint`)}
-                />
-            )}
+            render={({ field, fieldState }) => {
+                const invalid =
+                    stepBy === "amount"
+                        ? !isPositive(field.value)
+                        : !isIntegerIn(field.value ?? "", 1, MAX_STEP_DAYS);
+                const showError = showsError(fieldState, invalid);
+                return (
+                    <>
+                        <StepperField
+                            field={field}
+                            tone="elevated"
+                            unit={unit}
+                            step={step}
+                            error={showError}
+                            unitLabel={
+                                stepBy === "duration"
+                                    ? t(
+                                          "campaigns.create.reward.subscription.stepDays.unit"
+                                      )
+                                    : undefined
+                            }
+                            placeholder={t(`${key}.placeholder`)}
+                            label={t(`${key}.label`)}
+                            hint={t(`${key}.hint`)}
+                        />
+                        <FieldError>
+                            {showError ? t(`${key}.error`) : null}
+                        </FieldError>
+                    </>
+                );
+            }}
         />
     );
 }
@@ -171,28 +223,44 @@ export function InactivityField({
         <Controller
             control={control}
             name="inactivityDays"
-            render={({ field }) => (
-                <StepperField
-                    field={field}
-                    unitLabel={t(
-                        "campaigns.create.reward.subscription.inactivity.unit"
-                    )}
-                    placeholder={t(
-                        "campaigns.create.reward.subscription.inactivity.placeholder"
-                    )}
-                    label={t(
-                        "campaigns.create.reward.subscription.inactivity.label"
-                    )}
-                    hint={t(
-                        "campaigns.create.reward.subscription.inactivity.hint"
-                    )}
-                />
-            )}
+            render={({ field, fieldState }) => {
+                const showError = showsError(
+                    fieldState,
+                    !isIntegerIn(field.value ?? "", 1, MAX_INACTIVITY_DAYS)
+                );
+                return (
+                    <>
+                        <StepperField
+                            field={field}
+                            error={showError}
+                            unitLabel={t(
+                                "campaigns.create.reward.subscription.inactivity.unit"
+                            )}
+                            placeholder={t(
+                                "campaigns.create.reward.subscription.inactivity.placeholder"
+                            )}
+                            label={t(
+                                "campaigns.create.reward.subscription.inactivity.label"
+                            )}
+                            hint={t(
+                                "campaigns.create.reward.subscription.inactivity.hint"
+                            )}
+                        />
+                        <FieldError>
+                            {showError
+                                ? t(
+                                      "campaigns.create.reward.subscription.inactivity.error"
+                                  )
+                                : null}
+                        </FieldError>
+                    </>
+                );
+            }}
         />
     );
 }
 
-/** Plan total per side, Frak's commission and the CPA, already formatted ("≈" when estimated). */
+/** Plan total per side, Frak's commission and the CPA, already formatted. */
 export function PlanTotalsSummary({ labels }: { labels: PlanTotalLabels }) {
     const { t } = useTranslation();
     const rows = [
@@ -218,30 +286,27 @@ export function PlanTotalsSummary({ labels }: { labels: PlanTotalLabels }) {
         },
     ];
     return (
-        <Stack
-            space="xs"
-            paddingX="m"
-            paddingY="s"
-            className={styles.planTotals}
-        >
-            <Text variant="caption" color="tertiary">
-                {t("campaigns.create.reward.subscription.totals.title")}
-            </Text>
-            {rows.map((row) => (
-                <Inline
-                    key={row.key}
-                    space="m"
-                    align="space-between"
-                    className={styles.planTotalRow}
-                >
-                    <Text as="span" variant="bodySmall" color="secondary">
-                        {row.label}
-                    </Text>
-                    <Text as="span" variant="bodySmall" weight="medium">
-                        {row.value}
-                    </Text>
-                </Inline>
-            ))}
-        </Stack>
+        <Card variant="secondary" radius="m" padding="cell">
+            <Stack space="xs">
+                <Text variant="caption" color="tertiary">
+                    {t("campaigns.create.reward.subscription.totals.title")}
+                </Text>
+                {rows.map((row) => (
+                    <Inline
+                        key={row.key}
+                        space="m"
+                        align="space-between"
+                        className={styles.planTotalRow}
+                    >
+                        <Text as="span" variant="bodySmall" color="secondary">
+                            {row.label}
+                        </Text>
+                        <Text as="span" variant="bodySmall" weight="medium">
+                            {row.value}
+                        </Text>
+                    </Inline>
+                ))}
+            </Stack>
+        </Card>
     );
 }

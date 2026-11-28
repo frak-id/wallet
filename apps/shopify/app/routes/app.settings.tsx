@@ -168,7 +168,10 @@ export default function SettingsIndex() {
                 </s-section>
 
                 <s-section heading={t("navigation.settings.subscriptions")}>
-                    <Subscriptions status={subscriptionStatus} />
+                    <Subscriptions
+                        status={subscriptionStatus}
+                        hasMerchant={merchantId !== null}
+                    />
                 </s-section>
 
                 <s-stack gap="base">

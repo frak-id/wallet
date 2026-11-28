@@ -76,7 +76,7 @@ export function SubscriptionRewardRows({
     reward: RewardFormValues;
     currencyGlyph: string;
 }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
 
     if (reward.unsupportedSubscription) {
         return (
@@ -88,7 +88,11 @@ export function SubscriptionRewardRows({
         );
     }
 
-    const totals = planTotalLabels(reward, currencyGlyph);
+    const totals = planTotalLabels(reward, {
+        t,
+        glyph: currencyGlyph,
+        locale: i18n.language,
+    });
     return (
         <>
             <ProgressionRow reward={reward} glyph={currencyGlyph} />
@@ -103,7 +107,8 @@ export function SubscriptionRewardRows({
                         {t(
                             "campaigns.create.validation.subscription.planCpaSplit",
                             {
-                                rewards: `${totals.referrer} + ${totals.referee}`,
+                                referrer: totals.referrer,
+                                referee: totals.referee,
                                 commission: totals.commission,
                             }
                         )}

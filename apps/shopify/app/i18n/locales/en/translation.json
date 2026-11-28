@@ -244,6 +244,7 @@
     "subscriptions": {
         "description": "Connect your subscription app so Frak can recognise subscription orders and reward subscribers as they keep paying. The token needs the read_orders and read_subscriptions scopes. This is optional.",
         "unavailable": "The subscription status could not be loaded. Please refresh the page in a few seconds.",
+        "noMerchant": "Your shop is not linked to Frak yet. Set up the Webhook section first, then come back to connect your subscription app.",
         "connected": "{{provider}} is connected.",
         "connectedTokenRejected": "{{provider}} is connected but its token was rejected.",
         "providers": {
@@ -257,6 +258,11 @@
             "connect": "Connect",
             "reconnect": "Reconnect",
             "disconnect": "Disconnect"
+        },
+        "disconnectModal": {
+            "heading": "Disconnect your subscription app?",
+            "body": "Frak will stop recognising subscription orders, so renewals no longer count toward rewards until you reconnect.",
+            "cancel": "Cancel"
         },
         "messages": {
             "connected": "Subscription provider connected",
@@ -361,6 +367,9 @@
             "referrer": "Ambassador",
             "referee": "Referred customer",
             "tiered": "Varies by order total",
+            "subscription": "Subscription",
+            "step": "step {{from}}",
+            "steps": "steps {{from}}–{{to}}",
             "viewDetails": "View details",
             "statusDraft": "Draft",
             "statusActive": "Active",

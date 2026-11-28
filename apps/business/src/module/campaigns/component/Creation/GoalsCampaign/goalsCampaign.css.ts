@@ -28,7 +28,7 @@ export const rowLocked = style({
     cursor: "not-allowed",
 });
 
-/** Dims a locked goal's icon and text, never its hint. */
+/** Dims a locked goal's icon and text, never its hint; goes on our own elements, not on design-system ones. */
 export const dimmed = style({
     opacity: 0.6,
 });
@@ -64,4 +64,11 @@ export const main = style({
     flexDirection: "column",
     gap: alias.spacing.xxs,
     minWidth: 0,
+});
+
+/** A goal's title above its description. */
+export const textBlock = style({
+    display: "flex",
+    flexDirection: "column",
+    gap: alias.spacing.xxs,
 });

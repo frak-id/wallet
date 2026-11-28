@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCurrencyGlyph";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { SubscriptionRejectedNotice } from "@/module/merchant/component/SubscriptionRejectedNotice";
 import { useMerchant } from "@/module/merchant/hook/useMerchant";
 import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import { campaignStore, isPurchaseCampaign } from "@/stores/campaignStore";
@@ -91,6 +92,7 @@ export function RewardCampaign() {
     });
     const { data: merchant } = useMerchant({ merchantId });
     const hasProvider = Boolean(merchant?.subscriptionProvider);
+    const subscriptionRejected = merchant?.subscriptionStatus === "rejected";
 
     // A scoped campaign can pay on the matched items; a negated scope must.
     const isScoped = supportsMatchedBasis({ rule });
@@ -172,6 +174,10 @@ export function RewardCampaign() {
                                             />
                                         </Stack>
                                     </WizardFieldCard>
+                                )}
+
+                                {isSubscription && subscriptionRejected && (
+                                    <SubscriptionRejectedNotice />
                                 )}
 
                                 {isSubscription && basisLocked && (

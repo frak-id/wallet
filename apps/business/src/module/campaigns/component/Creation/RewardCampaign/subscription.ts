@@ -70,6 +70,12 @@ export function periodStart(
     return index === 0 ? 1 : stepAfter(periods[index - 1]?.to);
 }
 
+/** The whole number `value` when it sits in `min`..`max`, else `false`. */
+export const isIntegerIn = (value: number | "", min: number, max: number) => {
+    const n = Number(value);
+    return value !== "" && Number.isInteger(n) && n >= min && n <= max;
+};
+
 export function periodUnit(model: RewardModel | ""): "amount" | "percent" {
     return model === "percentage" ? "percent" : "amount";
 }
@@ -94,6 +100,27 @@ function periodRange(
     const to = Number(periods[index]?.to);
     if (from === "" || periods[index]?.to === "") return undefined;
     return Number.isInteger(to) && to >= from ? { from, to } : undefined;
+}
+
+/**
+ * "Add a period" splits the last one in two halves; `shortenLastTo` is where the
+ * earlier half now ends. A period with an unset end only gets a blank one after
+ * it, and a single step has nothing left to split (`undefined`).
+ */
+export function addedPeriod(
+    periods: readonly SubscriptionPeriod[]
+): { shortenLastTo?: number; to: number | "" } | undefined {
+    const index = periods.length - 1;
+    const from = periodStart(periods, index);
+    const last = periods[index]?.to;
+    if (index < 0 || from === "" || last === "" || last === undefined) {
+        return { to: "" };
+    }
+    if (!Number.isInteger(last) || last <= from) return undefined;
+    return {
+        shortenLastTo: from + Math.floor((last - from) / 2),
+        to: last,
+    };
 }
 
 const recipientValue = (values: PeriodValues, recipient: Recipient) =>
@@ -261,6 +288,18 @@ function outOfBounds(values: PeriodValues, isPercent: boolean): boolean {
     );
 }
 
+/** The split disagrees with its pool: the error `CpaSplit` draws inline, once a recipient is filled. */
+export function periodSplitMismatch(values: PeriodValues): boolean {
+    const cpa = Number(values.cpa) || 0;
+    const ambassador = Number(values.ambassador) || 0;
+    const referee = Number(values.referee) || 0;
+    return (
+        splitTargetCpa(cpa).rewardsPool > 0 &&
+        ambassador + referee > 0 &&
+        !splitMatchesPool(cpa, ambassador, referee)
+    );
+}
+
 function splitIssue(values: PeriodValues): boolean {
     const cpa = Number(values.cpa) || 0;
     const ambassador = Number(values.ambassador) || 0;
@@ -342,6 +381,23 @@ type PlanTotals = {
     cpa: Parts;
 };
 
+/** What the plan totals need to print: the translator, the currency glyph and the number locale. */
+export type PlanFormat = { t: TFunction; glyph: string; locale: string };
+
+const NO_BREAK_SPACE = "\u00a0";
+
+/** An amount and its glyph, kept on one line ("3 €"). */
+export const formatMoney = (amount: number, glyph: string) =>
+    `${amount}${NO_BREAK_SPACE}${glyph}`;
+
+/** A percentage the way the locale writes it ("10%", "10 %" in French). */
+export function formatPercent(value: number, locale: string): string {
+    return new Intl.NumberFormat(locale, {
+        style: "percent",
+        maximumFractionDigits: 2,
+    }).format(value / 100);
+}
+
 const noParts = (): Parts => ({ amount: 0, percent: 0 });
 
 function addParts(a: Parts, b: Parts): Parts {
@@ -403,38 +459,93 @@ function planTotals(values: PlanValues): PlanTotals {
     return totals;
 }
 
-/** Only a cycle plan prices its later steps on payments still to come. */
-function isApproximatePlan(
+function formatParts(parts: Parts, { glyph, locale }: PlanFormat): string {
+    const pieces = [
+        ...(parts.percent > 0 ? [formatPercent(parts.percent, locale)] : []),
+        ...(parts.amount > 0 || parts.percent === 0
+            ? [formatMoney(parts.amount, glyph)]
+            : []),
+    ];
+    return pieces.join(" + ");
+}
+
+/** A cycle plan paying a percentage has no money total: each payment's share is all it fixes. */
+function isPerPaymentPlan(
     values: Pick<RewardFormValues, "model" | "stepBy">
 ): boolean {
     return values.stepBy === "cycle" && values.model === "percentage";
 }
 
-function formatParts(parts: Parts, glyph: string, approximate: boolean) {
-    const pieces = [
-        ...(parts.percent > 0 ? [`${parts.percent}%`] : []),
-        ...(parts.amount > 0 || parts.percent === 0
-            ? [`${parts.amount}${glyph}`]
-            : []),
-    ];
-    return `${approximate ? "≈ " : ""}${pieces.join(" + ")}`;
+/** "10% × 24 payments", one term per period that pays. */
+function perPaymentLabel(
+    values: PlanValues,
+    { t, locale }: PlanFormat,
+    pick: (own: PeriodValues) => number
+): string {
+    const terms = values.periods.flatMap((period, index) => {
+        const range = periodRange(values.periods, index);
+        const value = range ? pick(periodValues(period, values.model)) : 0;
+        if (!range || value <= 0) return [];
+        const payments = t(
+            "campaigns.create.reward.subscription.totals.payments",
+            { count: range.to - range.from + 1 }
+        );
+        return [`${formatPercent(value, locale)} × ${payments}`];
+    });
+    return terms.length > 0 ? terms.join(" + ") : formatPercent(0, locale);
 }
 
 export type PlanTotalLabels = Record<keyof PlanTotals, string>;
 
-/** Plan totals as shown; a share and an amount stay side by side ("10% + 3€"). */
+/** Plan totals as shown; a share and an amount stay side by side ("10% + 3 €"). */
 export function planTotalLabels(
     values: PlanValues,
-    glyph: string
+    format: PlanFormat
 ): PlanTotalLabels {
+    if (isPerPaymentPlan(values)) {
+        const label = (pick: (own: PeriodValues) => number) =>
+            perPaymentLabel(values, format, pick);
+        const cpaOf = (own: PeriodValues) => Number(own.cpa) || 0;
+        return {
+            referrer: label((own) => recipientValue(own, "referrer")),
+            referee: label((own) => recipientValue(own, "referee")),
+            commission: label(
+                (own) => splitTargetCpa(cpaOf(own)).frakCommission
+            ),
+            cpa: label(cpaOf),
+        };
+    }
     const totals = planTotals(values);
-    const approximate = isApproximatePlan(values);
     return {
-        referrer: formatParts(totals.referrer, glyph, approximate),
-        referee: formatParts(totals.referee, glyph, approximate),
-        commission: formatParts(totals.commission, glyph, approximate),
-        cpa: formatParts(totals.cpa, glyph, approximate),
+        referrer: formatParts(totals.referrer, format),
+        referee: formatParts(totals.referee, format),
+        commission: formatParts(totals.commission, format),
+        cpa: formatParts(totals.cpa, format),
     };
+}
+
+/** The cost of one stored plan in money, Frak's commission included; `undefined` unless every reward is a fixed amount. */
+export function storedPlanCpa(
+    rewards: readonly RewardDefinition[]
+): number | undefined {
+    let pool = 0;
+    for (const reward of rewards) {
+        if (reward.amountType !== "fixed" || !reward.cycles) return undefined;
+        pool += reward.amount * (reward.cycles.to - reward.cycles.from + 1);
+    }
+    return pool > 0 ? roundTo(pool / REWARDS_SHARE) : undefined;
+}
+
+/** Whether a stored plan has a step paying a percentage with no maximum: no estimate can price it. */
+export function hasUncappedPercentStep(
+    rewards: readonly RewardDefinition[]
+): boolean {
+    return rewards.some(
+        (reward) =>
+            reward.cycles !== undefined &&
+            reward.amountType === "percentage" &&
+            reward.maxAmount === undefined
+    );
 }
 
 /** A plan step's name after the progression: "All payments", "Step 1" or "Rewards 2 to 5". */
@@ -470,7 +581,9 @@ export function stepMoment(
         ) || 0;
     if (size <= 0) return undefined;
     return values.stepBy === "amount"
-        ? t(`${key}.paid`, { amount: `${roundTo((step - 1) * size)}${glyph}` })
+        ? t(`${key}.paid`, {
+              amount: formatMoney(roundTo((step - 1) * size), glyph),
+          })
         : t(`${key}.day`, { count: (step - 1) * size });
 }
 
@@ -488,7 +601,7 @@ export function progressionLabel(
     switch (progression.stepBy) {
         case "amount":
             return t(`${key}.amount`, {
-                amount: `${Number(progression.stepAmount) || 0}${glyph}`,
+                amount: formatMoney(Number(progression.stepAmount) || 0, glyph),
             });
         case "duration":
             return t(`${key}.duration`, {

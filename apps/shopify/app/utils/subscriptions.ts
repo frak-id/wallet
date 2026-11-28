@@ -38,3 +38,18 @@ export function formatErrorDate(at: string, locale: string): string | null {
         timeZone: "UTC",
     }).format(date);
 }
+
+/** What the last connect attempt says now: nothing while it runs or once the token has been edited. */
+export function visibleConnectOutcome({
+    result,
+    submittedToken,
+    token,
+    busy,
+}: {
+    result: ConnectSubscriptionResult | null;
+    submittedToken: string | null;
+    token: string;
+    busy: boolean;
+}): ConnectSubscriptionResult | null {
+    return busy || submittedToken !== token ? null : result;
+}
