@@ -20,7 +20,6 @@ import { startOfDay } from "date-fns";
 import type { TFunction } from "i18next";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCurrencyGlyph";
 import { useUpdateCampaignConfig } from "@/module/campaigns/hook/useUpdateCampaignConfig";
 import { campaignConfigQueryOptions } from "@/module/campaigns/queries/queryOptions";
 import {
@@ -34,6 +33,7 @@ import { Button } from "@/module/common/component/Button";
 import { DateField } from "@/module/common/component/DateField";
 import { DataLoadError } from "@/module/common/component/RouteError";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { currencyToGlyph } from "@/module/common/utils/currencyOptions";
 import { formatDate } from "@/module/common/utils/formatDate";
 import { getNumberFormat } from "@/module/common/utils/intlCache";
 import { Input } from "@/module/forms/Input";
@@ -110,8 +110,7 @@ function canEditLiveCampaign(campaign: Campaign, isReadOnly: boolean): boolean {
 }
 
 function ConfigContent({ campaign }: { campaign: Campaign }) {
-    const currency = currencyStore((s) => s.preferredCurrency).toUpperCase();
-    const currencyGlyph = useCampaignCurrencyGlyph();
+    const currency = currencyToGlyph(currencyStore((s) => s.preferredCurrency));
     const merchantId = useActiveMerchantId();
     const isReadOnly = useReadOnlyMerchant({ merchantId });
     const { rule, metadata } = campaign;
@@ -129,7 +128,6 @@ function ConfigContent({ campaign }: { campaign: Campaign }) {
                     rewards={rule.rewards}
                     subscription={rule.subscription}
                     currency={currency}
-                    currencyGlyph={currencyGlyph}
                 />
             ) : (
                 <RewardsSection rewards={rule.rewards} currency={currency} />
@@ -718,7 +716,6 @@ function BudgetEditor({
 }) {
     const { t } = useTranslation();
     const { mutateAsync, isPending, isError } = useUpdateCampaignConfig();
-    const currencyGlyph = useCampaignCurrencyGlyph();
     // The app only ever authors a single budget cap, so the editor reads/writes
     // `budgetConfig[0]`. If multi-cap campaigns are ever introduced this editor
     // must grow a row per cap to avoid dropping the others.
@@ -799,7 +796,7 @@ function BudgetEditor({
                     }}
                     error={invalid}
                     disabled={isPending}
-                    rightSection={<span>{currencyGlyph}</span>}
+                    rightSection={<span>{currency}</span>}
                     aria-label={t(
                         "campaigns.details.config.budget.amountLabel"
                     )}

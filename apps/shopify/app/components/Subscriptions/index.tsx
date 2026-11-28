@@ -7,8 +7,9 @@ import {
     connectErrorKey,
     formatErrorDate,
     isTokenSubmittable,
+    visibleConnectOutcome,
 } from "app/utils/subscriptions";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 
@@ -16,10 +17,20 @@ const ACTION_PATH = "/app/settings/subscriptions";
 
 export function Subscriptions({
     status,
+    hasMerchant,
 }: {
     status: SubscriptionStatus | null;
+    hasMerchant: boolean;
 }) {
     const { t } = useTranslation();
+
+    if (!hasMerchant) {
+        return (
+            <s-banner tone="info">
+                <s-paragraph>{t("subscriptions.noMerchant")}</s-paragraph>
+            </s-banner>
+        );
+    }
 
     if (!status) {
         return (
@@ -72,6 +83,7 @@ function ConnectedProvider({
     tokenRejected: boolean;
 }) {
     const { t } = useTranslation();
+    const modalId = useId();
     const fetcher = useFetcher<typeof action>();
     const busy = fetcher.state !== "idle";
 
@@ -103,20 +115,47 @@ function ConnectedProvider({
                     )}
                 </s-badge>
             </s-box>
-            <s-button
-                variant="primary"
-                tone="critical"
-                loading={busy}
-                disabled={busy}
-                onClick={() =>
-                    fetcher.submit(
-                        { intent: "disconnectSubscription" },
-                        { method: "POST", action: ACTION_PATH }
-                    )
-                }
+            <s-stack direction="inline">
+                <s-button
+                    tone="critical"
+                    loading={busy}
+                    disabled={busy}
+                    command="--show"
+                    commandFor={modalId}
+                >
+                    {t("subscriptions.actions.disconnect")}
+                </s-button>
+            </s-stack>
+            <s-modal
+                id={modalId}
+                heading={t("subscriptions.disconnectModal.heading")}
             >
-                {t("subscriptions.actions.disconnect")}
-            </s-button>
+                <s-paragraph>
+                    {t("subscriptions.disconnectModal.body")}
+                </s-paragraph>
+                <s-button
+                    slot="primary-action"
+                    variant="primary"
+                    tone="critical"
+                    command="--hide"
+                    commandFor={modalId}
+                    onClick={() =>
+                        fetcher.submit(
+                            { intent: "disconnectSubscription" },
+                            { method: "POST", action: ACTION_PATH }
+                        )
+                    }
+                >
+                    {t("subscriptions.actions.disconnect")}
+                </s-button>
+                <s-button
+                    slot="secondary-actions"
+                    command="--hide"
+                    commandFor={modalId}
+                >
+                    {t("subscriptions.disconnectModal.cancel")}
+                </s-button>
+            </s-modal>
         </s-stack>
     );
 }
@@ -125,12 +164,18 @@ function ConnectForm({ reconnect }: { reconnect: boolean }) {
     const { t } = useTranslation();
     const fetcher = useFetcher<typeof action>();
     const [token, setToken] = useState("");
+    const [submittedToken, setSubmittedToken] = useState<string | null>(null);
     const busy = fetcher.state !== "idle";
 
-    const outcome =
-        fetcher.data?.intent === "connectSubscription"
-            ? fetcher.data.result
-            : null;
+    const outcome = visibleConnectOutcome({
+        result:
+            fetcher.data?.intent === "connectSubscription"
+                ? fetcher.data.result
+                : null,
+        submittedToken,
+        token,
+        busy,
+    });
 
     useEffect(() => {
         if (outcome !== "connected") return;
@@ -139,11 +184,9 @@ function ConnectForm({ reconnect }: { reconnect: boolean }) {
         window.shopify?.toast.show(t("subscriptions.messages.connected"));
     }, [outcome, t]);
 
-    const tokenRejected = !busy && outcome === "invalid_token";
+    const tokenRejected = outcome === "invalid_token";
     const bannerKey =
-        !busy && outcome && outcome !== "invalid_token"
-            ? connectErrorKey(outcome)
-            : null;
+        outcome && !tokenRejected ? connectErrorKey(outcome) : null;
 
     return (
         <s-stack gap="base">
@@ -169,12 +212,13 @@ function ConnectForm({ reconnect }: { reconnect: boolean }) {
                 variant="primary"
                 loading={busy}
                 disabled={busy || !isTokenSubmittable(token)}
-                onClick={() =>
+                onClick={() => {
+                    setSubmittedToken(token);
                     fetcher.submit(
                         { intent: "connectSubscription", token },
                         { method: "POST", action: ACTION_PATH }
-                    )
-                }
+                    );
+                }}
             >
                 {reconnect
                     ? t("subscriptions.actions.reconnect")

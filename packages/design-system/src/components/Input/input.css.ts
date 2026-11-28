@@ -202,6 +202,22 @@ export const inputField = recipe({
                 },
             },
         },
+        spinner: {
+            /** Hides the native increment/decrement arrows of a `type="number"` field. */
+            hidden: {
+                MozAppearance: "textfield",
+                selectors: {
+                    "&::-webkit-inner-spin-button": {
+                        WebkitAppearance: "none",
+                        margin: 0,
+                    },
+                    "&::-webkit-outer-spin-button": {
+                        WebkitAppearance: "none",
+                        margin: 0,
+                    },
+                },
+            },
+        },
     },
     defaultVariants: {
         variant: "default",

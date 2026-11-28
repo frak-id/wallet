@@ -1,13 +1,17 @@
 import type { TFunction } from "i18next";
 import { describe, expect, it } from "vitest";
+import type { RewardDefinition } from "@/types/Campaign";
 import {
+    addedPeriod,
     allowedModels,
+    hasUncappedPercentStep,
     periodIssues,
     periodStart,
     periodTitle,
     planTotalLabels,
     progressionLabel,
     stepMoment,
+    storedPlanCpa,
     visibleIssues,
 } from "./subscription";
 import {
@@ -48,6 +52,10 @@ describe("periodStart", () => {
 });
 
 describe("planTotalLabels", () => {
+    const format = { t, glyph: "€", locale: "en" };
+    const euros = (amount: number) => `${amount}\u00a0€`;
+    const payments = (count: number) =>
+        `campaigns.create.reward.subscription.totals.payments {"count":${count}}`;
     const amountPlan = (periods: RewardFormValues["periods"]) =>
         plan({
             model: "percentage",
@@ -64,14 +72,14 @@ describe("planTotalLabels", () => {
                     fixedPeriod(5, values(7.5, 5, 1)),
                 ],
             }),
-            "€"
+            format
         );
 
         expect(labels).toEqual({
-            referrer: "30€",
-            referee: "6€",
-            commission: "9€",
-            cpa: "45€",
+            referrer: euros(30),
+            referee: euros(6),
+            commission: euros(9),
+            cpa: euros(45),
         });
     });
 
@@ -83,56 +91,85 @@ describe("planTotalLabels", () => {
                     fixedPeriod("", values(5, 4, 0)),
                 ],
             }),
-            "€"
+            format
         );
 
-        expect(labels.referrer).toBe("10€");
+        expect(labels.referrer).toBe(euros(10));
     });
 
-    it("marks a cycle plan's percentages as estimates", () => {
+    it("keeps the glyph on the amount's line with a no-break space", () => {
+        const labels = planTotalLabels(
+            plan({ periods: [fixedPeriod(1, values(15, 10, 2))] }),
+            format
+        );
+
+        expect(labels.referrer).toBe("10\u00a0€");
+    });
+
+    it("prices a cycle plan's percentage per payment instead of summing shares", () => {
         const labels = planTotalLabels(
             plan({
                 model: "percentage",
-                periods: [percentPeriod(2, values(12.5, 8, 2))],
+                periods: [percentPeriod(24, values(12.5, 8, 2))],
             }),
-            "€"
+            format
         );
 
-        expect(labels.referrer).toBe("≈ 16%");
+        expect(labels.referrer).toBe(`8% × ${payments(24)}`);
+        expect(labels.referee).toBe(`2% × ${payments(24)}`);
+        expect(labels.commission).toBe(`2.5% × ${payments(24)}`);
+        expect(labels.cpa).toBe(`12.5% × ${payments(24)}`);
     });
 
-    it("sums a cycle plan's percentages as shares of a payment", () => {
+    it("lists one term per period that pays on a cycle percentage plan", () => {
+        const labels = planTotalLabels(
+            plan({
+                model: "percentage",
+                periods: [
+                    percentPeriod(1, values(12.5, 10, 0)),
+                    percentPeriod(24, values(6.25, 5, 0)),
+                ],
+            }),
+            format
+        );
+
+        expect(labels.referrer).toBe(
+            `10% × ${payments(1)} + 5% × ${payments(23)}`
+        );
+        expect(labels.referee).toBe("0%");
+    });
+
+    it("writes a percentage the way the locale does", () => {
+        const labels = planTotalLabels(
+            plan({
+                model: "percentage",
+                periods: [percentPeriod(2, values(12.5, 10, 0))],
+            }),
+            { ...format, locale: "fr" }
+        );
+
+        expect(labels.referrer).toMatch(/^10\s%\s×/);
+    });
+
+    it("never prints an estimate mark", () => {
         const labels = planTotalLabels(
             plan({
                 model: "percentage",
                 periods: [percentPeriod(4, values(12.5, 8, 2))],
             }),
-            "€"
+            format
         );
 
-        expect(labels.referrer).toBe("≈ 32%");
-    });
-
-    it("counts Frak's commission as shares of each payment under a percentage", () => {
-        const labels = planTotalLabels(
-            plan({
-                model: "percentage",
-                periods: [percentPeriod(4, values(12.5, 8, 2))],
-            }),
-            "€"
-        );
-
-        expect(labels.commission).toBe("≈ 10%");
-        expect(labels.cpa).toBe("≈ 50%");
+        expect(Object.values(labels).join()).not.toContain("≈");
     });
 
     it("keeps a share and an amount side by side on an amount plan", () => {
         const labels = planTotalLabels(
             amountPlan([percentPeriod(5, values(12.5, 10, 0))]),
-            "€"
+            format
         );
 
-        expect(labels.referrer).toBe("10% + 8€");
+        expect(labels.referrer).toBe(`10% + ${euros(8)}`);
     });
 
     it("prices every step of an amount plan range that starts after step 1 as money", () => {
@@ -141,16 +178,16 @@ describe("planTotalLabels", () => {
                 percentPeriod(1),
                 percentPeriod(5, values(12.5, 10, 0)),
             ]),
-            "€"
+            format
         );
 
-        expect(labels.referrer).toBe("8€");
+        expect(labels.referrer).toBe(euros(8));
     });
 
     it("keeps a one-step first period of an amount plan as a share", () => {
         const labels = planTotalLabels(
             amountPlan([percentPeriod(1, values(12.5, 10, 0))]),
-            "€"
+            format
         );
 
         expect(labels.referrer).toBe("10%");
@@ -165,41 +202,125 @@ describe("planTotalLabels", () => {
                 ]),
                 stepAmount: "",
             },
-            "€"
+            format
         );
 
-        expect(labels.referrer).toBe("0€");
+        expect(labels.referrer).toBe(euros(0));
+    });
+});
+
+describe("addedPeriod", () => {
+    it("splits the last period in two halves, the new one keeping the old end", () => {
+        expect(addedPeriod([fixedPeriod(24)])).toEqual({
+            shortenLastTo: 12,
+            to: 24,
+        });
+        expect(addedPeriod([fixedPeriod(3), fixedPeriod(24)])).toEqual({
+            shortenLastTo: 14,
+            to: 24,
+        });
     });
 
-    it("estimates a cycle plan paying a percentage", () => {
-        const labels = planTotalLabels(
-            plan({
-                model: "percentage",
-                stepBy: "cycle",
-                periods: [percentPeriod(2, values(12.5, 8, 2))],
-            }),
-            "€"
-        );
-
-        expect(labels.cpa.startsWith("≈")).toBe(true);
+    it("leaves the earlier half one step when the period has only two", () => {
+        expect(addedPeriod([fixedPeriod(2)])).toEqual({
+            shortenLastTo: 1,
+            to: 2,
+        });
     });
 
-    it.each([
-        { stepBy: "cycle", model: "fixed" },
-        { stepBy: "amount", model: "percentage" },
-        { stepBy: "amount", model: "fixed" },
-        { stepBy: "duration", model: "fixed" },
-    ] as const)("prices a $stepBy plan paying a $model exactly", (shape) => {
-        const period =
-            shape.model === "fixed"
-                ? fixedPeriod(2, values(12.5, 8, 2))
-                : percentPeriod(2, values(12.5, 8, 2));
-        const labels = planTotalLabels(
-            plan({ ...shape, stepAmount: 20, periods: [period] }),
-            "€"
-        );
+    it("has nothing left to split on a single step", () => {
+        expect(addedPeriod([fixedPeriod(4), fixedPeriod(5)])).toBeUndefined();
+    });
 
-        expect(labels.cpa).not.toContain("≈");
+    it("only adds a blank period while the last end is unset", () => {
+        expect(addedPeriod([fixedPeriod("")])).toEqual({ to: "" });
+        expect(addedPeriod([fixedPeriod(""), fixedPeriod(5)])).toEqual({
+            to: "",
+        });
+    });
+
+    it("refuses to split a period that ends before it starts", () => {
+        expect(addedPeriod([fixedPeriod(5), fixedPeriod(3)])).toBeUndefined();
+    });
+});
+
+describe("storedPlanCpa", () => {
+    const fixedReward = (
+        recipient: "referrer" | "referee",
+        amount: number,
+        cycles: { from: number; to: number }
+    ): RewardDefinition => ({
+        recipient,
+        type: "token",
+        amountType: "fixed",
+        amount,
+        cycles,
+    });
+
+    it("prices a whole fixed plan with Frak's commission", () => {
+        expect(
+            storedPlanCpa([
+                fixedReward("referrer", 10, { from: 1, to: 1 }),
+                fixedReward("referrer", 5, { from: 2, to: 5 }),
+                fixedReward("referee", 2, { from: 1, to: 5 }),
+            ])
+        ).toBe(50);
+    });
+
+    it("has no money price for a percentage or a plain reward", () => {
+        expect(
+            storedPlanCpa([
+                {
+                    recipient: "referrer",
+                    type: "token",
+                    amountType: "percentage",
+                    percent: 10,
+                    percentOf: "purchase_amount",
+                    cycles: { from: 1, to: 3 },
+                },
+            ])
+        ).toBeUndefined();
+        expect(
+            storedPlanCpa([
+                {
+                    ...fixedReward("referrer", 5, { from: 1, to: 1 }),
+                    cycles: undefined,
+                },
+            ])
+        ).toBeUndefined();
+        expect(storedPlanCpa([])).toBeUndefined();
+    });
+});
+
+describe("hasUncappedPercentStep", () => {
+    const percentReward = (maxAmount?: number): RewardDefinition => ({
+        recipient: "referrer",
+        type: "token",
+        amountType: "percentage",
+        percent: 10,
+        percentOf: "purchase_amount",
+        cycles: { from: 2, to: 5 },
+        ...(maxAmount === undefined ? {} : { maxAmount }),
+    });
+
+    it("flags a plan step paying a percentage with no maximum", () => {
+        expect(hasUncappedPercentStep([percentReward()])).toBe(true);
+    });
+
+    it("ignores a capped percentage, a fixed step and a reward outside a plan", () => {
+        expect(hasUncappedPercentStep([percentReward(20)])).toBe(false);
+        expect(
+            hasUncappedPercentStep([
+                {
+                    recipient: "referrer",
+                    type: "token",
+                    amountType: "fixed",
+                    amount: 5,
+                    cycles: { from: 1, to: 1 },
+                },
+                { ...percentReward(), cycles: undefined },
+            ])
+        ).toBe(false);
     });
 });
 
@@ -349,7 +470,7 @@ describe("progressionLabel", () => {
         );
         expect(
             progressionLabel(t, { stepBy: "amount", stepAmount: 30 }, "€")
-        ).toBe(`${key}.amount {"amount":"30€"}`);
+        ).toBe(`${key}.amount {"amount":"30\u00a0€"}`);
         expect(
             progressionLabel(t, { stepBy: "duration", stepDays: 14 }, "€")
         ).toBe(`${key}.duration {"count":14}`);
@@ -391,7 +512,7 @@ describe("stepMoment", () => {
         ).toBe(`${when}.day {"count":60}`);
         expect(
             stepMoment(t, plan({ stepBy: "amount", stepAmount: 20 }), 3, "€")
-        ).toBe(`${when}.paid {"amount":"40€"}`);
+        ).toBe(`${when}.paid {"amount":"40\u00a0€"}`);
     });
 
     it("says nothing while the step size is unset", () => {

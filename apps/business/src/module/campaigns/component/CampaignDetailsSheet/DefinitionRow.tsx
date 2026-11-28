@@ -15,7 +15,7 @@ export function DefinitionRow({
             <Text as="span" variant="bodySmall" color="secondary">
                 {label}
             </Text>
-            <span className={styles.definitionValue}>{children}</span>
+            <div className={styles.definitionValue}>{children}</div>
         </div>
     );
 }

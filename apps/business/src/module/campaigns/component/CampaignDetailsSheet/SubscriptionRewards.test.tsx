@@ -40,8 +40,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={rewards}
                 subscription={{ inactivityDays: 45 }}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
@@ -58,8 +57,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={[fixed("referrer", 5, { from: 1, to: 6 })]}
                 subscription={{ stepBy: "duration", stepDays: 30 }}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
@@ -75,8 +73,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
                     fixed("referee", 1, { from: 3, to: 3 }),
                 ]}
                 subscription={{}}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
@@ -91,8 +88,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={[rewards[1], rewards[0]]}
                 subscription={{}}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
@@ -110,16 +106,15 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={rewards}
                 subscription={{}}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
         expect(container.textContent).toContain(
-            'campaigns.details.config.rewards.fixed {"amount":10,"currency":"EUR"}'
+            'campaigns.details.config.rewards.fixed {"amount":10,"currency":"€"}'
         );
         expect(container.textContent).toContain(
-            'campaigns.details.config.rewards.fixed {"amount":5,"currency":"EUR"}'
+            'campaigns.details.config.rewards.fixed {"amount":5,"currency":"€"}'
         );
     });
 
@@ -128,8 +123,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={rewards}
                 subscription={{ inactivityDays: 45 }}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
@@ -143,8 +137,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={rewards}
                 subscription={{}}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
@@ -161,8 +154,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
                     fixed("referrer", 1, { from: 7, to: 7 }),
                 ]}
                 subscription={{}}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
@@ -179,16 +171,58 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={rewards}
                 subscription={{ stepBy: "amount", stepAmount: 30 }}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
         expect(
-            screen.getByText(`${PROGRESSION}.amount {"amount":"30€"}`)
+            screen.getByText(`${PROGRESSION}.amount {"amount":"30\u00a0€"}`, {
+                normalizer: (text) => text,
+            })
         ).toBeInTheDocument();
         expect(
             screen.getByText(`${TITLE}.amount.range {"from":2,"to":5}`)
+        ).toBeInTheDocument();
+    });
+
+    it("words a percentage after step 1 of an amount plan as a share of the amount paid", () => {
+        const percent = (from: number, to: number): RewardDefinition => ({
+            recipient: "referrer",
+            type: "token",
+            amountType: "percentage",
+            percent: 10,
+            percentOf: "purchase_amount",
+            cycles: { from, to },
+        });
+        render(
+            <SubscriptionRewardsSection
+                rewards={[percent(1, 1), percent(2, 5)]}
+                subscription={{ stepBy: "amount", stepAmount: 30 }}
+                currency="€"
+            />
+        );
+
+        expect(
+            screen.getByText(
+                'campaigns.details.config.rewards.percentageOfStep {"percent":10,"amount":"30\u00a0€"}',
+                { normalizer: (text) => text }
+            )
+        ).toBeInTheDocument();
+    });
+
+    it("shows the plan totals and Frak's commission like the wizard", () => {
+        render(
+            <SubscriptionRewardsSection
+                rewards={rewards}
+                subscription={{}}
+                currency="€"
+            />
+        );
+
+        expect(
+            screen.getByText(
+                "campaigns.create.reward.subscription.totals.title"
+            )
         ).toBeInTheDocument();
     });
 
@@ -197,8 +231,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={rewards}
                 subscription={{ stepBy: "duration", stepDays: 30 }}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 
@@ -212,8 +245,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
             <SubscriptionRewardsSection
                 rewards={[]}
                 subscription={{}}
-                currency="EUR"
-                currencyGlyph="€"
+                currency="€"
             />
         );
 

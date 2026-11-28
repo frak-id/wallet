@@ -112,7 +112,7 @@ export function StepperField({
             aria-label={label ? undefined : ariaLabel}
             label={label}
             hint={hint}
-            classNameWrapper={styles.inputWrapper}
+            spinner="hidden"
             placeholder={placeholder}
             rightSection={
                 <Inline as="span" space="m" alignY="center">

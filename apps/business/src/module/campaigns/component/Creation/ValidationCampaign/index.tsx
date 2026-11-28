@@ -254,15 +254,19 @@ function DetailRows({ draft }: { draft: CampaignDraft }) {
             />
 
             {/* Basis only exists for computed rewards on a scoped campaign. */}
-            {draft.rule.productScope && reward.model !== "fixed" && (
-                <DetailRow label={t("campaigns.create.validation.rewardBasis")}>
-                    <DetailValue>
-                        {t(
-                            `campaigns.create.reward.basis.${reward.rewardBasis}.title` as "campaigns.create.reward.basis.basket.title"
-                        )}
-                    </DetailValue>
-                </DetailRow>
-            )}
+            {draft.rule.productScope &&
+                !reward.subscription &&
+                reward.model !== "fixed" && (
+                    <DetailRow
+                        label={t("campaigns.create.validation.rewardBasis")}
+                    >
+                        <DetailValue>
+                            {t(
+                                `campaigns.create.reward.basis.${reward.rewardBasis}.title` as "campaigns.create.reward.basis.basket.title"
+                            )}
+                        </DetailValue>
+                    </DetailRow>
+                )}
 
             <ConditionRows
                 draft={draft}

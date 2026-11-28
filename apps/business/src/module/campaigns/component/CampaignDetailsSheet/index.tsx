@@ -15,6 +15,8 @@ import { useIsDemoMode } from "@/module/common/atoms/demoMode";
 import { DataLoadError } from "@/module/common/component/RouteError";
 import { SheetCloseToolbar } from "@/module/common/component/SheetCloseToolbar";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { SubscriptionRejectedNotice } from "@/module/merchant/component/SubscriptionRejectedNotice";
+import { useMerchant } from "@/module/merchant/hook/useMerchant";
 import { useReadOnlyMerchant } from "@/module/merchant/hook/useReadOnlyMerchant";
 import type { CampaignListItemWithActions } from "@/types/Campaign";
 import { AmbassadorsTab } from "./AmbassadorsTab";
@@ -79,6 +81,7 @@ function CampaignDetailsContent({
     // gate CellRowMenu applies. `canEdit` already implies a draft campaign.
     const isReadOnly = useReadOnlyMerchant({ merchantId });
     const canEdit = !isReadOnly && campaign.actions.canEdit;
+    const { data: merchant } = useMerchant({ merchantId });
     const { data, isPending, isError, error, refetch } = useQuery(
         campaignDetailsQueryOptions({
             merchantId,
@@ -146,6 +149,12 @@ function CampaignDetailsContent({
             )}
             {data && (
                 <div className={styles.body}>
+                    {data.subscription &&
+                        merchant?.subscriptionStatus === "rejected" && (
+                            <div className={styles.notice}>
+                                <SubscriptionRejectedNotice />
+                            </div>
+                        )}
                     <Tabs
                         value={tab ?? "funnel"}
                         onValueChange={(value) =>

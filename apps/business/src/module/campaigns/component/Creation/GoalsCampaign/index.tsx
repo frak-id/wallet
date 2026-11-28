@@ -19,6 +19,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { SubscriptionRejectedNotice } from "@/module/merchant/component/SubscriptionRejectedNotice";
 import { useMerchant } from "@/module/merchant/hook/useMerchant";
 import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import {
@@ -69,7 +70,6 @@ function GoalOption({
     locked: boolean;
 }) {
     const { t } = useTranslation();
-    const hintId = `goal-${goal.id}-hint`;
     const dimmed = locked ? styles.dimmed : undefined;
     return (
         <label
@@ -84,19 +84,20 @@ function GoalOption({
                     value={goal.id}
                     size="l"
                     disabled={locked}
-                    aria-describedby={locked ? hintId : undefined}
                 />
                 <span className={clsx(styles.badge, dimmed)}>{goal.icon}</span>
             </span>
             <span className={styles.main}>
-                <Text variant="body" weight="medium" className={dimmed}>
-                    {t(goal.titleKey)}
-                </Text>
-                <Text variant="bodySmall" color="secondary" className={dimmed}>
-                    {t(goal.descKey)}
-                </Text>
+                <span className={clsx(styles.textBlock, dimmed)}>
+                    <Text variant="body" weight="medium">
+                        {t(goal.titleKey)}
+                    </Text>
+                    <Text variant="bodySmall" color="secondary">
+                        {t(goal.descKey)}
+                    </Text>
+                </span>
                 {locked && (
-                    <Text id={hintId} variant="bodySmall" color="action">
+                    <Text variant="bodySmall" color="action">
                         {t(
                             "campaigns.create.goals.options.subscription.notConnected"
                         )}
@@ -113,12 +114,14 @@ export function GoalsCampaign() {
     const merchantId = useActiveMerchantId();
     const draft = campaignStore((s) => s.draft);
     const saveCampaign = useSaveCampaign();
-    const { data: merchant } = useMerchant({ merchantId });
+    const { data: merchant } = useMerchant({ merchantId, fresh: true });
     // Subscription orders are only resolved through a connected provider.
     const subscriptionLocked =
         merchant !== undefined &&
         !merchant.subscriptionProvider &&
         draft.metadata.goal !== "subscription";
+    // A rejected token keeps the goal selectable: the campaign can be set up while the token is fixed.
+    const subscriptionRejected = merchant?.subscriptionStatus === "rejected";
 
     const form = useForm<CampaignDraft>({
         values: useMemo(() => ({ ...draft, merchantId }), [draft, merchantId]),
@@ -163,6 +166,7 @@ export function GoalsCampaign() {
                         <InfoBanner>
                             {t("campaigns.create.goals.info")}
                         </InfoBanner>
+                        {subscriptionRejected && <SubscriptionRejectedNotice />}
                         <Controller
                             control={form.control}
                             name="metadata.goal"

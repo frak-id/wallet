@@ -94,7 +94,7 @@ export function LabeledNumberField({
                         tone="muted"
                         id={fieldId}
                         aria-describedby={`${fieldId}-hint`}
-                        classNameWrapper={styles.inputWrapper}
+                        spinner="hidden"
                         placeholder={placeholder}
                         rightSection={rightSection}
                         min={min}

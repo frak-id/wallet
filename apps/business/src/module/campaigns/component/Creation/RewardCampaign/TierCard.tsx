@@ -1,3 +1,4 @@
+import { Card } from "@frak-labs/design-system/components/Card";
 import { FieldLabel } from "@frak-labs/design-system/components/FieldLabel";
 import { Inline } from "@frak-labs/design-system/components/Inline";
 import {
@@ -106,7 +107,7 @@ function TierCell({
                         tone={tone}
                         error={error}
                         step={step}
-                        classNameWrapper={styles.inputWrapper}
+                        spinner="hidden"
                         placeholder={placeholder}
                         rightSection={
                             stepper ? (
@@ -215,136 +216,143 @@ export function TierCard({
     const { t } = useTranslation();
     const glyph = useCurrencyGlyph();
     return (
-        <Stack
-            space="m"
-            padding="m"
-            className={styles.tierCard}
+        <Card
+            variant="tertiary"
+            radius="m"
             data-tour={index === 0 ? "campaign-reward-tiers" : undefined}
         >
-            <Inline space="none" align="space-between" alignY="center">
-                <Text variant="body">
-                    {t("campaigns.create.reward.tiered.tierLabel", {
-                        n: index + 1,
-                    })}
-                </Text>
-                {index > 0 && (
-                    <TierDelete
-                        onRemove={onRemove}
-                        label={t("campaigns.create.reward.tiered.removeTier")}
-                    />
-                )}
-            </Inline>
-
-            <Inline space="xxs" alignY="bottom" wrap={false}>
-                <TierField
-                    label={t("campaigns.create.reward.tiered.basketRange", {
-                        glyph,
-                    })}
-                >
-                    <TierCell
-                        control={control}
-                        name={`globalCpaTiers.${index}.from`}
-                        unit="amount"
-                        tone="elevated"
-                        error={fromError}
-                        placeholder={t(
-                            "campaigns.create.reward.tiered.fromPlaceholder"
-                        )}
-                    />
-                </TierField>
-                <span className={styles.tierArrow}>
-                    <ArrowRightIcon width={24} height={24} />
-                </span>
-                <TierField>
-                    <TierCell
-                        control={control}
-                        name={`globalCpaTiers.${index}.to`}
-                        unit="amount"
-                        tone="elevated"
-                        error={toError}
-                        placeholder={
-                            isLast
-                                ? "∞"
-                                : t(
-                                      "campaigns.create.reward.tiered.toPlaceholder"
-                                  )
-                        }
-                    />
-                </TierField>
-            </Inline>
-
-            <div className={styles.tierCpaRow}>
-                <TierField
-                    label={t("campaigns.create.reward.tiered.globalCpaTitle")}
-                >
-                    <TierCell
-                        control={control}
-                        name={`globalCpaTiers.${index}.cpa`}
-                        unit={unit}
-                        tone="elevated"
-                        stepper
-                        step={0.01}
-                        error={cpaError}
-                        onChangeExtra={onCpaChange}
-                        placeholder={t(
-                            "campaigns.create.reward.tiered.cpaPlaceholder"
-                        )}
-                    />
-                </TierField>
-                <TierField
-                    label={t("campaigns.create.reward.tiered.unit")}
-                    className={styles.tierUnitField}
-                >
-                    <UnitSelectField
-                        control={control}
-                        name={`globalCpaTiers.${index}.unit`}
-                        tone="elevated"
-                    />
-                </TierField>
-            </div>
-
-            <Inline space="xs" alignY="top" wrap={false}>
-                <TierField
-                    label={t(
-                        "campaigns.create.reward.recipient.ambassadorReward"
+            <Stack space="m">
+                <Inline space="none" align="space-between" alignY="center">
+                    <Text variant="body">
+                        {t("campaigns.create.reward.tiered.tierLabel", {
+                            n: index + 1,
+                        })}
+                    </Text>
+                    {index > 0 && (
+                        <TierDelete
+                            onRemove={onRemove}
+                            label={t(
+                                "campaigns.create.reward.tiered.removeTier"
+                            )}
+                        />
                     )}
-                    className={styles.tierRecipientCard}
-                    padding="m"
-                >
-                    <TierCell
-                        control={control}
-                        name={`ambassadorTiers.${index}.reward`}
-                        unit={unit}
-                        stepper
-                        step={0.01}
-                        onChangeExtra={(next) =>
-                            onRewardChange?.("ambassador", next)
-                        }
-                        placeholder={t(
-                            "campaigns.create.reward.tiered.rewardPlaceholder"
+                </Inline>
+
+                <Inline space="xxs" alignY="bottom" wrap={false}>
+                    <TierField
+                        label={t("campaigns.create.reward.tiered.basketRange", {
+                            glyph,
+                        })}
+                    >
+                        <TierCell
+                            control={control}
+                            name={`globalCpaTiers.${index}.from`}
+                            unit="amount"
+                            tone="elevated"
+                            error={fromError}
+                            placeholder={t(
+                                "campaigns.create.reward.tiered.fromPlaceholder"
+                            )}
+                        />
+                    </TierField>
+                    <span className={styles.tierArrow}>
+                        <ArrowRightIcon width={24} height={24} />
+                    </span>
+                    <TierField>
+                        <TierCell
+                            control={control}
+                            name={`globalCpaTiers.${index}.to`}
+                            unit="amount"
+                            tone="elevated"
+                            error={toError}
+                            placeholder={
+                                isLast
+                                    ? "∞"
+                                    : t(
+                                          "campaigns.create.reward.tiered.toPlaceholder"
+                                      )
+                            }
+                        />
+                    </TierField>
+                </Inline>
+
+                <div className={styles.tierCpaRow}>
+                    <TierField
+                        label={t(
+                            "campaigns.create.reward.tiered.globalCpaTitle"
                         )}
-                    />
-                </TierField>
-                <TierField
-                    label={t("campaigns.create.reward.recipient.refereeReward")}
-                    className={styles.tierRecipientCard}
-                    padding="m"
-                >
-                    <TierCell
-                        control={control}
-                        name={`refereeTiers.${index}.reward`}
-                        unit={unit}
-                        stepper
-                        step={0.01}
-                        onChangeExtra={(next) =>
-                            onRewardChange?.("referee", next)
-                        }
-                        placeholder={t(
-                            "campaigns.create.reward.tiered.rewardPlaceholder"
+                    >
+                        <TierCell
+                            control={control}
+                            name={`globalCpaTiers.${index}.cpa`}
+                            unit={unit}
+                            tone="elevated"
+                            stepper
+                            step={0.01}
+                            error={cpaError}
+                            onChangeExtra={onCpaChange}
+                            placeholder={t(
+                                "campaigns.create.reward.tiered.cpaPlaceholder"
+                            )}
+                        />
+                    </TierField>
+                    <TierField
+                        label={t("campaigns.create.reward.tiered.unit")}
+                        className={styles.tierUnitField}
+                    >
+                        <UnitSelectField
+                            control={control}
+                            name={`globalCpaTiers.${index}.unit`}
+                            tone="elevated"
+                        />
+                    </TierField>
+                </div>
+
+                <Inline space="xs" alignY="top" wrap={false}>
+                    <TierField
+                        label={t(
+                            "campaigns.create.reward.recipient.ambassadorReward"
                         )}
-                    />
-                </TierField>
-            </Inline>
-        </Stack>
+                        className={styles.tierRecipientCard}
+                        padding="m"
+                    >
+                        <TierCell
+                            control={control}
+                            name={`ambassadorTiers.${index}.reward`}
+                            unit={unit}
+                            stepper
+                            step={0.01}
+                            onChangeExtra={(next) =>
+                                onRewardChange?.("ambassador", next)
+                            }
+                            placeholder={t(
+                                "campaigns.create.reward.tiered.rewardPlaceholder"
+                            )}
+                        />
+                    </TierField>
+                    <TierField
+                        label={t(
+                            "campaigns.create.reward.recipient.refereeReward"
+                        )}
+                        className={styles.tierRecipientCard}
+                        padding="m"
+                    >
+                        <TierCell
+                            control={control}
+                            name={`refereeTiers.${index}.reward`}
+                            unit={unit}
+                            stepper
+                            step={0.01}
+                            onChangeExtra={(next) =>
+                                onRewardChange?.("referee", next)
+                            }
+                            placeholder={t(
+                                "campaigns.create.reward.tiered.rewardPlaceholder"
+                            )}
+                        />
+                    </TierField>
+                </Inline>
+            </Stack>
+        </Card>
     );
 }

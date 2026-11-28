@@ -4,6 +4,7 @@ import { campaignStore } from "@/stores/campaignStore";
 
 const merchant = vi.hoisted(() => ({
     provider: null as "recharge" | null | "loading",
+    status: null as "connected" | "rejected" | null,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -21,25 +22,34 @@ vi.mock("@/module/campaigns/hook/useSaveCampaign", () => ({
 vi.mock("@/module/common/hook/useActiveMerchantId", () => ({
     useActiveMerchantId: () => "m1",
 }));
-vi.mock("@/module/merchant/hook/useMerchant", () => ({
-    useMerchant: () => ({
-        data:
-            merchant.provider === "loading"
-                ? undefined
-                : { subscriptionProvider: merchant.provider },
-    }),
-}));
+const useMerchant = vi.hoisted(() => vi.fn());
+vi.mock("@/module/merchant/hook/useMerchant", () => ({ useMerchant }));
 
 import * as styles from "./goalsCampaign.css";
 import { GoalsCampaign } from "./index";
 
+const REJECTED = "merchantEdit.subscriptionRejected";
 const NOT_CONNECTED =
     "campaigns.create.goals.options.subscription.notConnected";
 
-function renderStep(provider: "recharge" | null | "loading") {
+function renderStep(
+    provider: "recharge" | null | "loading",
+    status: "connected" | "rejected" | null = null
+) {
     merchant.provider = provider;
+    merchant.status = status;
+    useMerchant.mockImplementation(() => ({
+        data:
+            merchant.provider === "loading"
+                ? undefined
+                : {
+                      subscriptionProvider: merchant.provider,
+                      subscriptionStatus: merchant.status,
+                  },
+    }));
     onTestFinished(() => {
         merchant.provider = null;
+        merchant.status = null;
         campaignStore.getState().reset();
     });
     return render(<GoalsCampaign />);
@@ -60,14 +70,21 @@ describe("GoalsCampaign subscription goal", () => {
         expect(screen.getByText(NOT_CONNECTED)).toBeInTheDocument();
     });
 
-    it("links the lock hint to the subscription radio", () => {
+    it("names the locked radio with its lock hint through the label", () => {
         renderStep(null);
 
         expect(
-            screen.getByRole("radio", {
-                name: /campaigns.create.goals.options.subscription.title/,
-            })
-        ).toHaveAccessibleDescription(NOT_CONNECTED);
+            screen.getByRole("radio", { name: new RegExp(NOT_CONNECTED) })
+        ).toHaveAttribute("id", "goal-subscription");
+    });
+
+    it("refetches the merchant so a provider connected elsewhere unlocks the goal", () => {
+        renderStep(null);
+
+        expect(useMerchant).toHaveBeenCalledWith({
+            merchantId: "m1",
+            fresh: true,
+        });
     });
 
     it("keeps the hint line out of the dimmed text", () => {
@@ -79,7 +96,7 @@ describe("GoalsCampaign subscription goal", () => {
         expect(
             screen.getByText(
                 "campaigns.create.goals.options.subscription.title"
-            ).className
+            ).parentElement?.className
         ).toContain(styles.dimmed);
     });
 
@@ -95,6 +112,25 @@ describe("GoalsCampaign subscription goal", () => {
 
         expect(document.getElementById("goal-subscription")).toBeEnabled();
         expect(screen.queryByText(NOT_CONNECTED)).not.toBeInTheDocument();
+    });
+
+    it("warns that renewals are not counted when the provider token is rejected", () => {
+        renderStep("recharge", "rejected");
+
+        expect(screen.getByRole("status")).toHaveTextContent(REJECTED);
+    });
+
+    it("keeps the subscription goal selectable while the provider token is rejected", () => {
+        renderStep("recharge", "rejected");
+
+        expect(document.getElementById("goal-subscription")).toBeEnabled();
+        expect(screen.queryByText(NOT_CONNECTED)).not.toBeInTheDocument();
+    });
+
+    it("shows no rejection warning for a connected provider", () => {
+        renderStep("recharge", "connected");
+
+        expect(screen.queryByText(REJECTED)).not.toBeInTheDocument();
     });
 
     it("keeps an already chosen subscription goal selectable after a disconnect", () => {
