@@ -6,6 +6,7 @@ import {
     findRearmable,
     isHeld,
     isReleasedUnsettled,
+    isSpendOpen,
     mapSteps,
     planLengthOf,
 } from "./subscriptionPlan";
@@ -377,25 +378,36 @@ describe("row states", () => {
 
 describe("findRearmable", () => {
     const expired = (over: Partial<AssetLogSelect> = {}) =>
-        row({ status: "expired", cancelledAt: day(100), ...over });
+        row({
+            status: "expired",
+            cancelledAt: day(100),
+            expiresAt: day(90),
+            ...over,
+        });
 
-    it("wakes a step that expired before the latest paid cycle", () => {
-        expect(findRearmable([expired()], cycle("c", 150))).toHaveLength(1);
+    it("wakes a step whose deadline the latest paid cycle moves", () => {
+        expect(findRearmable([expired()], day(210))).toHaveLength(1);
+    });
+
+    it("wakes a step when a renewal paid in time is synced after the expiry job", () => {
+        const lapsed = expired({ expiresAt: day(60), cancelledAt: day(61) });
+
+        expect(findRearmable([lapsed], day(59 + 60))).toHaveLength(1);
     });
 
     it("leaves a step alone when no cycle was paid since it expired", () => {
-        expect(findRearmable([expired()], cycle("c", 90))).toEqual([]);
+        expect(findRearmable([expired()], day(90))).toEqual([]);
     });
 
     it("skips a step that already has a live row", () => {
         expect(
-            findRearmable([expired(), row({ id: "live" })], cycle("c", 150))
+            findRearmable([expired(), row({ id: "live" })], day(210))
         ).toEqual([]);
     });
 
     it("never revives a step that had been released", () => {
         expect(
-            findRearmable([expired({ releasedAt: day(10) })], cycle("c", 150))
+            findRearmable([expired({ releasedAt: day(10) })], day(210))
         ).toEqual([]);
     });
 
@@ -405,9 +417,28 @@ describe("findRearmable", () => {
                 expired({ id: "first", cancelledAt: day(80) }),
                 expired({ id: "second", cancelledAt: day(100) }),
             ],
-            cycle("c", 150)
+            day(210)
         );
 
         expect(rearmed?.id).toBe("second");
+    });
+});
+
+describe("isSpendOpen", () => {
+    it("is open for an active campaign that has not reached its end", () => {
+        expect(isSpendOpen({ status: "active", expiresAt: null })).toBe(true);
+        expect(
+            isSpendOpen({ status: "active", expiresAt: day(10) }, day(5))
+        ).toBe(true);
+    });
+
+    it("is closed once the campaign is paused, archived or past its end", () => {
+        expect(isSpendOpen({ status: "paused", expiresAt: null })).toBe(false);
+        expect(isSpendOpen({ status: "archived", expiresAt: null })).toBe(
+            false
+        );
+        expect(
+            isSpendOpen({ status: "active", expiresAt: day(10) }, day(11))
+        ).toBe(false);
     });
 });

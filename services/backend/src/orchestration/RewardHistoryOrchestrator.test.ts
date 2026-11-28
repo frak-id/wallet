@@ -125,6 +125,7 @@ describe("RewardHistoryOrchestrator.getMerchantRewardSummary", () => {
         availableAt: null,
         held: false,
         expiresAt: null,
+        planKey: null,
     });
 
     it("answers an empty unlinked summary for an unknown identity", async () => {
@@ -225,24 +226,26 @@ describe("RewardHistoryOrchestrator.getHistory with a subscription plan", () => 
         const findPlanSteps = vi
             .fn()
             .mockResolvedValue([log(2, role), log(3, role)]);
-        const findById = vi.fn().mockResolvedValue(
+        const findByIds = vi.fn().mockResolvedValue(
             campaignMissing
-                ? null
-                : {
-                      id: "campaign-1",
-                      rule: {
-                          rewards: [
-                              {
-                                  recipient: role,
-                                  type: "token",
-                                  amountType: "percentage",
-                                  percent: 10,
-                                  percentOf: "purchase_amount",
-                                  cycles: { from: 1, to: 3 },
-                              },
-                          ],
+                ? []
+                : [
+                      {
+                          id: "campaign-1",
+                          rule: {
+                              rewards: [
+                                  {
+                                      recipient: role,
+                                      type: "token",
+                                      amountType: "percentage",
+                                      percent: 10,
+                                      percentOf: "purchase_amount",
+                                      cycles: { from: 1, to: 3 },
+                                  },
+                              ],
+                          },
                       },
-                  }
+                  ]
         );
         const orchestrator = new RewardHistoryOrchestrator(
             {
@@ -271,13 +274,13 @@ describe("RewardHistoryOrchestrator.getHistory with a subscription plan", () => 
             new RewardHistoryService(),
             {} as never,
             {} as never,
-            { findById } as never
+            { findByIds } as never
         );
-        return { orchestrator, findPlanSteps, findById };
+        return { orchestrator, findPlanSteps, findByIds };
     }
 
     it("fetches the later steps of the plans on the page and collapses them", async () => {
-        const { orchestrator, findPlanSteps, findById } = setup("referee");
+        const { orchestrator, findPlanSteps, findByIds } = setup("referee");
 
         const { items, totalCount } = await orchestrator.getHistory(WALLET, {
             limit: 20,
@@ -287,7 +290,7 @@ describe("RewardHistoryOrchestrator.getHistory with a subscription plan", () => 
         expect(findPlanSteps).toHaveBeenCalledWith("group-1", [
             "interaction-1",
         ]);
-        expect(findById).toHaveBeenCalledWith("campaign-1");
+        expect(findByIds).toHaveBeenCalledWith(["campaign-1"]);
         expect(totalCount).toBe(1);
         expect(items).toHaveLength(1);
         expect(items[0]?.plan).toMatchObject({

@@ -57,6 +57,13 @@ function withCycleAmount(context: RuleContext): RuleContext {
     };
 }
 
+function startsPlan(
+    campaign: CampaignRuleSelect,
+    rewards: CalculatedReward[]
+): boolean {
+    return campaign.rule.subscription !== undefined && rewards.length > 0;
+}
+
 /** Only the first step of a plan counts toward the per-user caps. */
 function countsTowardCaps(reward: CalculatedReward): boolean {
     return reward.planStep === undefined || reward.planStep === 1;
@@ -173,7 +180,10 @@ export class RuleEngineService {
         let deferForUnpriceableReward = false;
         let deferReason: string | undefined;
 
+        let planStarted = false;
         for (const campaign of activeCampaigns) {
+            // One plan per referee and merchant: the first campaign in priority order wins.
+            if (planStarted && campaign.rule.subscription) continue;
             const result = await this.evaluateSingleCampaign(
                 campaign,
                 fullContext,
@@ -190,10 +200,8 @@ export class RuleEngineService {
             deferForUnpriceableReward ||= result.deferForUnpriceableReward;
             deferReason ??= result.deferReason;
 
-            if (result.errors.length > 0) {
-                for (const error of result.errors) {
-                    errors.push({ campaignRuleId: campaign.id, error });
-                }
+            for (const error of result.errors) {
+                errors.push({ campaignRuleId: campaign.id, error });
             }
 
             if (result.budgetExceeded) {
@@ -203,6 +211,7 @@ export class RuleEngineService {
             }
 
             allRewards.push(...result.rewards);
+            planStarted ||= startsPlan(campaign, result.rewards);
 
             // Keep the merchant-wide per-user counter live across campaigns in
             // this same evaluation. Several campaigns for one merchant can match
@@ -456,7 +465,9 @@ export class RuleEngineService {
                     requestedAmount: totalAmount,
                     reason: budgetResult.reason,
                 },
-                "Budget exceeded for campaign"
+                campaign.rule.subscription
+                    ? "Subscription plan not created: budget cannot reserve every step"
+                    : "Budget exceeded for campaign"
             );
             return campaignResult({
                 matched: true,

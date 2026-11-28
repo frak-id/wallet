@@ -27,8 +27,13 @@ export {
     WebhookPlatformSchema,
 } from "./schemas";
 export type {
+    ConnectedProvider,
+    SubscriptionConnectionService,
+} from "./services/SubscriptionConnectionService";
+export type {
     PurchaseSubscription,
     ResolvedSubscriptionOrder,
+    SubscriptionStatus,
 } from "./subscription/types";
 export {
     SubscriptionAuthError,

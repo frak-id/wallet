@@ -496,12 +496,14 @@ export class BatchRewardOrchestrator {
             return { success: true, rewardsCreated: 0, deferred: true };
         }
 
+        // Left open when a merge moved the cycle to another group since the read.
         await db
             .update(interactionLogsTable)
             .set({ processedAt: new Date() })
             .where(
                 and(
                     eq(interactionLogsTable.id, interaction.id),
+                    eq(interactionLogsTable.identityGroupId, identityGroupId),
                     isNull(interactionLogsTable.processedAt)
                 )
             );

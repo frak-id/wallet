@@ -20,21 +20,14 @@ function hasSellingPlan(order: Pick<Order, "line_items">): boolean {
 }
 
 /**
- * Strong signal only: a false positive would stop a real purchase from being
- * attributed, so provider note attributes alone never qualify.
+ * Certain signal only, so it may skip attribution for any merchant, provider or
+ * not: a false positive would stop a real purchase from being attributed, so
+ * provider note attributes alone never qualify.
  */
-function hasRenewalSignal(order: Pick<Order, "source_name">): boolean {
+export function hasRenewalSignal(order: Pick<Order, "source_name">): boolean {
     return (
         order.source_name != null && RENEWAL_SOURCE_NAMES.has(order.source_name)
     );
-}
-
-/** Only a merchant with a provider can have the order classified, so only then may the signal skip attribution. */
-export function hasProviderRenewalSignal(
-    provider: string | null,
-    order: Pick<Order, "source_name">
-): boolean {
-    return provider !== null && hasRenewalSignal(order);
 }
 
 /** Weak signal: enough to ask the provider, not enough to skip attribution. */
@@ -48,7 +41,8 @@ function hasProviderNote(order: Pick<Order, "note_attributes">): boolean {
  * Marks an order the provider must classify before it can be rewarded: sold
  * through a selling plan, carrying a renewal signal or a provider note, or
  * placed by a customer who already has a subscription order. Merchants
- * without a provider are untouched.
+ * without a provider are untouched. Anything beyond a selling plan makes the
+ * order a possible renewal, which is never rewarded as a plain purchase.
  */
 export async function pendingSubscription(params: {
     provider: string | null;
@@ -59,12 +53,15 @@ export async function pendingSubscription(params: {
     const { provider, order, renewalSignal } = params;
     if (!provider) return undefined;
 
-    const candidate =
+    const possibleRenewal =
         renewalSignal ||
-        hasSellingPlan(order) ||
         hasProviderNote(order) ||
         (await params.hasKnownSubscriber());
-    return candidate
-        ? { state: "pending", attempts: 0, nextAttemptAt: null }
-        : undefined;
+    if (!(possibleRenewal || hasSellingPlan(order))) return undefined;
+    return {
+        state: "pending",
+        attempts: 0,
+        nextAttemptAt: null,
+        candidate: possibleRenewal ? "possible_renewal" : "selling_plan",
+    };
 }

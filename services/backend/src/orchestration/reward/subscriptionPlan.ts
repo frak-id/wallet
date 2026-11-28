@@ -4,6 +4,7 @@ import {
     type SubscriptionRule,
     subscriptionStepBy,
 } from "../../domain/campaign";
+import type { CampaignRuleSelect } from "../../domain/campaign/db/schema";
 import type { AssetLogSelect } from "../../domain/rewards/db/schema";
 import type { SubscriptionCycle } from "../../domain/rewards/repositories/InteractionLogRepository";
 import { roundAmount } from "../../utils/numeric";
@@ -233,13 +234,45 @@ export function expiryAfter(cycle: SubscriptionCycle, days: number): Date {
     return new Date(cycle.paidAt.getTime() + days * MS_PER_DAY);
 }
 
+/** Whether the campaign still takes on new budget: a closed one only pays out what it already reserved. */
+export function isSpendOpen(
+    campaign: Pick<CampaignRuleSelect, "status" | "expiresAt">,
+    now: Date = new Date()
+): boolean {
+    return (
+        campaign.status === "active" &&
+        (!campaign.expiresAt || campaign.expiresAt > now)
+    );
+}
+
+/** The definition and paid cycle that price a row again, when its estimate was made on another cycle. */
+export function repriceTarget(
+    rewards: RewardDefinition[],
+    row: AssetLogSelect,
+    stepCycles: StepCycle[]
+): { definition: RewardDefinition; stepCycle: StepCycle } | undefined {
+    const step = row.planStep ?? 0;
+    const stepCycle = stepCycles[step - 1];
+    const definition = definitionFor(rewards, row.recipientType, step);
+    if (
+        !definition ||
+        definition.amountType === "fixed" ||
+        !stepCycle ||
+        stepCycle.cycle.interactionLogId === row.interactionLogId
+    ) {
+        return undefined;
+    }
+    return { definition, stepCycle };
+}
+
 /**
- * Steps with no live row whose held row expired before the latest paid
- * cycle: the plan was dormant, and that cycle wakes it up again.
+ * Steps with no live row whose held row expired before the latest paid cycle
+ * could extend it: the plan was dormant, and that cycle wakes it up again.
+ * `expiry` is the deadline that cycle gives.
  */
 export function findRearmable(
     rows: AssetLogSelect[],
-    lastCycle: SubscriptionCycle
+    expiry: Date
 ): AssetLogSelect[] {
     const liveKeys = new Set(
         rows.filter(isLive).map((row) => `${row.recipientType}:${row.planStep}`)
@@ -253,7 +286,8 @@ export function findRearmable(
             !wasHeld ||
             liveKeys.has(key) ||
             !row.cancelledAt ||
-            row.cancelledAt >= lastCycle.paidAt
+            !row.expiresAt ||
+            row.expiresAt >= expiry
         ) {
             continue;
         }

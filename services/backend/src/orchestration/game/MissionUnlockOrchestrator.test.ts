@@ -102,6 +102,14 @@ describe("MissionUnlockOrchestrator.run", () => {
         expect(lapse).not.toContain('"instagram_links"."follows"');
     });
 
+    it("counts a released subscription step as a brand reward, never a held one", async () => {
+        await orchestrator.run();
+
+        expect(whereOf(sqlAt(0))).toContain(
+            '("mission_reward"."held_at" is null or ("mission_reward"."plan_step" is not null and "mission_reward"."released_at" is not null))'
+        );
+    });
+
     it("leaves the held steps of a subscription plan to their billing cycles", async () => {
         await orchestrator.run();
 

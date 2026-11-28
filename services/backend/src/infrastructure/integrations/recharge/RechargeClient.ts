@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { log } from "@backend-infrastructure/external/logger";
+import { t } from "@backend-utils";
+import { getSchemaValidator, type Static, type TSchema } from "elysia";
 
 const RECHARGE_URL = "https://api.rechargeapps.com";
 const RECHARGE_API_VERSION = "2021-11";
@@ -8,25 +10,71 @@ const TIMEOUT_MS = 8_000;
 const MIN_CALL_INTERVAL_MS = 500;
 /** Recharge asks for at least 2 seconds before retrying a throttled call. */
 const DEFAULT_RETRY_AFTER_MS = 2_000;
+const PAGE_SIZE = 250;
+/** Bounds a lookup whose `external_order_id` filter is ignored and returns the whole store. */
+const MAX_PAGES = 4;
 
-type RechargeLineItem = {
-    purchase_item_id: number | string;
-    purchase_item_type: string;
-};
+const RechargeId = t.Union([t.Number(), t.String()]);
 
-export type RechargeOrder = {
-    id: number;
-    type: string;
-    is_prepaid?: boolean;
-    subtotal_price?: string;
-    line_items?: RechargeLineItem[];
-};
+const RechargeOrderSchema = t.Object(
+    {
+        id: RechargeId,
+        type: t.Optional(t.Nullable(t.String())),
+        is_prepaid: t.Optional(t.Nullable(t.Boolean())),
+        subtotal_price: t.Optional(t.Nullable(t.String())),
+        currency: t.Optional(t.Nullable(t.String())),
+        charge: t.Optional(
+            t.Nullable(t.Object({ id: t.Optional(t.Nullable(RechargeId)) }))
+        ),
+        external_order_id: t.Optional(
+            t.Nullable(
+                t.Object({ ecommerce: t.Optional(t.Nullable(RechargeId)) })
+            )
+        ),
+        line_items: t.Optional(
+            t.Nullable(
+                t.Array(
+                    t.Object({
+                        purchase_item_id: t.Optional(t.Nullable(RechargeId)),
+                        purchase_item_type: t.Optional(t.Nullable(t.String())),
+                    })
+                )
+            )
+        ),
+    },
+    { additionalProperties: true }
+);
 
-type RechargeSubscription = {
-    id: number;
-    order_interval_frequency?: number | string;
-    charge_interval_frequency?: number | string;
-};
+const OrderPageSchema = t.Object(
+    {
+        orders: t.Array(RechargeOrderSchema),
+        next_cursor: t.Optional(t.Nullable(t.String())),
+    },
+    { additionalProperties: true }
+);
+
+const Interval = t.Optional(t.Nullable(t.Union([t.Number(), t.String()])));
+
+const SubscriptionBodySchema = t.Object(
+    {
+        subscription: t.Optional(
+            t.Object(
+                {
+                    id: RechargeId,
+                    order_interval_frequency: Interval,
+                    charge_interval_frequency: Interval,
+                },
+                { additionalProperties: true }
+            )
+        ),
+    },
+    { additionalProperties: true }
+);
+
+export type RechargeOrder = Static<typeof RechargeOrderSchema>;
+type RechargeSubscription = NonNullable<
+    Static<typeof SubscriptionBodySchema>["subscription"]
+>;
 
 export type RechargeLookup<T> =
     | { kind: "found"; value: T }
@@ -34,6 +82,28 @@ export type RechargeLookup<T> =
     | { kind: "unauthorized" }
     | { kind: "rate_limited"; retryAfterMs: number }
     | { kind: "unavailable" };
+
+export type RechargeTokenCheck =
+    | "valid"
+    | "unauthorized"
+    | "rate_limited"
+    | "unavailable";
+
+type Parser<T> = (value: unknown) => T | null;
+
+function parserOf<S extends TSchema>(schema: S): Parser<Static<S>> {
+    const validator = getSchemaValidator(schema);
+    return (value) => {
+        const parsed = validator.safeParse(value);
+        return parsed.success ? (parsed.data as Static<S>) : null;
+    };
+}
+
+const parseOrderPage = parserOf(OrderPageSchema);
+const parseSubscriptionBody = parserOf(SubscriptionBodySchema);
+
+/** Scopes the resolver needs: one cheap call per scope. */
+const TOKEN_CHECK_PATHS = ["/orders?limit=1", "/subscriptions?limit=1"];
 
 function retryAfterMs(response: Response): number {
     const seconds = Number(response.headers.get("Retry-After"));
@@ -50,42 +120,72 @@ export class RechargeClient {
     /** Next free call slot per token hash, so one process stays under the leak rate. */
     private readonly nextSlot = new Map<string, number>();
 
-    /** Whether the token can read orders: the cheapest call that needs `read_orders`. */
-    async checkToken(
-        token: string
-    ): Promise<"valid" | "unauthorized" | "unavailable"> {
-        const response = await this.get("/orders?limit=1", token);
-        if (!response) return "unavailable";
-        if (response.status === 401 || response.status === 403) {
-            return "unauthorized";
+    /** Whether the token holds both scopes the resolver reads: `read_orders` and `read_subscriptions`. */
+    async checkToken(token: string): Promise<RechargeTokenCheck> {
+        for (const path of TOKEN_CHECK_PATHS) {
+            const response = await this.get(path, token);
+            if (!response) return "unavailable";
+            if (response.status === 401 || response.status === 403) {
+                return "unauthorized";
+            }
+            if (response.status === 429) return "rate_limited";
+            if (!response.ok) return "unavailable";
         }
-        return response.ok ? "valid" : "unavailable";
+        return "valid";
     }
 
-    async findOrderByExternalId(
+    /**
+     * Every order Recharge holds for one Shopify order, across cursor pages. A
+     * Shopify order can be split into several Recharge orders, and only those
+     * whose own `external_order_id` matches count: a filter Recharge ignores
+     * must not hand back somebody else's order.
+     */
+    async findOrdersByExternalId(
         externalOrderId: string,
         token: string
-    ): Promise<RechargeLookup<RechargeOrder>> {
-        const query = new URLSearchParams({
+    ): Promise<RechargeLookup<RechargeOrder[]>> {
+        const matches: RechargeOrder[] = [];
+        let query = new URLSearchParams({
             external_order_id: externalOrderId,
-            limit: "5",
+            limit: String(PAGE_SIZE),
         });
-        const body = await this.read<{ orders?: RechargeOrder[] }>(
-            `/orders?${query}`,
-            token
-        );
-        if (body.kind !== "found") return body;
-        const order = body.value.orders?.[0];
-        return order ? { kind: "found", value: order } : { kind: "missing" };
+        for (let page = 0; page < MAX_PAGES; page++) {
+            const result = await this.read(
+                `/orders?${query}`,
+                token,
+                parseOrderPage
+            );
+            if (result.kind === "missing") break;
+            if (result.kind !== "found") return result;
+
+            matches.push(
+                ...result.value.orders.filter(
+                    (order) =>
+                        String(order.external_order_id?.ecommerce ?? "") ===
+                        externalOrderId
+                )
+            );
+            const cursor = result.value.next_cursor;
+            if (!cursor) break;
+            // A cursor request accepts nothing but `limit` beside it.
+            query = new URLSearchParams({
+                cursor,
+                limit: String(PAGE_SIZE),
+            });
+        }
+        return matches.length > 0
+            ? { kind: "found", value: matches }
+            : { kind: "missing" };
     }
 
     async getSubscription(
         subscriptionId: string,
         token: string
     ): Promise<RechargeLookup<RechargeSubscription>> {
-        const body = await this.read<{ subscription?: RechargeSubscription }>(
+        const body = await this.read(
             `/subscriptions/${encodeURIComponent(subscriptionId)}`,
-            token
+            token,
+            parseSubscriptionBody
         );
         if (body.kind !== "found") return body;
         return body.value.subscription
@@ -95,7 +195,8 @@ export class RechargeClient {
 
     private async read<T>(
         path: string,
-        token: string
+        token: string,
+        parse: Parser<T>
     ): Promise<RechargeLookup<T>> {
         const response = await this.get(path, token);
         if (!response) return { kind: "unavailable" };
@@ -113,8 +214,12 @@ export class RechargeClient {
             log.warn({ status: response.status, path }, "Recharge call failed");
             return { kind: "unavailable" };
         }
-        const value = (await response.json().catch(() => null)) as T | null;
-        return value ? { kind: "found", value } : { kind: "unavailable" };
+        const value = parse(await response.json().catch(() => null));
+        if (!value) {
+            log.warn({ path }, "Recharge answered with an unexpected shape");
+            return { kind: "unavailable" };
+        }
+        return { kind: "found", value };
     }
 
     private async throttle(token: string): Promise<void> {

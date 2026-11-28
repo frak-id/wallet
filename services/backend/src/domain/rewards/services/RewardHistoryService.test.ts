@@ -226,13 +226,107 @@ describe("RewardHistoryService subscription plans", () => {
         expect(item?.plan?.estimated).toBe(false);
     });
 
-    it("reads as locked while the next step is still to come", () => {
+    it("reads as locked while no step is earned", () => {
+        const [item] = build([planStep(1), planStep(2)]);
+
+        expect(item?.status).toBe("locked");
+    });
+
+    it("reads as settled, not locked, once the first step is paid", () => {
         const [item] = build([
             planStep(1, { held: false, status: "settled" }),
             planStep(2),
         ]);
 
-        expect(item?.status).toBe("locked");
+        expect(item?.status).toBe("settled");
+    });
+
+    it("reads as pending with the unlock date of the earned step", () => {
+        const availableAt = new Date("2026-12-01");
+        const [item] = build([
+            planStep(1, { held: false, status: "settled" }),
+            planStep(2, { held: false, availableAt }),
+            planStep(3),
+        ]);
+
+        expect(item?.status).toBe("pending");
+        expect(item?.availableAt).toEqual(availableAt);
+    });
+
+    it.each(["processing", "bank_depleted"] as const)(
+        "shows a %s later step on the whole plan",
+        (status) => {
+            const [item] = build([
+                planStep(1, { held: false, status: "settled" }),
+                planStep(2, { held: false, status }),
+            ]);
+
+            expect(item?.status).toBe(status);
+        }
+    );
+
+    it("leaves expired steps out of the step count like it does of the amount", () => {
+        const [item] = build([
+            planStep(1, { held: false, status: "settled" }),
+            planStep(2, { status: "expired" }),
+            planStep(3, { status: "expired" }),
+        ]);
+
+        expect(item?.plan).toMatchObject({ stepsTotal: 1, stepsEarned: 1 });
+        expect(item?.plan?.steps).toHaveLength(3);
+    });
+
+    it("reads a refunded plan as cancelled, an unearned lapsed one as expired", () => {
+        const refunded = build([
+            planStep(1, { held: false, status: "cancelled" }),
+            planStep(2, { status: "cancelled" }),
+        ]);
+        const lapsed = build([
+            planStep(1, { held: false, status: "expired" }),
+            planStep(2, { status: "expired" }),
+        ]);
+
+        expect(refunded[0]?.status).toBe("cancelled");
+        expect(lapsed[0]?.status).toBe("expired");
+    });
+
+    it("keeps the latest of several dead rows of one step", () => {
+        const [item] = build([
+            planStep(1, { held: false, status: "settled" }),
+            planStep(2, {
+                id: "older",
+                status: "expired",
+                amount: "2",
+                createdAt: new Date("2026-09-24T00:00:00Z"),
+            }),
+            planStep(2, {
+                id: "newer",
+                status: "expired",
+                amount: "1",
+                createdAt: new Date("2026-09-26T00:00:00Z"),
+            }),
+        ]);
+
+        expect(item?.plan?.steps[1]?.amount.amount).toBe(1);
+    });
+
+    it("prices a later step paid in another token with its own price", () => {
+        const other = "0x0000000000000000000000000000000000000002" as Address;
+        const [item] = new RewardHistoryService().buildRewardItems(
+            [
+                planStep(1, { held: false, status: "settled" }),
+                planStep(2, { tokenAddress: other }),
+            ],
+            {
+                ...emptyEnrichment,
+                tokenPrices: new Map([
+                    [TOKEN, { eur: 2, usd: 2, gbp: 2 }],
+                    [other, { eur: 3, usd: 3, gbp: 3 }],
+                ]),
+            }
+        );
+
+        expect(item?.amount.eurAmount).toBe(25);
     });
 
     it("reads as settled once every step is paid", () => {

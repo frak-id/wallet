@@ -8,13 +8,21 @@ type SubscriptionOrderKind =
     | "renewal"
     | "prepaid_shipment";
 
+/**
+ * Why an order is awaiting the provider: a selling plan alone, or a signal that
+ * it may be a renewal (renewal source, provider note, known subscriber).
+ */
+export type SubscriptionCandidate = "selling_plan" | "possible_renewal";
+
 /** Resolution state and result of one order, stored on `purchases.subscription`. */
 export type PurchaseSubscription = {
     state: SubscriptionResolutionState;
     attempts: number;
     nextAttemptAt: string | null;
+    candidate?: SubscriptionCandidate;
     kind?: SubscriptionOrderKind;
     providerSubscriptionIds?: string[];
+    chargeIds?: string[];
     cyclesCovered?: number;
     merchandiseAmount?: number;
 };
@@ -22,19 +30,32 @@ export type PurchaseSubscription = {
 export type ResolvedSubscriptionOrder = {
     kind: SubscriptionOrderKind;
     providerSubscriptionIds: string[];
+    /** Provider charges the order was paid by, to tell a prepaid shipment from a new payment. */
+    chargeIds: string[];
     cyclesCovered: number;
     /** Product subtotal after discounts, in the order currency. */
     merchandiseAmount: number;
 };
 
-export type TokenCheck = "valid" | "unauthorized" | "unavailable";
+export type TokenCheck =
+    | "valid"
+    | "unauthorized"
+    | "rate_limited"
+    | "unavailable";
+
+export type SubscriptionOrderRef = {
+    externalId: string;
+    currencyCode: string;
+    /** Whether another order already counted a payment for this provider charge. */
+    isChargeCounted(chargeId: string): Promise<boolean>;
+};
 
 /** One implementation per provider; `"retry"` means the provider does not know the order yet. */
 export type SubscriptionResolver = {
     readonly provider: SubscriptionProvider;
     verifyToken(token: string): Promise<TokenCheck>;
     resolve(
-        order: { externalId: string },
+        order: SubscriptionOrderRef,
         token: string
     ): Promise<ResolvedSubscriptionOrder | "retry">;
 };

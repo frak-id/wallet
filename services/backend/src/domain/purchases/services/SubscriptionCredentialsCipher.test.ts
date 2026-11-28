@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AdminWalletsRepository } from "../../../infrastructure/keys/AdminWalletsRepository";
-import { SubscriptionCredentialsCipher } from "./SubscriptionCredentialsCipher";
+import {
+    SubscriptionCipherIntegrityError,
+    SubscriptionCredentialsCipher,
+} from "./SubscriptionCredentialsCipher";
 
 const MERCHANT = "merchant-1";
 
@@ -28,12 +31,47 @@ describe("SubscriptionCredentialsCipher", () => {
     it("rejects a blob moved to another merchant", async () => {
         const blob = await cipher.encrypt("token", MERCHANT);
 
-        await expect(cipher.decrypt(blob, "merchant-2")).rejects.toThrow();
+        await expect(cipher.decrypt(blob, "merchant-2")).rejects.toBeInstanceOf(
+            SubscriptionCipherIntegrityError
+        );
     });
 
     it("rejects a malformed blob", async () => {
-        await expect(cipher.decrypt("AAAA", MERCHANT)).rejects.toThrow(
-            "Malformed"
+        await expect(cipher.decrypt("AAAA", MERCHANT)).rejects.toBeInstanceOf(
+            SubscriptionCipherIntegrityError
         );
+    });
+
+    it("rejects a blob of an unknown key version", async () => {
+        const raw = Buffer.from(
+            await cipher.encrypt("token", MERCHANT),
+            "base64"
+        );
+        raw[0] = 99;
+
+        await expect(
+            cipher.decrypt(raw.toString("base64"), MERCHANT)
+        ).rejects.toBeInstanceOf(SubscriptionCipherIntegrityError);
+    });
+
+    it("writes the key version first, so a blob can be told apart from a rotated one", async () => {
+        const raw = Buffer.from(
+            await cipher.encrypt("token", MERCHANT),
+            "base64"
+        );
+
+        expect(raw[0]).toBe(1);
+    });
+
+    it("does not blame the blob when the key cannot be loaded", async () => {
+        const blob = await cipher.encrypt("token", MERCHANT);
+        const failing = new AdminWalletsRepository();
+        vi.spyOn(failing, "deriveKeyBytes").mockRejectedValue(
+            new Error("kms down")
+        );
+
+        await expect(
+            new SubscriptionCredentialsCipher(failing).decrypt(blob, MERCHANT)
+        ).rejects.toThrow("kms down");
     });
 });

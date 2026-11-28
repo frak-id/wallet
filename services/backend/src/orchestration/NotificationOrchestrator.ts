@@ -68,43 +68,27 @@ function formatEuros(amount: number, locale: string) {
 
 function stepUnlockedMessage(
     merchantName: string,
-    role: "referrer" | "referee",
     eurAmount: number | undefined
 ) {
-    const en =
-        eurAmount === undefined
-            ? "A reward"
-            : `+${formatEuros(eurAmount, "en")}`;
-    const fr =
-        eurAmount === undefined
-            ? "Une récompense"
-            : `+${formatEuros(eurAmount, "fr")}`;
     const data = { url: walletNotificationUrl };
-    return role === "referrer"
-        ? {
-              en: {
-                  title: "Reward unlocked!",
-                  body: `Your friend is still subscribed: ${en} unlocked at ${merchantName}.`,
-                  data,
-              },
-              fr: {
-                  title: "Récompense débloquée !",
-                  body: `Ton ami est toujours abonné : ${fr} débloqué chez ${merchantName}.`,
-                  data,
-              },
-          }
-        : {
-              en: {
-                  title: "Reward unlocked!",
-                  body: `${en} unlocked at ${merchantName}.`,
-                  data,
-              },
-              fr: {
-                  title: "Récompense débloquée !",
-                  body: `${fr} débloqué chez ${merchantName}.`,
-                  data,
-              },
-          };
+    return {
+        en: {
+            title: "Reward unlocked!",
+            body:
+                eurAmount === undefined
+                    ? `A reward was unlocked at ${merchantName}.`
+                    : `+${formatEuros(eurAmount, "en")} unlocked at ${merchantName}.`,
+            data,
+        },
+        fr: {
+            title: "Récompense débloquée !",
+            body:
+                eurAmount === undefined
+                    ? `Une récompense a été débloquée chez ${merchantName}.`
+                    : `Vous avez débloqué ${formatEuros(eurAmount, "fr")} chez ${merchantName}.`,
+            data,
+        },
+    };
 }
 
 function gameWonMessage(prizeAmount: number) {
@@ -298,26 +282,27 @@ export class NotificationOrchestrator {
 
             const merchantName =
                 merchantNames[notification.merchantId] ?? "a merchant";
+            const eurAmount =
+                "eurAmount" in notification
+                    ? notification.eurAmount
+                    : undefined;
             const payload =
-                "role" in notification && event.type === "reward_step_unlocked"
-                    ? stepUnlockedMessage(
-                          merchantName,
-                          notification.role,
-                          notification.eurAmount
-                      )
+                event.type === "reward_step_unlocked"
+                    ? stepUnlockedMessage(merchantName, eurAmount)
                     : this.pushMessage(event.type, merchantName, notification);
             await this.send(notification.wallets, payload, event.type);
         }
     }
 
     private pushMessage(
-        type: "reward_pending" | "reward_settled" | "reward_step_unlocked",
+        type: "reward_pending" | "reward_settled",
         merchantName: string,
         notification: NotificationEventItem
     ) {
-        return notificationMessages[
-            type === "reward_settled" ? "reward_settled" : "reward_pending"
-        ](merchantName, notification.rewardCount);
+        return notificationMessages[type](
+            merchantName,
+            notification.rewardCount
+        );
     }
 
     private async send(

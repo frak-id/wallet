@@ -18,6 +18,7 @@ import { campaignRulesTable } from "../../domain/campaign";
 import {
     assetLogsTable,
     interactionLogsTable,
+    unearnedPlanStep,
 } from "../../domain/rewards/db/schema";
 import { interactionTypes } from "../../domain/rewards/schemas";
 import {
@@ -144,12 +145,11 @@ export class CampaignOverviewOrchestrator {
     }
 
     /**
-     * Three parallel scans. `asset_logs` (joined to `interaction_logs`
-     * for the `purchase` filter) and `interaction_logs` (for shares)
-     * compute current+previous via `FILTER (WHERE …)` aggregates so we
-     * read each source table exactly once. Revenue is fetched
-     * separately by `getRevenueKpis` over the shared `distinctPurchases`
-     * subquery.
+     * Three parallel scans: `asset_logs` (joined to `interaction_logs` for the
+     * `purchase` filter) and `interaction_logs` (shares), current+previous via
+     * `FILTER` aggregates; revenue comes from `getRevenueKpis`. Rewards are the
+     * earned ones, windowed on `asset_logs.created_at`, which every step of a
+     * plan shares: a past period grows as later steps release.
      */
     private async getKpis(
         merchantId: string,
@@ -179,6 +179,7 @@ export class CampaignOverviewOrchestrator {
                     and(
                         eq(assetLogsTable.merchantId, merchantId),
                         isNull(assetLogsTable.cancelledAt),
+                        sql`NOT ${unearnedPlanStep}`,
                         between(assetLogsTable.createdAt, outerFrom, outerTo)
                     )
                 ),
@@ -333,8 +334,9 @@ export class CampaignOverviewOrchestrator {
     }
 
     /**
-     * Per-campaign reward count — counts un-cancelled `asset_logs` rows
-     * scoped to each campaign rule within the current window.
+     * Per-campaign reward count — un-cancelled `asset_logs` rows scoped to
+     * each campaign rule within the current window, a plan counting once
+     * through its first step.
      */
     private async getRewardsCountByCampaign(
         campaignIds: string[],
@@ -352,6 +354,7 @@ export class CampaignOverviewOrchestrator {
                 and(
                     inArray(assetLogsTable.campaignRuleId, campaignIds),
                     isNull(assetLogsTable.cancelledAt),
+                    sql`(${assetLogsTable.planStep} IS NULL OR ${assetLogsTable.planStep} = 1)`,
                     between(assetLogsTable.createdAt, range.from, range.to)
                 )
             )
