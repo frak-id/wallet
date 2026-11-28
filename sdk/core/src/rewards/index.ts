@@ -27,9 +27,15 @@ export {
 } from "./operators";
 export { formatPromotionEnd, isChristmasPromotion } from "./promotion";
 export {
+    type RewardPrefixKind,
+    type RewardPrefixMatch,
+    rewardPrefixBefore,
+} from "./rewardPrefix";
+export {
     type BestReward,
     type DisplayCampaign,
     formatBestReward,
+    isPlanReward,
     type RewardAudience,
     type SelectDisplayCampaignOptions,
     selectBestReward,

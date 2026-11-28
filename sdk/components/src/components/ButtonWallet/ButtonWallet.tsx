@@ -6,6 +6,7 @@ import { useLang } from "@/hooks/useLang";
 import { usePlacement } from "@/hooks/usePlacement";
 import { useReward } from "@/hooks/useReward";
 import { buttonWalletCopy } from "@/i18n/buttonWallet";
+import { splitRewardPrefix } from "@/i18n/rewardWording";
 import { buildStyleContent } from "@/styles/sharedCss";
 import { safeVibrate } from "@/utils/browser/safeVibrate";
 import { WalletGiftIcon } from "./assets/WalletGiftIcon";
@@ -50,7 +51,32 @@ const componentCss = `
     white-space: nowrap;
     line-height: 9px;
 }
+
+.reward--up-to {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: max-content;
+}
+
+.reward__up-to {
+    font-size: 7px;
+    font-weight: 500;
+    line-height: 8px;
+}
 `;
+
+/** A plan figure stacks its "up to" / "from" over the amount; the badge is as wide as the longer of the two lines. */
+function RewardBadge({ reward }: { reward: string }) {
+    const { prefix, figure } = splitRewardPrefix(reward);
+    if (!prefix) return <span class="reward">{figure}</span>;
+    return (
+        <span class="reward reward--up-to" role="img" aria-label={reward}>
+            <span class="reward__up-to">{prefix}</span>
+            {figure}
+        </span>
+    );
+}
 
 /**
  * Floating circular button that opens the Frak sharing page. The
@@ -188,7 +214,7 @@ export function ButtonWallet({
                 onClick={onClick}
             >
                 <WalletGiftIcon />
-                {reward && <span class="reward">{reward}</span>}
+                {reward && <RewardBadge reward={reward} />}
             </button>
         </>
     );

@@ -4,7 +4,7 @@ import type {
     MerchantReward,
     SubscriptionRewards,
 } from "../types";
-import { selectBestReward } from "./select";
+import { isPlanReward, selectBestReward } from "./select";
 import {
     formatSubscriptionReward,
     getLeadingReward,
@@ -72,14 +72,67 @@ describe("formatSubscriptionReward", () => {
         expect(result?.parts).toMatchObject({ integer: "20", unit: "%" });
     });
 
-    it("totals the money when a fixed range is mixed with a percentage", () => {
+    it("floors a fixed range mixed with an uncapped percentage at its money", () => {
         const result = formatSubscriptionReward(
-            subscription(fixed(10), percentage(5)),
+            subscription(fixed(10), percentage(20)),
             "referrer",
             "eur"
         );
 
+        expect(result).toMatchObject({ from: true });
+        expect(result?.upTo).toBeUndefined();
         expect(result?.formatted).toMatch(/^10\u00a0€$/);
+        expect(result?.parts).toMatchObject({ integer: "10", unit: "€" });
+    });
+
+    it("floors a percentage-led plan that renews in money at the renewals", () => {
+        const result = formatSubscriptionReward(
+            subscription(percentage(10), fixed(3)),
+            "referrer",
+            "eur"
+        );
+
+        expect(result).toMatchObject({ from: true });
+        expect(result?.formatted).toMatch(/^12\u00a0€$/);
+    });
+
+    it("floors a plan whose tier pays a share of the payment", () => {
+        const tiered: EstimatedReward = {
+            payoutType: "tiered",
+            tierField: "purchase.amount",
+            tiers: [
+                {
+                    minValue: 0,
+                    amount: {
+                        amount: 4,
+                        eurAmount: 4,
+                        usdAmount: 4,
+                        gbpAmount: 4,
+                    },
+                },
+                { minValue: 50, percent: 5 },
+            ],
+        };
+
+        const result = formatSubscriptionReward(
+            subscription(fixed(10), tiered),
+            "referrer",
+            "eur"
+        );
+
+        expect(result).toMatchObject({ from: true });
+        expect(result?.formatted).toMatch(/^26\u00a0€$/);
+    });
+
+    it("keeps a ceiling for a capped plan", () => {
+        const result = formatSubscriptionReward(
+            subscription(fixed(10), fixed(5)),
+            "referrer",
+            "eur"
+        );
+
+        expect(result).toMatchObject({ upTo: true });
+        expect(result?.from).toBeUndefined();
     });
 
     it("counts a capped percentage at its cap in the money total", () => {
@@ -216,6 +269,43 @@ describe("selectBestReward on a subscription campaign", () => {
         expect(best?.payoutType).toBe("fixed");
     });
 
+    it("exposes the plan on the best reward", () => {
+        const plan = subscription(fixed(10), fixed(5));
+        const best = selectBestReward([campaign("sub", plan)], {
+            currency: "eur",
+        });
+
+        expect(best?.subscription).toEqual(plan);
+    });
+
+    it("reports a mixed plan's money floor as `from`, never as a ceiling", () => {
+        const plan = subscription(fixed(10), percentage(20));
+        const best = selectBestReward([campaign("sub", plan)], {
+            currency: "eur",
+        });
+
+        expect(best?.formatted).toMatch(/^10\u00a0€$/);
+        expect(best?.from).toBe(true);
+        expect(best?.upTo).toBeUndefined();
+        expect(best?.subscription).toEqual(plan);
+        expect(isPlanReward(best)).toBe(true);
+    });
+
+    it("keeps the plan, with no figure prefix, when the plan has no money", () => {
+        const plan = {
+            ...subscription(percentage(10), percentage(5)),
+            stepBy: "amount" as const,
+        };
+        const best = selectBestReward([campaign("sub", plan)], {
+            currency: "eur",
+        });
+
+        expect(best?.formatted).toBe("10 %");
+        expect(best?.upTo).toBeUndefined();
+        expect(best?.from).toBeUndefined();
+        expect(isPlanReward(best)).toBe(true);
+    });
+
     it("prefers the plan worth more over a bigger one-shot reward", () => {
         const best = selectBestReward(
             [
@@ -236,5 +326,8 @@ describe("selectBestReward on a subscription campaign", () => {
 
         expect(best?.formatted).toMatch(/^12\u00a0€$/);
         expect(best?.upTo).toBeUndefined();
+        expect(best?.from).toBeUndefined();
+        expect(best?.subscription).toBeUndefined();
+        expect(isPlanReward(best)).toBe(false);
     });
 });

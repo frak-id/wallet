@@ -6,39 +6,38 @@ import {
 import { getMerchantRewards } from "@frak-labs/core-sdk/actions";
 import {
     type BestReward,
+    isPlanReward,
     type RewardAudience,
     selectBestReward,
 } from "@frak-labs/core-sdk/rewards";
 import { useLayoutEffect, useState } from "preact/hooks";
-import {
-    type RewardWordingCopy,
-    rewardWordingCopy,
-} from "@/i18n/rewardWording";
+import { rewardWordingCopy, wordReward } from "@/i18n/rewardWording";
 import { type PromotionOffer, promotionOffer } from "@/rewards/promotionOffer";
 import { useLang } from "./useLang";
 
 type UseRewardResult = {
     reward: string | undefined;
+    upTo: boolean;
+    from: boolean;
+    plan: boolean;
     hasReward: boolean;
     promotion?: PromotionOffer;
 };
 
-function wordReward(
-    best: Pick<BestReward, "formatted" | "upTo">,
-    wording: RewardWordingCopy
-): string {
-    return best.upTo
-        ? wording.upTo.replaceAll("{REWARD}", () => best.formatted)
-        : best.formatted;
+/** Percentage rewards carry no concrete amount to advertise. */
+export function isPercentFigure(best: BestReward): boolean {
+    return best.upTo || best.from
+        ? best.parts?.unit === "%"
+        : best.payoutType === "percentage";
 }
 
 /**
  * Hook to fetch and format the best reward for a given interaction type.
  *
- * Calls `getMerchantRewards`, which needs no client, so the amount shows as
- * soon as the SDK is set up. Picks the highest-value reward across all
- * matching live campaigns for the requested `audience` side, and returns it as
- * a formatted string, worded in the active language ("up to …" for plans).
+ * Calls `getMerchantRewards`, which needs no client, so the amount shows once
+ * the SDK is set up. Returns the best live reward for the `audience` side,
+ * worded in the active language ("up to …" for a plan ceiling, "from …" for a
+ * plan floor).
  *
  * @param shouldUseReward - Whether to fetch the reward at all
  * @param targetInteraction - Optional filter by interaction type (e.g. "purchase")
@@ -46,9 +45,10 @@ function wordReward(
  * @param products - The products currently in view, when known. Purely
  * advisory (see `matchesProductScope`): deprioritizes campaigns matching none
  * of them, and changes nothing when omitted.
- * @returns The formatted reward (undefined for percentage rewards),
- * `hasReward`, true once any matching reward exists, percentage included,
- * and the Frak promotion boosting that reward, if any.
+ * @returns The formatted reward (undefined for percentage rewards), `upTo`
+ * (a plan ceiling), `from` (a plan floor), `plan` (the reward comes from a
+ * subscription plan), `hasReward`, true once any matching reward exists,
+ * percentage included, and the Frak promotion boosting that reward, if any.
  */
 export function useReward(
     shouldUseReward: boolean,
@@ -58,6 +58,9 @@ export function useReward(
 ): UseRewardResult {
     const wording = rewardWordingCopy[useLang()];
     const [reward, setReward] = useState<string | undefined>(undefined);
+    const [upTo, setUpTo] = useState(false);
+    const [from, setFrom] = useState(false);
+    const [plan, setPlan] = useState(false);
     const [hasReward, setHasReward] = useState(false);
     const [promotion, setPromotion] = useState<PromotionOffer | undefined>();
     const [isSetUp, setIsSetUp] = useState(isSdkSetUp);
@@ -86,9 +89,11 @@ export function useReward(
                     products,
                 });
                 setHasReward(best !== undefined);
-                // Percentage rewards carry no concrete amount to advertise.
-                if (best && best.payoutType !== "percentage") {
+                if (best && !isPercentFigure(best)) {
                     setReward(wordReward(best, wording));
+                    setUpTo(best.upTo === true);
+                    setFrom(best.from === true);
+                    setPlan(isPlanReward(best));
                     setPromotion(
                         promotionOffer({
                             promotion: best.promotion,
@@ -111,7 +116,7 @@ export function useReward(
         wording,
     ]);
 
-    return { reward, hasReward, promotion };
+    return { reward, upTo, from, plan, hasReward, promotion };
 }
 
 /** A second copy of the SDK loaded after setup skips its own, so an existing client counts too. */

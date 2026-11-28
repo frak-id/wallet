@@ -16,7 +16,9 @@ export type ButtonShareProps = {
      * opts the button into the live reward flow: the SDK fetches the
      * estimated reward and substitutes the placeholder. When no reward is
      * available, `noRewardText` is used as a fallback (or the placeholder is
-     * stripped if no fallback is provided).
+     * stripped if no fallback is provided). A subscription reward is
+     * substituted as "up to 30 €"; "up to" written right before the
+     * placeholder is not repeated.
      *
      * When omitted, a built-in localized default is used based on the
      * resolved language (`"Share & earn {REWARD}!"` / `"Partagez et gagnez

@@ -4,7 +4,9 @@ import { CardBackground } from "@frak-labs/design-system/icons";
 import { MerchantLogo } from "../MerchantLogo";
 import * as styles from "./sharingPage.css";
 import {
+    hasPlanBreakdown,
     noRewardContext,
+    planContext,
     type SharingMerchant,
     type SharingReward,
     type SharingT,
@@ -25,12 +27,20 @@ export function RewardCard({
 }) {
     const isLoading = reward.status === "loading";
     const isEmpty = reward.status === "empty";
+    const isPlan = hasPlanBreakdown(reward);
     const isTiered =
         reward.status === "ready" && reward.payoutType === "tiered";
-    const isUpTo = isTiered || (reward.status === "ready" && reward.upTo);
+    const amountPrefix = amountPrefixKey(reward);
     const isProductScoped =
         reward.status === "ready" && reward.isProductScoped === true;
     const emptyContext = isEmpty ? noRewardContext : undefined;
+    const isTaglineLoading =
+        isLoading || (reward.status === "ready" && reward.provisional === true);
+    const tagline2Context = isPlan
+        ? planContext
+        : isProductScoped
+          ? { context: "product" }
+          : emptyContext;
 
     return (
         <section className={styles.creditCard}>
@@ -38,9 +48,9 @@ export function RewardCard({
             <div className={styles.creditCardContent}>
                 <div className={styles.creditCardTop}>
                     <div className={styles.creditCardAmountColumn}>
-                        {isUpTo && !isLoading && (
+                        {amountPrefix && (
                             <span className={styles.creditCardUpTo}>
-                                {t("sdk.sharingPage.card.upTo")}
+                                {t(amountPrefix)}
                             </span>
                         )}
                         <span
@@ -74,20 +84,20 @@ export function RewardCard({
                 <div className={styles.creditCardBottom}>
                     <span className={styles.creditCardBottomText}>
                         <CardTagline
-                            isRewardLoading={isLoading}
+                            isRewardLoading={isTaglineLoading}
                             text={t(
                                 "sdk.sharingPage.card.tagline1",
-                                isTiered ? { context: "tiered" } : emptyContext
+                                isTiered && !isPlan
+                                    ? { context: "tiered" }
+                                    : emptyContext
                             )}
                         />
                         <br />
                         <CardTagline
-                            isRewardLoading={isLoading}
+                            isRewardLoading={isTaglineLoading}
                             text={t(
                                 "sdk.sharingPage.card.tagline2",
-                                isProductScoped
-                                    ? { context: "product" }
-                                    : emptyContext
+                                tagline2Context
                             )}
                         />
                     </span>
@@ -100,6 +110,17 @@ export function RewardCard({
             </div>
         </section>
     );
+}
+
+/** The label above the amount: "From" for a plan floor, "Up to" for a ceiling, none otherwise. */
+function amountPrefixKey(
+    reward: SharingReward
+): "sdk.sharingPage.card.from" | "sdk.sharingPage.card.upTo" | undefined {
+    if (reward.status !== "ready") return undefined;
+    if (reward.from) return "sdk.sharingPage.card.from";
+    return reward.upTo || reward.payoutType === "tiered"
+        ? "sdk.sharingPage.card.upTo"
+        : undefined;
 }
 
 /** The headline amount slot: loading skeleton, reward-free phrase, or the amount. */

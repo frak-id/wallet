@@ -5,6 +5,7 @@ import type {
     MerchantReward,
     ProductDetails,
     RewardPromotion,
+    SubscriptionRewards,
     TokenAmountType,
 } from "../types";
 import { formatAmount } from "../utils/format/formatAmount";
@@ -195,7 +196,18 @@ export type BestReward = {
     regularFormatted?: string;
     /** {@link formatted} is a plan ceiling: surfaces word it "up to …". */
     upTo?: boolean;
+    /** {@link formatted} is a plan floor, more follows: surfaces word it "from …". */
+    from?: boolean;
+    /** The selected campaign's plan, set even when no figure could be worked out. */
+    subscription?: SubscriptionRewards;
 };
+
+/** Whether the selected campaign is a subscription plan, figure or not. */
+export function isPlanReward(
+    best: Pick<BestReward, "subscription"> | undefined
+): boolean {
+    return best?.subscription !== undefined;
+}
 
 /**
  * Pick the best campaign for `options` and resolve its `audience`-side reward,
@@ -257,6 +269,8 @@ export function selectBestReward(
         promotion,
         regularFormatted,
         upTo: plan?.upTo,
+        from: plan?.from,
+        subscription,
     };
 }
 

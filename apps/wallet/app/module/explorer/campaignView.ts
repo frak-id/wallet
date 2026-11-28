@@ -1,9 +1,15 @@
-import type { EstimatedReward, MerchantReward } from "@frak-labs/core-sdk";
+import type {
+    EstimatedReward,
+    MerchantReward,
+    SubscriptionRewards,
+} from "@frak-labs/core-sdk";
 import { formatAmount } from "@frak-labs/core-sdk";
 import {
+    type BestReward,
     extractMinPurchaseAmount,
     formatPromotionEnd,
-    formatRewardOrHide,
+    isPlanReward,
+    selectBestReward,
     selectDisplayCampaign,
 } from "@frak-labs/core-sdk/rewards";
 import { estimatedRewardsQueryOptions } from "@frak-labs/wallet-shared";
@@ -45,6 +51,20 @@ export type CampaignView = {
     referrer?: EstimatedReward;
     referee?: EstimatedReward;
     headlineReferrerReward?: string;
+    /** The displayed campaign is a subscription plan, whatever figure it has. */
+    isPlan: boolean;
+    /** The headline is a plan ceiling: word it "up to …". */
+    headlineUpTo: boolean;
+    /** The headline is a plan floor, more follows: word it "from …". */
+    headlineFrom: boolean;
+    /** The headline is a share of each payment, not a money amount. */
+    headlinePercent: boolean;
+    /** The plan's referee figure, when the displayed campaign is a subscription. */
+    refereePlanReward?: string;
+    refereePlanUpTo: boolean;
+    refereePlanFrom: boolean;
+    refereePlanPercent: boolean;
+    subscription?: SubscriptionRewards;
     formattedStartDate?: string;
     formattedEndDate?: string;
     /** The end date as a day, e.g. "sam. 2 janvier", for the photo. */
@@ -84,16 +104,22 @@ function withoutPromotion(rewards: MerchantReward[]): MerchantReward[] {
     );
 }
 
+/** A subscription plan pays no Frak welcome bonus, so it never backs one. */
 function purchaseCampaign(
     selected: MerchantReward,
     rewards: MerchantReward[],
     now: Date
 ): MerchantReward | undefined {
+    if (selected.subscription) return undefined;
     if (selected.interactionTypeKey === "purchase") return selected;
-    return selectDisplayCampaign(rewards, {
-        now,
-        targetInteraction: "purchase",
-    })?.campaign;
+    return selectDisplayCampaign(
+        rewards.filter((reward) => !reward.subscription),
+        { now, targetInteraction: "purchase" }
+    )?.campaign;
+}
+
+function isPercentFigure(best: BestReward | undefined): boolean {
+    return isPlanReward(best) && best?.parts?.unit === "%";
 }
 
 /** Exported for `campaignView.test.ts`; the hook below is the only runtime caller. */
@@ -106,6 +132,10 @@ export function buildCampaignView(
     if (!selected) return null;
 
     const { campaign, status, startsAt } = selected;
+    const referrerBest = selectBestReward([campaign], { now });
+    const refereeBest = campaign.subscription
+        ? selectBestReward([campaign], { now, audience: "referee" })
+        : undefined;
     const minPurchaseAmount = extractMinPurchaseAmount(campaign.conditions);
     const pendingDays = lockupSecondsToDays(campaign.defaultLockupSeconds);
     const endDate = campaign.expiresAt
@@ -116,7 +146,16 @@ export function buildCampaignView(
         status,
         referrer: campaign.referrer,
         referee: campaign.referee,
-        headlineReferrerReward: formatRewardOrHide(campaign.referrer),
+        headlineReferrerReward: referrerBest?.formatted,
+        isPlan: campaign.subscription !== undefined,
+        headlineUpTo: referrerBest?.upTo === true,
+        headlineFrom: referrerBest?.from === true,
+        headlinePercent: isPercentFigure(referrerBest),
+        refereePlanReward: refereeBest?.formatted,
+        refereePlanUpTo: refereeBest?.upTo === true,
+        refereePlanFrom: refereeBest?.from === true,
+        refereePlanPercent: isPercentFigure(refereeBest),
+        subscription: campaign.subscription,
         formattedStartDate: startsAt ? formatDate(startsAt, locale) : undefined,
         formattedEndDate: endDate ? formatDate(endDate, locale) : undefined,
         formattedEndDay: endDate ? formatDay(endDate, locale) : undefined,

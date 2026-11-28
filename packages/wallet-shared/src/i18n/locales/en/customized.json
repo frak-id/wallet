@@ -9,6 +9,7 @@
                 "title_reward": "Gains",
                 "description": "You've successfully completed all the steps.",
                 "description_reward": "Check your earnings at any time on [wallet.frak.id](https://wallet.frak.id). You too can share with your friends, all your shares that lead to clicks, registrations or purchases generate new earnings!",
+                "description_rewardPlan": "Check your earnings at any time on [wallet.frak.id](https://wallet.frak.id). You too can share with your friends, all your shares that lead to clicks, registrations or purchases generate new earnings!",
                 "dismissed": {
                     "description": "All good"
                 }
@@ -16,6 +17,7 @@
             "login": {
                 "description": "Login to your Frak account to get the best experience on **{{ productName }}**",
                 "description_reward": "{{ productName }} pays you directly into your **wallets** for the value you create through actions on this site, such as clicks, registrations or purchases.",
+                "description_rewardPlan": "{{ productName }} pays you directly into your **wallets** for the value you create through actions on this site, such as clicks, registrations or purchases.",
                 "primaryAction": "Create my account in 30 sec",
                 "title": "Connection",
                 "success": "Connection successful"
@@ -38,6 +40,7 @@
             "reward": {
                 "title": "Share with your friends",
                 "tagline": "You earn a reward every time a friend makes a purchase through your link.",
+                "tagline_plan": "You earn a reward when a friend subscribes through your link, then as their subscription continues.",
                 "tagline_noReward": "There's no reward for you on this brand right now, but your friends can still discover it through your link."
             },
             "card": {
@@ -45,10 +48,15 @@
                 "amount_noReward": "Share what you love",
                 "label": "Credited to your account",
                 "upTo": "Up to",
-                "tagline1": "Earn {{ estimatedReward }},",
+                "from": "From",
+                "upToAmount": "up to {{ reward }}",
+                "upToPercentAmount": "up to {{ reward }} of each payment",
+                "fromAmount": "from {{ reward }}",
+                "tagline1": "Earn {{ estimatedRewardPhrase }},",
                 "tagline1_tiered": "Earn up to {{ estimatedReward }},",
                 "tagline1_noReward": "One personal link,",
                 "tagline2": "on every purchase!",
+                "tagline2_plan": "spread over the subscription!",
                 "tagline2_product": "on selected products!",
                 "tagline2_noReward": "shared in one click."
             },
@@ -62,9 +70,15 @@
                 },
                 "2": {
                     "title": "Earn on every purchase.",
+                    "title_plan": "Earn as the subscription continues.",
+                    "title_plan_product": "Earn as a subscription to selected products continues.",
                     "title_product": "Earn on every purchase of selected products.",
                     "title_min_product": "Earn on every purchase of selected products of at least {{ minAmount }}.",
                     "description": "Every order placed through your link earns you cash.",
+                    "description_plan": "Your reward is spread over the subscription: the first one comes with the first payment, the next ones as it continues.",
+                    "description_plan_min": "Your reward is spread over the subscription: the first one comes with the first payment of at least {{ minAmount }}, the next ones as it continues.",
+                    "description_plan_product": "Your reward is spread over a qualifying subscription: the first one comes with the first payment, the next ones as it continues.",
+                    "description_plan_min_product": "Your reward is spread over a qualifying subscription: the first one comes with the first payment of at least {{ minAmount }}, the next ones as it continues.",
                     "description_min": "Every order of at least {{ minAmount }} placed through your link earns you cash.",
                     "description_product": "Every qualifying order placed through your link earns you cash.",
                     "description_min_product": "Every qualifying order placed through your link earns you cash."
@@ -83,6 +97,7 @@
                 "a2": "Your earnings depend on the brand's reward program and the number of purchases made through your link.",
                 "q3": "When do I get paid?",
                 "a3": "Your earnings are credited as soon as a purchase is confirmed through your sharing link.",
+                "a3_plan": "Your first reward is credited once the first payment is confirmed through your sharing link, the next ones as the subscription continues.",
                 "q4": "Can my friends also become \"ambassadors\"?",
                 "a4": "Yes, everyone can create their own sharing link and become an ambassador too.",
                 "q5": "Why do brands use Frak?",
@@ -90,6 +105,7 @@
                 "q6": "How is my reward calculated?",
                 "q6_noReward": "Why is no amount shown?",
                 "a6": "The amount shown is the maximum reward you can earn. Depending on the brand, your reward may be a fixed amount, a percentage of the purchase, or vary by tier based on the order amount.",
+                "a6_plan": "The amount shown covers the whole subscription. When it says \"up to\", it is the maximum you can earn; when it says \"from\", part of your reward is a share of each payment, so you can earn more. It is released step by step as the subscription continues.",
                 "a6_noReward": "This brand isn't offering you a reward right now, so there's no amount to show. When a brand does, it can be a fixed amount, a percentage of the purchase, or an amount that varies by tier.",
                 "reward": {
                     "referrerLabel": "Reward as an ambassador",
@@ -97,7 +113,18 @@
                     "percentOfBasket": "{{percent}}% of basket",
                     "percentOfEligible": "{{percent}}% of eligible products",
                     "percentExample": "e.g. {{reward}} for a {{basket}} order",
-                    "tierAndAbove": "{{min}} and above"
+                    "tierAndAbove": "{{min}} and above",
+                    "plan": {
+                        "first": "First payment",
+                        "payment": "Payment {{from}}",
+                        "payments": "Payments {{from}} to {{to}}",
+                        "reward": "Reward {{from}}",
+                        "rewards": "Rewards {{from}} to {{to}}",
+                        "percentOfPayment": "{{percent}}% of the payment",
+                        "by_cycle": "Spread over the subscription: each renewal unlocks the next reward.",
+                        "by_amount": "Spread over the subscription: the next rewards unlock as it continues.",
+                        "by_duration": "Spread over the subscription: the next rewards unlock after each period of subscription."
+                    }
                 }
             },
             "legal": {
@@ -107,12 +134,15 @@
             },
             "confirmation": {
                 "title": "Thank you for sharing!\nDon't miss out on your {{ estimatedReward }}.",
+                "title_plan": "Thank you for sharing!\nDon't miss out on your rewards, {{ estimatedRewardPhrase }}.",
                 "title_noReward": "Thank you for sharing!",
                 "subtitle": "Install the Frak app, official partner of {{ productName }}, and track your earnings in real time.",
                 "subtitle_noReward": "Install the Frak app, official partner of {{ productName }}.",
                 "cardPopupTitle": "You just won {{ estimatedReward }}! 🎉",
+                "cardPopupTitle_plan": "Your friend just subscribed! 🎉",
                 "cardPopupTitle_noReward": "A friend just bought! 🎉",
                 "cardPopupDescription": "A purchase was made through your link. {{ estimatedReward }} has been transferred to your wallet.",
+                "cardPopupDescription_plan": "A subscription was started through your link. You can earn {{ estimatedRewardPhrase }} as it continues.",
                 "cardPopupDescription_noReward": "A purchase was made through your link. Install the app to track your purchases.",
                 "benefits": {
                     "wallet": {
@@ -129,6 +159,7 @@
                     }
                 },
                 "cta": "Collect my {{ estimatedReward }}",
+                "cta_plan": "Collect my rewards: {{ estimatedRewardPhrase }}",
                 "cta_noReward": "Install the app",
                 "shareAgain": "Share again",
                 "close": "Close"

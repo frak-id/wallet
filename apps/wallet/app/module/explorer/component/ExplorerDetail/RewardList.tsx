@@ -10,10 +10,16 @@ import { useTranslation } from "react-i18next";
 import { InfoCard, InfoRow } from "@/module/common/component/InfoCard";
 import type { CampaignView } from "../../campaignView";
 import { type InfoRowModel, infoRows } from "../../infoRows";
+import { planAmount } from "../../planAmount";
 import type { PurchaseOffer, RewardOffer } from "../../rewardOffer";
 import { Disclosure } from "./Disclosure";
 import * as styles from "./RewardList.css";
-import { type RewardColumn, RewardTable } from "./RewardTable";
+import {
+    type PlanColumn,
+    PlanRewardTable,
+    type RewardColumn,
+    RewardTable,
+} from "./RewardTable";
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -71,6 +77,15 @@ function purchaseColumns(
     ];
 }
 
+/** The share table's columns, read per plan step instead of from the first payment. */
+function planShareColumns(columns: RewardColumn[]): PlanColumn[] {
+    return columns.map(({ label, yours }) => ({
+        label,
+        audience: yours ? "referrer" : "referee",
+        yours,
+    }));
+}
+
 export function RewardList({
     view,
     offer,
@@ -116,19 +131,44 @@ export function RewardList({
                 <Disclosure
                     label={t(purchaseSpec.label)}
                     value={
-                        <RowValue {...rewardIcon}>{purchase.amount}</RowValue>
+                        <RowValue {...rewardIcon}>
+                            {planAmount(t, purchase.amount, purchase)}
+                        </RowValue>
                     }
                 >
                     <PanelBody>
-                        <RewardTable
-                            rangeLabel={t("explorer.rewardTable.yourBasket")}
-                            columns={purchaseColumns(purchase, t)}
-                            minPurchase={minPurchase}
-                        />
+                        {view.subscription ? (
+                            <PlanRewardTable
+                                stepsLabel={t(
+                                    "explorer.rewardTable.yourSubscription"
+                                )}
+                                subscription={view.subscription}
+                                columns={[
+                                    {
+                                        label: t(
+                                            "explorer.rewardTable.cashback"
+                                        ),
+                                        audience: "referee",
+                                        yours: true,
+                                    },
+                                ]}
+                            />
+                        ) : (
+                            <RewardTable
+                                rangeLabel={t(
+                                    "explorer.rewardTable.yourBasket"
+                                )}
+                                columns={purchaseColumns(purchase, t)}
+                                minPurchase={minPurchase}
+                            />
+                        )}
                         <Text variant="caption" color="secondary">
-                            {t(purchaseSpec.note(purchase), {
-                                name: merchantName,
-                            })}
+                            {t(
+                                view.subscription
+                                    ? "explorer.rewardList.planNote"
+                                    : purchaseSpec.note(purchase),
+                                { name: merchantName }
+                            )}
                         </Text>
                     </PanelBody>
                 </Disclosure>
@@ -136,19 +176,39 @@ export function RewardList({
             {share && shareColumns.length > 0 && (
                 <Disclosure
                     label={t("explorer.rewardList.share")}
-                    value={<RowValue {...rewardIcon}>{share.amount}</RowValue>}
+                    value={
+                        <RowValue {...rewardIcon}>
+                            {planAmount(t, share.amount, share)}
+                        </RowValue>
+                    }
                 >
                     <PanelBody>
                         {endDate.map((fact) => (
                             <PanelFact key={fact.kind} {...fact} />
                         ))}
-                        <RewardTable
-                            rangeLabel={t("explorer.rewardTable.friendBasket")}
-                            columns={shareColumns}
-                            minPurchase={minPurchase}
-                        />
+                        {view.subscription ? (
+                            <PlanRewardTable
+                                stepsLabel={t(
+                                    "explorer.rewardTable.friendSubscription"
+                                )}
+                                subscription={view.subscription}
+                                columns={planShareColumns(shareColumns)}
+                            />
+                        ) : (
+                            <RewardTable
+                                rangeLabel={t(
+                                    "explorer.rewardTable.friendBasket"
+                                )}
+                                columns={shareColumns}
+                                minPurchase={minPurchase}
+                            />
+                        )}
                         <Text variant="caption" color="secondary">
-                            {t("explorer.rewardList.shareNote")}
+                            {t(
+                                view.subscription
+                                    ? "explorer.rewardList.sharePlanNote"
+                                    : "explorer.rewardList.shareNote"
+                            )}
                         </Text>
                     </PanelBody>
                 </Disclosure>

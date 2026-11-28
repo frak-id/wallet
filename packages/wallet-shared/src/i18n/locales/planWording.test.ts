@@ -9,6 +9,7 @@ const referrerFacingSteps = [
     "upcomingAmount",
     "upcomingDuration_one",
     "upcomingDuration_other",
+    "upcomingLater",
     "expired",
 ] as const;
 
@@ -25,7 +26,11 @@ describe.each([
         }
     );
 
-    it.each(["upcomingReferee", "upcomingAmountReferee"] as const)(
+    it.each([
+        "upcomingReferee",
+        "upcomingAmountReferee",
+        "upcomingLaterReferee",
+    ] as const)(
         "says nothing of a cancellation on the referee's %s step",
         (step) => {
             expect(translation.reward.plan.step[step]).not.toMatch(
@@ -41,6 +46,23 @@ describe("en subscription plan wording", () => {
             "Unlocks at the next renewal"
         );
     });
+});
+
+describe("subscription plan later-step wording", () => {
+    it.each([
+        ["en", en],
+        ["fr", fr],
+    ])(
+        "names the payment instead of the next renewal in %s",
+        (_l, translation) => {
+            expect(translation.reward.plan.step.upcomingLater).toContain(
+                "{{step}}"
+            );
+            expect(translation.reward.plan.step.upcomingLater).not.toBe(
+                translation.reward.plan.step.upcoming
+            );
+        }
+    );
 });
 
 describe("subscription plan duration wording", () => {

@@ -5,21 +5,28 @@ export type AmbassadorCopy = {
     // demo fixture's name onto real storefronts, and no type check sees it.
     heroEyebrow: string;
     heroHeadline: string;
-    /** `heroLede` never carries a `{REWARD}` token; `heroLedeReward` does. */
+    /** `heroLede` never carries a `{REWARD}` token; `heroLedeReward` and its plan variant do. */
     heroLede: string;
     heroLedeReward: string;
+    heroLedeRewardPlan: string;
     heroCtaLabel: string;
     heroFacesCaption: string;
     heroImageAlt: string;
     heroRewardCaption: string;
+    /** Subscription plan variants: the figure is a ceiling spread over the plan, not paid per sale. */
+    heroRewardCaptionPlan: string;
     /** Rendered only when a referee reward resolves, never otherwise; `*NoReward` names a percentage reward, which has no figure. */
     heroRewardRefereePill: string;
     heroRewardRefereePillNoReward: string;
     rewardEyebrow: string;
     rewardHeadingReward: string;
+    rewardHeadingRewardPlan: string;
     rewardHeadingNoReward: string;
     rewardEstimateCaption: string;
     rewardLede: string;
+    /** Subscription plan variants: no "no cap" promise, the figure is a ceiling, and the order is a subscription. */
+    rewardEstimateCaptionPlan: string;
+    rewardLedePlan: string;
     rewardCtaLabel: string;
     rewardFooterCaption: string;
     rewardNoBankDetails: string;
@@ -37,8 +44,10 @@ export type AmbassadorCopy = {
     winWinLede: string;
     winWinCard1Title: string;
     winWinCard1Description: string;
+    winWinCard1DescriptionPlan: string;
     winWinCard2Title: string;
     winWinCard2Description: string;
+    winWinCard2DescriptionPlan: string;
     referralHeading: string;
     referralLede: string;
     referralCtaLabel: string;
@@ -101,20 +110,29 @@ export const ambassadorCopy: Record<Language, AmbassadorCopy> = {
             "Love our products? Tell the people around you! Earn a reward as soon as someone buys thanks to you.",
         heroLedeReward:
             "Love our products? Tell the people around you! Earn {REWARD} as soon as someone buys thanks to you.",
+        heroLedeRewardPlan:
+            "Love our products? Tell the people around you! Earn {REWARD} over the subscription of anyone who signs up thanks to you.",
         heroCtaLabel: "Become an ambassador",
         heroFacesCaption:
             "No form, no waiting: anyone can become an ambassador right away.",
         heroImageAlt: "{BRAND} ambassadors",
         heroRewardCaption: "for you, on every sale",
+        heroRewardCaptionPlan: "for you, over your friend's subscription",
         heroRewardRefereePill: "+ {REWARD} for your friend",
         heroRewardRefereePillNoReward: "+ a perk for your friend",
         rewardEyebrow: "Referral program",
         rewardHeadingReward: "{REWARD} for you on every sale",
+        rewardHeadingRewardPlan:
+            "{REWARD} for you over your friend's subscription",
         rewardHeadingNoReward: "A reward for you on every sale",
         rewardEstimateCaption:
             "Estimate: the amount depends on the campaign and your friend's order.",
         rewardLede:
             "No cap: the more you share, the more sales your link brings in, and the more you earn!",
+        rewardEstimateCaptionPlan:
+            "Estimate: the amount depends on the campaign and your friend's subscription.",
+        rewardLedePlan:
+            "The more you share, the more subscriptions your link brings in, and the more you earn!",
         rewardCtaLabel: "Get my link",
         rewardFooterCaption: "Free · no commitment · paid to your bank account",
         rewardNoBankDetails: "no bank details needed to start",
@@ -135,9 +153,13 @@ export const ambassadorCopy: Record<Language, AmbassadorCopy> = {
             "Recommend {BRAND} to the people close to you: they discover great products, and thanks to your link they get cashback on their first order. They can thank you for it!",
         winWinCard1Title: "You",
         winWinCard1Description: "to your secure wallet, on every sale",
+        winWinCard1DescriptionPlan:
+            "to your secure wallet, over your friend's subscription",
         winWinCard2Title: "Your friend",
         winWinCard2Description:
             "in cashback to their secure wallet, on their first order",
+        winWinCard2DescriptionPlan:
+            "in cashback to their secure wallet, over their subscription",
         referralHeading: "Your ambassador link",
         referralLede: "Finally, a referral program that really pays!",
         referralCtaLabel: "Share my link",
@@ -197,20 +219,29 @@ export const ambassadorCopy: Record<Language, AmbassadorCopy> = {
             "Vous aimez nos produits\u00A0? Parlez-en autour de vous\u00A0! Gagnez une récompense dès qu’un achat est réalisé grâce à vous.",
         heroLedeReward:
             "Vous aimez nos produits\u00A0? Parlez-en autour de vous\u00A0! Gagnez {REWARD} dès qu’un achat est réalisé grâce à vous.",
+        heroLedeRewardPlan:
+            "Vous aimez nos produits\u00A0? Parlez-en autour de vous\u00A0! Gagnez {REWARD} au fil de l’abonnement de toute personne qui s’inscrit grâce à vous.",
         heroCtaLabel: "Devenir ambassadeur",
         heroFacesCaption:
             "Pas de formulaire, pas d’attente\u00A0: tout le monde peut devenir ambassadeur immédiatement.",
         heroImageAlt: "Ambassadrices et ambassadeurs {BRAND}",
         heroRewardCaption: "pour vous, à chaque vente",
+        heroRewardCaptionPlan: "pour vous, sur l’abonnement de votre filleul",
         heroRewardRefereePill: "+ {REWARD} offerts à votre filleul",
         heroRewardRefereePillNoReward: "+ un avantage pour votre filleul",
         rewardEyebrow: "Programme de parrainage",
         rewardHeadingReward: "{REWARD} pour vous à chaque vente",
+        rewardHeadingRewardPlan:
+            "{REWARD} pour vous sur l’abonnement de votre filleul",
         rewardHeadingNoReward: "Une récompense pour vous à chaque vente",
         rewardEstimateCaption:
             "Estimation\u00A0: le montant dépend de la campagne et du panier de votre proche.",
         rewardLede:
             "Pas de plafond\u00A0: plus vous partagez, plus de ventes sont générées grâce à votre lien, plus vous gagnez\u00A0!",
+        rewardEstimateCaptionPlan:
+            "Estimation\u00A0: le montant dépend de la campagne et de l’abonnement de votre proche.",
+        rewardLedePlan:
+            "Plus vous partagez, plus votre lien génère d’abonnements, plus vous gagnez\u00A0!",
         rewardCtaLabel: "Obtenir mon lien",
         rewardFooterCaption:
             "Gratuit · sans engagement · versé sur votre compte bancaire",
@@ -233,9 +264,13 @@ export const ambassadorCopy: Record<Language, AmbassadorCopy> = {
         winWinCard1Title: "Vous",
         winWinCard1Description:
             "sur votre porte-monnaie sécurisé, à chaque vente",
+        winWinCard1DescriptionPlan:
+            "sur votre porte-monnaie sécurisé, au fil de l’abonnement de votre filleul",
         winWinCard2Title: "Votre filleul",
         winWinCard2Description:
             "en cashback sur son porte-monnaie sécurisé, à sa première commande",
+        winWinCard2DescriptionPlan:
+            "en cashback sur son porte-monnaie sécurisé, au fil de son abonnement",
         referralHeading: "Votre lien d’ambassadeur",
         referralLede:
             "Enfin un vrai programme de parrainage rémunérateur\u00A0!",

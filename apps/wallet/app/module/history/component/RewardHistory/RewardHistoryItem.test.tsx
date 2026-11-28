@@ -150,6 +150,91 @@ describe("RewardHistoryItem", () => {
             expect(getByText("reward.frakBonus.label")).toBeInTheDocument();
         });
 
+        test("calls a plan with an earned step in progress, not locked", () => {
+            const { getByText, queryByText } = render(
+                <RewardHistoryItem
+                    item={makeItem({
+                        status: "locked",
+                        plan: makePlan(steps),
+                    })}
+                />
+            );
+
+            expect(getByText("reward.plan.status.inProgress")).toBeVisible();
+            expect(queryByText("reward.status.locked")).toBeNull();
+        });
+
+        test("calls a settled plan with a step still to come in progress", () => {
+            const { getByText, queryByText } = render(
+                <RewardHistoryItem
+                    item={makeItem({
+                        status: "settled",
+                        plan: makePlan([
+                            makeStep(1, { status: "paid" }),
+                            makeStep(2),
+                        ]),
+                    })}
+                />
+            );
+
+            expect(getByText("reward.plan.status.inProgress")).toBeVisible();
+            expect(queryByText("reward.status.settled")).toBeNull();
+        });
+
+        test("keeps a fully paid settled plan to collect", () => {
+            const { getByText, queryByText } = render(
+                <RewardHistoryItem
+                    item={makeItem({
+                        status: "settled",
+                        plan: makePlan([
+                            makeStep(1, { status: "paid" }),
+                            makeStep(2, { status: "paid" }),
+                        ]),
+                    })}
+                />
+            );
+
+            expect(getByText("reward.status.settled")).toBeVisible();
+            expect(queryByText("reward.plan.status.inProgress")).toBeNull();
+        });
+
+        test("dates the unlocking step of a plan row that has a purchase", () => {
+            const { getByText, queryByText } = render(
+                <RewardHistoryItem
+                    item={makeItem({
+                        status: "pending",
+                        purchase: { id: "p1", amount: 40, currency: "EUR" },
+                        plan: makePlan([
+                            makeStep(1, { status: "paid" }),
+                            makeStep(2, {
+                                status: "unlocking",
+                                availableAt: Date.now() + 86_400_000,
+                            }),
+                        ]),
+                    })}
+                />
+            );
+
+            expect(getByText("reward.pending.availableOn")).toBeVisible();
+            expect(queryByText("reward.status.pending")).toBeNull();
+        });
+
+        test("shows what an all-expired plan lost, without a plus sign", () => {
+            const { getByText } = render(
+                <RewardHistoryItem
+                    item={makeItem({
+                        status: "expired",
+                        amount: eur(0),
+                        plan: makePlan([
+                            makeStep(1, { status: "expired", amount: eur(10) }),
+                        ]),
+                    })}
+                />
+            );
+
+            expect(getByText("\u20ac10.00")).toBeVisible();
+        });
+
         test("shows no progress hint and no ≈ on a reward without a plan", () => {
             const { queryByText, container } = render(
                 <RewardHistoryItem item={makeItem()} />

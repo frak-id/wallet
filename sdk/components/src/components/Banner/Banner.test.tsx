@@ -63,6 +63,9 @@ describe("Banner", () => {
         vi.mocked(usePlacementHook.usePlacement).mockReturnValue(undefined);
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: undefined,
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: false,
         });
     });
@@ -210,6 +213,9 @@ describe("Banner", () => {
     it("should show reward text when useReward returns a reward", async () => {
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: "10 \u20ac",
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: true,
         });
         const { container } = render(<Banner />);
@@ -252,6 +258,9 @@ describe("Banner", () => {
         async function referralBanner(ui = <Banner />) {
             vi.mocked(useRewardHook.useReward).mockReturnValue({
                 reward: "10 €",
+                upTo: false,
+                from: false,
+                plan: false,
                 hasReward: true,
                 promotion,
             });
@@ -357,9 +366,37 @@ describe("Banner", () => {
         });
     });
 
+    it("should word the default title for a plan, not as a per-purchase reward", async () => {
+        vi.mocked(useRewardHook.useReward).mockReturnValue({
+            reward: "from 10 €",
+            upTo: false,
+            from: true,
+            plan: true,
+            hasReward: true,
+        });
+        const { container } = render(<Banner />);
+
+        window.dispatchEvent(new Event(REFERRAL_SUCCESS_EVENT));
+
+        await waitFor(() => {
+            expect(
+                container.querySelector(".frak-banner__title")?.textContent
+            ).toBe("Earn from 10 € over your subscription");
+            expect(
+                container.querySelector(".frak-banner__description")
+                    ?.textContent
+            ).toBe(
+                "Earn rewards as your subscription continues, via the Frak partner app."
+            );
+        });
+    });
+
     it("should interpolate {REWARD} in configured referral text", async () => {
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: "10 €",
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: true,
         });
         vi.mocked(usePlacementHook.usePlacement).mockReturnValue({

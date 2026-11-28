@@ -1,4 +1,4 @@
-import type { EstimatedReward } from "@frak-labs/core-sdk";
+import type { EstimatedReward, SubscriptionRewards } from "@frak-labs/core-sdk";
 import { isMatchedItemsBasis } from "@frak-labs/core-sdk/rewards";
 
 type TieredReward = Extract<EstimatedReward, { payoutType: "tiered" }>;
@@ -102,5 +102,29 @@ export function buildRewardTable(
                 cells: rewards.map((reward) => cellAt(reward, start)),
             },
         ];
+    });
+}
+
+export type PlanAudience = "referrer" | "referee";
+
+export type PlanTableRow = {
+    from: number;
+    to: number;
+    cells: (RewardCell | undefined)[];
+};
+
+/** A row per plan step range that pays one of `audiences`; a plan step is never tiered. */
+export function buildPlanTable(
+    subscription: SubscriptionRewards,
+    audiences: PlanAudience[]
+): PlanTableRow[] {
+    return subscription.steps.flatMap(({ from, to, ...rewards }) => {
+        const cells = audiences.map((audience) => {
+            const reward = rewards[audience];
+            return reward && !isTiered(reward) ? flatCell(reward) : undefined;
+        });
+        return cells.some((cell) => cell !== undefined)
+            ? [{ from, to, cells }]
+            : [];
     });
 }
