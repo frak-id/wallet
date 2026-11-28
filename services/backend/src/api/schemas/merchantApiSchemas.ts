@@ -62,6 +62,10 @@ export const MerchantDetailResponseSchema = t.Object({
     subscriptionProvider: t.Optional(
         t.Union([SubscriptionProviderSchema, t.Null()])
     ),
+    // "rejected": the stored token was refused or cannot be read, so no order resolves until it is reconnected.
+    subscriptionStatus: t.Optional(
+        t.Union([t.Literal("connected"), t.Literal("rejected"), t.Null()])
+    ),
 });
 export type MerchantDetailResponse = Static<
     typeof MerchantDetailResponseSchema

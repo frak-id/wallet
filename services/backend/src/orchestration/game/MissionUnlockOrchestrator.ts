@@ -39,11 +39,17 @@ const heldPayable = sql`${assetLogsTable.heldAt} IS NOT NULL AND ${assetLogsTabl
 
 const subjectId = sql`CASE WHEN ${inArray(assetLogsTable.recipientType, [...REFEREE_WAITING_ROLES])} THEN ${interactionLogsTable.identityGroupId} ELSE ${assetLogsTable.identityGroupId} END`;
 
-/** The subject's partner-brand rewards, correlated to the held row. */
+/** The subject's earned partner-brand rewards, correlated to the held row; a plan step is earned once released. */
 const brandRewardsOfSubject = and(
     eq(missionReward.identityGroupId, subjectId),
     ne(missionReward.merchantId, FRAK_MERCHANT_ID),
-    isNull(missionReward.heldAt),
+    or(
+        isNull(missionReward.heldAt),
+        and(
+            isNotNull(missionReward.planStep),
+            isNotNull(missionReward.releasedAt)
+        )
+    ),
     inArray(missionReward.status, [...LIVE_ASSET_STATUSES])
 );
 

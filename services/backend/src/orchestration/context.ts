@@ -166,7 +166,8 @@ const batchRewardOrchestrator = new BatchRewardOrchestrator(
 );
 
 const purchaseInteractionCreator = new PurchaseInteractionCreator(
-    RewardsContext.repositories.interactionLog
+    RewardsContext.repositories.interactionLog,
+    PurchasesContext.repositories.purchase
 );
 
 const purchaseLinkingOrchestrator = new PurchaseLinkingOrchestrator(

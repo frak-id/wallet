@@ -7,7 +7,6 @@ export type NotificationEventItem = {
 };
 
 type StepUnlockedItem = NotificationEventItem & {
-    role: "referrer" | "referee";
     /** Total of the steps unlocked, in EUR; absent when the token has no price. */
     eurAmount?: number;
 };

@@ -18,7 +18,12 @@ import { LRUCache } from "lru-cache";
 import type { Address } from "viem";
 import { affiliateBrandTable } from "../domain/affiliate/db/schema";
 import { campaignRulesTable } from "../domain/campaign/db/schema";
-import type { RewardDefinition } from "../domain/campaign/schemas";
+import type {
+    CampaignRuleDefinition,
+    RewardDefinition,
+} from "../domain/campaign/schemas";
+import { subscriptionStepBy } from "../domain/campaign/schemas";
+import { stepRanges } from "../domain/campaign/services/EstimatedRewardService";
 import {
     merchantExplorerRankingTable,
     merchantsTable,
@@ -296,14 +301,22 @@ export class ExplorerOrchestrator {
                 campaign.rule.conditions
             );
             const promotion = promotionByMerchant.get(campaign.merchantId);
+            // A plan step is held when created, so a promotion never boosts it.
             const campaignValue = (boost: boolean) =>
-                maxRewardEurValue(
-                    campaign.rule.rewards,
-                    fallback,
-                    priceByToken,
-                    minPurchase,
-                    boost ? promotion : undefined
-                );
+                campaign.rule.subscription
+                    ? planEurValue(
+                          campaign.rule,
+                          fallback,
+                          priceByToken,
+                          minPurchase
+                      )
+                    : maxRewardEurValue(
+                          campaign.rule.rewards,
+                          fallback,
+                          priceByToken,
+                          minPurchase,
+                          boost ? promotion : undefined
+                      );
             const current = rewardByMerchant.get(campaign.merchantId);
             const boosted = Math.max(
                 current?.boosted ?? 0,
@@ -400,6 +413,61 @@ export function maxRewardEurValue(
 }
 
 /**
+ * Euro value of a whole subscription plan for its best-paid side: every step
+ * of every range, a percentage of an `amount` plan's later steps valued on
+ * its step amount (reward-token units, so priced like a cap) like the estimate does.
+ */
+export function planEurValue(
+    rule: CampaignRuleDefinition,
+    fallbackToken: Address | undefined,
+    priceByToken: Map<Address, TokenPrice>,
+    minPurchase: number | undefined
+): number {
+    const stepAmount =
+        subscriptionStepBy(rule) === "amount"
+            ? rule.subscription?.stepAmount
+            : undefined;
+    const totals = new Map<string, number>();
+    for (const { from, to } of stepRanges(rule.rewards)) {
+        for (const reward of rule.rewards) {
+            const { cycles } = reward;
+            if (!cycles || cycles.from > from || from > cycles.to) continue;
+            const token = rewardToken(reward, fallbackToken);
+            const price = token ? priceByToken.get(token) : undefined;
+            const perStep = planStepEurValue(
+                reward,
+                price,
+                from > 1 ? stepAmount : undefined,
+                minPurchase
+            );
+            totals.set(
+                reward.recipient,
+                (totals.get(reward.recipient) ?? 0) + perStep * (to - from + 1)
+            );
+        }
+    }
+    return Math.max(0, ...totals.values());
+}
+
+/** A later step of an `amount` plan is valued on the step amount, in reward-token units. */
+function planStepEurValue(
+    reward: RewardDefinition,
+    price: TokenPrice | undefined,
+    laterStepAmount: number | undefined,
+    minPurchase: number | undefined
+): number {
+    if (laterStepAmount !== undefined && reward.amountType === "percentage") {
+        return percentageRewardEurValue(
+            reward,
+            price,
+            undefined,
+            price ? laterStepAmount * price.eur : 0
+        );
+    }
+    return rewardDefinitionEurValue(reward, price, minPurchase);
+}
+
+/**
  * Euro value of a single reward definition. Percentage payouts are valued
  * against a reference basket (`pickFlatBasket`/`pickTierBasket`, shared with
  * the wallet frontend so both surfaces advertise the same figure); token
@@ -424,9 +492,10 @@ function rewardDefinitionEurValue(
 function percentageRewardEurValue(
     reward: Extract<RewardDefinition, { amountType: "percentage" }>,
     price: TokenPrice | undefined,
-    minPurchase: number | undefined
+    minPurchase: number | undefined,
+    basket = pickFlatBasket(minPurchase)
 ): number {
-    let value = (reward.percent / 100) * pickFlatBasket(minPurchase);
+    let value = (reward.percent / 100) * basket;
     // minAmount/maxAmount are token caps — valued only when a price is known.
     // Compare against `undefined` (not falsy) so a legitimate `0` cap applies.
     if (price && reward.minAmount !== undefined) {

@@ -390,9 +390,8 @@ const ProductDetailsSchema = t.Object({
     totalPrice: t.Optional(t.Number()),
 });
 
-// Mirrors `BestReward` (sdk/core/src/rewards/select.ts), minus `campaignId`
-// which the native SDK has no use for.
-const BestRewardSchema = t.Object({
+// Mirrors `BestReward` (sdk/core/src/rewards/select.ts); `bestRewardParity.ts` keeps the keys in step.
+export const BestRewardSchema = t.Object({
     formatted: t.String(),
     payoutType: t.Union([
         FixedEstimatedRewardSchema.properties.payoutType,
@@ -404,6 +403,10 @@ const BestRewardSchema = t.Object({
     referrerReward: t.Optional(EstimatedRewardSchema),
     refereeReward: t.Optional(EstimatedRewardSchema),
     subscription: t.Optional(SubscriptionEstimatedRewardsSchema),
+    // `formatted` is a plan ceiling: surfaces word it "up to".
+    upTo: t.Optional(t.Boolean()),
+    // `formatted` is a plan floor, more follows: surfaces word it "from".
+    from: t.Optional(t.Boolean()),
     minPurchaseValue: t.Optional(t.Number()),
     // The gate, not the reward's basis — a product-gated campaign can still pay a
     // percentage of the whole basket. See `BestReward.isProductScoped` in sdk/core.
@@ -414,6 +417,8 @@ const BestRewardSchema = t.Object({
     promotion: t.Optional(EstimatedRewardPromotionSchema),
     regularFormatted: t.Optional(t.String()),
 });
+
+export type BestRewardWire = Static<typeof BestRewardSchema>;
 
 export const EstimatedRewardsResultSchema = t.Object({
     rewards: t.Array(EstimatedRewardItemSchema),

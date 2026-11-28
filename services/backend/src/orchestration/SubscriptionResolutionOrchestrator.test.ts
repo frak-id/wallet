@@ -3,6 +3,7 @@ import type { MerchantWebhook, PurchaseSelect } from "../domain/purchases";
 import {
     type ResolvedSubscriptionOrder,
     SubscriptionAuthError,
+    type SubscriptionOrderRef,
     SubscriptionRateLimitError,
     SubscriptionUnavailableError,
 } from "../domain/purchases/subscription/types";
@@ -50,6 +51,7 @@ const answer = (
 ): ResolvedSubscriptionOrder => ({
     kind: "checkout",
     providerSubscriptionIds: ["sub-1"],
+    chargeIds: ["charge-1"],
     cyclesCovered: 1,
     merchandiseAmount: 27,
     ...over,
@@ -65,6 +67,10 @@ type Setup = {
     hasPlan?: boolean;
     dropped?: number;
     authError?: boolean;
+    recovered?: boolean;
+    unreadable?: boolean;
+    loadError?: Error;
+    chargeCounted?: boolean;
 };
 
 function setup(options: Setup = {}) {
@@ -76,7 +82,12 @@ function setup(options: Setup = {}) {
             .fn()
             .mockResolvedValue(options.webhooks ?? [webhook]),
         updateSubscription: vi.fn().mockResolvedValue(undefined),
-        updateIdentityGroup: vi.fn().mockResolvedValue(undefined),
+        updateIdentityGroup: vi
+            .fn()
+            .mockImplementation(async (_id: string, group: string) => group),
+        hasCountedCharge: vi
+            .fn()
+            .mockResolvedValue(options.chargeCounted ?? false),
         findLinkedSubscriptionOrders: vi
             .fn()
             .mockResolvedValue(options.linked ?? []),
@@ -88,20 +99,21 @@ function setup(options: Setup = {}) {
     const assetLogRepository = {
         hasPlan: vi.fn().mockResolvedValue(options.hasPlan ?? true),
     };
-    const resolve = vi.fn(async () => {
+    const resolve = vi.fn(async (_order?: SubscriptionOrderRef) => {
         const result = options.answer ?? answer();
         if (result instanceof Error) throw result;
         return result;
     });
     const connectionService = {
-        resolveProvider: vi
-            .fn()
-            .mockResolvedValue(
-                options.connected === false
-                    ? null
-                    : { resolver: { resolve }, token: "token" }
-            ),
+        resolveProvider: vi.fn(async () => {
+            if (options.loadError) throw options.loadError;
+            if (options.unreadable) return "unreadable";
+            return options.connected === false
+                ? null
+                : { resolver: { resolve }, token: "token" };
+        }),
         hasAuthError: vi.fn().mockReturnValue(options.authError ?? false),
+        recheckAuthError: vi.fn().mockResolvedValue(options.recovered ?? false),
         recordAuthError: vi.fn().mockResolvedValue(undefined),
     };
     const interactionLogRepository = {
@@ -261,7 +273,7 @@ describe("SubscriptionResolutionOrchestrator: results", () => {
 
         expect(
             s.interactionLogRepository.setPurchaseSubscription
-        ).toHaveBeenCalledWith("interaction-1", null);
+        ).toHaveBeenCalledWith("interaction-1", null, { close: false });
         expect(emit).toHaveBeenCalledWith("newInteraction");
     });
 });
@@ -347,7 +359,7 @@ describe("SubscriptionResolutionOrchestrator: renewal subscriber", () => {
         ).not.toHaveBeenCalled();
     });
 
-    it("drops a renewal whose owner is no longer linked", async () => {
+    it("keeps a renewal whose owner is no longer linked pending instead of marking it resolved", async () => {
         const s = setup({
             answer: renewal,
             due: [purchase({ identityGroupId: null })],
@@ -359,9 +371,132 @@ describe("SubscriptionResolutionOrchestrator: renewal subscriber", () => {
             ],
         });
 
-        await run(s);
+        await expect(run(s)).resolves.toMatchObject({
+            retry: 1,
+            resolved: 0,
+        });
 
         expect(s.creator.create).not.toHaveBeenCalled();
+        expect(
+            s.purchaseRepository.updateSubscription
+        ).not.toHaveBeenCalledWith(
+            "purchase-1",
+            expect.objectContaining({ state: "resolved" })
+        );
+    });
+
+    it("withholds an unattributed renewal the provider confirmed once it gives up", async () => {
+        const s = setup({
+            answer: renewal,
+            due: [
+                purchase({
+                    identityGroupId: null,
+                    createdAt: new Date(NOW.getTime() - 25 * 3_600_000),
+                    subscription: {
+                        state: "pending",
+                        attempts: 3,
+                        nextAttemptAt: null,
+                        candidate: "selling_plan",
+                    },
+                }),
+            ],
+            linked: [linked("purchase-1", "group-first", ["sub-1"])],
+        });
+        s.interactionLogRepository.findPurchaseByExternalId
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(null)
+            .mockResolvedValue({ id: "interaction-late" });
+
+        await expect(run(s)).resolves.toMatchObject({ unresolved: 1 });
+
+        expect(s.creator.create).not.toHaveBeenCalled();
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
+            "purchase-1",
+            expect.objectContaining({
+                state: "unresolved",
+                candidate: "possible_renewal",
+            })
+        );
+        expect(
+            s.interactionLogRepository.setPurchaseSubscription
+        ).toHaveBeenCalledWith("interaction-late", null, { close: true });
+        expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("prefers the group that holds a plan over the latest or same-subscription order", async () => {
+        const s = setup({
+            answer: renewal,
+            due: [purchase({ identityGroupId: null })],
+            linked: [
+                linked("latest", "group-device-2", ["sub-1"]),
+                linked("first", "group-holder", ["sub-other"]),
+            ],
+        });
+        s.assetLogRepository.hasPlan.mockImplementation(
+            async (_merchant: string, group: string) => group === "group-holder"
+        );
+
+        await run(s);
+
+        expect(s.creator.create).toHaveBeenCalledWith(
+            expect.objectContaining({ identityGroupId: "group-holder" })
+        );
+    });
+
+    it("among plan holders, prefers the one of the same provider subscription", async () => {
+        const s = setup({
+            answer: renewal,
+            due: [purchase({ identityGroupId: null })],
+            linked: [
+                linked("latest", "group-a", ["sub-other"]),
+                linked("first", "group-b", ["sub-1"]),
+            ],
+        });
+
+        await run(s);
+
+        expect(s.creator.create).toHaveBeenCalledWith(
+            expect.objectContaining({ identityGroupId: "group-b" })
+        );
+    });
+
+    it("records the interaction under the group that won a concurrent attribution", async () => {
+        const s = setup({
+            answer: renewal,
+            due: [purchase({ identityGroupId: null })],
+            linked: [linked("first", "group-first", ["sub-1"])],
+        });
+        s.purchaseRepository.updateIdentityGroup.mockResolvedValue(
+            "group-claimed"
+        );
+
+        await run(s);
+
+        expect(s.creator.create).toHaveBeenCalledWith(
+            expect.objectContaining({ identityGroupId: "group-claimed" })
+        );
+    });
+
+    it("hands the answer to an interaction a claim created first", async () => {
+        const s = setup({
+            answer: renewal,
+            due: [purchase({ identityGroupId: null })],
+            linked: [linked("first", "group-first", ["sub-1"])],
+        });
+        s.creator.create.mockResolvedValue(null);
+        s.interactionLogRepository.findPurchaseByExternalId
+            .mockResolvedValueOnce(null)
+            .mockResolvedValue({ id: "interaction-claimed" });
+
+        await run(s);
+
+        expect(
+            s.interactionLogRepository.setPurchaseSubscription
+        ).toHaveBeenCalledWith(
+            "interaction-claimed",
+            expect.objectContaining({ kind: "renewal" }),
+            { close: false }
+        );
     });
 
     it("creates the interaction of a refunded renewal already cancelled", async () => {
@@ -525,28 +660,14 @@ describe("SubscriptionResolutionOrchestrator: rate limits", () => {
         );
     });
 
-    it("never gives one webhook more than half of a batch", async () => {
-        const window = Array.from({ length: 6 }, (_, index) =>
-            purchase({ id: `a-${index}`, externalId: `a-${index}` })
-        );
-        const other = purchase({ id: "b-0", webhookId: 2, externalId: "b-0" });
-        const s = setup({
-            due: [...window, other],
-            webhooks: [webhook, { ...webhook, id: 2, merchantId: "m-2" }],
-        });
+    it("asks for at most half a batch per webhook, so one backlog cannot hide the others", async () => {
+        const s = setup({ due: [] });
 
-        await expect(
-            s.orchestrator.resolveDue({ limit: 4 })
-        ).resolves.toMatchObject({ resolved: 3 });
+        await s.orchestrator.resolveDue({ limit: 4 });
 
         expect(
             s.purchaseRepository.findDueSubscriptionResolutions
-        ).toHaveBeenCalledWith(NOW, 16);
-        const asked = s.resolve.mock.calls.map(
-            (call) =>
-                (call as unknown as [{ externalId: string }])[0].externalId
-        );
-        expect(asked).toEqual(["a-0", "a-1", "b-0"]);
+        ).toHaveBeenCalledWith(NOW, 4, 2);
     });
 
     it("keeps resolving the orders of other merchants", async () => {
@@ -585,7 +706,11 @@ describe("SubscriptionResolutionOrchestrator: failing providers", () => {
         expect(s.connectionService.recordAuthError).toHaveBeenCalledTimes(1);
         expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
             "purchase-2",
-            expect.objectContaining({ state: "pending", attempts: 1 })
+            expect.objectContaining({
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: new Date(NOW.getTime() + 60_000).toISOString(),
+            })
         );
     });
 
@@ -818,7 +943,7 @@ describe("SubscriptionResolutionOrchestrator: retries", () => {
         );
     });
 
-    it("gives up after 24 hours and lets the order proceed as a purchase", async () => {
+    it("gives up on a selling-plan order after 24 hours and lets it proceed as a purchase", async () => {
         const s = setup({
             answer: "retry",
             due: [
@@ -828,6 +953,7 @@ describe("SubscriptionResolutionOrchestrator: retries", () => {
                         state: "pending",
                         attempts: 9,
                         nextAttemptAt: null,
+                        candidate: "selling_plan",
                     },
                 }),
             ],
@@ -838,11 +964,100 @@ describe("SubscriptionResolutionOrchestrator: retries", () => {
 
         expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
             "purchase-1",
-            { state: "unresolved", attempts: 10, nextAttemptAt: null }
+            {
+                state: "unresolved",
+                attempts: 10,
+                nextAttemptAt: null,
+                candidate: "selling_plan",
+            }
         );
         expect(
             s.interactionLogRepository.setPurchaseSubscription
-        ).toHaveBeenCalledWith("interaction-1", null);
+        ).toHaveBeenCalledWith("interaction-1", null, { close: false });
+    });
+
+    it("gives up on a possible renewal after 24 hours by closing its interaction without a reward", async () => {
+        const s = setup({
+            answer: "retry",
+            due: [
+                purchase({
+                    createdAt: new Date(NOW.getTime() - 25 * 3_600_000),
+                    subscription: {
+                        state: "pending",
+                        attempts: 9,
+                        nextAttemptAt: null,
+                        candidate: "possible_renewal",
+                    },
+                }),
+            ],
+            interaction: { id: "interaction-1" },
+        });
+
+        await expect(run(s)).resolves.toMatchObject({ unresolved: 1 });
+
+        expect(
+            s.interactionLogRepository.setPurchaseSubscription
+        ).toHaveBeenCalledWith("interaction-1", null, { close: true });
+        expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("closes the interaction of a possible renewal whose merchant disconnected", async () => {
+        const s = setup({
+            connected: false,
+            due: [
+                purchase({
+                    subscription: {
+                        state: "pending",
+                        attempts: 0,
+                        nextAttemptAt: null,
+                        candidate: "possible_renewal",
+                    },
+                }),
+            ],
+            interaction: { id: "interaction-1" },
+        });
+
+        await expect(run(s)).resolves.toMatchObject({ unresolved: 1 });
+
+        expect(
+            s.interactionLogRepository.setPurchaseSubscription
+        ).toHaveBeenCalledWith("interaction-1", null, { close: true });
+    });
+
+    it("records a credential integrity failure on the merchant and retries", async () => {
+        const s = setup({ unreadable: true });
+
+        await expect(run(s)).resolves.toMatchObject({ retry: 1 });
+
+        expect(s.connectionService.recordAuthError).toHaveBeenCalledWith(
+            webhook
+        );
+        expect(s.resolve).not.toHaveBeenCalled();
+    });
+
+    it("retries without recording an error when the credentials cannot be loaded", async () => {
+        const s = setup({ loadError: new Error("kms down") });
+
+        await expect(run(s)).resolves.toMatchObject({ retry: 1 });
+
+        expect(s.connectionService.recordAuthError).not.toHaveBeenCalled();
+        expect(s.resolve).not.toHaveBeenCalled();
+    });
+
+    it("lets the resolver ask whether another order already counted a charge", async () => {
+        const s = setup({ chargeCounted: true });
+        s.resolve.mockImplementationOnce(async (ref) => {
+            await ref?.isChargeCounted("charge-9");
+            return answer();
+        });
+
+        await run(s);
+
+        expect(s.purchaseRepository.hasCountedCharge).toHaveBeenCalledWith({
+            webhookId: 1,
+            chargeId: "charge-9",
+            excludePurchaseId: "purchase-1",
+        });
     });
 
     it("keeps the rejected token on the merchant and retries", async () => {

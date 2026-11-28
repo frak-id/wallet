@@ -3,6 +3,7 @@ import { Elysia, status } from "elysia";
 import { AffiliateContext } from "../../../domain/affiliate";
 import { BusinessAuthContext } from "../../../domain/business-auth";
 import { MerchantContext, type Platform } from "../../../domain/merchant";
+import type { SubscriptionStatus } from "../../../domain/purchases";
 import { PurchasesContext } from "../../../domain/purchases/context";
 import {
     MerchantDetailResponseSchema,
@@ -30,6 +31,13 @@ import { merchantSdkConfigRoutes } from "./sdkConfig";
 import { merchantSubscriptionsRoutes } from "./subscriptions";
 import { merchantTransferRoutes } from "./transfer";
 import { merchantWebhooksRoutes } from "./webhooks";
+
+function subscriptionStatusOf(
+    connection: SubscriptionStatus
+): "connected" | "rejected" | null {
+    if (!connection.provider) return null;
+    return connection.lastError ? "rejected" : "connected";
+}
 
 export const merchantRoutes = new Elysia({ prefix: "/merchant" })
     .use(merchantRegistrationRoutes)
@@ -91,6 +99,11 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 ),
             ]);
 
+            const subscription =
+                PurchasesContext.services.subscriptionConnection.statusOf(
+                    webhook
+                );
+
             return {
                 id: merchant.id,
                 domain: merchant.domain,
@@ -124,6 +137,7 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                       }
                     : null,
                 subscriptionProvider: webhook?.subscriptionProvider ?? null,
+                subscriptionStatus: subscriptionStatusOf(subscription),
             };
         },
         {

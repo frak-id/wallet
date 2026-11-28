@@ -6,6 +6,7 @@ import {
     merchantCampaignsRoutes,
     resolveRewardToken,
     toMerchantRule,
+    toRewardSummary,
 } from "./campaigns";
 
 const ROUTE_START = /^\s*\.(get|post|put|patch|delete|all|head|options)\(/;
@@ -122,5 +123,36 @@ describe("resolveRewardToken", () => {
 
     it("is undefined without a rule token or merchant default", () => {
         expect(resolveRewardToken(rule(), null)).toBeUndefined();
+    });
+});
+
+describe("toRewardSummary", () => {
+    it("carries the plan steps of a subscription reward", () => {
+        expect(
+            toRewardSummary({
+                recipient: "referrer",
+                type: "token",
+                amountType: "fixed",
+                amount: 5,
+                cycles: { from: 2, to: 5 },
+            })
+        ).toEqual({
+            recipient: "referrer",
+            amountType: "fixed",
+            amount: 5,
+            cycles: { from: 2, to: 5 },
+        });
+    });
+
+    it("leaves cycles out of a one-shot reward", () => {
+        const summary = toRewardSummary({
+            recipient: "referee",
+            type: "token",
+            amountType: "percentage",
+            percent: 10,
+            percentOf: "purchase_amount",
+        });
+
+        expect(summary.cycles).toBeUndefined();
     });
 });

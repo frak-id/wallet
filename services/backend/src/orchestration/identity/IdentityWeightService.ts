@@ -1,6 +1,6 @@
 import { db } from "@backend-infrastructure";
 import { HttpError } from "@backend-utils";
-import { count, eq, or } from "drizzle-orm";
+import { and, count, eq, isNull, or } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import { type Address, isAddressEqual } from "viem";
 import { referralLinksTable } from "../../domain/attribution/db/schema";
@@ -139,7 +139,15 @@ export class IdentityWeightService {
         const [result] = await db
             .select({ value: count() })
             .from(assetLogsTable)
-            .where(eq(assetLogsTable.identityGroupId, groupId));
+            .where(
+                and(
+                    eq(assetLogsTable.identityGroupId, groupId),
+                    or(
+                        isNull(assetLogsTable.planStep),
+                        eq(assetLogsTable.planStep, 1)
+                    )
+                )
+            );
         return result?.value ?? 0;
     }
 

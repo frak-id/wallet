@@ -5,10 +5,13 @@ import {
     desc,
     eq,
     exists,
+    getTableColumns,
     inArray,
     isNotNull,
     isNull,
     lt,
+    lte,
+    ne,
     not,
     notExists,
     type SQL,
@@ -33,6 +36,9 @@ const taken = aliasedTable(purchaseItemsTable, "taken");
 const linkedOrder = aliasedTable(purchasesTable, "linked_order");
 
 const isPendingSubscription = sql`${purchasesTable.subscription}->>'state' = 'pending'`;
+
+/** Latest orders read per customer: enough to find the subscriber, bounded for a customer with years of renewals. */
+const MAX_LINKED_ORDERS = 100;
 
 /** A Frak-linked subscription order of the same customer: the only way a renewal reaches a plan. */
 function hasLinkedSubscriptionOrder(): SQL {
@@ -401,15 +407,23 @@ export class PurchaseRepository {
     }
 
     /**
-     * Pending subscription orders due for a resolution attempt, oldest first.
+     * Pending subscription orders due for a resolution attempt, oldest first, at
+     * most `perWebhook` of each webhook so one merchant's backlog cannot hide the rest.
      * Orders nobody can be rewarded for are left out: see `dropUnclaimedSubscriptions`.
      */
     async findDueSubscriptionResolutions(
         now: Date,
-        limit: number
+        limit: number,
+        perWebhook: number
     ): Promise<PurchaseSelect[]> {
-        return db
-            .select()
+        const due = db
+            .select({
+                id: purchasesTable.id,
+                position:
+                    sql<number>`row_number() over (partition by ${purchasesTable.webhookId} order by ${purchasesTable.createdAt})`.as(
+                        "position"
+                    ),
+            })
             .from(purchasesTable)
             .where(
                 and(
@@ -418,20 +432,22 @@ export class PurchaseRepository {
                     isWorthResolving()
                 )
             )
+            .as("due");
+        return db
+            .select(getTableColumns(purchasesTable))
+            .from(purchasesTable)
+            .innerJoin(due, eq(due.id, purchasesTable.id))
+            .where(lte(due.position, perWebhook))
             .orderBy(purchasesTable.createdAt)
             .limit(limit);
     }
 
-    /** Pending orders older than `cutoff` that never got linked: plain purchases, the provider is never asked. */
+    /** Pending orders older than `cutoff` that never got linked: the provider is never asked. */
     async dropUnclaimedSubscriptions(cutoff: Date): Promise<number> {
         const rows = await db
             .update(purchasesTable)
             .set({
-                subscription: {
-                    state: "unresolved",
-                    attempts: 0,
-                    nextAttemptAt: null,
-                },
+                subscription: sql`${purchasesTable.subscription} || '{"state":"unresolved","nextAttemptAt":null}'::jsonb`,
                 updatedAt: new Date(),
             })
             .where(
@@ -478,7 +494,29 @@ export class PurchaseRepository {
         return row !== undefined;
     }
 
-    /** The customer's resolved subscription orders with a known identity, latest first. */
+    /** Whether another order of the webhook already counted a payment for this provider charge. */
+    async hasCountedCharge(params: {
+        webhookId: number;
+        chargeId: string;
+        excludePurchaseId: string;
+    }): Promise<boolean> {
+        const [row] = await db
+            .select({ id: purchasesTable.id })
+            .from(purchasesTable)
+            .where(
+                and(
+                    eq(purchasesTable.webhookId, params.webhookId),
+                    ne(purchasesTable.id, params.excludePurchaseId),
+                    sql`${purchasesTable.subscription}->>'state' = 'resolved'`,
+                    sql`${purchasesTable.subscription}->>'kind' IN ('checkout', 'renewal')`,
+                    sql`${purchasesTable.subscription}->'chargeIds' @> ${JSON.stringify([params.chargeId])}::jsonb`
+                )
+            )
+            .limit(1);
+        return row !== undefined;
+    }
+
+    /** The customer's latest resolved subscription orders with a known identity, latest first. */
     async findLinkedSubscriptionOrders(params: {
         webhookId: number;
         externalCustomerId: string;
@@ -498,7 +536,8 @@ export class PurchaseRepository {
                     sql`${purchasesTable.subscription}->>'kind' IN ('checkout', 'renewal', 'prepaid_shipment')`
                 )
             )
-            .orderBy(desc(purchasesTable.createdAt));
+            .orderBy(desc(purchasesTable.createdAt))
+            .limit(MAX_LINKED_ORDERS);
     }
 
     async findWebhooksByIds(ids: number[]): Promise<MerchantWebhook[]> {

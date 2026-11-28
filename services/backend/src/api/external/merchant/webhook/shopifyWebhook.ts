@@ -15,10 +15,7 @@ import type {
 } from "../../../../domain/purchases/dto/ShopifyWebhook";
 import { OrchestrationContext } from "../../../../orchestration/context";
 import { resolveAndVerifyWebhook } from "./resolveAndVerifyWebhook";
-import {
-    hasProviderRenewalSignal,
-    pendingSubscription,
-} from "./subscriptionSignals";
+import { hasRenewalSignal, pendingSubscription } from "./subscriptionSignals";
 
 // Oldest payload verified against; later versions keep every order field read here.
 const MIN_SHOPIFY_API_VERSION = "2024-10";
@@ -120,10 +117,19 @@ export const shopifyWebhook = new Elysia()
                 "Handling new shopify webhook event"
             );
 
-            const renewalSignal = hasProviderRenewalSignal(
-                resolved.webhook.subscriptionProvider,
-                webhookData
-            );
+            const externalCustomerId = webhookData.customer?.id?.toString();
+            if (!externalCustomerId) {
+                log.warn(
+                    {
+                        merchantId: resolved.merchantId,
+                        orderId: webhookData.id,
+                    },
+                    "Shopify order without a customer, ignored"
+                );
+                return "ok";
+            }
+
+            const renewalSignal = hasRenewalSignal(webhookData);
             const subscription = await pendingSubscription({
                 provider: resolved.webhook.subscriptionProvider,
                 order: webhookData,
@@ -132,8 +138,7 @@ export const shopifyWebhook = new Elysia()
                     PurchasesContext.repositories.purchase.hasSubscriptionOrder(
                         {
                             webhookId: resolved.webhook.id,
-                            externalCustomerId:
-                                webhookData.customer.id.toString(),
+                            externalCustomerId,
                         }
                     ),
             });
@@ -143,7 +148,7 @@ export const shopifyWebhook = new Elysia()
                     purchase: {
                         webhookId: resolved.webhook.id,
                         externalId: webhookData.id.toString(),
-                        externalCustomerId: webhookData.customer.id.toString(),
+                        externalCustomerId,
                         purchaseToken:
                             webhookData.checkout_token ?? webhookData.token,
                         status: purchaseStatus,

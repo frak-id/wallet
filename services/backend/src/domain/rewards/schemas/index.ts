@@ -61,6 +61,12 @@ export const LIVE_ASSET_STATUSES = [
     "bank_depleted",
 ] as const satisfies readonly AssetStatus[];
 
+/** Statuses of a subscription plan's rows: a plan exists while one of them is live or expired. */
+export const PLAN_ROW_STATUSES = [
+    ...LIVE_ASSET_STATUSES,
+    "expired",
+] as const satisfies readonly AssetStatus[];
+
 /**
  * Status surfaced to wallet clients. Superset of {@link AssetStatusSchema}
  * with two display-only states, never persisted to `asset_logs.status`:
@@ -160,6 +166,7 @@ const RewardPlanSchema = t.Object({
     /** `duration` plans only: days of active subscription per step. */
     stepDays: t.Optional(t.Number()),
     stepsEarned: t.Number(),
+    /** Steps still payable or paid: expired ones are left out, like they are of `amount`. */
     stepsTotal: t.Number(),
     paidAmount: t.TokenAmount,
     pendingAmount: t.TokenAmount,
@@ -187,7 +194,11 @@ export const RewardHistoryItemSchema = t.Object({
     /** Reason a `cancelled` reward was cancelled. Undefined for non-cancelled rewards. */
     cancellationReason: t.Optional(CancellationReasonSchema),
     purchase: t.Optional(PurchaseInfoSchema),
-    /** Set when the item collapses the steps of a subscription campaign; `amount` is then the plan total. */
+    /**
+     * Set when the item collapses the steps of a subscription campaign; `amount` is then the plan total.
+     * `status` is `locked` only while no step is earned, `pending`/`processing`/`bank_depleted` while an
+     * earned step is unpaid (`availableAt` is its unlock), `settled` once every earned step is paid.
+     */
     plan: t.Optional(RewardPlanSchema),
 });
 export type RewardHistoryItem = Static<typeof RewardHistoryItemSchema>;

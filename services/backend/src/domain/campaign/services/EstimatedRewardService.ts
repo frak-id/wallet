@@ -16,7 +16,7 @@ import {
 } from "../schemas";
 
 /** Ranges where no definition starts or ends, so each range pays one reward per side. */
-function stepRanges(
+export function stepRanges(
     rewards: RewardDefinition[]
 ): { from: number; to: number }[] {
     const last = rewards.reduce(

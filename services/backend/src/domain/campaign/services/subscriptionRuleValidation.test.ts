@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CampaignRuleDefinition, RewardDefinition } from "../types";
-import { validateSubscriptionRule } from "./subscriptionRuleValidation";
+import {
+    hasUncappedPlanSteps,
+    validateSubscriptionBudget,
+    validateSubscriptionRule,
+} from "./subscriptionRuleValidation";
 
 const fixed = (
     recipient: "referrer" | "referee",
@@ -279,5 +283,150 @@ describe("validateSubscriptionRule: step modes", () => {
                 })
             )
         ).toContain("do not take stepAmount");
+    });
+});
+
+describe("validateSubscriptionRule: amount steps", () => {
+    const amountRule = (rewards: RewardDefinition[]) =>
+        rule(rewards, { subscription: { stepBy: "amount", stepAmount: 30 } });
+    const token = (value: `0x${string}` | undefined): RewardDefinition => ({
+        ...fixed("referee", { from: 1, to: 3 }),
+        token: value,
+    });
+    const A = "0x0000000000000000000000000000000000000001";
+    const B = "0x0000000000000000000000000000000000000002";
+
+    it("accepts both recipients on the same token", () => {
+        expect(
+            validateSubscriptionRule(
+                amountRule([token(A), { ...token(A), recipient: "referrer" }])
+            )
+        ).toBeNull();
+    });
+
+    it("rejects recipients paid in different tokens", () => {
+        expect(
+            validateSubscriptionRule(
+                amountRule([token(A), { ...token(B), recipient: "referrer" }])
+            )
+        ).toContain("same token");
+        expect(
+            validateSubscriptionRule(
+                amountRule([
+                    token(A),
+                    { ...token(undefined), recipient: "referrer" },
+                ])
+            )
+        ).toContain("same token");
+    });
+
+    it("counts an unset token as the merchant's default, whatever the case of the address", () => {
+        const mixed = amountRule([
+            token(A),
+            { ...token(undefined), recipient: "referrer" },
+        ]);
+
+        expect(validateSubscriptionRule(mixed, A)).toBeNull();
+        expect(
+            validateSubscriptionRule(
+                mixed,
+                A.toUpperCase().replace("0X", "0x") as `0x${string}`
+            )
+        ).toBeNull();
+        expect(validateSubscriptionRule(mixed, B)).toContain("same token");
+    });
+
+    it("lets cycle steps mix tokens", () => {
+        expect(
+            validateSubscriptionRule(
+                rule([token(A), { ...token(B), recipient: "referrer" }])
+            )
+        ).toBeNull();
+    });
+});
+
+describe("hasUncappedPlanSteps", () => {
+    const percentage = (maxAmount?: number): RewardDefinition => ({
+        recipient: "referee",
+        type: "token",
+        amountType: "percentage",
+        percent: 10,
+        percentOf: "purchase_amount",
+        maxAmount,
+        cycles: { from: 1, to: 3 },
+    });
+
+    it("flags a percentage step without a cap", () => {
+        expect(hasUncappedPlanSteps(rule([percentage()]))).toBe(true);
+        expect(
+            hasUncappedPlanSteps(rule([fixed("referrer", { from: 1, to: 2 })]))
+        ).toBe(false);
+        expect(hasUncappedPlanSteps(rule([percentage(4)]))).toBe(false);
+    });
+
+    it("ignores a campaign that is not a plan", () => {
+        expect(
+            hasUncappedPlanSteps(
+                rule([percentage()], { subscription: undefined })
+            )
+        ).toBe(false);
+    });
+});
+
+describe("validateSubscriptionBudget", () => {
+    const plan = rule([
+        fixed("referrer", { from: 1, to: 4 }),
+        fixed("referee", { from: 1, to: 4 }),
+    ]);
+    const budget = (
+        amount: number,
+        durationInSeconds: number | null = null
+    ) => [{ label: "total", durationInSeconds, amount }];
+
+    it("accepts a budget that holds one whole plan", () => {
+        expect(validateSubscriptionBudget(plan, budget(40))).toBeNull();
+    });
+
+    it("rejects a budget smaller than the plan reserves up front", () => {
+        expect(validateSubscriptionBudget(plan, budget(39))).toContain(
+            "40 is reserved up front"
+        );
+    });
+
+    it("checks every window, not only the total", () => {
+        expect(
+            validateSubscriptionBudget(plan, [
+                ...budget(1000),
+                { label: "daily", durationInSeconds: 86_400, amount: 10 },
+            ])
+        ).toContain('"daily"');
+    });
+
+    it("counts a capped percentage at its cap and an uncapped one at nothing", () => {
+        const percentage = (maxAmount?: number): RewardDefinition => ({
+            recipient: "referee",
+            type: "token",
+            amountType: "percentage",
+            percent: 10,
+            percentOf: "purchase_amount",
+            maxAmount,
+            cycles: { from: 1, to: 3 },
+        });
+
+        expect(
+            validateSubscriptionBudget(rule([percentage(4)]), budget(11))
+        ).toContain("12 is reserved");
+        expect(
+            validateSubscriptionBudget(rule([percentage()]), budget(1))
+        ).toBeNull();
+    });
+
+    it("leaves a campaign without a plan alone", () => {
+        expect(
+            validateSubscriptionBudget(
+                { trigger: "purchase", conditions: [], rewards: [] },
+                budget(0)
+            )
+        ).toBeNull();
     });
 });

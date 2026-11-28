@@ -1,12 +1,17 @@
+import { pickFlatBasket } from "@frak-labs/core-sdk/rewards";
 import type { Address } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RewardDefinition } from "../domain/campaign/schemas";
+import type {
+    CampaignRuleDefinition,
+    RewardDefinition,
+} from "../domain/campaign/schemas";
 import type { PromotionSelect } from "../domain/promotion";
 import type { PricingRepository } from "../infrastructure/pricing/PricingRepository";
 import {
     ExplorerOrchestrator,
     explorerPromotion,
     maxRewardEurValue,
+    planEurValue,
 } from "./ExplorerOrchestrator";
 import type { PromotionOrchestrator } from "./promotion";
 
@@ -198,5 +203,81 @@ describe("explorerPromotion", () => {
         expect(
             explorerPromotion(undefined, { boosted: 5, regular: 5 })
         ).toEqual({});
+    });
+});
+
+const token = "0x0000000000000000000000000000000000000001";
+const prices = new Map([[token, { eur: 2, usd: 2, gbp: 2 }]]);
+
+const rule = (
+    rewards: CampaignRuleDefinition["rewards"],
+    subscription: CampaignRuleDefinition["subscription"]
+): CampaignRuleDefinition => ({
+    trigger: "purchase",
+    conditions: [],
+    subscription,
+    rewards,
+});
+
+describe("planEurValue", () => {
+    it("adds every step of every range for the best-paid side", () => {
+        const value = planEurValue(
+            rule(
+                [
+                    {
+                        recipient: "referrer",
+                        type: "token",
+                        amountType: "fixed",
+                        amount: 10,
+                        cycles: { from: 1, to: 1 },
+                    },
+                    {
+                        recipient: "referrer",
+                        type: "token",
+                        amountType: "fixed",
+                        amount: 5,
+                        cycles: { from: 2, to: 5 },
+                    },
+                    {
+                        recipient: "referee",
+                        type: "token",
+                        amountType: "fixed",
+                        amount: 1,
+                        cycles: { from: 1, to: 5 },
+                    },
+                ],
+                { inactivityDays: 45 }
+            ),
+            token,
+            prices,
+            undefined
+        );
+
+        expect(value).toBe((10 + 5 * 4) * 2);
+    });
+
+    it("values the later steps of a percentage on the step amount of an amount plan, priced in euros", () => {
+        const value = planEurValue(
+            rule(
+                [
+                    {
+                        recipient: "referrer",
+                        type: "token",
+                        amountType: "percentage",
+                        percent: 10,
+                        percentOf: "purchase_amount",
+                        cycles: { from: 1, to: 3 },
+                    },
+                ],
+                { stepBy: "amount", stepAmount: 40 }
+            ),
+            token,
+            prices,
+            undefined
+        );
+
+        expect(value).toBeCloseTo(
+            0.1 * pickFlatBasket(undefined) + 2 * (0.1 * 40 * 2)
+        );
     });
 });

@@ -106,23 +106,27 @@ function formatCampaign(
     };
 }
 
-function toRewardSummary(reward: RewardDefinition): CampaignListReward {
+export function toRewardSummary(reward: RewardDefinition): CampaignListReward {
+    const { recipient, cycles } = reward;
     switch (reward.amountType) {
         case "fixed":
             return {
-                recipient: reward.recipient,
+                recipient,
+                cycles,
                 amountType: "fixed",
                 amount: reward.amount,
             };
         case "percentage":
             return {
-                recipient: reward.recipient,
+                recipient,
+                cycles,
                 amountType: "percentage",
                 percent: reward.percent,
             };
         case "tiered":
             return {
-                recipient: reward.recipient,
+                recipient,
+                cycles,
                 amountType: "tiered",
                 tiers: reward.tiers,
             };
@@ -345,17 +349,17 @@ export const merchantCampaignsRoutes = new Elysia({
                 return status(404, "Campaign not found");
             }
 
-            let resolvedRule = body.rule as CampaignRuleDefinition | undefined;
-            if (resolvedRule) {
-                const merchant =
-                    await MerchantContext.repositories.merchant.findById(
-                        merchantId
-                    );
-                resolvedRule = toMerchantRule(
-                    resolvedRule,
-                    merchant?.defaultRewardToken ?? null
+            const merchant =
+                await MerchantContext.repositories.merchant.findById(
+                    merchantId
                 );
-            }
+            const defaultRewardToken = merchant?.defaultRewardToken ?? null;
+            const resolvedRule = body.rule
+                ? toMerchantRule(
+                      body.rule as CampaignRuleDefinition,
+                      defaultRewardToken
+                  )
+                : undefined;
 
             const updated = await CampaignContext.services.management.update(
                 campaignId,
@@ -375,7 +379,8 @@ export const merchantCampaignsRoutes = new Elysia({
                           ? null
                           : undefined,
                     priority: body.priority,
-                }
+                },
+                defaultRewardToken ?? undefined
             );
 
             return formatCampaign(updated, undefined);
@@ -405,8 +410,14 @@ export const merchantCampaignsRoutes = new Elysia({
                 return status(404, "Campaign not found");
             }
 
-            const updated =
-                await CampaignContext.services.management.publish(campaignId);
+            const merchant =
+                await MerchantContext.repositories.merchant.findById(
+                    merchantId
+                );
+            const updated = await CampaignContext.services.management.publish(
+                campaignId,
+                merchant?.defaultRewardToken ?? undefined
+            );
 
             return formatCampaign(updated, undefined);
         },

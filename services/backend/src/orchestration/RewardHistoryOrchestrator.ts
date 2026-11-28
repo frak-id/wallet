@@ -64,7 +64,6 @@ export class RewardHistoryOrchestrator {
             return { items: [], totalCount };
         }
 
-        const enrichment = await this.buildEnrichmentData(assetLogs);
         const planSteps = await this.assetLogRepository.findPlanSteps(
             group.id,
             [
@@ -77,6 +76,7 @@ export class RewardHistoryOrchestrator {
                 ),
             ]
         );
+        const enrichment = await this.buildEnrichmentData(assetLogs, planSteps);
         const items = this.rewardHistoryService
             .buildRewardItems([...assetLogs, ...planSteps], {
                 ...enrichment,
@@ -159,11 +159,10 @@ export class RewardHistoryOrchestrator {
                 )
             ),
         ];
-        const campaigns = await Promise.all(
-            campaignIds.map((id) => this.campaignRuleRepository.findById(id))
-        );
+        const campaigns =
+            await this.campaignRuleRepository.findByIds(campaignIds);
         const missing = campaignIds.filter(
-            (id) => !campaigns.some((campaign) => campaign?.id === id)
+            (id) => !campaigns.some((campaign) => campaign.id === id)
         );
         if (missing.length > 0) {
             log.warn(
@@ -172,18 +171,18 @@ export class RewardHistoryOrchestrator {
             );
         }
         return new Map(
-            campaigns.flatMap((campaign) =>
-                campaign ? [[campaign.id, campaign.rule] as const] : []
-            )
+            campaigns.map((campaign) => [campaign.id, campaign.rule] as const)
         );
     }
 
+    /** Tokens come from the later plan steps too: a range can pay in another token than the first. */
     private async buildEnrichmentData(
-        assetLogs: DetailedAssetLog[]
+        assetLogs: DetailedAssetLog[],
+        planSteps: DetailedAssetLog[]
     ): Promise<RewardEnrichmentData> {
         const uniqueTokens = [
             ...new Set(
-                assetLogs
+                [...assetLogs, ...planSteps]
                     .map((log) => log.tokenAddress)
                     .filter((addr): addr is Address => addr !== null)
             ),

@@ -95,11 +95,16 @@ type Setup = {
     /** Token units per unit of order currency; `"unavailable"` has no rate. */
     fx?: number | "unavailable";
     noMerchantToken?: boolean;
+    campaignStatus?: string;
+    /** `price` fixes what the calculator answers; this one rejects the insert of a re-armed row. */
+    insertFails?: boolean;
 };
 
 function setup(options: Setup) {
     const campaign = {
         id: CAMPAIGN,
+        status: options.campaignStatus ?? "active",
+        expiresAt: null,
         rule: {
             trigger: "purchase",
             conditions: [],
@@ -116,14 +121,19 @@ function setup(options: Setup) {
             items.map((item) => item.id)
         ),
         reholdReleased: vi.fn(async (ids: string[]) => ids.length),
-        insertPlanRows: vi.fn(async (_tx: unknown, rows: object[]) =>
-            rows.map((r, i) => ({
+        insertPlanRows: vi.fn(async (_tx: unknown, rows: object[]) => {
+            if (options.insertFails) {
+                throw new Error(
+                    "duplicate key value violates unique constraint"
+                );
+            }
+            return rows.map((r, i) => ({
                 ...r,
                 id: `new-${i}`,
                 releasedAt: null,
                 cancelledAt: null,
-            }))
-        ),
+            }));
+        }),
         updatePlanRowAmount: vi.fn().mockResolvedValue(undefined),
         hasPlan: vi.fn().mockResolvedValue(true),
     };
@@ -187,7 +197,7 @@ function setup(options: Setup) {
 
 const sync = (
     s: ReturnType<typeof setup>,
-    options?: { notifyUnlocks?: boolean; rehold?: boolean }
+    options?: { notifyUnlocks?: boolean; refundedInteractionId?: string }
 ) => s.orchestrator.syncPlan(MERCHANT, REFEREE, options);
 
 const releasedIds = (s: ReturnType<typeof setup>) =>
@@ -305,10 +315,10 @@ describe("syncPlan: refunds", () => {
                 row(1, { releasedAt: day(0) }),
                 row(2, { releasedAt: day(30) }),
             ],
-            cycles: [cycle(ANCHOR, 0)],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30)],
         });
 
-        await sync(s, { rehold: true });
+        await sync(s, { refundedInteractionId: "r1" });
 
         expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith(
             ["row-referee-2"],
@@ -322,10 +332,10 @@ describe("syncPlan: refunds", () => {
                 row(1, { releasedAt: day(0) }),
                 row(2, { releasedAt: day(30), status: "settled" }),
             ],
-            cycles: [cycle(ANCHOR, 0)],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30)],
         });
 
-        await sync(s, { rehold: true });
+        await sync(s, { refundedInteractionId: "r1" });
 
         expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith([], {});
     });
@@ -340,6 +350,30 @@ describe("syncPlan: refunds", () => {
 
         expect(s.assetLogs.releaseHeld).not.toHaveBeenCalled();
         expect(s.assetLogs.extendHeldExpiry).not.toHaveBeenCalled();
+    });
+
+    it("does not take a step back whose cycle was not refunded when the rate moved", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0) }),
+                row(2, { releasedAt: day(30) }),
+            ],
+            cycles: [
+                cycle(ANCHOR, 0, { currency: "USD" }),
+                cycle("r1", 30, { merchandiseAmount: 40, currency: "USD" }),
+                cycle("r2", 60, { merchandiseAmount: 10, currency: "USD" }),
+            ],
+            subscription: {
+                inactivityDays: 60,
+                stepBy: "amount",
+                stepAmount: 30,
+            },
+            fx: 0.5,
+        });
+
+        await sync(s, { refundedInteractionId: "r2" });
+
+        expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith([], {});
     });
 
     it("never takes a released step back on an ordinary sync", async () => {
@@ -385,7 +419,11 @@ describe("syncPlan: inactivity", () => {
 
         await sync(s);
 
-        expect(s.campaigns.consumeBudget).toHaveBeenCalledWith(CAMPAIGN, 10);
+        expect(s.campaigns.consumeBudget).toHaveBeenCalledWith(
+            CAMPAIGN,
+            10,
+            {}
+        );
         expect(s.assetLogs.insertPlanRows.mock.calls[0]?.[1]).toEqual([
             expect.objectContaining({ planStep: 2, expiresAt: day(260) }),
             expect.objectContaining({ planStep: 3, expiresAt: day(260) }),
@@ -407,6 +445,26 @@ describe("syncPlan: inactivity", () => {
         expect(releasedIds(s)).toEqual(["new-0"]);
     });
 
+    it("re-arms a step whose renewal was paid in time but synced after the expiry job", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0), status: "settled" }),
+                row(2, {
+                    status: "expired",
+                    expiresAt: day(60),
+                    cancelledAt: day(61),
+                }),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle("late", 59)],
+        });
+
+        await sync(s);
+
+        expect(s.assetLogs.insertPlanRows.mock.calls[0]?.[1]).toEqual([
+            expect.objectContaining({ planStep: 2, expiresAt: day(119) }),
+        ]);
+    });
+
     it("skips the re-arm when the budget is short, and keeps nothing reserved", async () => {
         const s = setup({
             rows: [
@@ -421,6 +479,216 @@ describe("syncPlan: inactivity", () => {
 
         expect(s.assetLogs.insertPlanRows).not.toHaveBeenCalled();
         expect(s.campaigns.restoreBudget).not.toHaveBeenCalled();
+    });
+});
+
+describe("syncPlan: several plans of one group", () => {
+    const SECOND = "checkout-2";
+    const second = (step: number, over: Partial<AssetLogSelect> = {}) =>
+        row(step, {
+            id: `p2-${over.recipientType ?? "referee"}-${step}`,
+            interactionLogId: SECOND,
+            ...over,
+        });
+    const allReleased = (s: ReturnType<typeof setup>) =>
+        s.assetLogs.releaseHeld.mock.calls.flatMap((call) =>
+            (call[0] as { id: string }[]).map((item) => item.id)
+        );
+
+    it("releases the steps each plan earned since its own checkout", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0) }),
+                row(2),
+                row(3),
+                second(1),
+                second(2),
+                second(3),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle(SECOND, 10), cycle("r1", 40)],
+        });
+
+        await sync(s);
+
+        expect(allReleased(s)).toEqual([
+            "row-referee-2",
+            "row-referee-3",
+            "p2-referee-1",
+            "p2-referee-2",
+        ]);
+    });
+
+    it("releases the next step of both plans on the next counted cycle", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0) }),
+                row(2, { releasedAt: day(10) }),
+                row(3),
+                second(1, { releasedAt: day(10) }),
+                second(2),
+                second(3),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle(SECOND, 10), cycle("r1", 40)],
+        });
+
+        await sync(s);
+
+        expect(allReleased(s)).toEqual(["row-referee-3", "p2-referee-2"]);
+    });
+
+    it("counts no cycle paid before a plan's own checkout", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0) }),
+                row(2),
+                second(1),
+                second(2),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30), cycle(SECOND, 50)],
+        });
+
+        await sync(s);
+
+        expect(allReleased(s)).toEqual(["row-referee-2", "p2-referee-1"]);
+    });
+
+    it("wakes a dormant plan and extends the live one in the same sync", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0), status: "settled" }),
+                row(2, { status: "expired", cancelledAt: day(70) }),
+                second(1, { releasedAt: day(10) }),
+                second(2),
+                second(3),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle(SECOND, 10), cycle("resub", 200)],
+        });
+
+        await sync(s);
+
+        expect(s.assetLogs.insertPlanRows).toHaveBeenCalledOnce();
+        expect(s.assetLogs.insertPlanRows.mock.calls[0]?.[1]).toEqual([
+            expect.objectContaining({
+                interactionLogId: ANCHOR,
+                planStep: 2,
+                expiresAt: day(260),
+            }),
+        ]);
+        expect(s.assetLogs.extendHeldExpiry).toHaveBeenCalledWith(
+            {},
+            ["p2-referee-2", "p2-referee-3"],
+            day(260)
+        );
+    });
+
+    it("leaves a refunded plan alone and takes back only the steps of its cycle", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0) }),
+                row(2, { releasedAt: day(10) }),
+                second(1, { status: "cancelled", cancelledAt: day(11) }),
+                second(2),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle(SECOND, 10)],
+        });
+
+        await sync(s, { refundedInteractionId: SECOND });
+
+        expect(s.assetLogs.reholdReleased).toHaveBeenCalledOnce();
+        expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith(
+            ["row-referee-2"],
+            {}
+        );
+    });
+
+    it("sends one push to a recipient whose two plans both unlocked a step", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0) }),
+                row(2),
+                second(1, { releasedAt: day(5) }),
+                second(2),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle(SECOND, 5), cycle("r1", 30)],
+        });
+
+        await sync(s);
+
+        expect(eventEmitter.emit).toHaveBeenCalledOnce();
+        expect(eventEmitter.emit).toHaveBeenCalledWith(
+            "notification",
+            expect.objectContaining({
+                notifications: [
+                    expect.objectContaining({ rewardCount: 2, eurAmount: 10 }),
+                ],
+            })
+        );
+    });
+});
+
+describe("syncPlan: a closed campaign", () => {
+    const resub = {
+        rows: [
+            row(1, { releasedAt: day(0), status: "settled" }),
+            row(2, { status: "expired", cancelledAt: day(70) }),
+        ],
+        cycles: [cycle(ANCHOR, 0), cycle("resub", 200)],
+        campaignStatus: "archived",
+    };
+
+    it("does not re-arm, so spends no new budget", async () => {
+        const s = setup(resub);
+
+        await sync(s);
+
+        expect(s.assetLogs.insertPlanRows).not.toHaveBeenCalled();
+        expect(s.campaigns.consumeBudget).not.toHaveBeenCalled();
+    });
+
+    it("still releases the steps it already reserved", async () => {
+        const s = setup({
+            rows: [row(1, { releasedAt: day(0) }), row(2)],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30)],
+            campaignStatus: "paused",
+        });
+
+        await sync(s);
+
+        expect(releasedIds(s)).toEqual(["row-referee-2"]);
+    });
+
+    it("keeps a step at its estimate instead of reserving a rise, but still gives a fall back", async () => {
+        const rows = [
+            row(1, { releasedAt: day(0) }),
+            row(2, { amount: "3" }),
+            row(3, { amount: "3" }),
+        ];
+        const cycles = [cycle(ANCHOR, 0), cycle("r1", 30), cycle("r2", 60)];
+        const rise = setup({
+            rows,
+            cycles,
+            rewards: percentagePlan,
+            price: { converted: true, amount: 4 },
+            campaignStatus: "archived",
+        });
+        const fall = setup({
+            rows,
+            cycles,
+            rewards: percentagePlan,
+            price: { converted: true, amount: 2 },
+            campaignStatus: "archived",
+        });
+
+        await sync(rise);
+        await sync(fall);
+
+        expect(rise.campaigns.consumeBudget).not.toHaveBeenCalled();
+        expect(rise.assetLogs.updatePlanRowAmount).not.toHaveBeenCalled();
+        expect(fall.campaigns.restoreBudget).toHaveBeenCalledWith(
+            CAMPAIGN,
+            2,
+            {}
+        );
     });
 });
 
@@ -442,7 +710,7 @@ describe("syncPlan: re-pricing", () => {
 
         await sync(s);
 
-        expect(s.campaigns.consumeBudget).toHaveBeenCalledWith(CAMPAIGN, 1);
+        expect(s.campaigns.consumeBudget).toHaveBeenCalledWith(CAMPAIGN, 1, {});
         expect(s.assetLogs.updatePlanRowAmount).toHaveBeenCalledWith(
             {},
             "row-referee-2",
@@ -467,7 +735,7 @@ describe("syncPlan: re-pricing", () => {
         await sync(s);
 
         expect(s.campaigns.consumeBudget).toHaveBeenCalledOnce();
-        expect(s.campaigns.consumeBudget).toHaveBeenCalledWith(CAMPAIGN, 2);
+        expect(s.campaigns.consumeBudget).toHaveBeenCalledWith(CAMPAIGN, 2, {});
     });
 
     it("gives the difference back when it is worth less", async () => {
@@ -480,7 +748,7 @@ describe("syncPlan: re-pricing", () => {
             "row-referee-2",
             "2"
         );
-        expect(s.campaigns.restoreBudget).toHaveBeenCalledWith(CAMPAIGN, 1);
+        expect(s.campaigns.restoreBudget).toHaveBeenCalledWith(CAMPAIGN, 1, {});
     });
 
     it("keeps the reserved amount when the budget is short for the rise", async () => {
@@ -529,22 +797,56 @@ describe("syncPlan: re-pricing", () => {
         expect(s.assetLogs.updatePlanRowAmount).not.toHaveBeenCalled();
     });
 
-    it("gives back budget it reserved when the sync is deferred halfway", async () => {
+    it("prices every step before the transaction opens", async () => {
+        const s = plan({ price: { converted: true, amount: 4 } });
+        const order: string[] = [];
+        s.calculator.calculate.mockImplementation(async () => {
+            order.push("price");
+            return { success: true, amount: 4, token: TOKEN };
+        });
+        vi.mocked(db.transaction).mockImplementationOnce(async (fn) => {
+            order.push("tx");
+            return fn({} as never);
+        });
+
+        await sync(s);
+
+        expect(order).toEqual(["price", "tx"]);
+    });
+
+    it("prices a step on the token its row was created in", async () => {
+        const other = "0x0000000000000000000000000000000000000002";
         const s = setup({
             rows: [
                 row(1, { releasedAt: day(0) }),
-                row(2, { status: "expired", cancelledAt: day(70) }),
-                row(3, { amount: "3" }),
+                row(2, { amount: "3", tokenAddress: other }),
             ],
-            cycles: [cycle(ANCHOR, 0), cycle("resub", 200)],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30)],
             rewards: percentagePlan,
-            price: "defer",
         });
 
-        const result = await sync(s);
+        await sync(s);
 
-        expect(result.deferred).toBe(true);
-        expect(s.campaigns.restoreBudget).toHaveBeenCalledWith(CAMPAIGN, 5);
+        expect(s.calculator.calculate).toHaveBeenCalledWith(
+            expect.objectContaining({ token: other }),
+            expect.anything(),
+            TOKEN
+        );
+    });
+
+    it("rolls back through the transaction when a re-arm fails after its budget was taken", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0), status: "settled" }),
+                row(2, { status: "expired", cancelledAt: day(70) }),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle("resub", 200)],
+            insertFails: true,
+        });
+
+        await expect(sync(s)).rejects.toThrow("unique constraint");
+        expect(s.campaigns.consumeBudget).toHaveBeenCalledWith(CAMPAIGN, 5, {});
+        expect(s.campaigns.restoreBudget).not.toHaveBeenCalled();
     });
 
     it("keeps the estimate when the cycle cannot be priced for good", async () => {
@@ -576,11 +878,33 @@ describe("syncPlan: notifications", () => {
             expect.objectContaining({
                 type: "reward_step_unlocked",
                 notifications: [
-                    expect.objectContaining({ role: "referee", eurAmount: 5 }),
-                    expect.objectContaining({ role: "referrer", eurAmount: 5 }),
+                    expect.objectContaining({ eurAmount: 5 }),
+                    expect.objectContaining({ eurAmount: 5 }),
                 ],
             })
         );
+    });
+
+    it("does not announce step 1 again when the creation sync is retried", async () => {
+        const s = setup({
+            rows: [row(1), row(1, { recipientType: "referrer" })],
+            cycles: [cycle(ANCHOR, 0)],
+        });
+
+        await sync(s);
+
+        expect(eventEmitter.emit).not.toHaveBeenCalled();
+    });
+
+    it("announces a re-armed step 1 like any other unlock", async () => {
+        const s = setup({
+            rows: [row(1, { status: "expired", cancelledAt: day(70) })],
+            cycles: [cycle(ANCHOR, 0), cycle("resub", 200)],
+        });
+
+        await sync(s);
+
+        expect(eventEmitter.emit).toHaveBeenCalledOnce();
     });
 
     it("stays silent at plan creation, which has its own announcement", async () => {
@@ -729,11 +1053,11 @@ describe("syncPlan: amount steps", () => {
                 row(1, { releasedAt: day(0) }),
                 row(2, { releasedAt: day(30) }),
             ],
-            cycles: [cycle(ANCHOR, 0)],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30)],
             subscription: amountPlan,
         });
 
-        await sync(s, { rehold: true });
+        await sync(s, { refundedInteractionId: "r1" });
 
         expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith(
             ["row-referee-2"],
@@ -823,5 +1147,175 @@ describe("syncPlan: duration steps", () => {
         await sync(s);
 
         expect(releasedIds(s)).toEqual([]);
+    });
+});
+
+describe("syncPlan: refund of a cycle plan", () => {
+    const refunded = (over: Partial<Setup> = {}) =>
+        setup({
+            rows: [
+                row(1, { releasedAt: day(0) }),
+                row(2),
+                row(3, { releasedAt: day(60) }),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30), cycle("r2", 60)],
+            rewards: percentagePlan,
+            price: "defer",
+            ...over,
+        });
+
+    it("takes the refunded step back without pricing anything", async () => {
+        const s = refunded();
+
+        await expect(sync(s, { refundedInteractionId: "r2" })).resolves.toEqual(
+            { deferred: false }
+        );
+
+        expect(s.calculator.calculate).not.toHaveBeenCalled();
+        expect(s.pricing.convertFiatToTokenAmount).not.toHaveBeenCalled();
+        expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith(
+            ["row-referee-3"],
+            {}
+        );
+    });
+
+    it("leaves the held steps to the next sync, which prices them before releasing", async () => {
+        const s = refunded();
+
+        await sync(s, { refundedInteractionId: "r2" });
+
+        expect(s.assetLogs.updatePlanRowAmount).not.toHaveBeenCalled();
+        expect(releasedIds(s)).toEqual([]);
+    });
+
+    it("still releases an earned held step that needs no pricing, so it does not expire waiting", async () => {
+        const s = refunded({ rewards: fixedPlan });
+
+        await sync(s, { refundedInteractionId: "r2" });
+
+        expect(releasedIds(s)).toEqual(["row-referee-2"]);
+        expect(s.calculator.calculate).not.toHaveBeenCalled();
+    });
+
+    it("still prices an amount plan, whose steps count payments in token units", async () => {
+        const s = refunded({
+            rewards: fixedPlan,
+            subscription: {
+                inactivityDays: 60,
+                stepBy: "amount",
+                stepAmount: 30,
+            },
+        });
+
+        await sync(s, { refundedInteractionId: "r2" });
+
+        expect(s.pricing.convertFiatToTokenAmount).toHaveBeenCalled();
+    });
+
+    it("does nothing when no released step is left to take back", async () => {
+        vi.mocked(db.transaction).mockClear();
+        const s = setup({
+            rows: [row(1, { releasedAt: day(0), status: "settled" }), row(2)],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30)],
+            rewards: percentagePlan,
+        });
+
+        await expect(sync(s, { refundedInteractionId: "r1" })).resolves.toEqual(
+            { deferred: false }
+        );
+
+        expect(db.transaction).not.toHaveBeenCalled();
+        expect(s.calculator.calculate).not.toHaveBeenCalled();
+        expect(s.assetLogs.reholdReleased).not.toHaveBeenCalled();
+    });
+});
+
+describe("syncPlan: analytics events", () => {
+    const rearm = () =>
+        setup({
+            rows: [
+                row(1, { releasedAt: day(0), status: "settled" }),
+                row(2, { status: "expired", cancelledAt: day(70) }),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle("resub", 200)],
+        });
+
+    it("emits the re-arm event once the transaction committed", async () => {
+        vi.mocked(productEvents.track).mockClear();
+
+        await sync(rearm());
+
+        expect(productEvents.track).toHaveBeenCalledWith(
+            "subscription_plan_rearmed",
+            null,
+            { campaign_id: CAMPAIGN, steps: 1 }
+        );
+    });
+
+    it("emits the re-price event after the commit, not before", async () => {
+        vi.mocked(productEvents.track).mockClear();
+        const s = setup({
+            rows: [row(1, { releasedAt: day(0) }), row(2, { amount: "3" })],
+            cycles: [cycle(ANCHOR, 0), cycle("r1", 30)],
+            rewards: percentagePlan,
+            price: { converted: true, amount: 4 },
+        });
+        vi.mocked(db.transaction).mockImplementationOnce(async (fn) => {
+            const outcome = await fn({} as never);
+            expect(productEvents.track).not.toHaveBeenCalledWith(
+                "subscription_step_repriced",
+                expect.anything(),
+                expect.anything()
+            );
+            return outcome;
+        });
+
+        await sync(s);
+
+        expect(productEvents.track).toHaveBeenCalledWith(
+            "subscription_step_repriced",
+            REFEREE,
+            { recipient_type: "referee", step: 2, delta: 1 }
+        );
+    });
+
+    it("emits nothing for a transaction that did not commit", async () => {
+        vi.mocked(productEvents.track).mockClear();
+        vi.mocked(db.transaction).mockImplementationOnce(async (fn) => {
+            await fn({} as never);
+            throw new Error("commit failed");
+        });
+
+        await expect(sync(rearm())).rejects.toThrow("commit failed");
+
+        expect(productEvents.track).not.toHaveBeenCalledWith(
+            "subscription_plan_rearmed",
+            expect.anything(),
+            expect.anything()
+        );
+    });
+});
+
+describe("syncPlan: locking order", () => {
+    it("takes the plans in campaign order, whatever order the rows come in", async () => {
+        const plan = (campaign: string, anchor: string) =>
+            row(2, {
+                id: `${campaign}-row`,
+                campaignRuleId: campaign,
+                interactionLogId: anchor,
+            });
+        const s = setup({
+            rows: [
+                plan("campaign-b", ANCHOR),
+                plan("campaign-a", "checkout-2"),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle("checkout-2", 5)],
+        });
+
+        await sync(s);
+
+        expect(
+            s.assetLogs.extendHeldExpiry.mock.calls.map((call) => call[1])
+        ).toEqual([["campaign-a-row"], ["campaign-b-row"]]);
     });
 });
