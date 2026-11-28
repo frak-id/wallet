@@ -13,12 +13,23 @@ function formatTierRange(tier: {
         : `${tier.minValue}+`;
 }
 
+/** A percentage on an amount plan: after step 1 it's a share of the amount paid per step, not of the order. */
+function stepShareKey(reward: RewardDefinition) {
+    if (!reward.cycles || reward.cycles.to < 2) return undefined;
+    return reward.cycles.from > 1
+        ? "campaigns.details.config.rewards.percentageOfStep"
+        : "campaigns.details.config.rewards.percentageThenStep";
+}
+
 export function RewardValue({
     reward,
     currency,
+    stepAmount,
 }: {
     reward: RewardDefinition;
     currency: string;
+    /** The amount an amount plan unlocks each step on, formatted; absent on every other reward. */
+    stepAmount?: string;
 }) {
     const { t } = useTranslation();
 
@@ -34,6 +45,17 @@ export function RewardValue({
     }
 
     if (reward.amountType === "percentage") {
+        const stepKey = stepAmount ? stepShareKey(reward) : undefined;
+        if (stepKey && stepAmount) {
+            return (
+                <Text variant="body" weight="medium">
+                    {t(stepKey, {
+                        percent: reward.percent,
+                        amount: stepAmount,
+                    })}
+                </Text>
+            );
+        }
         const base = t(
             `campaigns.details.config.rewards.base.${reward.percentOf}`
         );

@@ -23,6 +23,9 @@ export const card = recipe({
             secondary: {
                 backgroundColor: vars.surface.secondary,
             },
+            tertiary: {
+                backgroundColor: vars.surface.tertiary,
+            },
         },
         // Declared after `variant` so its background wins over the surface one.
         tone: {

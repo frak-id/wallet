@@ -6,6 +6,7 @@ import type {
     CampaignListItem,
     CampaignListResponse,
 } from "app/services.server/backendMerchant";
+import { isSubscriptionCampaign, rewardLine } from "app/utils/campaignRewards";
 import { campaignRewardCurrency } from "app/utils/rewardCurrency";
 import { buildBusinessDashboardUrl } from "app/utils/url";
 import { useCallback, useMemo } from "react";
@@ -208,20 +209,9 @@ function CampaignTableRow({
     const rewardLines = useMemo(() => {
         const rewards = campaign.rewards;
         if (!rewards?.length) return ["-"];
-        return rewards.map((r) => {
-            const who =
-                r.recipient === "referrer"
-                    ? t("status.campaign.referrer")
-                    : t("status.campaign.referee");
-            if (r.amountType === "fixed") {
-                return `${who}: ${formatAmount(r.amount, currency)}`;
-            }
-            if (r.amountType === "percentage") {
-                return `${who}: ${r.percent}%`;
-            }
-            return `${who}: ${t("status.campaign.tiered")}`;
-        });
+        return rewards.map((reward) => rewardLine(reward, { t, currency }));
     }, [campaign.rewards, currency, t]);
+    const isSubscription = isSubscriptionCampaign(campaign.rewards ?? []);
 
     const handleSubmit = useCallback(
         (
@@ -244,7 +234,14 @@ function CampaignTableRow({
 
     return (
         <s-table-row>
-            <s-table-cell>{campaign.name}</s-table-cell>
+            <s-table-cell>
+                <s-stack gap="small">
+                    {campaign.name}
+                    {isSubscription && (
+                        <s-badge>{t("status.campaign.subscription")}</s-badge>
+                    )}
+                </s-stack>
+            </s-table-cell>
             <s-table-cell>
                 <CampaignStatusBadge
                     status={campaign.status}

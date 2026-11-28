@@ -253,6 +253,9 @@ export default interface Resources {
             "monthly": "Per month",
             "weekly": "Per week"
           },
+          "planBelowCap": "This budget ({{cap}}) is below the cost of one plan ({{cost}}): no new subscriber could be rewarded.",
+          "planCost_one": "A plan costs {{cost}} per subscriber: this {{period}} budget covers {{count}} new subscriber.",
+          "planCost_other": "A plan costs {{cost}} per subscriber: this {{period}} budget covers {{count}} new subscribers.",
           "schedule": {
             "datePlaceholder": "dd/mm/yyyy",
             "description": "Choose when the campaign starts. You can also set an end date.",
@@ -279,7 +282,8 @@ export default interface Resources {
               "title": "Start on a date"
             }
           },
-          "subscriptionReserve": "For each new subscriber, the full plan (every reward of every period, for the ambassador and the referee, Frak's commission included) is reserved from this budget upfront."
+          "subscriptionReserve": "For each new subscriber, the full plan (every reward of every period, for the ambassador and the referee, Frak's commission included) is reserved from this budget upfront.",
+          "uncappedPercent": "This plan has steps that pay a percentage with no maximum. Their cost depends on each payment: it is not part of the plan cost and not reserved for each subscriber, so leave some margin in your budget."
         },
         "cancel": {
           "close": "Close",
@@ -302,7 +306,7 @@ export default interface Resources {
             },
             "subscription": {
               "description": "Reward referrals that become subscribers, on the first payment and as they keep paying.",
-              "notConnected": "Connect Recharge in the Frak Shopify app (Settings > Subscriptions) to use this goal.",
+              "notConnected": "Subscriptions work with Recharge for now: connect it in the Frak Shopify app (Settings > Subscriptions) to use this goal.",
               "title": "Subscriptions"
             },
             "traffic": {
@@ -522,6 +526,7 @@ export default interface Resources {
             },
             "inactivity": {
               "description": "How long a subscriber can go without paying before the remaining rewards expire",
+              "error": "Enter a whole number of days from 1 to 365.",
               "hint": "From 1 to 365 days. After this long without a payment, the unpaid rewards expire and their budget returns.",
               "label": "Inactivity window (days)",
               "placeholder": "E.g. 90",
@@ -532,7 +537,11 @@ export default interface Resources {
             "percentStepHint": "% of the first payment, then of the amount paid per step.",
             "periods": {
               "add": "Add a period",
+              "collapse": "Collapse",
+              "collapseLabel": "Collapse period: {{title}}",
               "description": "What each person receives along the plan. Add a period to change the reward along the way.",
+              "expand": "Edit",
+              "expandLabel": "Edit period: {{title}}",
               "hint": {
                 "amount": "The plan ends with the last period, at step {{max}} at most. Its full cost is reserved from your budget for each new subscriber.",
                 "cycle": "The plan ends with the last period, at payment {{max}} at most. Its full cost is reserved from your budget for each new subscriber.",
@@ -554,7 +563,8 @@ export default interface Resources {
                 "cycle": "Payments",
                 "duration": "Rewards"
               },
-              "remove": "Remove this period",
+              "remove": "Remove period: {{title}}",
+              "summary": "{{title}} · Ambassador {{ambassador}} · Referee {{referee}}",
               "title": {
                 "amount": {
                   "all": "All steps",
@@ -578,6 +588,7 @@ export default interface Resources {
                 "duration": "Last reward of the period"
               },
               "toPlaceholder": "E.g. 3",
+              "untilEnd": "Until the end of the plan ({{max}})",
               "when": {
                 "day": "Day {{count}}",
                 "first": "First payment",
@@ -587,6 +598,7 @@ export default interface Resources {
             },
             "scopeNotAllowed": "Subscription rewards can't be combined with exclusion-based product targeting. Express the targeting positively or turn subscriptions off.",
             "stepAmount": {
+              "error": "Enter an amount above 0.",
               "hint": "Counted on the payments after the first one, across all of the subscriber's orders. Each time they have paid this much more, the next reward unlocks.",
               "label": "Amount paid per reward",
               "placeholder": "E.g. 30"
@@ -607,9 +619,12 @@ export default interface Resources {
               },
               "modelFallback": "Rewards now take amounts: this progression can't pay percentages.",
               "modelNotAllowed": "Not available with this reward progression",
+              "percentEach": "Percentages now apply to each payment.",
+              "percentFirstThenStep": "Percentages now apply to the first payment, then to the amount paid per step.",
               "title": "Reward progression"
             },
             "stepDays": {
+              "error": "Enter a whole number of days from 1 to 365.",
               "hint": "From 1 to 365 days. Each reward unlocks with the first payment made once this many more days of active subscription have passed. Time between two payments longer than the inactivity window does not count.",
               "label": "Days per reward",
               "placeholder": "E.g. 30",
@@ -619,6 +634,8 @@ export default interface Resources {
             "totals": {
               "ambassador": "Ambassador",
               "cpa": "Plan CPA",
+              "payments_one": "{{count}} payment",
+              "payments_other": "{{count}} payments",
               "referee": "Referee",
               "title": "Plan totals per subscriber"
             },
@@ -795,7 +812,7 @@ export default interface Resources {
             "inactivityValue_one": "{{count}} day",
             "inactivityValue_other": "{{count}} days",
             "planCpa": "Plan CPA",
-            "planCpaSplit": "Rewards {{rewards}} · Frak commission {{commission}}",
+            "planCpaSplit": "Ambassador {{referrer}} · Referee {{referee}} · Frak commission {{commission}}",
             "progression": {
               "amount": "Every {{amount}} paid after the first payment",
               "cycle": "Each renewal",
@@ -892,15 +909,17 @@ export default interface Resources {
               "matched_items_amount": "the eligible products total",
               "purchase_amount": "the order total"
             },
-            "bounds": "Between {{min}} and {{max}} {{currency}}",
-            "boundsMax": "Up to {{max}} {{currency}}",
-            "boundsMin": "At least {{min}} {{currency}}",
+            "bounds": "Between {{min}} and {{max}} {{currency}}",
+            "boundsMax": "Up to {{max}} {{currency}}",
+            "boundsMin": "At least {{min}} {{currency}}",
             "chaining": "Multi-level referral",
             "chainingDetail": "Each level gets {{decay}}% of what is left, up to {{depth}} levels.",
             "chainingDetailNoDepth": "Each level gets {{decay}}% of what is left, with no level limit.",
             "empty": "No rewards configured yet.",
-            "fixed": "{{amount}} {{currency}}",
+            "fixed": "{{amount}} {{currency}}",
             "percentage": "{{percent}}% of {{base}}",
+            "percentageOfStep": "{{percent}}% of {{amount}} paid",
+            "percentageThenStep": "{{percent}}% of the first payment, then of {{amount}} paid",
             "recipient": {
               "referee": "Referred customer",
               "referrer": "Ambassador"
@@ -915,7 +934,7 @@ export default interface Resources {
               "purchase.matchedQuantity": "the eligible products quantity"
             },
             "tierPercent": "{{percent}}%",
-            "tierRow": "{{range}} → {{amount}} {{currency}}",
+            "tierRow": "{{range}} → {{amount}} {{currency}}",
             "tiered": "Reward by range, based on {{field}}",
             "title": "Rewards"
           },
@@ -2447,6 +2466,7 @@ export default interface Resources {
       },
       "saveAll": "Save all changes",
       "saveError": "Some changes could not be saved. Check the fields and try again.",
+      "subscriptionRejected": "Frak can't read your Recharge connection, so subscription renewals are not being counted and their rewards are not paid. Reconnect your Recharge token in the Frak Shopify app (Settings > Subscriptions).",
       "tabs": {
         "affiliate": "Affiliation",
         "explorer": "App listing",

@@ -105,20 +105,23 @@ export function ToggleRow({
     );
 }
 
-/** One radio of a card group: the radio, a title and its description. */
+/** One radio of a card group: the radio, a title and its description; `note` says why it's disabled. */
 export function RadioOptionCard({
     id,
     value,
     title,
     description,
+    note,
     disabled = false,
 }: {
     id: string;
     value: string;
     title: string;
     description: string;
+    note?: string;
     disabled?: boolean;
 }) {
+    const noteId = `${id}-note`;
     return (
         <label
             htmlFor={id}
@@ -129,6 +132,7 @@ export function RadioOptionCard({
                 value={value}
                 size="l"
                 disabled={disabled}
+                aria-describedby={note ? noteId : undefined}
             />
             <span className={styles.modelMain}>
                 <Text variant="body" weight="medium">
@@ -137,6 +141,11 @@ export function RadioOptionCard({
                 <Text variant="bodySmall" color="secondary">
                     {description}
                 </Text>
+                {note && (
+                    <Text id={noteId} variant="caption" color="tertiary">
+                        {note}
+                    </Text>
+                )}
             </span>
         </label>
     );

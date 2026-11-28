@@ -6,10 +6,14 @@ import { campaignStore } from "@/stores/campaignStore";
 
 const merchant = vi.hoisted(() => ({
     provider: null as "recharge" | null,
+    status: null as "connected" | "rejected" | null,
 }));
 
 vi.mock("react-i18next", () => ({
-    useTranslation: () => ({ t: (key: string) => key }),
+    useTranslation: () => ({
+        t: (key: string) => key,
+        i18n: { language: "en" },
+    }),
     Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
 }));
 vi.mock("@tanstack/react-router", () => ({
@@ -28,7 +32,10 @@ vi.mock("@/module/common/hook/useActiveMerchantId", () => ({
 }));
 vi.mock("@/module/merchant/hook/useMerchant", () => ({
     useMerchant: () => ({
-        data: { subscriptionProvider: merchant.provider },
+        data: {
+            subscriptionProvider: merchant.provider,
+            subscriptionStatus: merchant.status,
+        },
     }),
 }));
 
@@ -370,11 +377,14 @@ describe("RewardCampaign subscriptions", () => {
 
     function renderStep(
         provider: "recharge" | null,
-        subscription?: Record<string, never>
+        subscription?: Record<string, never>,
+        status: "connected" | "rejected" | null = null
     ) {
         merchant.provider = provider;
+        merchant.status = status;
         onTestFinished(() => {
             merchant.provider = null;
+            merchant.status = null;
             campaignStore.getState().reset();
         });
         if (subscription) {
@@ -410,6 +420,20 @@ describe("RewardCampaign subscriptions", () => {
         renderStep(null);
 
         expect(screen.queryByText(EXCLUDE_TITLE)).not.toBeInTheDocument();
+    });
+
+    it("warns on a subscription campaign while the provider token is rejected", () => {
+        renderStep("recharge", {}, "rejected");
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "merchantEdit.subscriptionRejected"
+        );
+    });
+
+    it("keeps the rejection warning off a regular sales campaign", () => {
+        renderStep("recharge", undefined, "rejected");
+
+        expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
     it("keeps the tiered model off a subscription campaign", () => {
@@ -491,6 +515,131 @@ describe("RewardCampaign subscriptions", () => {
             document.getElementById("step-by-cycle") as HTMLElement
         );
 
+        expect(screen.getByText(notice)).toBeInTheDocument();
+
+        fireEvent.click(
+            document.getElementById("model-percentage") as HTMLElement
+        );
+
         expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    });
+
+    it("says what a percentage means once the progression moves to the amount paid", () => {
+        const stepBy = "campaigns.create.reward.subscription.stepBy";
+        renderStep("recharge", {});
+        fireEvent.click(
+            document.getElementById("model-percentage") as HTMLElement
+        );
+
+        fireEvent.click(
+            document.getElementById("step-by-amount") as HTMLElement
+        );
+        expect(
+            screen.getByText(`${stepBy}.percentFirstThenStep`)
+        ).toBeInTheDocument();
+
+        fireEvent.click(
+            document.getElementById("step-by-cycle") as HTMLElement
+        );
+        expect(screen.getByText(`${stepBy}.percentEach`)).toBeInTheDocument();
+    });
+
+    it("gives the reason a model is unavailable as text, not only in a tooltip", () => {
+        renderStep("recharge", {});
+
+        expect(
+            screen.getByText(
+                "campaigns.create.reward.subscription.tieredUnavailable"
+            )
+        ).toBeInTheDocument();
+        expect(
+            document.getElementById("model-tiered")
+        ).toHaveAccessibleDescription(
+            "campaigns.create.reward.subscription.tieredUnavailable"
+        );
+    });
+
+    describe("period editing", () => {
+        const toFields = () =>
+            screen.getAllByLabelText(`${PERIODS}.toLabel.cycle`);
+
+        function startOnePeriod(lastStep: string) {
+            renderStep("recharge", {});
+            fireEvent.click(
+                document.getElementById("model-fixed") as HTMLElement
+            );
+            fireEvent.change(toFields()[0], { target: { value: lastStep } });
+        }
+
+        it("splits the last period in two when a period is added", () => {
+            startOnePeriod("24");
+
+            fireEvent.click(
+                screen.getByRole("button", { name: `${PERIODS}.add` })
+            );
+
+            expect(
+                toFields().map((field) => (field as HTMLInputElement).value)
+            ).toEqual(["12", "24"]);
+        });
+
+        it("disables adding a period when the last one is a single step", () => {
+            startOnePeriod("1");
+
+            expect(
+                screen.getByRole("button", { name: `${PERIODS}.add` })
+            ).toBeDisabled();
+        });
+
+        it("ends the last period on the last plan step in one click", () => {
+            startOnePeriod("3");
+
+            fireEvent.click(
+                screen.getByRole("button", { name: `${PERIODS}.untilEnd` })
+            );
+
+            expect((toFields()[0] as HTMLInputElement).value).toBe("24");
+            expect(
+                screen.queryByRole("button", { name: `${PERIODS}.untilEnd` })
+            ).not.toBeInTheDocument();
+        });
+    });
+
+    describe("subscription field errors", () => {
+        const INACTIVITY = "campaigns.create.reward.subscription.inactivity";
+
+        it("flags an inactivity window outside 1 to 365 days", () => {
+            renderStep("recharge", {});
+            const field = screen.getByLabelText(`${INACTIVITY}.label`);
+            expect(screen.queryByText(`${INACTIVITY}.error`)).toBeNull();
+
+            fireEvent.change(field, { target: { value: "400" } });
+
+            expect(screen.getByText(`${INACTIVITY}.error`)).toBeInTheDocument();
+
+            fireEvent.change(field, { target: { value: "30" } });
+
+            expect(screen.queryByText(`${INACTIVITY}.error`)).toBeNull();
+        });
+
+        it("flags a missing step amount on an amount progression", () => {
+            renderStep("recharge", {});
+            fireEvent.click(
+                document.getElementById("step-by-amount") as HTMLElement
+            );
+            const field = screen.getByLabelText(
+                "campaigns.create.reward.subscription.stepAmount.label"
+            );
+
+            fireEvent.change(field, { target: { value: "5" } });
+            fireEvent.change(field, { target: { value: "" } });
+            fireEvent.blur(field);
+
+            expect(
+                screen.getByText(
+                    "campaigns.create.reward.subscription.stepAmount.error"
+                )
+            ).toBeInTheDocument();
+        });
     });
 });

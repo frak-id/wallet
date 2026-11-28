@@ -24,6 +24,7 @@ function resultForStatus(status: number): ConnectSubscriptionResult {
             return "invalid_token";
         case 409:
             return "webhook_missing";
+        case 429:
         case 502:
             return "unavailable";
         default:

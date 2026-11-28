@@ -30,6 +30,15 @@ describe("Card", () => {
         expect(elevatedClass).not.toBe(mutedClass);
     });
 
+    it("has its own class for the secondary and tertiary surfaces", () => {
+        const { rerender } = render(<Card variant="secondary">test</Card>);
+        const secondaryClass = screen.getByText("test").className;
+
+        rerender(<Card variant="tertiary">test</Card>);
+
+        expect(screen.getByText("test").className).not.toBe(secondaryClass);
+    });
+
     it("adds a class for the error tone, the selected ring, the cell padding and the interactive card", () => {
         const { rerender } = render(<Card>test</Card>);
         const defaultClass = screen.getByText("test").className;

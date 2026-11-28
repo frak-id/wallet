@@ -4,6 +4,7 @@ import {
     connectErrorKey,
     formatErrorDate,
     isTokenSubmittable,
+    visibleConnectOutcome,
 } from "./subscriptions";
 
 describe("isTokenSubmittable", () => {
@@ -43,5 +44,39 @@ describe("formatErrorDate", () => {
 
     it("returns null for an invalid date", () => {
         expect(formatErrorDate("not-a-date", "en")).toBeNull();
+    });
+});
+
+describe("visibleConnectOutcome", () => {
+    const attempt = {
+        result: "invalid_token",
+        submittedToken: "rc-old-token-1234",
+        token: "rc-old-token-1234",
+        busy: false,
+    } as const;
+
+    it("shows the outcome of the token that was just submitted", () => {
+        expect(visibleConnectOutcome(attempt)).toBe("invalid_token");
+    });
+
+    it("hides it once the merchant edits the token", () => {
+        expect(
+            visibleConnectOutcome({ ...attempt, token: "rc-new-token-1234" })
+        ).toBeNull();
+    });
+
+    it("hides it while a submission is running", () => {
+        expect(visibleConnectOutcome({ ...attempt, busy: true })).toBeNull();
+    });
+
+    it("has nothing to show before any submission", () => {
+        expect(
+            visibleConnectOutcome({
+                ...attempt,
+                result: null,
+                submittedToken: null,
+                token: "",
+            })
+        ).toBeNull();
     });
 });

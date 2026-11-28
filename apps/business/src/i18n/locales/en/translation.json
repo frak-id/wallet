@@ -624,7 +624,7 @@
                         "duration_other": "Every {{count}} days subscribed"
                     },
                     "planCpa": "Plan CPA",
-                    "planCpaSplit": "Rewards {{rewards}} · Frak commission {{commission}}"
+                    "planCpaSplit": "Ambassador {{referrer}} · Referee {{referee}} · Frak commission {{commission}}"
                 }
             },
             "success": {
@@ -663,7 +663,7 @@
                     "subscription": {
                         "title": "Subscriptions",
                         "description": "Reward referrals that become subscribers, on the first payment and as they keep paying.",
-                        "notConnected": "Connect Recharge in the Frak Shopify app (Settings > Subscriptions) to use this goal."
+                        "notConnected": "Subscriptions work with Recharge for now: connect it in the Frak Shopify app (Settings > Subscriptions) to use this goal."
                     },
                     "traffic": {
                         "title": "Traffic",
@@ -793,7 +793,11 @@
                     "schedule": "Choose when the campaign starts to continue.",
                     "dates": "Check the dates to continue."
                 },
-                "subscriptionReserve": "For each new subscriber, the full plan (every reward of every period, for the ambassador and the referee, Frak's commission included) is reserved from this budget upfront."
+                "subscriptionReserve": "For each new subscriber, the full plan (every reward of every period, for the ambassador and the referee, Frak's commission included) is reserved from this budget upfront.",
+                "planCost_one": "A plan costs {{cost}} per subscriber: this {{period}} budget covers {{count}} new subscriber.",
+                "planCost_other": "A plan costs {{cost}} per subscriber: this {{period}} budget covers {{count}} new subscribers.",
+                "planBelowCap": "This budget ({{cap}}) is below the cost of one plan ({{cost}}): no new subscriber could be rewarded.",
+                "uncappedPercent": "This plan has steps that pay a percentage with no maximum. Their cost depends on each payment: it is not part of the plan cost and not reserved for each subscriber, so leave some margin in your budget."
             },
             "referralChain": {
                 "enable": {
@@ -1041,13 +1045,16 @@
                         "label": "Inactivity window (days)",
                         "placeholder": "E.g. 90",
                         "hint": "From 1 to 365 days. After this long without a payment, the unpaid rewards expire and their budget returns.",
-                        "unit": "days"
+                        "unit": "days",
+                        "error": "Enter a whole number of days from 1 to 365."
                     },
                     "totals": {
                         "title": "Plan totals per subscriber",
                         "ambassador": "Ambassador",
                         "referee": "Referee",
-                        "cpa": "Plan CPA"
+                        "cpa": "Plan CPA",
+                        "payments_one": "{{count}} payment",
+                        "payments_other": "{{count}} payments"
                     },
                     "stepBy": {
                         "title": "Reward progression",
@@ -1065,19 +1072,23 @@
                             "title": "Time subscribed",
                             "description": "One reward every set number of days of active subscription"
                         },
-                        "modelFallback": "Rewards now take amounts: this progression can't pay percentages."
+                        "modelFallback": "Rewards now take amounts: this progression can't pay percentages.",
+                        "percentFirstThenStep": "Percentages now apply to the first payment, then to the amount paid per step.",
+                        "percentEach": "Percentages now apply to each payment."
                     },
                     "percentStepHint": "% of the first payment, then of the amount paid per step.",
                     "stepAmount": {
                         "label": "Amount paid per reward",
                         "placeholder": "E.g. 30",
-                        "hint": "Counted on the payments after the first one, across all of the subscriber's orders. Each time they have paid this much more, the next reward unlocks."
+                        "hint": "Counted on the payments after the first one, across all of the subscriber's orders. Each time they have paid this much more, the next reward unlocks.",
+                        "error": "Enter an amount above 0."
                     },
                     "stepDays": {
                         "label": "Days per reward",
                         "placeholder": "E.g. 30",
                         "hint": "From 1 to 365 days. Each reward unlocks with the first payment made once this many more days of active subscription have passed. Time between two payments longer than the inactivity window does not count.",
-                        "unit": "days"
+                        "unit": "days",
+                        "error": "Enter a whole number of days from 1 to 365."
                     },
                     "tieredUnavailable": "Not available for subscription campaigns",
                     "periods": {
@@ -1118,7 +1129,12 @@
                         "toPlaceholder": "E.g. 3",
                         "lastPlaceholder": "E.g. 12",
                         "add": "Add a period",
-                        "remove": "Remove this period",
+                        "remove": "Remove period: {{title}}",
+                        "expand": "Edit",
+                        "expandLabel": "Edit period: {{title}}",
+                        "collapse": "Collapse",
+                        "collapseLabel": "Collapse period: {{title}}",
+                        "summary": "{{title}} · Ambassador {{ambassador}} · Referee {{referee}}",
                         "hint": {
                             "cycle": "The plan ends with the last period, at payment {{max}} at most. Its full cost is reserved from your budget for each new subscriber.",
                             "amount": "The plan ends with the last period, at step {{max}} at most. Its full cost is reserved from your budget for each new subscriber.",
@@ -1133,7 +1149,8 @@
                             "bounds": "A Target CPA or a reward can't be negative, and a percentage Target CPA can't go over 100.",
                             "edgeEmpty": "The first and last periods need a reward.",
                             "firstMissing": "Everyone the plan rewards later needs a reward in the first period too: that's where their plan starts."
-                        }
+                        },
+                        "untilEnd": "Until the end of the plan ({{max}})"
                     }
                 }
             },
@@ -1314,25 +1331,27 @@
                         "referrer": "The person who shared and brought in the customer",
                         "referee": "The customer who came through the link"
                     },
-                    "fixed": "{{amount}} {{currency}}",
+                    "fixed": "{{amount}} {{currency}}",
                     "percentage": "{{percent}}% of {{base}}",
                     "base": {
                         "purchase_amount": "the order total",
                         "matched_items_amount": "the eligible products total"
                     },
-                    "bounds": "Between {{min}} and {{max}} {{currency}}",
-                    "boundsMin": "At least {{min}} {{currency}}",
-                    "boundsMax": "Up to {{max}} {{currency}}",
+                    "bounds": "Between {{min}} and {{max}} {{currency}}",
+                    "boundsMin": "At least {{min}} {{currency}}",
+                    "boundsMax": "Up to {{max}} {{currency}}",
                     "tiered": "Reward by range, based on {{field}}",
                     "tierField": {
                         "purchase.amount": "the order total",
                         "purchase.matchedAmount": "the eligible products total",
                         "purchase.matchedQuantity": "the eligible products quantity"
                     },
-                    "tierRow": "{{range}} → {{amount}} {{currency}}",
+                    "tierRow": "{{range}} → {{amount}} {{currency}}",
                     "chaining": "Multi-level referral",
                     "chainingDetail": "Each level gets {{decay}}% of what is left, up to {{depth}} levels.",
                     "chainingDetailNoDepth": "Each level gets {{decay}}% of what is left, with no level limit.",
+                    "percentageOfStep": "{{percent}}% of {{amount}} paid",
+                    "percentageThenStep": "{{percent}}% of the first payment, then of {{amount}} paid",
                     "tierPercent": "{{percent}}%"
                 },
                 "conditions": {
@@ -2231,6 +2250,7 @@
             },
             "intro": "Your app listing is your store's page in the Frak app, where customers can discover your store."
         },
+        "subscriptionRejected": "Frak can't read your Recharge connection, so subscription renewals are not being counted and their rewards are not paid. Reconnect your Recharge token in the Frak Shopify app (Settings > Subscriptions).",
         "purchaseTracker": {
             "title": "Order tracking",
             "description": "Frak needs to know about your orders to pay rewards. A webhook is a message your shop sends to Frak when an order changes. Connect your shop here.",

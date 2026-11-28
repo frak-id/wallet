@@ -4,10 +4,14 @@ import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { PlanTotalsSummary } from "@/module/campaigns/component/Creation/RewardCampaign/SubscriptionFields";
 import {
     DEFAULT_INACTIVITY_DAYS,
+    formatMoney,
     periodTitle,
+    planTotalLabels,
     progressionLabel,
+    readPlan,
 } from "@/module/campaigns/component/Creation/RewardCampaign/subscription";
 import type {
     CampaignRuleDefinition,
@@ -43,11 +47,13 @@ function RecipientPlan({
     rewards,
     subscription,
     currency,
+    stepAmount,
 }: {
     recipient: (typeof RECIPIENTS)[number];
     rewards: RewardDefinition[];
     subscription: SubscriptionRule;
     currency: string;
+    stepAmount?: string;
 }) {
     const { t } = useTranslation();
     const ranged = rewards
@@ -80,7 +86,11 @@ function RecipientPlan({
                             key={`${cycles.from}-${cycles.to}`}
                             label={cycleLabel(t, cycles, subscription, planEnd)}
                         >
-                            <RewardValue reward={reward} currency={currency} />
+                            <RewardValue
+                                reward={reward}
+                                currency={currency}
+                                stepAmount={stepAmount}
+                            />
                         </DefinitionRow>
                     ))}
                 </div>
@@ -89,19 +99,48 @@ function RecipientPlan({
     );
 }
 
+/** Plan totals and Frak's commission, as the wizard showed them; a plan the editor can't read has none. */
+function PlanTotals({
+    rewards,
+    subscription,
+    currency,
+}: {
+    rewards: RewardDefinition[];
+    subscription: SubscriptionRule;
+    currency: string;
+}) {
+    const { t, i18n } = useTranslation();
+    const plan = readPlan(rewards);
+    if (!plan || rewards.length === 0) return null;
+    return (
+        <PlanTotalsSummary
+            labels={planTotalLabels(
+                {
+                    ...plan,
+                    stepBy: subscription.stepBy ?? "cycle",
+                    stepAmount: subscription.stepAmount ?? "",
+                },
+                { t, glyph: currency, locale: i18n.language }
+            )}
+        />
+    );
+}
+
 /** Rewards of a subscription campaign by plan step, plus its inactivity window. */
 export function SubscriptionRewardsSection({
     rewards,
     subscription,
     currency,
-    currencyGlyph,
 }: {
     rewards: RewardDefinition[];
     subscription: SubscriptionRule;
     currency: string;
-    currencyGlyph: string;
 }) {
     const { t } = useTranslation();
+    const stepAmount =
+        subscription.stepBy === "amount" && subscription.stepAmount
+            ? formatMoney(subscription.stepAmount, currency)
+            : undefined;
     return (
         <Section title={t("campaigns.details.config.subscription.title")}>
             <Stack space="m">
@@ -123,9 +162,15 @@ export function SubscriptionRewardsSection({
                             rewards={own}
                             subscription={subscription}
                             currency={currency}
+                            stepAmount={stepAmount}
                         />
                     ) : null;
                 })}
+                <PlanTotals
+                    rewards={rewards}
+                    subscription={subscription}
+                    currency={currency}
+                />
                 <Card radius="m">
                     <DefinitionRow
                         label={t(
@@ -133,7 +178,7 @@ export function SubscriptionRewardsSection({
                         )}
                     >
                         <ValueText>
-                            {progressionLabel(t, subscription, currencyGlyph)}
+                            {progressionLabel(t, subscription, currency)}
                         </ValueText>
                     </DefinitionRow>
                     <DefinitionRow

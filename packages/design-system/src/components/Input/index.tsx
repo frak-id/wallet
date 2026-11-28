@@ -1,3 +1,4 @@
+import type { RecipeVariants } from "@vanilla-extract/recipes";
 import type { InputHTMLAttributes, ReactNode, Ref } from "react";
 import { Box } from "../Box";
 import { FieldLabel } from "../FieldLabel";
@@ -15,6 +16,8 @@ type InputProps = Omit<
      */
     variant?: "default" | "bare" | "soft";
     length?: "small" | "medium" | "big";
+    /** `"hidden"` removes the native increment/decrement arrows of a `type="number"` field. */
+    spinner?: NonNullable<RecipeVariants<typeof inputField>>["spinner"];
     /**
      * Surface tone for `variant="bare"`. Use `elevated` (default, white)
      * when the page background is not white; use `muted` (#f7f7f7) when
@@ -42,6 +45,7 @@ type InputProps = Omit<
 export function Input({
     variant = "default",
     length,
+    spinner,
     tone,
     leftSection: leftSlot,
     rightSection: rightSlot,
@@ -80,7 +84,7 @@ export function Input({
                 ref={ref}
                 id={label ? fieldId : id}
                 aria-describedby={describedBy}
-                className={`${inputField({ variant })}${inputClassName ? ` ${inputClassName}` : ""}`}
+                className={`${inputField({ variant, spinner })}${inputClassName ? ` ${inputClassName}` : ""}`}
                 disabled={disabled}
                 {...rest}
             />

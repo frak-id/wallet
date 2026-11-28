@@ -137,6 +137,7 @@ describe("connectSubscriptionProvider", () => {
     it.each([
         [400, "invalid_token"],
         [409, "webhook_missing"],
+        [429, "unavailable"],
         [502, "unavailable"],
         [401, "failed"],
         [403, "failed"],
