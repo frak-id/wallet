@@ -1,4 +1,4 @@
-import type { EstimatedReward } from "@frak-labs/core-sdk";
+import type { EstimatedReward, SubscriptionRewards } from "@frak-labs/core-sdk";
 import { formatAmount } from "@frak-labs/core-sdk";
 import {
     buildPercentageExample,
@@ -17,13 +17,14 @@ import {
     CoinsIcon,
 } from "@frak-labs/design-system/icons";
 import { formatAmountRange } from "@frak-labs/wallet-shared";
-import type { DefaultTranslationKey } from "@frak-labs/wallet-shared/types";
+import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { InfoCard, InfoRow } from "@/module/common/component/InfoCard";
 import { InstructionList } from "@/module/common/component/InstructionList";
 import type { CampaignView } from "../../campaignView";
-import type { RewardOffer } from "../../rewardOffer";
+import { planAmount } from "../../planAmount";
+import type { PurchaseOffer, RewardOffer } from "../../rewardOffer";
 import * as styles from "./index.css";
 
 type FlatReward = Exclude<EstimatedReward, { payoutType: "tiered" }>;
@@ -40,6 +41,7 @@ export function CampaignInfoSection({
     merchantName: string;
 }) {
     const { t } = useTranslation();
+    const isPlan = view?.isPlan === true;
     return (
         <>
             {view && (
@@ -57,12 +59,13 @@ export function CampaignInfoSection({
                         description: t("explorer.detail.step1Description"),
                     },
                     {
-                        title: t("explorer.detail.step2Title", {
-                            amount: view?.headlineReferrerReward ?? "",
-                        }),
-                        description: t("explorer.detail.step2Description", {
-                            name: merchantName,
-                        }),
+                        title: step2Title(t, view),
+                        description: t(
+                            isPlan
+                                ? "explorer.detail.step2DescriptionPlan"
+                                : "explorer.detail.step2Description",
+                            { name: merchantName }
+                        ),
                     },
                     {
                         title: t("explorer.detail.step3Title"),
@@ -72,6 +75,22 @@ export function CampaignInfoSection({
             />
         </>
     );
+}
+
+function step2Title(t: TFunction, view: CampaignView | null): string {
+    const amount = view?.headlineReferrerReward ?? "";
+    if (!view?.isPlan) return t("explorer.detail.step2Title", { amount });
+    const figure = {
+        amount: planAmount(
+            t,
+            amount,
+            { upTo: view.headlineUpTo, from: view.headlineFrom },
+            true
+        ),
+    };
+    return view.headlinePercent
+        ? t("explorer.detail.step2TitlePlanPercent", figure)
+        : t("explorer.detail.step2TitlePlan", figure);
 }
 
 function CampaignInfoCards({
@@ -100,46 +119,25 @@ function CampaignInfoCards({
                 </Badge>
             )}
             {purchase && (
-                <OfferSection
-                    title={t("explorer.offer.purchaseTitle")}
-                    note={
-                        purchase.welcomeBonus &&
-                        t(
-                            purchase.cashback
-                                ? "explorer.offer.welcomeBonusNote"
-                                : "explorer.offer.welcomeBonusOnlyNote",
-                            { name: merchantName }
-                        )
-                    }
-                >
-                    {purchase.total ? (
-                        <RewardRow
-                            labelKey={
-                                purchase.welcomeBonus
-                                    ? "explorer.offer.welcomeBonus"
-                                    : "explorer.offer.cashback"
-                            }
-                            reward={purchase.total}
-                            minPurchase={view.minPurchaseAmount}
-                        />
-                    ) : (
-                        <InfoRow
-                            labelVariant="bodySmall"
-                            labelColor="secondary"
-                            label={t("explorer.offer.welcomeBonus")}
-                            action={
-                                <Text
-                                    variant="bodySmall"
-                                    weight="medium"
-                                    className={styles.infoValue}
-                                >
-                                    <CoinsIcon width={16} height={16} />{" "}
-                                    {purchase.amount}
-                                </Text>
-                            }
-                        />
-                    )}
-                </OfferSection>
+                <PurchaseSection
+                    purchase={purchase}
+                    minPurchase={view.minPurchaseAmount}
+                    merchantName={merchantName}
+                />
+            )}
+            {view.subscription && (
+                <>
+                    <PlanSection
+                        audience="referrer"
+                        subscription={view.subscription}
+                        minPurchase={view.minPurchaseAmount}
+                    />
+                    <PlanSection
+                        audience="referee"
+                        subscription={view.subscription}
+                        minPurchase={view.minPurchaseAmount}
+                    />
+                </>
             )}
             <InfoCard>
                 {view.daysRemaining != null && view.formattedEndDate && (
@@ -161,16 +159,16 @@ function CampaignInfoCards({
                         }
                     />
                 )}
-                {view.referrer && (
+                {!view.subscription && view.referrer && (
                     <RewardRow
-                        labelKey="explorer.detail.referrerReward"
+                        label={t("explorer.detail.referrerReward")}
                         reward={view.referrer}
                         minPurchase={view.minPurchaseAmount}
                     />
                 )}
-                {view.referee && (
+                {!view.subscription && view.referee && (
                     <RewardRow
-                        labelKey="explorer.detail.refereeReward"
+                        label={t("explorer.detail.refereeReward")}
                         reward={view.referee}
                         minPurchase={view.minPurchaseAmount}
                     />
@@ -179,21 +177,17 @@ function CampaignInfoCards({
                     labelVariant="bodySmall"
                     labelColor="secondary"
                     label={t("explorer.detail.earningsAvailability")}
-                    action={
-                        <Text variant="bodySmall" weight="medium">
-                            {view.isImmediate || view.pendingDays == null
-                                ? t("explorer.detail.immediate")
-                                : t("explorer.detail.pendingDays", {
-                                      count: view.pendingDays,
-                                  })}
-                        </Text>
-                    }
+                    action={<AvailabilityValue view={view} />}
                 />
                 {view.minPurchaseDisplay && (
                     <InfoRow
                         labelVariant="bodySmall"
                         labelColor="secondary"
-                        label={t("explorer.detail.minPurchase")}
+                        label={t(
+                            view.subscription
+                                ? "explorer.detail.plan.minPurchase"
+                                : "explorer.detail.minPurchase"
+                        )}
                         action={
                             <Text variant="bodySmall" weight="medium">
                                 {view.minPurchaseDisplay}
@@ -210,6 +204,151 @@ function CampaignInfoCards({
                 )}
             </InfoCard>
         </>
+    );
+}
+
+function PurchaseSection({
+    purchase,
+    minPurchase,
+    merchantName,
+}: {
+    purchase: PurchaseOffer;
+    minPurchase: number | undefined;
+    merchantName: string;
+}) {
+    const { t } = useTranslation();
+    return (
+        <OfferSection
+            title={t("explorer.offer.purchaseTitle")}
+            note={
+                purchase.welcomeBonus &&
+                t(
+                    purchase.cashback
+                        ? "explorer.offer.welcomeBonusNote"
+                        : "explorer.offer.welcomeBonusOnlyNote",
+                    { name: merchantName }
+                )
+            }
+        >
+            {purchase.isPlan ? (
+                <AmountRow
+                    label={t("explorer.offer.cashback")}
+                    amount={planAmount(t, purchase.amount, purchase)}
+                />
+            ) : purchase.total ? (
+                <RewardRow
+                    label={t(
+                        purchase.welcomeBonus
+                            ? "explorer.offer.welcomeBonus"
+                            : "explorer.offer.cashback"
+                    )}
+                    reward={purchase.total}
+                    minPurchase={minPurchase}
+                />
+            ) : (
+                <AmountRow
+                    label={t("explorer.offer.welcomeBonus")}
+                    amount={purchase.amount}
+                />
+            )}
+        </OfferSection>
+    );
+}
+
+function AvailabilityValue({ view }: { view: CampaignView }) {
+    const { t } = useTranslation();
+    const { pendingDays, subscription } = view;
+    const text =
+        view.isImmediate || pendingDays == null
+            ? t(
+                  subscription
+                      ? "explorer.detail.plan.availabilityImmediate"
+                      : "explorer.detail.immediate"
+              )
+            : t(
+                  subscription
+                      ? "explorer.detail.plan.availabilityPendingDays"
+                      : "explorer.detail.pendingDays",
+                  { count: pendingDays }
+              );
+    return (
+        <Text variant="bodySmall" weight="medium">
+            {text}
+        </Text>
+    );
+}
+
+function AmountRow({ label, amount }: { label: string; amount: string }) {
+    return (
+        <InfoRow
+            labelVariant="bodySmall"
+            labelColor="secondary"
+            label={label}
+            action={
+                <Text
+                    variant="bodySmall"
+                    weight="medium"
+                    className={styles.infoValue}
+                >
+                    <CoinsIcon width={16} height={16} /> {amount}
+                </Text>
+            }
+        />
+    );
+}
+
+type PlanAudience = "referrer" | "referee";
+
+function PlanSection({
+    audience,
+    subscription,
+    minPurchase,
+}: {
+    audience: PlanAudience;
+    subscription: SubscriptionRewards;
+    minPurchase: number | undefined;
+}) {
+    const { t } = useTranslation();
+    const byReward =
+        subscription.stepBy === "amount" || subscription.stepBy === "duration";
+    const ranges = subscription.steps.flatMap(({ from, to, ...rewards }) => {
+        const reward = rewards[audience];
+        return reward ? [{ from, to, reward }] : [];
+    });
+    if (ranges.length === 0) return null;
+
+    return (
+        <OfferSection
+            title={t(
+                audience === "referrer"
+                    ? "explorer.detail.referrerReward"
+                    : "explorer.detail.refereeReward"
+            )}
+        >
+            {ranges.map(({ from, to, reward }) => (
+                <RewardRow
+                    key={`${from}-${to}`}
+                    label={
+                        from === to
+                            ? t(
+                                  byReward
+                                      ? "reward.plan.step.labelReward"
+                                      : "reward.plan.step.label",
+                                  { step: from }
+                              )
+                            : t(
+                                  byReward
+                                      ? "explorer.detail.plan.rewardRange"
+                                      : "explorer.detail.plan.paymentRange",
+                                  { from, to }
+                              )
+                    }
+                    reward={reward}
+                    minPurchase={minPurchase}
+                    perPayment
+                />
+            ))}
+        </OfferSection>
     );
 }
 
@@ -240,35 +379,58 @@ function OfferSection({
 }
 
 function RewardRow({
-    labelKey,
+    label,
     reward,
     minPurchase,
+    perPayment = false,
 }: {
-    labelKey: DefaultTranslationKey;
+    label: string;
     reward: EstimatedReward;
     minPurchase: number | undefined;
+    /** The reward is paid on each subscription payment, not on one basket. */
+    perPayment?: boolean;
 }) {
-    const { t } = useTranslation();
     if (reward.payoutType === "tiered") {
-        return <TieredRewardBlock labelKey={labelKey} reward={reward} />;
+        return (
+            <TieredRewardBlock
+                label={label}
+                reward={reward}
+                perPayment={perPayment}
+            />
+        );
     }
     return (
         <InfoRow
             labelVariant="bodySmall"
             labelColor="secondary"
             align={reward.payoutType === "percentage" ? "top" : "center"}
-            label={t(labelKey)}
-            action={<RewardValue reward={reward} minPurchase={minPurchase} />}
+            label={label}
+            action={
+                <RewardValue
+                    reward={reward}
+                    minPurchase={minPurchase}
+                    perPayment={perPayment}
+                />
+            }
         />
     );
+}
+
+function percentKey(matchedItemsBasis: boolean, perPayment: boolean) {
+    if (matchedItemsBasis) return "explorer.detail.percentOfEligible";
+    return perPayment
+        ? "explorer.detail.percentOfPayment"
+        : "explorer.detail.percentOfBasket";
 }
 
 function RewardValue({
     reward,
     minPurchase,
+    perPayment,
 }: {
     reward: FlatReward;
     minPurchase: number | undefined;
+    perPayment: boolean;
 }) {
     const { t } = useTranslation();
     if (reward.payoutType === "fixed") {
@@ -286,9 +448,10 @@ function RewardValue({
     // `buildPercentageExample` assumes a whole-basket reference, wrong for a
     // percent applied only to matched items.
     const matchedItemsBasis = isMatchedItemsBasis(reward);
-    const example = matchedItemsBasis
-        ? undefined
-        : buildPercentageExample(reward, minPurchase);
+    const example =
+        matchedItemsBasis || perPayment
+            ? undefined
+            : buildPercentageExample(reward, minPurchase);
     return (
         <Stack space="xxs" align="right">
             <Text
@@ -297,12 +460,9 @@ function RewardValue({
                 className={styles.infoValue}
             >
                 <CoinsIcon width={16} height={16} />{" "}
-                {t(
-                    matchedItemsBasis
-                        ? "explorer.detail.percentOfEligible"
-                        : "explorer.detail.percentOfBasket",
-                    { percent: reward.percent }
-                )}
+                {t(percentKey(matchedItemsBasis, perPayment), {
+                    percent: reward.percent,
+                })}
             </Text>
             {example && <ExampleText example={example} />}
         </Stack>
@@ -310,19 +470,20 @@ function RewardValue({
 }
 
 function TieredRewardBlock({
-    labelKey,
+    label,
     reward,
+    perPayment,
 }: {
-    labelKey: DefaultTranslationKey;
+    label: string;
     reward: TieredReward;
+    perPayment: boolean;
 }) {
-    const { t } = useTranslation();
     const matchedItemsBasis = isMatchedItemsBasis(reward);
     return (
         <Box paddingX="m" paddingY="s" className={styles.tierBlock}>
             <Spread space="s">
                 <Text variant="bodySmall" color="secondary" weight="bold">
-                    {t(labelKey)}
+                    {label}
                 </Text>
                 <CoinsIcon width={16} height={16} />
             </Spread>
@@ -332,6 +493,7 @@ function TieredRewardBlock({
                         key={tierKey(tier)}
                         tier={tier}
                         isMatchedItemsBasis={matchedItemsBasis}
+                        perPayment={perPayment}
                     />
                 ))}
             </Stack>
@@ -342,9 +504,11 @@ function TieredRewardBlock({
 function TierRow({
     tier,
     isMatchedItemsBasis,
+    perPayment,
 }: {
     tier: RewardTier;
     isMatchedItemsBasis: boolean;
+    perPayment: boolean;
 }) {
     const { t } = useTranslation();
     const range =
@@ -369,9 +533,10 @@ function TierRow({
 
     // `buildTierExample` assumes a whole-basket reference, wrong for a percent
     // applied only to matched items.
-    const example = isMatchedItemsBasis
-        ? undefined
-        : buildTierExample(tier.percent, tier.minValue, tier.maxValue);
+    const example =
+        isMatchedItemsBasis || perPayment
+            ? undefined
+            : buildTierExample(tier.percent, tier.minValue, tier.maxValue);
     return (
         <Spread align="top" space="m">
             <Text variant="bodySmall" color="secondary">
@@ -379,12 +544,9 @@ function TierRow({
             </Text>
             <Stack space="xxs" align="right">
                 <Text variant="bodySmall" weight="medium">
-                    {t(
-                        isMatchedItemsBasis
-                            ? "explorer.detail.percentOfEligible"
-                            : "explorer.detail.percentOfBasket",
-                        { percent: tier.percent }
-                    )}
+                    {t(percentKey(isMatchedItemsBasis, perPayment), {
+                        percent: tier.percent,
+                    })}
                 </Text>
                 {example && <ExampleText example={example} />}
             </Stack>

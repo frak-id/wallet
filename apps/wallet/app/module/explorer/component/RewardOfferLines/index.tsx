@@ -5,7 +5,8 @@ import { Text } from "@frak-labs/design-system/components/Text";
 import { CartIcon, CoinsIcon } from "@frak-labs/design-system/icons";
 import type { ComponentType, SVGProps } from "react";
 import { useTranslation } from "react-i18next";
-import type { RewardOffer } from "../../rewardOffer";
+import { planAmount } from "../../planAmount";
+import type { PurchaseOffer, RewardOffer, ShareOffer } from "../../rewardOffer";
 
 type RewardOfferLinesProps = {
     offer: RewardOffer;
@@ -25,7 +26,6 @@ export function RewardOfferLines({
 }: RewardOfferLinesProps) {
     const { t } = useTranslation();
     const { purchase, share } = offer;
-    const shareAmount = share?.amount;
     const iconSize = size === "body" ? 18 : 16;
 
     return (
@@ -36,25 +36,40 @@ export function RewardOfferLines({
                     iconSize={iconSize}
                     size={size}
                     highlight={!!purchase.welcomeBonus}
-                    text={t(
-                        purchase.welcomeBonus
-                            ? "explorer.offer.purchaseFirst"
-                            : "explorer.offer.purchase",
-                        { amount: purchase.amount }
-                    )}
-                    suffix={shareAmount ? undefined : suffix}
+                    text={t(purchaseKey(purchase), {
+                        amount: planAmount(t, purchase.amount, purchase),
+                    })}
+                    suffix={share ? undefined : suffix}
                 />
             )}
-            {shareAmount && (
+            {share && (
                 <Text variant={size} weight="medium">
-                    {t("explorer.detail.rewardPerReferral", {
-                        amount: shareAmount,
+                    {t(shareKey(share), {
+                        amount: planAmount(t, share.amount, share),
                     })}
                     {suffix && ` - ${suffix}`}
                 </Text>
             )}
         </Stack>
     );
+}
+
+function shareKey({ isPlan, percent }: ShareOffer) {
+    if (!isPlan) return "explorer.detail.rewardPerReferral";
+    return percent
+        ? "explorer.detail.rewardPerReferralPlanPercent"
+        : "explorer.detail.rewardPerReferralPlan";
+}
+
+function purchaseKey({ isPlan, percent, welcomeBonus }: PurchaseOffer) {
+    if (isPlan) {
+        return percent
+            ? "explorer.offer.purchasePlanPercent"
+            : "explorer.offer.purchasePlan";
+    }
+    return welcomeBonus
+        ? "explorer.offer.purchaseFirst"
+        : "explorer.offer.purchase";
 }
 
 function OfferLine({

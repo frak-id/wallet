@@ -450,4 +450,73 @@ extension RewardsDecoderTests {
 
         #expect(try RewardsDecoder.decode(Data(body.utf8)).best?.matchedProducts == nil)
     }
+
+    @Test("a subscription plan on a campaign is ignored, the first payment reward and the campaign survive")
+    func subscriptionPlanOnCampaignIsIgnored() throws {
+        let body = """
+            {"rewards":[{
+              "campaignId":"c1","name":"Plan","interactionTypeKey":"purchase","conditions":[],
+              "referrer":{"payoutType":"fixed",
+                "amount":{"amount":1000,"eurAmount":10,"usdAmount":11,"gbpAmount":9}},
+              "subscription":{"stepBy":"amount","steps":[
+                {"from":1,"to":1,
+                 "referrer":{"payoutType":"fixed",
+                   "amount":{"amount":1000,"eurAmount":10,"usdAmount":11,"gbpAmount":9}}},
+                {"from":2,"to":5,"referrer":{"payoutType":"quantum","somethingNew":1}}
+              ]}
+            }]}
+            """
+
+        let campaign = try #require(try RewardsDecoder.decode(Data(body.utf8)).campaigns.first)
+
+        #expect(campaign.name == "Plan")
+        guard case .fixed(let amount) = try #require(campaign.referrer) else {
+            Issue.record("expected .fixed")
+            return
+        }
+        #expect(amount.eurAmount == 10.0)
+    }
+
+    @Test("a best carrying subscription, upTo and an unknown key decodes with its fields intact")
+    func bestWithPlanFieldsDecodesIntact() throws {
+        let body = """
+            {"rewards":[],"best":{
+              "formatted":"30\u{00a0}€","payoutType":"fixed","minPurchaseAmount":"10\u{00a0}€",
+              "upTo":true,"someFutureKey":{"nested":[1,2]},
+              "subscription":{"stepBy":"amount","steps":[
+                {"from":1,"to":1,"referrer":{"payoutType":"quantum"}}]}
+            }}
+            """
+
+        let best = try #require(try RewardsDecoder.decode(Data(body.utf8)).best)
+
+        #expect(best.formatted == "30\u{00a0}€")
+        #expect(best.payoutType == "fixed")
+        #expect(best.minPurchaseAmount == "10\u{00a0}€")
+    }
+
+    @Test("an unknown payout type beside a known one keeps both campaigns")
+    func unknownPayoutTypeBesideKnownKeepsBoth() throws {
+        let body = """
+            {"rewards":[
+              {"campaignId":"a","name":"A","interactionTypeKey":"purchase","conditions":[],
+               "referrer":{"payoutType":"quantum"}},
+              {"campaignId":"b","name":"B","interactionTypeKey":"purchase","conditions":[],
+               "referrer":{"payoutType":"fixed",
+                 "amount":{"amount":1000,"eurAmount":10,"usdAmount":11,"gbpAmount":9}}}
+            ]}
+            """
+
+        let campaigns = try RewardsDecoder.decode(Data(body.utf8)).campaigns
+
+        #expect(campaigns.count == 2)
+        guard case .unknown = try #require(campaigns[0].referrer) else {
+            Issue.record("expected .unknown")
+            return
+        }
+        guard case .fixed = try #require(campaigns[1].referrer) else {
+            Issue.record("expected .fixed")
+            return
+        }
+    }
 }

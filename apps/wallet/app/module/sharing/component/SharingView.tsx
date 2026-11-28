@@ -1,5 +1,6 @@
 import { IS_TAURI } from "@frak-labs/app-essentials/utils/platform";
 import { openExternalUrl } from "@frak-labs/wallet-shared/common/utils/openExternalUrl";
+import { wordRewardPlaceholders } from "@frak-labs/wallet-shared/common/utils/rewardPhrase";
 import {
     buildInstallUrl,
     SharingPage,
@@ -146,8 +147,8 @@ export function SharingView({
             );
             if (typeof override !== "string") return liveT(key, options);
             return i18n.services.interpolator.interpolate(
-                override,
-                options ?? {},
+                wordRewardPlaceholders(override),
+                { estimatedRewardPhrase: options?.estimatedReward, ...options },
                 i18n.resolvedLanguage ?? i18n.language,
                 i18n.options.interpolation ?? {}
             );

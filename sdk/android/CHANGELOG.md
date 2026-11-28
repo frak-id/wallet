@@ -16,6 +16,13 @@ independently — see [`../ios/CHANGELOG.md`](../ios/CHANGELOG.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **The `best` reward the server picks leaves out subscription plans** unless the request opts in
+  with `plans=1`, which this SDK does not send, so `best.formatted` stays a reward you can show as
+  is. Fields this SDK does not know about, such as a campaign's `subscription` block or `upTo` on
+  `best`, are ignored and covered by a decoder test.
+
 ### Fixed
 
 - **A share link now always carries its attribution parameters, even when the merchant's URL spells

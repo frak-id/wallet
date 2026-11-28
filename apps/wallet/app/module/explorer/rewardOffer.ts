@@ -4,6 +4,7 @@ import { useReferralStatus } from "@frak-labs/wallet-shared";
 import { useMemo } from "react";
 import { addRewards } from "./addRewards";
 import type { CampaignView } from "./campaignView";
+import type { PlanWording } from "./planAmount";
 
 type ReferralStatusSlice = {
     crossMerchantReferrer: object | null;
@@ -11,7 +12,7 @@ type ReferralStatusSlice = {
     frakReferral: { claimedMerchantIds: readonly string[] } | null;
 };
 
-export type PurchaseOffer = {
+export type PurchaseOffer = PlanWording & {
     cashback?: EstimatedReward;
     /** One-time Frak welcome bonus, paid on top of `cashback`. */
     welcomeBonus?: EstimatedReward;
@@ -20,7 +21,7 @@ export type PurchaseOffer = {
     amount: string;
 };
 
-export type ShareOffer = {
+export type ShareOffer = PlanWording & {
     amount: string;
 };
 
@@ -73,15 +74,46 @@ export function buildRewardOffer(
     const welcomeBonus = isBonusEligible
         ? keepIfDisplayable(view.welcomeBonus)
         : undefined;
-    const { total, amount } = purchaseTotal(cashback, welcomeBonus);
+    const { total, amount } = view.isPlan
+        ? { total: undefined, amount: cashback && view.refereePlanReward }
+        : purchaseTotal(cashback, welcomeBonus);
 
     return {
         purchase: amount
-            ? { cashback, welcomeBonus, total, amount }
+            ? {
+                  cashback,
+                  welcomeBonus,
+                  total,
+                  amount,
+                  ...refereePlanWording(view),
+              }
             : undefined,
         share: view.headlineReferrerReward
-            ? { amount: view.headlineReferrerReward }
+            ? {
+                  amount: view.headlineReferrerReward,
+                  ...headlinePlanWording(view),
+              }
             : undefined,
+    };
+}
+
+function refereePlanWording(view: CampaignView): PlanWording {
+    if (!view.isPlan) return {};
+    return {
+        isPlan: true,
+        upTo: view.refereePlanUpTo || undefined,
+        from: view.refereePlanFrom || undefined,
+        percent: view.refereePlanPercent || undefined,
+    };
+}
+
+function headlinePlanWording(view: CampaignView): PlanWording {
+    if (!view.isPlan) return {};
+    return {
+        isPlan: true,
+        upTo: view.headlineUpTo || undefined,
+        from: view.headlineFrom || undefined,
+        percent: view.headlinePercent || undefined,
     };
 }
 

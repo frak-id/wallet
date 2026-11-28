@@ -106,7 +106,7 @@ class Frak_Shortcodes {
 	}
 
 	/**
-	 * `[frak_share_button text="Share & earn up to {REWARD}" no_reward_text="Share & earn"]`
+	 * `[frak_share_button text="Share & earn {REWARD}" no_reward_text="Share & earn"]`
 	 *
 	 * @param array<string, string>|string $atts Shortcode attributes.
 	 * @return string

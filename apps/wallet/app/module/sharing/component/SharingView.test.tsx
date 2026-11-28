@@ -259,6 +259,31 @@ describe("SharingView merchant translations", () => {
         ).toBe("Grab my 5 €");
     });
 
+    it("words a merchant's reward placeholder as a ceiling, unless it already says up to", () => {
+        resolvedConfig.mockReturnValue({
+            sdkConfig: {
+                translations: {
+                    "sdk.sharingPage.confirmation.cta":
+                        "Grab my {{estimatedReward}}",
+                    "sdk.sharingPage.confirmation.title":
+                        "Win up to {{estimatedReward}}",
+                },
+            },
+        });
+        renderView();
+        const options = {
+            estimatedReward: "30 €",
+            estimatedRewardPhrase: "up to 30 €",
+        };
+
+        expect(lastT?.("sdk.sharingPage.confirmation.cta", options)).toBe(
+            "Grab my up to 30 €"
+        );
+        expect(lastT?.("sdk.sharingPage.confirmation.title", options)).toBe(
+            "Win up to 30 €"
+        );
+    });
+
     it("resolves the merchant config in the page's language", () => {
         // The backend flattens the tiered overrides to one language; without the page's
         // own, a French device would render the merchant's `en` copy.

@@ -91,6 +91,86 @@ describe("ExplorerCard", () => {
         ).not.toBeInTheDocument();
     });
 
+    test("words a subscription plan ceiling as up to", () => {
+        mockOffer.mockReturnValue({
+            purchase: {
+                cashback: fixed,
+                amount: "50 €",
+                isPlan: true,
+                upTo: true,
+            },
+            share: { amount: "125 €", isPlan: true, upTo: true },
+        });
+
+        const { getByText } = render(<ExplorerCard merchant={merchant()} />);
+
+        expect(
+            getByText("explorer.offer.purchasePlan:explorer.detail.upTo:50 €")
+        ).toBeInTheDocument();
+        expect(
+            getByText(
+                "explorer.detail.rewardPerReferralPlan:explorer.detail.upTo:125 €"
+            )
+        ).toBeInTheDocument();
+    });
+
+    test("words a plan floor as from, never up to", () => {
+        mockOffer.mockReturnValue({
+            purchase: {
+                cashback: fixed,
+                amount: "4 €",
+                isPlan: true,
+                from: true,
+            },
+            share: { amount: "10 €", isPlan: true, from: true },
+        });
+
+        const { getByText, queryByText } = render(
+            <ExplorerCard merchant={merchant()} />
+        );
+
+        expect(
+            getByText("explorer.offer.purchasePlan:explorer.detail.from:4 €")
+        ).toBeInTheDocument();
+        expect(
+            getByText(
+                "explorer.detail.rewardPerReferralPlan:explorer.detail.from:10 €"
+            )
+        ).toBeInTheDocument();
+        expect(queryByText(/explorer\.detail\.upTo/)).not.toBeInTheDocument();
+    });
+
+    test("words a percentage plan as a share of each payment", () => {
+        mockOffer.mockReturnValue({
+            purchase: {
+                cashback: fixed,
+                amount: "20 %",
+                isPlan: true,
+                upTo: true,
+                percent: true,
+            },
+            share: {
+                amount: "20 %",
+                isPlan: true,
+                upTo: true,
+                percent: true,
+            },
+        });
+
+        const { getByText } = render(<ExplorerCard merchant={merchant()} />);
+
+        expect(
+            getByText(
+                "explorer.offer.purchasePlanPercent:explorer.detail.upTo:20 %"
+            )
+        ).toBeInTheDocument();
+        expect(
+            getByText(
+                "explorer.detail.rewardPerReferralPlanPercent:explorer.detail.upTo:20 %"
+            )
+        ).toBeInTheDocument();
+    });
+
     test("falls back to the domain without any reward", () => {
         mockOffer.mockReturnValue({});
 
