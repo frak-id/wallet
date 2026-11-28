@@ -311,7 +311,7 @@ describe("RewardDetailModal", () => {
             expect(getByText("\u20ac7.00")).toBeInTheDocument();
             expect(
                 getByText(
-                    `reward.plan.step.paidOn:${JSON.stringify({ date: formatDayMonth(settledAt, "en") })}`
+                    `reward.plan.step.paidOn:${JSON.stringify({ date: formatDayMonth(settledAt, "en"), step: 1 })}`
                 )
             ).toBeInTheDocument();
         });
@@ -324,9 +324,34 @@ describe("RewardDetailModal", () => {
 
             expect(
                 getByText(
-                    `reward.plan.step.unlockingOn:${JSON.stringify({ date: formatDayMonth(availableAt, "en") })}`
+                    `reward.plan.step.unlockingOn:${JSON.stringify({ date: formatDayMonth(availableAt, "en"), step: 2 })}`
                 )
             ).toBeInTheDocument();
+        });
+
+        test("ties only the first upcoming step to the next renewal", () => {
+            const { getByText } = renderPlan([makeStep(2), makeStep(3)], {
+                item: { role: "referrer" },
+            });
+
+            expect(
+                getByText(stepLabel("reward.plan.step.upcoming"))
+            ).toBeVisible();
+            expect(
+                getByText(
+                    `reward.plan.step.upcomingLater:${JSON.stringify({ date: "", step: 3 })}`
+                )
+            ).toBeVisible();
+        });
+
+        test("shows what an all-expired plan lost as its total, without a plus sign", () => {
+            const { getAllByText, queryByText } = renderPlan(
+                [makeStep(1, { status: "expired", amount: eur(9) })],
+                { item: { amount: eur(0), status: "expired" } }
+            );
+
+            expect(getAllByText("\u20ac9.00")).toHaveLength(2);
+            expect(queryByText("+\u20ac0.00")).toBeNull();
         });
 
         test("says an unlocking step without a date is unlocking soon", () => {

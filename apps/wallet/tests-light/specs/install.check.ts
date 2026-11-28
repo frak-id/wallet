@@ -8,6 +8,10 @@ import {
     CLIENT_ID,
     MERCHANT_ID,
     mockNoReward,
+    mockPlanFloorReward,
+    mockPlanReward,
+    PLAN_FLOOR_EUR,
+    PLAN_REWARD_EUR,
     REFERRER_REWARD_EUR,
 } from "../mocks/api";
 import { RETURN_SCHEME, recordHostResults } from "../mocks/nativeHost";
@@ -372,6 +376,60 @@ test.describe("Install page — advertised reward", () => {
         }) => {
             await page.setViewportSize(VIEWPORTS.iphone);
             await mockInstallCode(page);
+            await openLoggedOut(page, installUrl({ lng }), injectAuthState);
+            await settle(page);
+
+            await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+                TITLE[lng]
+            );
+        });
+    }
+});
+
+test.describe("Install page — subscription plan", () => {
+    const TITLE = {
+        en: new RegExp(
+            `^Don't lose your rewards, up to ${PLAN_REWARD_EUR}\\s?€`
+        ),
+        fr: new RegExp(
+            `^Ne perds pas tes récompenses, jusqu'à ${PLAN_REWARD_EUR}\\s?€`
+        ),
+    } as const;
+
+    for (const lng of ["en", "fr"] as const) {
+        test(`words the amount as a ceiling in ${lng}`, async ({
+            page,
+            injectAuthState,
+        }) => {
+            await page.setViewportSize(VIEWPORTS.iphone);
+            await mockInstallCode(page);
+            await mockPlanReward(page);
+            await openLoggedOut(page, installUrl({ lng }), injectAuthState);
+            await settle(page);
+
+            await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+                TITLE[lng]
+            );
+        });
+    }
+});
+
+test.describe("Install page — subscription plan with no ceiling", () => {
+    const TITLE = {
+        en: new RegExp(`^Don't lose your rewards, from ${PLAN_FLOOR_EUR}\\s?€`),
+        fr: new RegExp(
+            `^Ne perds pas tes récompenses, à partir de ${PLAN_FLOOR_EUR}\\s?€`
+        ),
+    } as const;
+
+    for (const lng of ["en", "fr"] as const) {
+        test(`words the amount as a floor in ${lng}`, async ({
+            page,
+            injectAuthState,
+        }) => {
+            await page.setViewportSize(VIEWPORTS.iphone);
+            await mockInstallCode(page);
+            await mockPlanFloorReward(page);
             await openLoggedOut(page, installUrl({ lng }), injectAuthState);
             await settle(page);
 

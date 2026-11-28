@@ -24,6 +24,18 @@ function isPercentBased(reward: EstimatedReward, key: keyof TokenAmountType) {
     );
 }
 
+/** A share of the payment with no money cap: it adds nothing to a money ceiling. */
+function hasUncappedPercent(reward: EstimatedReward): boolean {
+    switch (reward.payoutType) {
+        case "percentage":
+            return reward.maxAmount === undefined;
+        case "tiered":
+            return reward.tiers.some((tier) => "percent" in tier);
+        case "fixed":
+            return false;
+    }
+}
+
 /** The audience's rewards across the plan, each with the number of steps it pays. */
 function planRewards(
     subscription: SubscriptionRewards,
@@ -71,17 +83,20 @@ function isPercentPlan(
     );
 }
 
-type SubscriptionRewardDisplay = {
+type PlanFigure = {
     /** Bare, locale-neutral amount (`"30 €"`) or percentage (`"20 %"`). */
     formatted: string;
     parts: RewardAmountParts;
-    /** The figure is a plan ceiling, reached only if every step is earned. */
-    upTo: true;
 };
+
+/** A ceiling (`upTo`, reached only if every step is earned) or a money floor (`from`, more follows). */
+type SubscriptionRewardDisplay = PlanFigure &
+    ({ upTo: true; from?: undefined } | { from: true; upTo?: undefined });
 
 /**
  * Display value of a whole plan: a percentage per payment when every range
- * pays a share of cycle payments, else the money total of all its steps.
+ * pays a share of cycle payments, else the money total of all its steps, a
+ * floor when an uncapped share comes on top. `undefined` when no money is promised.
  */
 export function formatSubscriptionReward(
     subscription: SubscriptionRewards,
@@ -112,11 +127,13 @@ export function formatSubscriptionReward(
             0
         )
     );
-    return total > 0
-        ? {
-              formatted: formatAmount(total, supportedCurrency),
-              parts: formatAmountParts(total, supportedCurrency),
-              upTo: true,
-          }
-        : undefined;
+    if (total <= 0) return undefined;
+
+    const figure = {
+        formatted: formatAmount(total, supportedCurrency),
+        parts: formatAmountParts(total, supportedCurrency),
+    };
+    return rewards.some(({ reward }) => hasUncappedPercent(reward))
+        ? { ...figure, from: true }
+        : { ...figure, upTo: true };
 }

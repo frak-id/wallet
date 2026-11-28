@@ -109,6 +109,11 @@ function lastEstimatedReward(rawT: ReturnType<typeof vi.fn>) {
     return rawT.mock.calls.at(-1)?.[1]?.estimatedReward;
 }
 
+/** The `estimatedRewardPhrase` interpolation the controller injected into the last `t` call. */
+function lastEstimatedRewardPhrase(rawT: ReturnType<typeof vi.fn>) {
+    return rawT.mock.calls.at(-1)?.[1]?.estimatedRewardPhrase;
+}
+
 describe("view tracking", () => {
     it("reports the SDK entry point on sharing_page_viewed", () => {
         setup({}, { entryPoint: "ambassador" });
@@ -434,8 +439,38 @@ describe("reward view", () => {
 
         const { result } = setup({}, { seedReward: "10 EUR", t: rawT });
 
+        expect(result.current.reward).toEqual({
+            status: "ready",
+            provisional: true,
+        });
+        expect(lastEstimatedReward(rawT)).toBe("10 EUR");
+    });
+
+    it("keeps the seed as a plain ready state once the fetch has failed", () => {
+        rewardHookReturn = () => ({
+            data: undefined,
+            isPending: false,
+            isError: true,
+        });
+        const rawT = vi.fn((key: string) => key);
+
+        const { result } = setup({}, { seedReward: "10 EUR", t: rawT });
+
         expect(result.current.reward).toEqual({ status: "ready" });
         expect(lastEstimatedReward(rawT)).toBe("10 EUR");
+    });
+
+    it("never words a seed as a ceiling", () => {
+        rewardHookReturn = () => ({
+            data: { formatted: "30 EUR", upTo: true },
+            isPending: true,
+            isError: false,
+        });
+        const rawT = vi.fn((key: string) => key);
+
+        setup({}, { seedReward: "10 EUR", t: rawT });
+
+        expect(lastEstimatedRewardPhrase(rawT)).toBe("10 EUR");
     });
 
     it("reports reward-free once the query settles empty, dropping the seed", () => {
@@ -518,6 +553,123 @@ describe("reward view", () => {
             },
             parts: data.parts,
         });
+    });
+
+    it("passes a plan's ceiling flag, plan and phrase through to the ready arm", () => {
+        const subscription = {
+            stepBy: "cycle" as const,
+            steps: [{ from: 1, to: 3 }],
+        };
+        rewardHookReturn = () => ({
+            data: { formatted: "30 EUR", upTo: true, subscription },
+            isPending: false,
+            isError: false,
+        });
+        const rawT = vi.fn((key: string, options?: { reward?: string }) =>
+            key === "sdk.sharingPage.card.upToAmount"
+                ? `up to ${options?.reward}`
+                : key
+        );
+
+        const { result } = setup({}, { t: rawT });
+
+        expect(result.current.reward).toMatchObject({
+            status: "ready",
+            upTo: true,
+            breakdown: { plan: subscription },
+        });
+        expect(result.current.reward).not.toHaveProperty("provisional");
+        expect(lastEstimatedReward(rawT)).toBe("30 EUR");
+        expect(lastEstimatedRewardPhrase(rawT)).toBe("up to 30 EUR");
+    });
+
+    it("words a percent-only plan as a share of each payment", () => {
+        const subscription = {
+            stepBy: "cycle" as const,
+            steps: [{ from: 1, to: 3 }],
+        };
+        rewardHookReturn = () => ({
+            data: {
+                formatted: "20 %",
+                upTo: true,
+                subscription,
+                parts: { integer: "20", unit: "%", unitPosition: "suffix" },
+            },
+            isPending: false,
+            isError: false,
+        });
+        const rawT = vi.fn((key: string, options?: { reward?: string }) =>
+            key === "sdk.sharingPage.card.upToPercentAmount"
+                ? `up to ${options?.reward} of each payment`
+                : key
+        );
+
+        setup({}, { t: rawT });
+
+        expect(lastEstimatedRewardPhrase(rawT)).toBe(
+            "up to 20 % of each payment"
+        );
+    });
+
+    it("words a plan floor as from, and reads a written up to as from too", () => {
+        const subscription = {
+            stepBy: "cycle" as const,
+            steps: [{ from: 1, to: 3 }],
+        };
+        rewardHookReturn = () => ({
+            data: { formatted: "10 EUR", from: true, subscription },
+            isPending: false,
+            isError: false,
+        });
+        const rawT = vi.fn((key: string, options?: Record<string, unknown>) => {
+            if (key === "sdk.sharingPage.card.fromAmount") {
+                return `from ${options?.reward}`;
+            }
+            return key === "sharing.text"
+                ? `Earn up to ${options?.estimatedReward}`
+                : key;
+        });
+        const share = vi.fn(() => true);
+
+        const { result } = setup({ share }, { t: rawT });
+        act(() => result.current.actions.onShare());
+
+        expect(result.current.reward).toMatchObject({
+            status: "ready",
+            from: true,
+            breakdown: { plan: subscription },
+        });
+        expect(lastEstimatedRewardPhrase(rawT)).toBe("from 10 EUR");
+        expect(share).toHaveBeenCalledWith(
+            expect.objectContaining({ text: "Earn from 10 EUR" })
+        );
+    });
+
+    it("hands the merchant currency to the plan breakdown", () => {
+        rewardHookReturn = () => ({
+            data: { formatted: "$30" },
+            isPending: false,
+            isError: false,
+        });
+
+        const { result } = setup({}, { rewardQuery: { currency: "usd" } });
+
+        expect(result.current.reward).toMatchObject({
+            breakdown: { currency: "usd" },
+        });
+    });
+
+    it("leaves a one-off reward's phrase as the bare figure", () => {
+        rewardHookReturn = () => ({
+            data: { formatted: "10 EUR" },
+            isPending: false,
+            isError: false,
+        });
+        const rawT = vi.fn((key: string) => key);
+
+        setup({}, { t: rawT });
+
+        expect(lastEstimatedRewardPhrase(rawT)).toBe("10 EUR");
     });
 
     it("reports reward-free in the same render when the selection changes to a product with no reward", () => {

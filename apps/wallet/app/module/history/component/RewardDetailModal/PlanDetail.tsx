@@ -11,6 +11,7 @@ import { formatDayMonth } from "@/module/history/utils/formatDayMonth";
 import {
     approximately,
     type PlanStepView,
+    planDisplayEur,
     planProgressKey,
     planStepLabelKey,
     planStepViews,
@@ -34,7 +35,7 @@ export function PlanDetail({ item, plan, locale }: PlanDetailProps) {
     const money = (eurAmount: number) =>
         formatCurrency(eurAmount, "EUR", locale);
     const lost = item.status === "cancelled" || item.status === "expired";
-    const total = money(item.amount.eurAmount);
+    const total = money(planDisplayEur(item));
 
     return (
         <Stack space="m">
@@ -118,6 +119,7 @@ function PlanStepRow({
             ? t(view.labelKey, { count: view.days ?? 0 })
             : t(view.labelKey, {
                   date: view.date ? formatDayMonth(view.date, locale) : "",
+                  step: view.step,
               });
 
     return (

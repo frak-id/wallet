@@ -25,19 +25,55 @@ vi.mock("@/hooks/useLang", () => ({ useLang: vi.fn(() => "en") }));
 
 vi.mock("@/hooks/useLightDomStyles", () => ({ useLightDomStyles: vi.fn() }));
 
-const refereeRewardImpl = vi.fn<
-    (...args: unknown[]) => { reward: string | undefined; hasReward: boolean }
->(() => ({ reward: undefined, hasReward: false }));
+type RewardHookResult = {
+    reward: string | undefined;
+    upTo: boolean;
+    from: boolean;
+    plan: boolean;
+    hasReward: boolean;
+};
 
-const referrerRewardImpl = vi.fn<
-    (...args: unknown[]) => { reward: string | undefined; hasReward: boolean }
->(() => ({ reward: undefined, hasReward: false }));
+const refereeRewardImpl = vi.fn<(...args: unknown[]) => RewardHookResult>(
+    () => ({
+        reward: undefined,
+        upTo: false,
+        from: false,
+        plan: false,
+        hasReward: false,
+    })
+);
 
-function setRefereeReward(reward: string | undefined, hasReward = true) {
-    refereeRewardImpl.mockReturnValue({ reward, hasReward });
+const referrerRewardImpl = vi.fn<(...args: unknown[]) => RewardHookResult>(
+    () => ({
+        reward: undefined,
+        upTo: false,
+        from: false,
+        plan: false,
+        hasReward: false,
+    })
+);
+
+function setRefereeReward(
+    reward: string | undefined,
+    hasReward = true,
+    plan = false
+) {
+    refereeRewardImpl.mockReturnValue({
+        reward,
+        upTo: plan,
+        from: false,
+        plan,
+        hasReward,
+    });
 }
-function setReferrerReward(reward: string | undefined) {
-    referrerRewardImpl.mockReturnValue({ reward, hasReward: Boolean(reward) });
+function setReferrerReward(reward: string | undefined, plan = false) {
+    referrerRewardImpl.mockReturnValue({
+        reward,
+        upTo: plan,
+        from: false,
+        plan,
+        hasReward: Boolean(reward),
+    });
 }
 vi.mock("@/hooks/useReward", () => ({
     useReward: (...args: unknown[]) =>
@@ -457,7 +493,13 @@ describe("Ambassador", () => {
         act(() => cleanup());
         refereeRewardImpl.mockImplementation(() => {
             // useReward reports a rejected fetch as no reward (useReward.test.ts).
-            return { reward: undefined, hasReward: false };
+            return {
+                reward: undefined,
+                upTo: false,
+                from: false,
+                plan: false,
+                hasReward: false,
+            };
         });
 
         const failed = render(<Ambassador />).container.innerHTML;
@@ -754,6 +796,82 @@ describe("Ambassador", () => {
         expect(
             container.querySelector(".frak-ambassador__hero-title")?.textContent
         ).toBe("Become an ambassador for Acme Store");
+    });
+
+    it("words a plan ceiling for the plan, not as a per-sale reward", () => {
+        setReferrerReward("up to 30\u00A0€", true);
+        setRefereeReward("up to 10\u00A0€", true, true);
+
+        const { container } = render(<Ambassador />);
+
+        expect(text(container, ".frak-ambassador__reward-heading")).toBe(
+            "up to 30\u00A0€ for you over your friend's subscription"
+        );
+        expect(text(container, ".frak-ambassador__hero-reward-caption")).toBe(
+            "for you, over your friend's subscription"
+        );
+        expect(text(container, ".frak-ambassador__reward-amount")).toBe(
+            "up to 30\u00A0€"
+        );
+        expect(
+            container.querySelector(
+                ".frak-ambassador__reward-amount .frak-ambassador__amount-unit"
+            )?.textContent
+        ).toBe("up to ");
+        expect(
+            Array.from(
+                container.querySelectorAll(
+                    ".frak-ambassador__win-win-card-description"
+                )
+            ).map((el) => el.textContent)
+        ).toEqual([
+            "to your secure wallet, over your friend's subscription",
+            "in cashback to their secure wallet, over their subscription",
+        ]);
+        expect(text(container, ".frak-ambassador__reward-lede")).toBe(
+            "The more you share, the more subscriptions your link brings in, and the more you earn!"
+        );
+        expect(text(container, ".frak-ambassador__reward-caption")).toBe(
+            "Estimate: the amount depends on the campaign and your friend's subscription."
+        );
+    });
+
+    it("words a plan floor for the plan too, with no per-sale or one-shot copy", () => {
+        referrerRewardImpl.mockReturnValue({
+            reward: "from 10\u00A0€",
+            upTo: false,
+            from: true,
+            plan: true,
+            hasReward: true,
+        });
+
+        const { container } = render(<Ambassador />);
+
+        expect(text(container, ".frak-ambassador__reward-heading")).toBe(
+            "from 10\u00A0€ for you over your friend's subscription"
+        );
+        expect(text(container, ".frak-ambassador__hero-reward-caption")).toBe(
+            "for you, over your friend's subscription"
+        );
+        expect(text(container, ".frak-ambassador__hero-lede")).toBe(
+            "Love our products? Tell the people around you! Earn from 10\u00A0€ over the subscription of anyone who signs up thanks to you."
+        );
+    });
+
+    it("keeps the per-sale wording for a reward that is not a plan", () => {
+        setReferrerReward("10 €");
+
+        const { container } = render(<Ambassador />);
+
+        expect(text(container, ".frak-ambassador__hero-reward-caption")).toBe(
+            "for you, on every sale"
+        );
+        expect(text(container, ".frak-ambassador__hero-lede")).toBe(
+            "Love our products? Tell the people around you! Earn 10 € as soon as someone buys thanks to you."
+        );
+        expect(text(container, ".frak-ambassador__reward-lede")).toMatch(
+            /^No cap/
+        );
     });
 
     // ─── 2026-09-15 AE2: no-reward copy, no invented amount ───

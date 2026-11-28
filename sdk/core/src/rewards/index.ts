@@ -26,9 +26,15 @@ export {
     STRING_OPERATORS,
 } from "./operators";
 export {
+    type RewardPrefixKind,
+    type RewardPrefixMatch,
+    rewardPrefixBefore,
+} from "./rewardPrefix";
+export {
     type BestReward,
     type DisplayCampaign,
     formatBestReward,
+    isPlanReward,
     type RewardAudience,
     type SelectDisplayCampaignOptions,
     selectBestReward,

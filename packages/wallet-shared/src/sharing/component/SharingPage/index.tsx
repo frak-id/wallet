@@ -14,8 +14,8 @@ import { Steps } from "./Steps";
 import * as styles from "./sharingPage.css";
 import {
     isChromeless,
-    noRewardContext,
     renderableProducts,
+    rewardContext,
     type SharingPageProps,
 } from "./types";
 
@@ -113,9 +113,7 @@ export function SharingPage({
                         <Text variant="bodySmall" color="secondary">
                             {t(
                                 "sdk.sharingPage.reward.tagline",
-                                reward.status === "empty"
-                                    ? noRewardContext
-                                    : undefined
+                                rewardContext(reward)
                             )}
                         </Text>
                     </section>

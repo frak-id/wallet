@@ -106,6 +106,59 @@ const estimatedRewardsFixture = {
     ],
 } as const;
 
+/** Whole value of the plan fixture: 10 on the first payment, then 5 on each of 4 renewals. */
+export const PLAN_REWARD_EUR = 30;
+
+/** Money of the mixed plan fixture: the first payment only, its renewals are an uncapped percentage. */
+export const PLAN_FLOOR_EUR = 10;
+
+type PlanSteps = { from: number; to: number; referrer: object }[];
+
+async function mockSubscriptionCampaign(page: Page, steps: PlanSteps) {
+    await page.route("**/*/user/merchant/estimated-rewards*", (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                rewards: [
+                    {
+                        campaignId: "camp-plan",
+                        name: "Subscription",
+                        interactionTypeKey: "purchase",
+                        conditions: [],
+                        referrer: steps[0]?.referrer,
+                        subscription: { stepBy: "cycle", steps },
+                    },
+                ],
+            }),
+        })
+    );
+}
+
+/** A subscription campaign: the offer-level referrer is the first payment only. */
+export async function mockPlanReward(page: Page) {
+    await mockSubscriptionCampaign(page, [
+        { from: 1, to: 1, referrer: payout(10) },
+        { from: 2, to: 5, referrer: payout(5) },
+    ]);
+}
+
+/** A subscription whose renewals are an uncapped percentage: only its money is a sure figure. */
+export async function mockPlanFloorReward(page: Page) {
+    await mockSubscriptionCampaign(page, [
+        { from: 1, to: 1, referrer: payout(PLAN_FLOOR_EUR) },
+        {
+            from: 2,
+            to: 5,
+            referrer: {
+                payoutType: "percentage",
+                percent: 20,
+                percentOf: "purchase_amount",
+            },
+        },
+    ]);
+}
+
 /** No campaign to select, so the reward query settles with nothing to show. */
 export async function mockNoReward(page: Page) {
     await page.route("**/*/user/merchant/estimated-rewards*", (route) =>

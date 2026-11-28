@@ -9,7 +9,7 @@ import { Text } from "@frak-labs/design-system/components/Text";
 import { Minus, Plus } from "lucide-react";
 import { RewardBreakdown } from "./RewardBreakdown";
 import * as styles from "./sharingPage.css";
-import { noRewardContext, type SharingReward, type SharingT } from "./types";
+import { rewardContext, type SharingReward, type SharingT } from "./types";
 
 /**
  * The FAQ entries, in display order. `id` is the i18n key suffix (`faq.q1`), not
@@ -33,7 +33,7 @@ const FAQ_ITEMS = [
 export function Faq({ reward, t }: { reward: SharingReward; t: SharingT }) {
     const breakdown = reward.status === "ready" ? reward.breakdown : undefined;
     const isEmpty = reward.status === "empty";
-    const emptyContext = isEmpty ? noRewardContext : undefined;
+    const context = rewardContext(reward);
     const items = FAQ_ITEMS.filter(
         (item) => !(isEmpty && "rewardOnly" in item)
     );
@@ -51,7 +51,7 @@ export function Faq({ reward, t }: { reward: SharingReward; t: SharingT }) {
                         className={styles.faqItem}
                     >
                         <AccordionTrigger className={styles.faqTrigger}>
-                            {t(`sdk.sharingPage.faq.q${item.id}`, emptyContext)}
+                            {t(`sdk.sharingPage.faq.q${item.id}`, context)}
                             <Plus
                                 size={20}
                                 className={`${styles.faqIcon} ${styles.faqIconPlus}`}
@@ -63,10 +63,7 @@ export function Faq({ reward, t }: { reward: SharingReward; t: SharingT }) {
                         </AccordionTrigger>
                         <AccordionContent>
                             <div className={styles.faqContent}>
-                                {t(
-                                    `sdk.sharingPage.faq.a${item.id}`,
-                                    emptyContext
-                                )}
+                                {t(`sdk.sharingPage.faq.a${item.id}`, context)}
                                 {"slot" in item &&
                                     item.slot === "rewardBreakdown" &&
                                     breakdown && (
@@ -76,6 +73,8 @@ export function Faq({ reward, t }: { reward: SharingReward; t: SharingT }) {
                                             minPurchaseValue={
                                                 breakdown.minPurchaseValue
                                             }
+                                            plan={breakdown.plan}
+                                            currency={breakdown.currency}
                                             t={t}
                                         />
                                     )}

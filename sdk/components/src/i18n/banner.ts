@@ -3,9 +3,13 @@ import type { Language } from "@frak-labs/core-sdk";
 export type BannerCopy = {
     /** Referral title used when an estimated reward is available (carries the `{REWARD}` token). */
     referralTitleReward: string;
+    /** Same, for a subscription plan: the reward is spread over the subscription, not earned per purchase. */
+    referralTitleRewardPlan: string;
     /** Referral title used when no reward could be resolved. */
     referralTitle: string;
     referralDescription: string;
+    /** Same, for a subscription plan: rewards follow the subscription, not the purchase. */
+    referralDescriptionPlan: string;
     referralCta: string;
     inappTitle: string;
     inappDescription: string;
@@ -22,9 +26,12 @@ export type BannerCopy = {
 export const bannerCopy: Record<Language, BannerCopy> = {
     en: {
         referralTitleReward: "Earn {REWARD} on purchases",
+        referralTitleRewardPlan: "Earn {REWARD} over your subscription",
         referralTitle: "You've been referred!",
         referralDescription:
             "Earn rewards after your purchase via the Frak partner app.",
+        referralDescriptionPlan:
+            "Earn rewards as your subscription continues, via the Frak partner app.",
         referralCta: "Got it",
         inappTitle: "Open in your browser",
         inappDescription:
@@ -39,9 +46,12 @@ export const bannerCopy: Record<Language, BannerCopy> = {
     },
     fr: {
         referralTitleReward: "Gagnez {REWARD} sur vos achats",
+        referralTitleRewardPlan: "Gagnez {REWARD} au fil de votre abonnement",
         referralTitle: "Vous avez été parrainé !",
         referralDescription:
             "Gagnez des récompenses après votre achat via l'application partenaire Frak.",
+        referralDescriptionPlan:
+            "Gagnez des récompenses au fil de votre abonnement via l'application partenaire Frak.",
         referralCta: "J'ai compris",
         inappTitle: "Ouvrez dans votre navigateur",
         inappDescription:

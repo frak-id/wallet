@@ -129,22 +129,35 @@ function waitForClient(): Promise<FrakClient> {
  * Same selection `useReward` performs, resolved for both sides of the
  * referral from one merchant fetch. Percentage payouts carry no amount to
  * advertise, so they resolve as no-reward and the page keeps its
- * built-in wording.
+ * built-in wording. A subscription plan figure is worded "up to" (ceiling) or "from" (floor).
  */
 async function resolveRewards(
     client: FrakClient
 ): Promise<{ referrer?: string; referee?: string }> {
     try {
         const merchantInfo = await getMerchantInformation(client);
+        const words =
+            client.config.metadata?.lang === "fr"
+                ? { upTo: "jusqu’à", from: "à partir de" }
+                : { upTo: "up to", from: "from" };
         const select = (audience: "referrer" | "referee") => {
             const best = selectBestReward(merchantInfo.rewards, {
                 currency: client.config.metadata?.currency,
                 targetInteraction: "referral",
                 audience,
             });
-            return best && best.payoutType !== "percentage"
-                ? best.formatted
-                : undefined;
+            if (!best) return undefined;
+            const isPercentage =
+                best.upTo || best.from
+                    ? best.parts?.unit === "%"
+                    : best.payoutType === "percentage";
+            if (isPercentage) return undefined;
+            const prefix = best.upTo
+                ? words.upTo
+                : best.from
+                  ? words.from
+                  : undefined;
+            return prefix ? `${prefix} ${best.formatted}` : best.formatted;
         };
         return { referrer: select("referrer"), referee: select("referee") };
     } catch {

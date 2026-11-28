@@ -110,6 +110,30 @@ describe("PostShareConfirmation reward-free wording", () => {
     });
 });
 
+describe("PostShareConfirmation plan wording", () => {
+    it.each([
+        ["a ceiling", { upTo: true }],
+        ["a floor", { from: true }],
+        ["a plan without any figure claim", {}],
+    ])(
+        "words the headline, the notification and the install CTA for %s",
+        (_, figure) => {
+            renderWithReward({
+                status: "ready",
+                ...figure,
+                breakdown: { plan: { steps: [] } },
+            });
+
+            for (const key of [TITLE_KEY, POPUP_TITLE_KEY, POPUP_DESC_KEY]) {
+                expect(screen.getByText(`${key}_plan`)).toBeInTheDocument();
+            }
+            expect(
+                screen.getByRole("button", { name: `${CTA_KEY}_plan` })
+            ).toBeInTheDocument();
+        }
+    );
+});
+
 describe("PostShareConfirmation mock purchase notification", () => {
     it("drops the phone and its purchase notification once the reward settled empty", () => {
         renderWithReward({ status: "empty" });

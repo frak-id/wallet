@@ -8,6 +8,7 @@ import {
     redirectToExternalBrowser,
     triggerDeepLinkWithFallback,
 } from "@frak-labs/core-sdk";
+import { type BestReward, isPlanReward } from "@frak-labs/core-sdk/rewards";
 import { Button } from "@frak-labs/design-system/components/Button";
 import { Card } from "@frak-labs/design-system/components/Card";
 import { IconCircle } from "@frak-labs/design-system/components/IconCircle";
@@ -23,6 +24,7 @@ import { CodeInput } from "@frak-labs/wallet-shared/common/component/CodeInput";
 import { useFormattedEstimatedReward } from "@frak-labs/wallet-shared/common/hook/useFormattedEstimatedReward";
 import { merchantKey } from "@frak-labs/wallet-shared/common/queryKeys/merchant";
 import { mediaSrcSet } from "@frak-labs/wallet-shared/common/utils/mediaSrcSet";
+import { wordEstimatedReward } from "@frak-labs/wallet-shared/common/utils/rewardPhrase";
 import { getSafeSession } from "@frak-labs/wallet-shared/common/utils/safeSession";
 import {
     APP_STORE_URL,
@@ -493,6 +495,16 @@ function InstallCodeInfoCard({ t }: { t: Translate }) {
     );
 }
 
+/** A pending reward is money already earned; only the estimate can be a plan's. */
+export function installRewardContext(
+    pendingReward: InstallPendingReward | undefined,
+    reward: Pick<BestReward, "formatted" | "subscription"> | undefined
+): "plan" | "noReward" | undefined {
+    if (pendingReward) return undefined;
+    if (!reward) return "noReward";
+    return isPlanReward(reward) ? "plan" : undefined;
+}
+
 function InstallCodeView({
     m: merchantId,
     a: anonymousId,
@@ -527,15 +539,28 @@ function InstallCodeView({
             currencyLoading: isMerchantLoading,
         });
     const estimatedReward = pendingReward?.amount ?? reward?.formatted;
+    const rewardContext = installRewardContext(pendingReward, reward);
+    const estimatedRewardPhrase = useMemo(
+        () =>
+            reward && !pendingReward
+                ? wordEstimatedReward(
+                      (key, options) => rawT(key, options),
+                      reward,
+                      reward.formatted
+                  ).phrase
+                : (estimatedReward ?? ""),
+        [rawT, reward, pendingReward, estimatedReward]
+    );
 
     const t = useCallback<Translate>(
         (key, options) =>
             rawT(key, {
-                context: estimatedReward ? undefined : "noReward",
+                context: rewardContext,
                 ...options,
                 estimatedReward: estimatedReward ?? "",
+                estimatedRewardPhrase,
             }),
-        [rawT, estimatedReward]
+        [rawT, estimatedReward, estimatedRewardPhrase, rewardContext]
     );
 
     const {
