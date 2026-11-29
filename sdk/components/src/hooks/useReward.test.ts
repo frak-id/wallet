@@ -683,6 +683,47 @@ describe("useReward", () => {
             expect(result.current.plan).toBe(true);
         });
 
+        it("keeps a plan out of a one-time reward and a one-shot campaign out of a subscription one", async () => {
+            vi.mocked(getMerchantRewards).mockResolvedValue([
+                {
+                    campaignId: "one-shot",
+                    name: "One shot",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: fixed(7),
+                },
+                {
+                    campaignId: "sub",
+                    name: "Sub",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: fixed(10),
+                    subscription: {
+                        steps: [
+                            { from: 1, to: 1, referrer: fixed(10) },
+                            { from: 2, to: 4, referrer: fixed(5) },
+                        ],
+                    },
+                },
+            ]);
+
+            const oneTime = renderHook(() =>
+                useReward(true, undefined, undefined, undefined, "purchase")
+            );
+            const subscription = renderHook(() =>
+                useReward(true, undefined, undefined, undefined, "subscription")
+            );
+
+            await waitFor(() => {
+                expect(oneTime.result.current.reward).toMatch(/^7\u00a0€$/);
+                expect(subscription.result.current.reward).toMatch(
+                    /^up to 25\u00a0€$/
+                );
+            });
+            expect(oneTime.result.current.plan).toBe(false);
+            expect(subscription.result.current.plan).toBe(true);
+        });
+
         it("shows the money ceiling of a plan whose first payment is a capped percentage", async () => {
             mockPlan(percent(10, 4), fixed(2));
 

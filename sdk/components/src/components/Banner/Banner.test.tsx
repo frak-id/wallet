@@ -414,6 +414,7 @@ describe("Banner", () => {
             true,
             "referral",
             "referee",
+            undefined,
             undefined
         );
     });
@@ -431,7 +432,47 @@ describe("Banner", () => {
             true,
             undefined,
             "referee",
+            undefined,
             undefined
+        );
+    });
+
+    it("should pass the rewardKind attribute to useReward", async () => {
+        const { container } = render(<Banner rewardKind="subscription" />);
+
+        window.dispatchEvent(new Event(REFERRAL_SUCCESS_EVENT));
+
+        await waitFor(() => {
+            expect(container.querySelector(".frak-banner")).toBeInTheDocument();
+        });
+
+        expect(useRewardHook.useReward).toHaveBeenLastCalledWith(
+            true,
+            undefined,
+            "referee",
+            undefined,
+            "subscription"
+        );
+    });
+
+    it("should let the placement rewardKind win over the attribute", async () => {
+        vi.mocked(usePlacementHook.usePlacement).mockReturnValue({
+            rewardKind: "purchase",
+        });
+        const { container } = render(<Banner rewardKind="subscription" />);
+
+        window.dispatchEvent(new Event(REFERRAL_SUCCESS_EVENT));
+
+        await waitFor(() => {
+            expect(container.querySelector(".frak-banner")).toBeInTheDocument();
+        });
+
+        expect(useRewardHook.useReward).toHaveBeenLastCalledWith(
+            true,
+            undefined,
+            "referee",
+            undefined,
+            "purchase"
         );
     });
 });

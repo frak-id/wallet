@@ -3,6 +3,7 @@ import type {
     AttributionParams,
     Currency,
     InteractionTypeKey,
+    RewardKind,
     SharingPageProduct,
 } from "@frak-labs/core-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -75,10 +76,11 @@ export type SharingPageControllerInput = {
     merchant: { name?: string; logoUrl?: string };
     attribution?: AttributionParams | null;
     defaultAttribution?: AttributionDefaults;
-    /** Extra inputs the listener's reward query needs; the wallet has none. */
+    /** Extra inputs of the reward query: the listener's currency and interaction, any host's reward kind. */
     rewardQuery?: {
         currency?: Currency;
         targetInteraction?: InteractionTypeKey;
+        rewardKind?: RewardKind;
         context?: string;
     };
     /** A host's cached headline, painted until the real query resolves. */

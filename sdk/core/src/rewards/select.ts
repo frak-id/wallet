@@ -4,6 +4,7 @@ import type {
     EstimatedReward,
     MerchantReward,
     ProductDetails,
+    RewardKind,
     SubscriptionRewards,
     TokenAmountType,
 } from "../types";
@@ -11,7 +12,11 @@ import { formatAmount } from "../utils/format/formatAmount";
 import type { RewardAmountParts } from "../utils/format/formatAmountParts";
 import { getCurrencyAmountKey } from "../utils/format/getCurrencyAmountKey";
 import { getSupportedCurrency } from "../utils/format/getSupportedCurrency";
-import { extractMinPurchaseAmount, extractStartDate } from "./conditions";
+import {
+    excludesSubscriptionOrders,
+    extractMinPurchaseAmount,
+    extractStartDate,
+} from "./conditions";
 import { formatEstimatedRewardParts, formatRewardOrHide } from "./format";
 import { matchesProductScope } from "./matchesProductScope";
 import {
@@ -43,6 +48,12 @@ export type SelectDisplayCampaignOptions = {
     audience?: RewardAudience;
     /** Products in view; advisory — campaigns matching one rank first. */
     products?: ProductDetails[];
+    /**
+     * Kind of order behind the surface: `"purchase"` drops subscription
+     * campaigns, `"subscription"` prefers them over the purchase campaigns a
+     * subscription checkout also earns. Unset considers every campaign.
+     */
+    rewardKind?: RewardKind;
 };
 
 function isExpired(campaign: MerchantReward, nowMs: number): boolean {
@@ -73,6 +84,21 @@ function campaignRank(
     return reward ? getRewardRank(reward, key) : 0;
 }
 
+function canEarnOnOrderOfKind(
+    campaign: MerchantReward,
+    kind: RewardKind | undefined
+): boolean {
+    if (kind === "purchase") return campaign.subscription === undefined;
+    if (kind === "subscription") {
+        return (
+            campaign.interactionTypeKey !== "purchase" ||
+            campaign.subscription !== undefined ||
+            !excludesSubscriptionOrders(campaign.conditions)
+        );
+    }
+    return true;
+}
+
 function matchedProductsFor(
     campaign: MerchantReward,
     products: ProductDetails[] | undefined
@@ -97,6 +123,31 @@ function matchesProduct(
     );
 }
 
+/** The campaign the product match or the reward kind settles on, if either does. */
+function preferredByContext(
+    a: MerchantReward,
+    b: MerchantReward,
+    options: SelectDisplayCampaignOptions
+): MerchantReward | undefined {
+    const aMatches = matchesProduct(a, options.products);
+    const bMatches = matchesProduct(b, options.products);
+    if (aMatches !== bMatches) return aMatches ? a : b;
+    if (options.rewardKind === "subscription") {
+        const audience = options.audience ?? "referrer";
+        const aIsPlan = paysAsPlan(a, audience);
+        if (aIsPlan !== paysAsPlan(b, audience)) return aIsPlan ? a : b;
+    }
+    return undefined;
+}
+
+/** A plan with no step for this audience must not outrank a campaign that pays it. */
+function paysAsPlan(campaign: MerchantReward, audience: RewardAudience) {
+    return (
+        campaign.subscription !== undefined &&
+        getLeadingReward(campaign.subscription, audience) !== undefined
+    );
+}
+
 /**
  * Pick the single campaign a merchant surface should display: the
  * highest-ranked live one, else the soonest-starting upcoming one.
@@ -115,15 +166,18 @@ export function selectDisplayCampaign(
                   campaign.interactionTypeKey === options.targetInteraction
           )
         : rewards;
-    const active = matching.filter((campaign) => !isExpired(campaign, nowMs));
+    const active = matching.filter(
+        (campaign) =>
+            !isExpired(campaign, nowMs) &&
+            canEarnOnOrderOfKind(campaign, options.rewardKind)
+    );
 
     const live = active.filter((campaign) => hasStarted(campaign, nowMs));
     if (live.length > 0) {
-        // Product-matching campaigns rank first; value decides within a group.
+        // Product match, then reward kind, rank first; value decides within a group.
         const best = live.reduce((a, b) => {
-            const aMatches = matchesProduct(a, options.products);
-            const bMatches = matchesProduct(b, options.products);
-            if (aMatches !== bMatches) return bMatches ? b : a;
+            const preferred = preferredByContext(a, b, options);
+            if (preferred) return preferred;
             return campaignRank(b, key, audience) >
                 campaignRank(a, key, audience)
                 ? b
@@ -147,11 +201,10 @@ export function selectDisplayCampaign(
         );
     if (upcoming.length === 0) return undefined;
 
-    // Same match-first grouping as the live branch.
+    // Same grouping as the live branch.
     const soonest = upcoming.reduce((a, b) => {
-        const aMatches = matchesProduct(a.campaign, options.products);
-        const bMatches = matchesProduct(b.campaign, options.products);
-        if (aMatches !== bMatches) return bMatches ? b : a;
+        const preferred = preferredByContext(a.campaign, b.campaign, options);
+        if (preferred) return preferred === a.campaign ? a : b;
         return b.startsAt.getTime() < a.startsAt.getTime() ? b : a;
     });
     return {

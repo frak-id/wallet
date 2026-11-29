@@ -599,6 +599,37 @@ describe("PostPurchase subscription plan reward", () => {
         expect(screen.queryByText(/%/)).toBeNull();
     });
 
+    it("never advertises the plan on a one-time order", async () => {
+        render(<PostPurchase rewardKind="purchase" />);
+
+        expect(await screen.findByText(/Earn/)).toHaveTextContent(
+            "Earn 20 € by sharing this with your friends!"
+        );
+    });
+
+    it("advertises the plan on a subscription order, whatever a one-shot campaign pays", async () => {
+        render(<PostPurchase rewardKind="subscription" />);
+
+        expect(await screen.findByText(/Earn up to/)).toHaveTextContent(
+            "Earn up to 30 € when your friends subscribe through your link!"
+        );
+    });
+
+    it("forwards the reward kind to the sharing page", async () => {
+        render(<PostPurchase rewardKind="subscription" />);
+
+        fireEvent.click(await screen.findByRole("button"));
+
+        await waitFor(() => {
+            expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
+                "post_purchase",
+                undefined,
+                undefined,
+                expect.objectContaining({ rewardKind: "subscription" })
+            );
+        });
+    });
+
     it("keeps one-shot wording for a campaign that is not a plan", async () => {
         vi.mocked(actions.getMerchantInformation).mockReset();
         vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce({

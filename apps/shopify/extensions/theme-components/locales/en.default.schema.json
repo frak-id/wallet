@@ -1,0 +1,17 @@
+{
+    "blocks": {
+        "reward_kind": {
+            "label": "Reward shown",
+            "info": "Auto follows the product: a subscription-only product shows a subscription reward (or else the regular reward such an order also earns), a one-time-only product never does, and a product offering both shows the best reward. Outside product pages, Auto shows the best reward. Products sold through pre-order apps count as subscription-only: pick One-time purchases for them. A placement setting in the Frak dashboard takes priority.",
+            "options__auto": {
+                "label": "Auto (from the product)"
+            },
+            "options__subscription": {
+                "label": "Subscriptions only"
+            },
+            "options__purchase": {
+                "label": "One-time purchases only"
+            }
+        }
+    }
+}

@@ -74,7 +74,7 @@ Theme files can drop Frak components anywhere via four Smarty function plugins r
 {frak_post_purchase variant="referrer" cta_text="Earn rewards"}
 ```
 
-For a subscription campaign the SDK words `{REWARD}` itself: "up to 30 €" when the whole plan is capped, "from 10 €" when a share of each payment comes on top. Do not write "up to" before `{REWARD}`; if you do, the SDK keeps it or swaps it for "from" as needed.
+For a subscription campaign the SDK words `{REWARD}` itself: "up to 30 €" when the whole plan is capped, "from 10 €" when a share of each payment comes on top. Do not write "up to" before `{REWARD}`; if you do, the SDK keeps it or swaps it for "from" as needed. `reward_kind="subscription"` or `reward_kind="purchase"` on the banner, share button and post-purchase tags keeps the advertised reward to that kind of order; leave it out unless the store sells subscriptions.
 
 Snake_case attribute keys are normalised to camelCase at the boundary so templates read naturally. The post-purchase variant emits the bare `<frak-post-purchase>` markup — order context (`customer-id` / `order-id` / `token`) is only auto-injected when the auto-render hooks (`displayOrderConfirmation`, `displayOrderDetail`) fire; pass the triple explicitly (`customer_id`, `order_id`, `token`) when calling the Smarty function on a non-order endpoint.
 

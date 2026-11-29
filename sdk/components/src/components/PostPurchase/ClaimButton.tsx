@@ -1,4 +1,4 @@
-import type { Language } from "@frak-labs/core-sdk";
+import type { Language, RewardKind } from "@frak-labs/core-sdk";
 import { trackEvent } from "@frak-labs/core-sdk";
 import { getInstallUrl } from "@frak-labs/core-sdk/actions";
 import { applyRewardPlaceholder } from "@frak-labs/core-sdk/rewards";
@@ -82,6 +82,7 @@ type ClaimButtonProps = {
     token?: string;
     merchantId?: string;
     placement?: string;
+    rewardKind?: RewardKind;
     isPreview: boolean;
     isClientReady: boolean;
 };
@@ -96,6 +97,7 @@ function ClaimLink({
     token,
     merchantId,
     placement,
+    rewardKind,
     isPreview,
     isClientReady,
 }: ClaimButtonProps) {
@@ -113,7 +115,7 @@ function ClaimLink({
     useEffect(() => {
         if (isPreview || !isClientReady) return;
         let cancelled = false;
-        getInstallUrl({ merchantId, checkoutToken: token })
+        getInstallUrl({ merchantId, checkoutToken: token, rewardKind })
             .then((url) => {
                 if (!cancelled) setInstallUrl(url);
             })

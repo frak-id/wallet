@@ -23,6 +23,7 @@ registerWebComponent(
         "placement",
         "classname",
         "interaction",
+        "rewardKind",
         "products",
         "referralTitle",
         "referralDescription",

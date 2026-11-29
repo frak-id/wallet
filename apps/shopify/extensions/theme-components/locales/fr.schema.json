@@ -1,0 +1,17 @@
+{
+    "blocks": {
+        "reward_kind": {
+            "label": "Récompense affichée",
+            "info": "Auto suit le produit : un produit uniquement en abonnement affiche une récompense d’abonnement (sinon la récompense classique que cette commande rapporte aussi), un produit uniquement en achat unique n’en affiche jamais, et un produit proposant les deux affiche la meilleure récompense. Hors des pages produit, Auto affiche la meilleure récompense. Les produits vendus via une app de précommande comptent comme uniquement en abonnement : choisissez Achats uniques pour eux. Un réglage d’emplacement dans le tableau de bord Frak est prioritaire.",
+            "options__auto": {
+                "label": "Auto (selon le produit)"
+            },
+            "options__subscription": {
+                "label": "Abonnements uniquement"
+            },
+            "options__purchase": {
+                "label": "Achats uniques uniquement"
+            }
+        }
+    }
+}

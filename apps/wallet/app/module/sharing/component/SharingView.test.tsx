@@ -32,6 +32,8 @@ vi.mock("@/module/sharing/useSharingIdentity", () => ({
 // The page itself is not under test; capture the resolved copy it is handed.
 let lastTitle: string | undefined;
 let lastT: SharingT | undefined;
+let lastRewardQuery: { rewardKind?: string } | undefined;
+let lastInstallUrl: string | null | undefined;
 vi.mock("@frak-labs/wallet-shared/sharing", async (importOriginal) => {
     const actual =
         await importOriginal<
@@ -44,6 +46,8 @@ vi.mock("@frak-labs/wallet-shared/sharing", async (importOriginal) => {
             input: Parameters<typeof actual.useSharingPageController>[0]
         ) => {
             lastT = input.t;
+            lastRewardQuery = input.rewardQuery;
+            lastInstallUrl = input.installUrl;
             lastTitle = input.t("sharing.title");
             return actual.useSharingPageController(input);
         },
@@ -64,10 +68,14 @@ function wrapper({ children }: { children: ReactNode }) {
 const search = { merchantId } as SharingSearch;
 const navigation = { toInstall: vi.fn(), toWallet: vi.fn() };
 
-function renderView() {
-    return render(<SharingView search={search} navigation={navigation} />, {
-        wrapper,
-    });
+function renderView(overrides: Partial<SharingSearch> = {}) {
+    return render(
+        <SharingView
+            search={{ ...search, ...overrides }}
+            navigation={navigation}
+        />,
+        { wrapper }
+    );
 }
 
 beforeAll(async () => {
@@ -293,5 +301,28 @@ describe("SharingView merchant translations", () => {
         expect(resolvedConfigArgs).toHaveBeenCalledWith(
             expect.objectContaining({ merchantId, lang: "en" })
         );
+    });
+});
+
+describe("SharingView reward kind", () => {
+    it("ranks the reward by the kind the host passed", () => {
+        resolvedConfig.mockReturnValue(null);
+        renderView({ rewardKind: "subscription" });
+
+        expect(lastRewardQuery).toEqual({ rewardKind: "subscription" });
+    });
+
+    it("hands the kind on to the install page", () => {
+        resolvedConfig.mockReturnValue(null);
+        renderView({ rewardKind: "purchase" });
+
+        expect(lastInstallUrl).toContain("rewardKind=purchase");
+    });
+
+    it("leaves the install link alone without a kind", () => {
+        resolvedConfig.mockReturnValue(null);
+        renderView();
+
+        expect(lastInstallUrl).not.toContain("rewardKind");
     });
 });

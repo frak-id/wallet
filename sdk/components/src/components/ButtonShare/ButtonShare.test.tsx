@@ -267,6 +267,7 @@ describe("ButtonShare", () => {
             true,
             undefined,
             undefined,
+            undefined,
             undefined
         );
     });
@@ -284,6 +285,7 @@ describe("ButtonShare", () => {
             false,
             undefined,
             undefined,
+            undefined,
             undefined
         );
     });
@@ -294,6 +296,7 @@ describe("ButtonShare", () => {
         expect(button).toHaveTextContent("Share and earn!");
         expect(useRewardHook.useReward).toHaveBeenCalledWith(
             false,
+            undefined,
             undefined,
             undefined,
             undefined
@@ -393,6 +396,7 @@ describe("ButtonShare", () => {
             true,
             "custom.customerMeeting",
             undefined,
+            undefined,
             undefined
         );
     });
@@ -436,5 +440,66 @@ describe("ButtonShare", () => {
                 { products: [{ title: "Boots", sku: "SHOE-42" }] }
             );
         });
+    });
+    it("should pass rewardKind to useReward and the sharing page", async () => {
+        render(<ButtonShare text="Earn {REWARD}!" rewardKind="subscription" />);
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            "subscription"
+        );
+
+        fireEvent.click(screen.getByRole("button"));
+
+        await waitFor(() => {
+            expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
+                "share_button",
+                undefined,
+                undefined,
+                { products: undefined, rewardKind: "subscription" }
+            );
+        });
+    });
+
+    it("should ignore a rewardKind that is not a reward kind", () => {
+        render(
+            <ButtonShare text="Earn {REWARD}!" rewardKind={"all" as never} />
+        );
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            undefined
+        );
+    });
+
+    it("should let the placement rewardKind win over the attribute", () => {
+        coreSdk.sdkConfigStore.setConfig({
+            isResolved: true,
+            merchantId: "merchant-1",
+            placements: { hero: { rewardKind: "purchase" } },
+        });
+
+        render(
+            <ButtonShare
+                placement="hero"
+                text="Earn {REWARD}!"
+                rewardKind="subscription"
+            />
+        );
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            "purchase"
+        );
+        coreSdk.sdkConfigStore.clearCache();
     });
 });

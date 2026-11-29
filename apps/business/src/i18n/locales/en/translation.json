@@ -2577,6 +2577,13 @@
                 "hint": "Name of the action that earns a reward on this placement, such as purchase_completed or signup.",
                 "error": "Maximum length is 200 characters"
             },
+            "rewardKind": {
+                "label": "Rewards shown",
+                "hint": "A choice here takes priority over the page’s own setting. On a subscription-only product, the subscription reward is shown, or else the regular reward such an order also earns; on a one-time-only product, a subscription reward never is. Keep “All rewards” for pages that offer both.",
+                "all": "All rewards",
+                "subscription": "Subscriptions only",
+                "purchase": "One-time purchases only"
+            },
             "fields": {
                 "text": "Button text",
                 "noRewardText": "Button text (no reward)",

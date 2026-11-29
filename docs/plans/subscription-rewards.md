@@ -194,6 +194,25 @@ A "Subscriptions" card in settings: pick Recharge, paste the token, see the stat
 - `EstimatedRewardItem` gets an optional `subscription` block: `steps`, the rewards by step range (`{ from, to, referrer?, referee? }`, cut wherever either side changes, step 1 always on its own), plus `stepBy`. An `amount` step's percentage is sent as its fixed amount, so ranking and "up to 30 €" stay exact. `selectBestReward` ranks a plan by its whole value and flags it as an upper bound (`upTo`); the "up to" wording is localized by the SDK components and the wallet sharing card. Mirror it in `sdk/core` (`rewards/subscription.ts`, types) and regenerate `user-openapi.json`.
 - The native SDKs (1.0.0, semver) decode this payload: confirm they ignore an unknown field before shipping, or leave subscription campaigns out of `best` for native callers.
 
+## The advertised reward follows the product
+
+A subscription campaign is a purchase campaign, so without a hint a page selling a one-time product can advertise "up to 30 €" from a plan its order can never earn. `rewardKind?: "subscription" | "purchase"` (`selectDisplayCampaign` / `selectBestReward` option in `sdk/core`) says what the order behind a surface is:
+
+- **`"purchase"`** (one-time-only product): subscription campaigns are never selected.
+- **`"subscription"`** (subscription-only product): the order can earn what a plan pays, plus whatever regular campaign the backend also evaluates on that checkout. `RuleEngineService.evaluateRules` runs every active campaign of the merchant on the checkout; a campaign without `rule.subscription` matches unless its conditions carry `purchase.isSubscription neq true` (the "Exclude subscription orders" toggle), and only a second *plan* is skipped (`planStarted`). So the rule is: subscription campaigns first, then the purchase campaigns that do not exclude subscription orders; nothing else is ever advertised. The figure shown is the winner's, not the sum of both.
+- **unset** (no product context, or a product offering both a one-time and a subscription purchase): the best of every campaign, as before.
+
+Inside the existing ranking the order is: live before upcoming, then a campaign matching the products in view, then (for `"subscription"`) a plan over a regular campaign, then value. An expired plan never blocks the fallback. A campaign of another interaction (`referral`, `custom.*`) is not an order reward and is left to `targetInteraction`. The exclusion is read from AND-ed conditions only (`excludesSubscriptionOrders`): inside an `any` or `none` group it would not be required, so it does not count.
+
+Where the kind comes from, in order of precedence:
+
+1. The placement's `rewardKind` (business dashboard, Customize, shown once a subscription provider is connected; stored in the placement's `sdkConfig` JSON, no column). "All rewards" stores nothing and defers to the next source.
+2. The `reward-kind` attribute / `rewardKind` prop on `<frak-button-share>`, `<frak-button-wallet>`, `<frak-banner>`, `<frak-post-purchase>` and `<frak-ambassador>`. The Shopify theme blocks set it from the product (`requires_selling_plan` → subscription, no selling plan group → purchase, both → no attribute) unless the block setting forces one; WordPress and PrestaShop pass an explicit `reward_kind`.
+
+The surface that opens the sharing page sends the resolved kind (`metadata.rewardKind`, `?rewardKind=` on the standalone `/sharing`), the sharing page forwards it to `/install`, and the listener resolves it again (placement first), so the button, the sharing page, the install page and the modal rank the same campaigns. `<frak-post-purchase>` cannot read the order itself (its `products` carry no selling plan), so it takes the prop.
+
+Not covered: the `estimated-rewards` endpoint the native SDKs call takes no `rewardKind`, and the Shopify checkout extension does not read selling plans from its cart lines.
+
 ## Analytics
 
 `productEvents`: `subscription_order_resolved` (kind, provider), `subscription_plan_created`, `subscription_step_unlocked`, `subscription_step_repriced` (delta), `subscription_plan_expired`, `subscription_plan_rearmed`.

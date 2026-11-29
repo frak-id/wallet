@@ -1,3 +1,4 @@
+import type { RewardKind } from "@frak-labs/core-sdk";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { SharingView } from "@/module/sharing/component/SharingView";
@@ -45,9 +46,11 @@ export const Route = createFileRoute("/sharing")({
 export function toInstallSearch({
     merchantId,
     checkoutToken,
+    rewardKind,
 }: {
     merchantId?: string;
     checkoutToken?: string;
+    rewardKind?: RewardKind;
 }) {
     // No `a=`: this page holds no keypair, so an id forwarded from here can
     // never carry a proof and would be refused once ensure demands one.
@@ -55,6 +58,7 @@ export function toInstallSearch({
     return {
         m: merchantId,
         checkoutToken: checkoutToken ?? undefined,
+        rewardKind,
     };
 }
 
@@ -69,6 +73,7 @@ function WalletSharingPage() {
             toInstall: (params: {
                 merchantId?: string;
                 checkoutToken?: string;
+                rewardKind?: RewardKind;
             }) =>
                 navigate({
                     to: "/install",

@@ -7,6 +7,7 @@ import { usePlacement } from "@/hooks/usePlacement";
 import { useReward } from "@/hooks/useReward";
 import { buttonWalletCopy } from "@/i18n/buttonWallet";
 import { splitRewardPrefix } from "@/i18n/rewardWording";
+import { resolveRewardKind } from "@/rewards/rewardKind";
 import { buildStyleContent } from "@/styles/sharedCss";
 import { safeVibrate } from "@/utils/browser/safeVibrate";
 import { WalletGiftIcon } from "./assets/WalletGiftIcon";
@@ -113,6 +114,12 @@ function RewardBadge({ reward }: { reward: string }) {
  * ```
  *
  * @example
+ * Advertising the reward of a subscription-only product:
+ * ```html
+ * <frak-button-wallet use-reward reward-kind="subscription"></frak-button-wallet>
+ * ```
+ *
+ * @example
  * Using placement:
  * ```html
  * <frak-button-wallet placement="hero-wallet"></frak-button-wallet>
@@ -126,6 +133,7 @@ export function ButtonWallet({
     classname = "",
     useReward: rawUseReward,
     targetInteraction,
+    rewardKind,
 }: ButtonWalletProps) {
     const lang = useLang();
     const placement = usePlacement(placementId);
@@ -135,11 +143,19 @@ export function ButtonWallet({
             ? (placement.targetInteraction as InteractionTypeKey)
             : targetInteraction;
 
+    const resolvedRewardKind = resolveRewardKind(
+        placement?.rewardKind,
+        rewardKind
+    );
+
     const shouldUseReward = rawUseReward === true;
     const { shouldRender, isHidden, isClientReady } = useClientReady();
     const { reward } = useReward(
         shouldUseReward && shouldRender,
-        resolvedTargetInteraction
+        resolvedTargetInteraction,
+        undefined,
+        undefined,
+        resolvedRewardKind
     );
 
     // `modalWalletConfig` is a merchant-injected config (Magento) and only its
@@ -181,8 +197,13 @@ export function ButtonWallet({
             click_action: "sharing-page",
         });
         safeVibrate();
-        openSharingPage("share_button", resolvedTargetInteraction, placementId);
-    }, [placementId, resolvedTargetInteraction, reward]);
+        openSharingPage(
+            "share_button",
+            resolvedTargetInteraction,
+            placementId,
+            { rewardKind: resolvedRewardKind }
+        );
+    }, [placementId, resolvedTargetInteraction, resolvedRewardKind, reward]);
 
     if (!shouldRender || isHidden) {
         return null;
