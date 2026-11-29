@@ -19,6 +19,7 @@ declare global {
 const observedAttributes = [
     "merchantId",
     "classname",
+    "rewardKind",
     "heroTitle",
     "heroEyebrow",
     "heroLede",

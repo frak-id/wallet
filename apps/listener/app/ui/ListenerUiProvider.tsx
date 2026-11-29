@@ -7,6 +7,7 @@ import {
     type Language,
     type ModalRpcMetadata,
     type ModalRpcStepsInput,
+    type RewardKind,
 } from "@frak-labs/core-sdk";
 import { isPlanReward } from "@frak-labs/core-sdk/rewards";
 import type {
@@ -58,6 +59,7 @@ export type GenericWalletUiType = {
     homepageLink?: string;
     placement?: string;
     targetInteraction?: InteractionTypeKey;
+    rewardKind?: RewardKind;
     i18n?: {
         lang?: "en" | "fr";
         context?: string;
@@ -147,6 +149,7 @@ export function ListenerUiProvider({ children }: PropsWithChildren) {
         merchantId: resolvingContext?.merchantId,
         currency: rewardCurrency,
         targetInteraction: currentRequest?.targetInteraction,
+        rewardKind: currentRequest?.rewardKind,
         context: currentRequest?.i18n?.context,
     });
 

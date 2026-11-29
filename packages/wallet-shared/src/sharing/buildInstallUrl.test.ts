@@ -63,6 +63,24 @@ describe("buildInstallUrl same-origin", () => {
     });
 });
 
+describe("buildInstallUrl rewardKind", () => {
+    test("carries the reward kind as a search param", () => {
+        expect(
+            buildInstallUrl({
+                merchantId: "merchant-1",
+                clientId: "client-1",
+                rewardKind: "subscription",
+            })
+        ).toBe("/install?m=merchant-1&a=client-1&rewardKind=subscription");
+    });
+
+    test("leaves it out when unset", () => {
+        expect(
+            buildInstallUrl({ merchantId: "merchant-1", clientId: "client-1" })
+        ).not.toContain("rewardKind");
+    });
+});
+
 describe("buildInstallUrl checkoutToken", () => {
     test("builds a token-only URL when there is no clientId", () => {
         expect(

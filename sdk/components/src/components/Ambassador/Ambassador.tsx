@@ -1,5 +1,6 @@
 import { trackEvent } from "@frak-labs/core-sdk";
 import { getInstallUrl } from "@frak-labs/core-sdk/actions";
+import { parseRewardKind } from "@frak-labs/core-sdk/rewards";
 import {
     useCallback,
     useEffect,
@@ -288,6 +289,7 @@ export function Ambassador(props: AmbassadorProps) {
 function AmbassadorPage({
     merchantId: propMerchantId,
     classname = "",
+    rewardKind,
     heroTitle: propHeroTitle,
     heroEyebrow: propHeroEyebrow,
     heroLede: propHeroLede,
@@ -374,17 +376,30 @@ function AmbassadorPage({
     );
 
     // The page recruits every visitor, so the headline amount is always the referrer side.
+    const resolvedRewardKind = parseRewardKind(rewardKind);
     const {
         reward,
         plan: isPlan,
         promotion,
-    } = useReward(shouldRender, undefined, "referrer");
+    } = useReward(
+        shouldRender,
+        undefined,
+        "referrer",
+        undefined,
+        resolvedRewardKind
+    );
     // One referee gate for every friend-benefit surface; closed while pending or on failure.
     const {
         reward: refereeReward,
         plan: isRefereePlan,
         hasReward: hasRefereeReward,
-    } = useReward(shouldRender, undefined, "referee");
+    } = useReward(
+        shouldRender,
+        undefined,
+        "referee",
+        undefined,
+        resolvedRewardKind
+    );
 
     const { summary, claimReward } = useMyRewards(isClientReady);
     const myRewardsOverrides: MyRewardsOverrides = {
@@ -402,7 +417,10 @@ function AmbassadorPage({
 
     useEffect(() => {
         let cancelled = false;
-        getInstallUrl({ merchantId: propMerchantId })
+        getInstallUrl({
+            merchantId: propMerchantId,
+            rewardKind: resolvedRewardKind,
+        })
             .then((url) => {
                 if (!cancelled) setInstallUrl(url);
             })
@@ -425,8 +443,10 @@ function AmbassadorPage({
 
     const handleShare = useCallback(() => {
         if (!isClientReady) return;
-        openSharingPage("ambassador");
-    }, [isClientReady]);
+        openSharingPage("ambassador", undefined, undefined, {
+            rewardKind: resolvedRewardKind,
+        });
+    }, [isClientReady, resolvedRewardKind]);
 
     const brand = resolveBrandName();
 

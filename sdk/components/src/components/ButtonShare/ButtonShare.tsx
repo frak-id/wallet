@@ -14,6 +14,7 @@ import { usePlacement } from "@/hooks/usePlacement";
 import { useReward } from "@/hooks/useReward";
 import { buttonShareCopy } from "@/i18n/buttonShare";
 import { fillRewardPlaceholder } from "@/rewards/placeholder";
+import { resolveRewardKind } from "@/rewards/rewardKind";
 import type { ButtonShareProps } from "./types";
 
 /**
@@ -59,6 +60,14 @@ import type { ButtonShareProps } from "./types";
  * ```
  *
  * @example
+ * On a subscription-only product, set the reward kind so a subscription
+ * campaign is advertised ("purchase" for a one-time-only product, never a
+ * subscription campaign). Leave it out when the product offers both:
+ * ```html
+ * <frak-button-share text="Share and earn {REWARD}!" reward-kind="subscription"></frak-button-share>
+ * ```
+ *
+ * @example
  * On a product page, pass the displayed product(s) so a matching
  * `productScope`d campaign is preferred and the sharing page can render product
  * cards:
@@ -75,6 +84,7 @@ export function ButtonShare({
     classname = "",
     noRewardText,
     targetInteraction,
+    rewardKind,
     products,
     clickAction: rawClickAction,
     preview,
@@ -92,6 +102,11 @@ export function ButtonShare({
         placement?.targetInteraction !== undefined
             ? (placement.targetInteraction as InteractionTypeKey)
             : targetInteraction;
+
+    const resolvedRewardKind = resolveRewardKind(
+        placement?.rewardKind,
+        rewardKind
+    );
 
     const resolvedText =
         componentConfig?.text ?? text ?? buttonShareCopy[lang].text;
@@ -111,7 +126,8 @@ export function ButtonShare({
         wantsReward && shouldRender,
         resolvedTargetInteraction,
         undefined,
-        parsedProducts
+        parsedProducts,
+        resolvedRewardKind
     );
 
     const btnText = useMemo(() => {
@@ -161,6 +177,7 @@ export function ButtonShare({
             placementId,
             {
                 products: parsedProducts,
+                rewardKind: resolvedRewardKind,
             }
         );
     }, [
@@ -170,6 +187,7 @@ export function ButtonShare({
         placementId,
         reward,
         parsedProducts,
+        resolvedRewardKind,
     ]);
 
     if (!isPreview && (!shouldRender || isHidden)) {

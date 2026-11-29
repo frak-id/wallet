@@ -91,7 +91,8 @@ describe("ButtonWallet", () => {
         expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
             "share_button",
             undefined,
-            undefined
+            undefined,
+            { rewardKind: undefined }
         );
     });
 
@@ -255,7 +256,13 @@ describe("ButtonWallet", () => {
 
         render(<ButtonWallet useReward />);
 
-        expect(useRewardHook.useReward).toHaveBeenCalledWith(true, undefined);
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            undefined
+        );
     });
 
     it("should pass targetInteraction to useReward hook", () => {
@@ -273,7 +280,31 @@ describe("ButtonWallet", () => {
 
         expect(useRewardHook.useReward).toHaveBeenCalledWith(
             true,
-            "custom.customerMeeting"
+            "custom.customerMeeting",
+            undefined,
+            undefined,
+            undefined
+        );
+    });
+
+    it("should pass rewardKind to useReward and the sharing page", () => {
+        render(<ButtonWallet useReward rewardKind="purchase" />);
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            "purchase"
+        );
+
+        fireEvent.click(screen.getByRole("button"));
+
+        expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
+            "share_button",
+            undefined,
+            undefined,
+            { rewardKind: "purchase" }
         );
     });
 

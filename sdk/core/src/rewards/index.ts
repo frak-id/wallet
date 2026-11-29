@@ -1,9 +1,14 @@
 // Framework-agnostic reward display logic, depending only on core-sdk's own
 // reward types so it stays safe to ship inside the published SDK.
 
+export type { RewardKind } from "../types";
 export type { ProductDetails } from "../types/product";
 export type { RewardAmountParts } from "../utils/format/formatAmountParts";
-export { extractMinPurchaseAmount, extractStartDate } from "./conditions";
+export {
+    excludesSubscriptionOrders,
+    extractMinPurchaseAmount,
+    extractStartDate,
+} from "./conditions";
 export {
     buildPercentageExample,
     buildTierExample,
@@ -26,6 +31,7 @@ export {
     STRING_OPERATORS,
 } from "./operators";
 export { formatPromotionEnd, isChristmasPromotion } from "./promotion";
+export { parseRewardKind } from "./rewardKind";
 export {
     type RewardPrefixKind,
     type RewardPrefixMatch,

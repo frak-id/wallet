@@ -74,6 +74,7 @@ const getGlobalComponentsValues = ({
     components,
 }: SdkConfig): ComponentSettingsFormValues => ({
     targetInteraction: "",
+    rewardKind: "all",
     ...componentsToFormValues(components),
 });
 

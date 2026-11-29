@@ -1,6 +1,7 @@
 import {
     type InteractionTypeKey,
     type ProductDetails,
+    type RewardKind,
     sdkConfigStore,
 } from "@frak-labs/core-sdk";
 import { getMerchantRewards } from "@frak-labs/core-sdk/actions";
@@ -45,6 +46,10 @@ export function isPercentFigure(best: BestReward): boolean {
  * @param products - The products currently in view, when known. Purely
  * advisory (see `matchesProductScope`): deprioritizes campaigns matching none
  * of them, and changes nothing when omitted.
+ * @param rewardKind - The kind of order behind the surface: `"purchase"`
+ * never advertises a subscription campaign, `"subscription"` prefers one and
+ * falls back to the purchase campaigns a subscription checkout also earns.
+ * Omit it when unknown or when the product offers both.
  * @returns The formatted reward (undefined for percentage rewards), `upTo`
  * (a plan ceiling), `from` (a plan floor), `plan` (the reward comes from a
  * subscription plan), `hasReward`, true once any matching reward exists,
@@ -54,7 +59,8 @@ export function useReward(
     shouldUseReward: boolean,
     targetInteraction?: InteractionTypeKey,
     audience?: RewardAudience,
-    products?: ProductDetails[]
+    products?: ProductDetails[],
+    rewardKind?: RewardKind
 ): UseRewardResult {
     const wording = rewardWordingCopy[useLang()];
     const [reward, setReward] = useState<string | undefined>(undefined);
@@ -87,6 +93,7 @@ export function useReward(
                     targetInteraction,
                     audience,
                     products,
+                    rewardKind,
                 });
                 setHasReward(best !== undefined);
                 if (best && !isPercentFigure(best)) {
@@ -113,6 +120,7 @@ export function useReward(
         targetInteraction,
         audience,
         products,
+        rewardKind,
         wording,
     ]);
 

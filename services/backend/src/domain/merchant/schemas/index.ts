@@ -198,9 +198,16 @@ const SdkComponentsSchema = t.Object({
     rewardReminder: t.Optional(RewardReminderComponentSchema),
 });
 
+// Which orders the advertised reward is for; unset advertises every campaign.
+const RewardKindSchema = t.Union([
+    t.Literal("subscription"),
+    t.Literal("purchase"),
+]);
+
 export const PlacementSchema = t.Object({
     components: t.Optional(PlacementComponentsSchema),
     targetInteraction: t.Optional(t.String({ maxLength: 200 })),
+    rewardKind: t.Optional(RewardKindSchema),
     translations: t.Optional(TranslationTieredSchema),
     rawCss: t.Optional(t.String({ maxLength: 50000 })),
     css: t.Optional(t.String({ maxLength: 50000 })),
@@ -319,6 +326,7 @@ const ResolvedComponentsSchema = t.Object({
 export const ResolvedPlacementSchema = t.Object({
     components: t.Optional(ResolvedComponentsSchema),
     targetInteraction: t.Optional(t.String()),
+    rewardKind: t.Optional(RewardKindSchema),
     translations: t.Optional(t.Record(t.String(), t.String())),
     css: t.Optional(t.String()),
 });

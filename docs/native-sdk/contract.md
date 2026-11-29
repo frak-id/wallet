@@ -20,6 +20,7 @@ Native adds six additive params; absent, the page renders exactly as before.
 | `clientId` | required | trap 1 |
 | `products` | required for product shares | array of `SharingPageProduct` |
 | `link` | required | the URL being shared |
+| `rewardKind` | optional | `subscription` or `purchase`: keeps the advertised reward to that kind of order, and is forwarded to `/install`; native SDKs do not send it |
 | `appName`, `logoUrl` | recommended | |
 | `shareTitle` | optional | per-call OS-share override, `str` capped at 120 — trap 4 |
 | `shareText` | optional | as above, capped at 280, control chars stripped |

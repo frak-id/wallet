@@ -1385,6 +1385,18 @@
                                 "targetInteraction": {
                                   "type": "string"
                                 },
+                                "rewardKind": {
+                                  "anyOf": [
+                                    {
+                                      "const": "subscription",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "purchase",
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
                                 "translations": {
                                   "type": "object",
                                   "patternProperties": {

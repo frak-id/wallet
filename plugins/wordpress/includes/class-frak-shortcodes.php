@@ -38,6 +38,7 @@ class Frak_Shortcodes {
 		'placement'            => '',
 		'classname'            => '',
 		'interaction'          => '',
+		'reward_kind'          => '',
 		'referral_title'       => '',
 		'referral_description' => '',
 		'referral_cta'         => '',
@@ -59,6 +60,7 @@ class Frak_Shortcodes {
 		'classname'          => '',
 		'no_reward_text'     => '',
 		'target_interaction' => '',
+		'reward_kind'        => '',
 		'button_style'       => '',
 	);
 
@@ -78,6 +80,7 @@ class Frak_Shortcodes {
 		'referee_text'  => '',
 		'cta_text'      => '',
 		'image_url'     => '',
+		'reward_kind'   => '',
 	);
 
 	/**

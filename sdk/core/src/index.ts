@@ -81,6 +81,7 @@ export type {
     ProductDetails,
     ResolvedPlacement,
     ResolvedSdkConfig,
+    RewardKind,
     RewardPromotion,
     RewardSummary,
     RewardTier,

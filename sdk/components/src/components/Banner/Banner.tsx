@@ -29,6 +29,7 @@ import { type BannerCopy, bannerCopy } from "@/i18n/banner";
 import { PromotionText } from "@/rewards/PromotionText";
 import { fillRewardPlaceholder } from "@/rewards/placeholder";
 import type { PromotionOffer } from "@/rewards/promotionOffer";
+import { resolveRewardKind } from "@/rewards/rewardKind";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import { GiftIcon } from "../icons/GiftIcon";
 import {
@@ -133,6 +134,7 @@ export function Banner({
     placement: placementId,
     classname = "",
     interaction,
+    rewardKind,
     products,
     referralTitle: propReferralTitle,
     referralDescription: propReferralDescription,
@@ -207,7 +209,8 @@ export function Banner({
         mode === "referral" && shouldRender,
         interaction,
         "referee",
-        parsedProducts
+        parsedProducts,
+        resolveRewardKind(placement?.rewardKind, rewardKind)
     );
 
     // Pre-fetch merge token when in inapp mode so the click is instant

@@ -18,6 +18,7 @@ function formValues(
     const loaded = componentsToFormValues(components);
     return {
         targetInteraction: "",
+        rewardKind: "all",
         ...loaded,
         buttonShare: { ...loaded.buttonShare, ...override },
     };

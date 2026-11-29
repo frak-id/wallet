@@ -127,3 +127,62 @@ describe("selectFormattedReward subscription plan", () => {
         expect(selected?.subscription).toBeUndefined();
     });
 });
+
+describe("selectFormattedReward reward kind", () => {
+    const fixed = (amount: number) => ({
+        payoutType: "fixed" as const,
+        amount: {
+            amount,
+            eurAmount: amount,
+            usdAmount: amount,
+            gbpAmount: amount,
+        },
+    });
+
+    const rewards = [
+        {
+            campaignId: "one-time",
+            name: "One time",
+            conditions: [],
+            interactionTypeKey: "purchase",
+            referrer: fixed(40),
+        },
+        {
+            campaignId: "plan",
+            name: "Plan",
+            conditions: [],
+            interactionTypeKey: "purchase",
+            referrer: fixed(5),
+            subscription: {
+                steps: [
+                    { from: 1, to: 1, referrer: fixed(5) },
+                    { from: 2, to: 3, referrer: fixed(5) },
+                ],
+            },
+        },
+    ] as never;
+
+    test("keeps a one-time product off the plan", () => {
+        const selected = selectFormattedReward({ rewardKind: "purchase" })(
+            rewards
+        );
+
+        expect(selected?.formatted).toMatch(/^40\s€$/);
+        expect(selected?.subscription).toBeUndefined();
+    });
+
+    test("advertises the plan on a subscription product", () => {
+        const selected = selectFormattedReward({ rewardKind: "subscription" })(
+            rewards
+        );
+
+        expect(selected?.formatted).toMatch(/^15\s€$/);
+        expect(selected?.upTo).toBe(true);
+    });
+
+    test("keeps the best of every campaign without a kind", () => {
+        expect(selectFormattedReward({})(rewards)?.formatted).toMatch(
+            /^40\s€$/
+        );
+    });
+});

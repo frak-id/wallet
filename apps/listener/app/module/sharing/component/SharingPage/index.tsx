@@ -70,11 +70,18 @@ export function ListenerSharingPage() {
         return buildInstallUrl({
             baseUrl: window.location.origin,
             merchantId,
+            rewardKind: currentRequest.rewardKind,
             ...(sdkClientId && installProof
                 ? { clientId: sdkClientId, installProof }
                 : { checkoutToken }),
         });
-    }, [merchantId, sdkClientId, installProof, checkoutToken]);
+    }, [
+        merchantId,
+        sdkClientId,
+        installProof,
+        checkoutToken,
+        currentRequest.rewardKind,
+    ]);
 
     const hasResolvedRef = useRef(false);
 
@@ -107,6 +114,7 @@ export function ListenerSharingPage() {
             currency:
                 currentRequest.configMetadata?.currency ?? backendCurrency,
             targetInteraction: currentRequest.targetInteraction,
+            rewardKind: currentRequest.rewardKind,
             context: currentRequest.i18n?.context,
         },
         source: "sharing_page_listener",

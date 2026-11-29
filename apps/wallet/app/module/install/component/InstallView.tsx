@@ -88,8 +88,18 @@ export function InstallView({
     navigation: InstallNavigation;
     processingLayout: React.ComponentType<{ children: React.ReactNode }>;
 }) {
-    const { m, a, ref, checkoutToken, p, embed, returnScheme, sid, clip } =
-        search;
+    const {
+        m,
+        a,
+        ref,
+        checkoutToken,
+        rewardKind,
+        p,
+        embed,
+        returnScheme,
+        sid,
+        clip,
+    } = search;
     // Read once, and forwarded to both views whichever shell is running.
     const proof = useMemo(
         () => resolveInstallProof(window.location.hash, p),
@@ -134,6 +144,7 @@ export function InstallView({
                 a={anonymousId}
                 referralCode={ref}
                 checkoutToken={checkoutToken}
+                rewardKind={rewardKind}
                 proof={proof}
                 embed={embed}
                 returnScheme={returnScheme}
@@ -510,6 +521,7 @@ function InstallCodeView({
     a: anonymousId,
     referralCode,
     checkoutToken,
+    rewardKind,
     proof,
     embed,
     returnScheme,
@@ -529,6 +541,7 @@ function InstallCodeView({
         useFormattedEstimatedReward({
             merchantId,
             currency: merchantInfo?.currency,
+            rewardKind,
         });
     const { pendingReward, isLoading: isSummaryLoading } =
         useInstallRewardSummary({

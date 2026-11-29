@@ -3,6 +3,7 @@ import type {
     GetMerchantInformationReturnType,
     Language,
     ProductDetails,
+    RewardKind,
     RewardPromotion,
     SharingPageProduct,
     UserReferralStatusType,
@@ -42,6 +43,7 @@ import { rewardWordingCopy, wordReward } from "@/i18n/rewardWording";
 import { PromotionText } from "@/rewards/PromotionText";
 import { fillRewardPlaceholder } from "@/rewards/placeholder";
 import { type PromotionOffer, promotionOffer } from "@/rewards/promotionOffer";
+import { resolveRewardKind } from "@/rewards/rewardKind";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import { GiftIcon } from "../icons/GiftIcon";
 import { ClaimButton, useRefereeClaim } from "./ClaimButton";
@@ -110,7 +112,8 @@ function resolvePostPurchaseContext(
     referralStatus: UserReferralStatusType | null,
     merchantInfo: GetMerchantInformationReturnType,
     currency: Currency | undefined,
-    products: ProductDetails[] | undefined
+    products: ProductDetails[] | undefined,
+    rewardKind: RewardKind | undefined
 ): ResolvedPostPurchaseContext | null {
     const audience: RewardAudience = referralStatus?.isReferred
         ? "referee"
@@ -120,6 +123,7 @@ function resolvePostPurchaseContext(
         currency,
         audience,
         products,
+        rewardKind,
     });
     if (!selected) return null;
 
@@ -132,6 +136,7 @@ function resolvePostPurchaseContext(
         currency,
         audience: variant,
         products,
+        rewardKind,
     });
 
     return {
@@ -230,6 +235,7 @@ export function PostPurchase({
     preview,
     previewVariant,
     products,
+    rewardKind,
     imageUrl: propImageUrl,
 }: PostPurchaseProps) {
     const isPreview = !!preview;
@@ -242,6 +248,11 @@ export function PostPurchase({
     const parsedProducts = useMemo<SharingPageProduct[] | undefined>(
         () => sanitizeSharingProducts(products),
         [products]
+    );
+
+    const resolvedRewardKind = resolveRewardKind(
+        placement?.rewardKind,
+        rewardKind
     );
 
     useLightDomStyles(
@@ -311,9 +322,10 @@ export function PostPurchase({
             fetched.referralStatus,
             fetched.merchantInfo,
             window.FrakSetup?.client?.config?.metadata?.currency,
-            parsedProducts
+            parsedProducts,
+            resolvedRewardKind
         );
-    }, [fetched, parsedProducts]);
+    }, [fetched, parsedProducts, resolvedRewardKind]);
 
     // Impression tracking fires once per (mount, variant) pair after the
     // variant is resolved — so preview-mode views, referrer, and referee
@@ -459,6 +471,7 @@ export function PostPurchase({
             link: resolvedSharingUrl,
             products: parsedProducts,
             checkoutToken: token,
+            rewardKind: resolvedRewardKind,
         });
     }, [
         resolvedVariant,
@@ -466,6 +479,7 @@ export function PostPurchase({
         resolvedSharingUrl,
         parsedProducts,
         token,
+        resolvedRewardKind,
     ]);
 
     // Bail conditions: hide when the resolved variant is missing, or when we're
@@ -505,6 +519,7 @@ export function PostPurchase({
                     token={token}
                     merchantId={merchantId}
                     placement={placementId}
+                    rewardKind={resolvedRewardKind}
                     isPreview={isPreview}
                     isClientReady={isClientReady}
                 />
