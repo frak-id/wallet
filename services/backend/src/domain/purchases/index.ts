@@ -30,12 +30,16 @@ export type {
     ConnectedProvider,
     SubscriptionConnectionService,
 } from "./services/SubscriptionConnectionService";
+export { AUTH_ERROR_RECHECK_MS } from "./services/SubscriptionConnectionService";
 export type {
     PurchaseSubscription,
     ResolvedSubscriptionOrder,
     SubscriptionStatus,
+    SubscriptionStatusDetail,
 } from "./subscription/types";
 export {
+    OUTAGE_GRACE_DAYS,
+    OUTAGE_GRACE_MS,
     SubscriptionAuthError,
     SubscriptionRateLimitError,
     SubscriptionUnavailableError,

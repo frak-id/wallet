@@ -306,7 +306,7 @@ export default interface Resources {
             },
             "subscription": {
               "description": "Reward referrals that become subscribers, on the first payment and as they keep paying.",
-              "notConnected": "Subscriptions work with Recharge for now: connect it in the Frak Shopify app (Settings > Subscriptions) to use this goal.",
+              "notConnected": "Subscriptions work with Recharge on Shopify stores for now: connect it in the Integration tab of your merchant settings to use this goal.",
               "title": "Subscriptions"
             },
             "traffic": {
@@ -2414,6 +2414,7 @@ export default interface Resources {
       },
       "purchaseTracker": {
         "description": "Frak needs to know about your orders to pay rewards. A webhook is a message your shop sends to Frak when an order changes. Connect your shop here.",
+        "loadFailed": "The purchase tracker status could not be loaded. Please refresh the page in a few seconds.",
         "notRegistered": "Not connected",
         "platform": "Shop software",
         "registered": "Connected",
@@ -2466,7 +2467,46 @@ export default interface Resources {
       },
       "saveAll": "Save all changes",
       "saveError": "Some changes could not be saved. Check the fields and try again.",
-      "subscriptionRejected": "Frak can't read your Recharge connection, so subscription renewals are not being counted and their rewards are not paid. Reconnect your Recharge token in the Frak Shopify app (Settings > Subscriptions).",
+      "subscriptionRejected": "Frak can't read your Recharge connection, so subscription renewals are not being counted and their rewards are not paid. Reconnect your Recharge token in the Integration tab: orders from the last 7 days will be counted once it works again.",
+      "subscriptions": {
+        "actions": {
+          "connect": "Connect",
+          "disconnect": "Disconnect",
+          "reconnect": "Reconnect",
+          "replace": "Replace token"
+        },
+        "banner": {
+          "cta": "Reconnect Recharge",
+          "message": "Your Recharge connection isn't working, so subscription renewals are not being counted. Orders from the last 7 days will be counted once your token works again.",
+          "messageWithOrders_one": "Your Recharge connection isn't working, so subscription renewals are not being counted. {{count}} order from the last 7 days will be counted once your token works again.",
+          "messageWithOrders_other": "Your Recharge connection isn't working, so subscription renewals are not being counted. {{count}} orders from the last 7 days will be counted once your token works again."
+        },
+        "connected": "Connected",
+        "description": "Connect Recharge so Frak can recognise subscription orders and reward subscribers as they keep paying. This is optional.",
+        "disconnectDialog": {
+          "description": "Frak will stop recognising subscription orders, so renewals no longer count toward rewards. If you reconnect within 7 days, the orders received in between are still counted.",
+          "title": "Disconnect Recharge?"
+        },
+        "disconnectedNotice": "Disconnected on {{disconnectedOn}}: reconnect before {{deadline}} to count the orders received in the meantime.",
+        "errors": {
+          "disconnect": "The disconnection failed. Please try again.",
+          "failed": "The connection failed. Please try again.",
+          "invalidToken": "Recharge rejected this token. Check that it is correct and has the read_orders and read_subscriptions scopes.",
+          "unavailable": "Recharge could not be reached. Please try again in a few seconds.",
+          "webhookMissing": "Set up the Frak purchase tracker for your Shopify store first, then connect again."
+        },
+        "loadFailed": "The subscription status could not be loaded. Please refresh the page in a few seconds.",
+        "needsWebhook": "Set up the purchase tracker above first, then come back to connect Recharge.",
+        "notConnected": "Not connected",
+        "pendingOrders": "Orders waiting",
+        "rejected": "Token rejected",
+        "rejectedOn": "Rejected on",
+        "status": "Status",
+        "title": "Subscriptions (Recharge)",
+        "tokenHint": "Create it in Recharge under Tools & apps > API tokens, with the read_orders and read_subscriptions scopes. Frak stores it encrypted and never shows it again.",
+        "tokenLabel": "Recharge API token",
+        "unsupportedPlatform": "Subscriptions can only be connected on Shopify stores for now."
+      },
       "tabs": {
         "affiliate": "Affiliation",
         "explorer": "App listing",

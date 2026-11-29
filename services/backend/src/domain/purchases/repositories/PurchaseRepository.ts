@@ -2,18 +2,23 @@ import { db, log } from "@backend-infrastructure";
 import {
     aliasedTable,
     and,
+    count,
     desc,
     eq,
     exists,
     getTableColumns,
+    gt,
     inArray,
     isNotNull,
     isNull,
     lt,
     lte,
+    min,
     ne,
     not,
     notExists,
+    notInArray,
+    or,
     type SQL,
     sql,
 } from "drizzle-orm";
@@ -64,6 +69,19 @@ function hasLinkedSubscriptionOrder(): SQL {
 /** Linked to an identity (it has an interaction) or placed by a linked subscriber. */
 function isWorthResolving(): SQL {
     return sql`(${isNotNull(purchasesTable.identityGroupId)} or ${hasLinkedSubscriptionOrder()})`;
+}
+
+/** Which webhooks a bulk update touches. */
+type WebhookScope = { only: number[] } | { except: number[] };
+
+function inScope(scope: WebhookScope | undefined): SQL | undefined {
+    if (!scope) return undefined;
+    if ("only" in scope) {
+        return inArray(purchasesTable.webhookId, scope.only);
+    }
+    return scope.except.length > 0
+        ? notInArray(purchasesTable.webhookId, scope.except)
+        : undefined;
 }
 
 type PurchaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -143,6 +161,7 @@ export class PurchaseRepository {
         purchaseId: string;
         items: PurchaseItemInsert[];
         subscription: PurchaseSubscription | null;
+        createdAt: Date | null;
     }> {
         const { purchase, items, identityGroupId } = params;
 
@@ -193,6 +212,7 @@ export class PurchaseRepository {
                 .returning({
                     purchaseId: purchasesTable.id,
                     subscription: purchasesTable.subscription,
+                    createdAt: purchasesTable.createdAt,
                 });
 
             const purchaseId = inserted[0]?.purchaseId;
@@ -207,6 +227,7 @@ export class PurchaseRepository {
                 purchaseId,
                 items: mergedItems,
                 subscription: inserted[0]?.subscription ?? null,
+                createdAt: inserted[0]?.createdAt ?? null,
             };
         });
     }
@@ -409,12 +430,14 @@ export class PurchaseRepository {
     /**
      * Pending subscription orders due for a resolution attempt, oldest first, at
      * most `perWebhook` of each webhook so one merchant's backlog cannot hide the rest.
+     * A webhook with more than `backlog.above` due orders is drained `backlog.perWebhook` at a time.
      * Orders nobody can be rewarded for are left out: see `dropUnclaimedSubscriptions`.
      */
     async findDueSubscriptionResolutions(
         now: Date,
         limit: number,
-        perWebhook: number
+        perWebhook: number,
+        backlog: { above: number; perWebhook: number }
     ): Promise<PurchaseSelect[]> {
         const due = db
             .select({
@@ -422,6 +445,10 @@ export class PurchaseRepository {
                 position:
                     sql<number>`row_number() over (partition by ${purchasesTable.webhookId} order by ${purchasesTable.createdAt})`.as(
                         "position"
+                    ),
+                dueCount:
+                    sql<number>`count(*) over (partition by ${purchasesTable.webhookId})`.as(
+                        "due_count"
                     ),
             })
             .from(purchasesTable)
@@ -437,13 +464,39 @@ export class PurchaseRepository {
             .select(getTableColumns(purchasesTable))
             .from(purchasesTable)
             .innerJoin(due, eq(due.id, purchasesTable.id))
-            .where(lte(due.position, perWebhook))
+            .where(
+                lte(
+                    due.position,
+                    sql`case when ${due.dueCount} > ${backlog.above}::int then ${Math.min(perWebhook, backlog.perWebhook)}::int else ${perWebhook}::int end`
+                )
+            )
             .orderBy(purchasesTable.createdAt)
             .limit(limit);
     }
 
+    /** Webhooks with a pending order older than `cutoff` that never got linked. */
+    async findWebhookIdsWithUnclaimedSubscriptions(
+        cutoff: Date
+    ): Promise<number[]> {
+        const rows = await db
+            .selectDistinct({ webhookId: purchasesTable.webhookId })
+            .from(purchasesTable)
+            .where(
+                and(
+                    isPendingSubscription,
+                    lt(purchasesTable.createdAt, cutoff),
+                    not(isWorthResolving())
+                )
+            );
+        return rows.map((row) => row.webhookId);
+    }
+
     /** Pending orders older than `cutoff` that never got linked: the provider is never asked. */
-    async dropUnclaimedSubscriptions(cutoff: Date): Promise<number> {
+    async dropUnclaimedSubscriptions(
+        cutoff: Date,
+        scope?: WebhookScope
+    ): Promise<number> {
+        if (scope && "only" in scope && scope.only.length === 0) return 0;
         const rows = await db
             .update(purchasesTable)
             .set({
@@ -454,11 +507,76 @@ export class PurchaseRepository {
                 and(
                     isPendingSubscription,
                     lt(purchasesTable.createdAt, cutoff),
-                    not(isWorthResolving())
+                    not(isWorthResolving()),
+                    inScope(scope)
                 )
             )
             .returning({ id: purchasesTable.id });
         return rows.length;
+    }
+
+    /** Makes the webhook's backed-off pending orders due again, for when its provider works again. */
+    async resetPendingBackoff(webhookId: number): Promise<void> {
+        await db
+            .update(purchasesTable)
+            .set({
+                subscription: sql`${purchasesTable.subscription} || '{"nextAttemptAt":null}'::jsonb`,
+                updatedAt: new Date(),
+            })
+            .where(
+                and(
+                    eq(purchasesTable.webhookId, webhookId),
+                    isPendingSubscription,
+                    sql`${purchasesTable.subscription}->>'nextAttemptAt' is not null`
+                )
+            );
+    }
+
+    /**
+     * Pushes the webhook's due pending orders to `until` in one write, so a blocked
+     * webhook stops being selected. Orders created before `createdAfter` stay due: the resolver gives them up.
+     */
+    async deferDueSubscriptions(
+        webhookId: number,
+        params: { now: Date; until: Date; createdAfter: Date }
+    ): Promise<void> {
+        await db
+            .update(purchasesTable)
+            .set({
+                subscription: sql`${purchasesTable.subscription} || jsonb_build_object('nextAttemptAt', ${params.until.toISOString()}::text)`,
+                updatedAt: new Date(),
+            })
+            .where(
+                and(
+                    eq(purchasesTable.webhookId, webhookId),
+                    isPendingSubscription,
+                    sql`coalesce(${purchasesTable.subscription}->>'nextAttemptAt', '') <= ${params.now.toISOString()}`,
+                    or(
+                        isNull(purchasesTable.createdAt),
+                        gt(purchasesTable.createdAt, params.createdAfter)
+                    )
+                )
+            );
+    }
+
+    /** The webhook's pending orders a resolution can still turn into rewards. */
+    async summarisePendingSubscriptions(
+        webhookId: number
+    ): Promise<{ count: number; oldestAt: Date | null }> {
+        const [row] = await db
+            .select({
+                count: count(),
+                oldestAt: min(purchasesTable.createdAt),
+            })
+            .from(purchasesTable)
+            .where(
+                and(
+                    eq(purchasesTable.webhookId, webhookId),
+                    isPendingSubscription,
+                    isWorthResolving()
+                )
+            );
+        return { count: row?.count ?? 0, oldestAt: row?.oldestAt ?? null };
     }
 
     async updateSubscription(
@@ -548,19 +666,18 @@ export class PurchaseRepository {
             .where(inArray(merchantWebhooksTable.id, ids));
     }
 
-    /** `null` clears the connection. */
     async setSubscriptionConnection(
         merchantId: string,
         connection: {
             provider: SubscriptionProvider;
             credentials: string;
-        } | null
+        }
     ): Promise<void> {
         await db
             .update(merchantWebhooksTable)
             .set({
-                subscriptionProvider: connection?.provider ?? null,
-                subscriptionCredentials: connection?.credentials ?? null,
+                subscriptionProvider: connection.provider,
+                subscriptionCredentials: connection.credentials,
             })
             .where(eq(merchantWebhooksTable.merchantId, merchantId));
     }

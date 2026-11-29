@@ -67,6 +67,7 @@ export class InteractionLogRepository {
         return row !== undefined;
     }
 
+    /** Interactions still waiting on a subscription answer are left out: resolving one wakes the cron. */
     async findUnprocessedForRewards({
         limit,
     }: {
@@ -76,6 +77,7 @@ export class InteractionLogRepository {
             isNull(interactionLogsTable.processedAt),
             isNull(interactionLogsTable.cancelledAt),
             isNotNull(interactionLogsTable.identityGroupId),
+            sql`${interactionLogsTable.payload}->'subscription'->>'state' is distinct from 'pending'`,
         ];
 
         return db

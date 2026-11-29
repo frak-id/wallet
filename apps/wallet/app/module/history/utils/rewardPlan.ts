@@ -153,6 +153,13 @@ export function planStepViews(
     }));
 }
 
+/** Only while a step is still to come: next to an expired step the notice would read as its reason. */
+export function planStopsWithSubscription(
+    plan: Pick<RewardPlan, "steps">
+): boolean {
+    return plan.steps.some(({ status }) => status === "upcoming");
+}
+
 function sumEur(steps: Pick<RewardPlanStep, "amount">[]): number {
     return steps.reduce((sum, { amount }) => sum + amount.eurAmount, 0);
 }

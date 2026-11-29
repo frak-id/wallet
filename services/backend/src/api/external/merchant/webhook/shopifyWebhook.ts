@@ -131,7 +131,11 @@ export const shopifyWebhook = new Elysia()
 
             const renewalSignal = hasRenewalSignal(webhookData);
             const subscription = await pendingSubscription({
-                provider: resolved.webhook.subscriptionProvider,
+                provider:
+                    PurchasesContext.services.subscriptionConnection.trackedProvider(
+                        resolved.webhook,
+                        new Date()
+                    ),
                 order: webhookData,
                 renewalSignal,
                 hasKnownSubscriber: () =>

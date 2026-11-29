@@ -440,6 +440,54 @@ describe("RewardDetailModal", () => {
             }
         );
 
+        test.each(["referrer", "referee"] as const)(
+            "tells a %s rewards stop when the subscription ends while steps remain",
+            (role) => {
+                const { getByText } = renderPlan(
+                    [
+                        makeStep(1, { status: "paid" }),
+                        makeStep(2, { status: "upcoming" }),
+                    ],
+                    { item: { role } }
+                );
+
+                expect(
+                    getByText("reward.plan.stopsWithSubscription")
+                ).toBeInTheDocument();
+            }
+        );
+
+        test.each(["referrer", "referee"] as const)(
+            "shows a %s no stop notice next to an expired step",
+            (role) => {
+                const { queryByText } = renderPlan(
+                    [
+                        makeStep(1, { status: "paid" }),
+                        makeStep(2, { status: "expired" }),
+                    ],
+                    { item: { role, status: "expired" } }
+                );
+
+                expect(
+                    queryByText("reward.plan.stopsWithSubscription")
+                ).not.toBeInTheDocument();
+            }
+        );
+
+        test("shows no stop notice on a fully paid plan", () => {
+            const { queryByText } = renderPlan(
+                [
+                    makeStep(1, { status: "paid" }),
+                    makeStep(2, { status: "unlocking" }),
+                ],
+                { item: { status: "consumed" } }
+            );
+
+            expect(
+                queryByText("reward.plan.stopsWithSubscription")
+            ).not.toBeInTheDocument();
+        });
+
         test("replaces the single-reward status rows with the steps", () => {
             const { queryByText } = renderPlan([makeStep(1)], {
                 item: { status: "locked" },
