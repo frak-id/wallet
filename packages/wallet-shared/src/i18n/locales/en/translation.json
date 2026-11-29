@@ -1411,6 +1411,7 @@
             "progress_other": "{{count}} of {{total}} payments",
             "progressSteps_one": "{{count}} of {{total}} rewards",
             "progressSteps_other": "{{count}} of {{total}} rewards",
+            "stopsWithSubscription": "Rewards stop when the subscription ends.",
             "status": {
                 "inProgress": "In progress"
             },

@@ -9,6 +9,8 @@ import type {
     SubscriptionConnectionService,
 } from "../domain/purchases";
 import {
+    AUTH_ERROR_RECHECK_MS,
+    OUTAGE_GRACE_MS,
     SubscriptionAuthError,
     SubscriptionRateLimitError,
     SubscriptionUnavailableError,
@@ -18,10 +20,14 @@ import type { InteractionLogRepository } from "../domain/rewards/repositories/In
 import type { PurchaseInteractionCreator } from "./PurchaseInteractionCreator";
 import { writeInteractionSubscription } from "./writeInteractionSubscription";
 
+/** How long a working provider may keep answering "unknown" before the order is given up. */
 const GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
 const BACKOFF_BASE_MS = 60 * 1000;
 const BACKOFF_CAP_MS = 2 * 60 * 60 * 1000;
 const RUN_BUDGET_MS = 45 * 1000;
+/** A webhook with more due orders than this is drained gently, so a reconnect does not exhaust its token's request rate. */
+const BACKLOG_THRESHOLD = 50;
+const BACKLOG_PER_WEBHOOK = 10;
 
 /**
  * `skipped`: no reward can follow from the order yet, so the provider was not
@@ -38,10 +44,49 @@ type ResolutionBatchResult = Record<ResolutionOutcome, number> & {
     dropped: number;
 };
 
-/** Why the rest of a webhook's orders are not sent to the provider in this run. */
-type WebhookBlock = { kind: "throttled" } | { kind: "unavailable" };
+/** What stops the rest of a webhook's orders from being sent to the provider in this run. */
+type BlockingAnswer = "down" | "unavailable";
+type WebhookBlock = "throttled" | BlockingAnswer;
 
 type Connection = ConnectedProvider | "auth_error" | "unavailable" | null;
+
+/** `window` is the order's age at which it is given up; `delayMs` overrides the backoff. */
+type RetryPolicy = {
+    window: number;
+    spendAttempt: boolean;
+    delayMs?: number;
+};
+
+/** The provider is working and does not know the order yet. */
+const PROVIDER_UNKNOWN: RetryPolicy = {
+    window: GIVE_UP_AFTER_MS,
+    spendAttempt: true,
+};
+/** Something other than the provider's answer kept the order from being classified. */
+const OUTAGE_BACKOFF: RetryPolicy = {
+    window: OUTAGE_GRACE_MS,
+    spendAttempt: true,
+};
+/** The token is rejected or gone: no attempt is spent, and the order is not rewritten every minute. */
+const PROVIDER_DOWN: RetryPolicy = {
+    window: OUTAGE_GRACE_MS,
+    spendAttempt: false,
+    delayMs: AUTH_ERROR_RECHECK_MS,
+};
+/** The provider or the connection check failed for now: a short blip must not delay healthy orders by minutes. */
+const PROVIDER_UNAVAILABLE: RetryPolicy = {
+    window: OUTAGE_GRACE_MS,
+    spendAttempt: false,
+    delayMs: BACKOFF_BASE_MS,
+};
+
+/** What `ask` could not classify an order for, and the policy to retry it under. */
+const RETRY_POLICIES = {
+    retry: PROVIDER_UNKNOWN,
+    failed: OUTAGE_BACKOFF,
+    down: PROVIDER_DOWN,
+    unavailable: PROVIDER_UNAVAILABLE,
+} as const satisfies Record<string, RetryPolicy>;
 
 /** What `apply` did: `waiting` means the order has no interaction yet, so a claim may still create one. */
 type Application = "applied" | "waiting" | "unattributed";
@@ -56,6 +101,16 @@ type RunContext = {
     linked: Map<string, Promise<PurchaseSelect[]>>;
     plans: Map<string, Promise<boolean>>;
 };
+
+function isPastWindow(
+    purchase: PurchaseSelect,
+    now: Date,
+    policy: RetryPolicy
+): boolean {
+    return (
+        now.getTime() - (purchase.createdAt ?? now).getTime() >= policy.window
+    );
+}
 
 function backoffMs(attempts: number): number {
     return Math.min(
@@ -123,15 +178,14 @@ export class SubscriptionResolutionOrchestrator {
             unresolved: 0,
             skipped: 0,
             throttled: 0,
-            dropped: await this.purchaseRepository.dropUnclaimedSubscriptions(
-                new Date(now.getTime() - GIVE_UP_AFTER_MS)
-            ),
+            dropped: await this.dropUnclaimed(now),
         };
         const due =
             await this.purchaseRepository.findDueSubscriptionResolutions(
                 now,
                 options.limit,
-                Math.max(1, Math.ceil(options.limit / 2))
+                Math.max(1, Math.ceil(options.limit / 2)),
+                { above: BACKLOG_THRESHOLD, perWebhook: BACKLOG_PER_WEBHOOK }
             );
         if (due.length === 0) return result;
 
@@ -158,6 +212,36 @@ export class SubscriptionResolutionOrchestrator {
         return result;
     }
 
+    /** A merchant whose connection is down keeps its unclaimed orders for the grace window, so a late claim can still reach them. */
+    private async dropUnclaimed(now: Date): Promise<number> {
+        const cutoff = new Date(now.getTime() - GIVE_UP_AFTER_MS);
+        const staleIds =
+            await this.purchaseRepository.findWebhookIdsWithUnclaimedSubscriptions(
+                cutoff
+            );
+        const down = (
+            staleIds.length > 0
+                ? await this.purchaseRepository.findWebhooksByIds(staleIds)
+                : []
+        )
+            .filter(
+                (webhook) => !this.connectionService.isConnectionUsable(webhook)
+            )
+            .map((webhook) => webhook.id);
+        const dropped =
+            await this.purchaseRepository.dropUnclaimedSubscriptions(cutoff, {
+                except: down,
+            });
+        if (down.length === 0) return dropped;
+        return (
+            dropped +
+            (await this.purchaseRepository.dropUnclaimedSubscriptions(
+                new Date(now.getTime() - OUTAGE_GRACE_MS),
+                { only: down }
+            ))
+        );
+    }
+
     private async processOne(
         purchase: PurchaseSelect,
         context: RunContext
@@ -165,16 +249,20 @@ export class SubscriptionResolutionOrchestrator {
         const webhook = context.webhooks.get(purchase.webhookId);
         try {
             const block = context.blocked.get(purchase.webhookId);
-            if (block?.kind === "throttled") return "throttled";
+            if (block === "throttled") return "throttled";
             if (block && webhook && purchase.subscription) {
-                const outcome = await this.retryOrGiveUp(
+                const policy = RETRY_POLICIES[block];
+                // `blockWebhook` already pushed back every order young enough to wait.
+                if (!isPastWindow(purchase, context.now, policy)) {
+                    return "skipped";
+                }
+                return await this.retryOrGiveUp(
                     purchase,
                     webhook,
                     purchase.subscription,
                     context.now,
-                    { spendAttempt: false }
+                    policy
                 );
-                return outcome === "retry" ? "skipped" : outcome;
             }
             return await this.resolveOne(purchase, webhook, context);
         } catch (err) {
@@ -201,7 +289,8 @@ export class SubscriptionResolutionOrchestrator {
                 purchase,
                 webhook,
                 purchase.subscription,
-                now
+                now,
+                OUTAGE_BACKOFF
             );
         } catch (err) {
             log.error(
@@ -229,19 +318,22 @@ export class SubscriptionResolutionOrchestrator {
                 purchase,
                 webhook,
                 pending,
-                context.now
+                context.now,
+                OUTAGE_BACKOFF
             );
             return outcome === "retry" ? "skipped" : outcome;
         }
 
         const answer = await this.ask(purchase, webhook, context);
         if (answer === "throttled") return "throttled";
-        if (answer === "retry") {
-            return this.retryOrGiveUp(purchase, webhook, pending, context.now);
-        }
-        if (answer === "disconnected") {
-            await this.giveUp(purchase, webhook, pending);
-            return "unresolved";
+        if (typeof answer === "string") {
+            return this.retryOrGiveUp(
+                purchase,
+                webhook,
+                pending,
+                context.now,
+                RETRY_POLICIES[answer]
+            );
         }
 
         const resolved: PurchaseSubscription = {
@@ -267,10 +359,14 @@ export class SubscriptionResolutionOrchestrator {
                 purchase,
                 webhook,
                 { ...pending, candidate: "possible_renewal" },
-                context.now
+                context.now,
+                OUTAGE_BACKOFF
             );
         }
         await this.purchaseRepository.updateSubscription(purchase.id, resolved);
+        if (resolved.kind !== "none") {
+            this.forgetCustomer(purchase, webhook, context);
+        }
         if (application === "waiting") {
             // A claim may have created the interaction while the order still read pending.
             await this.updateInteraction(purchase, webhook, resolved);
@@ -280,6 +376,20 @@ export class SubscriptionResolutionOrchestrator {
             provider: webhook.subscriptionProvider ?? "unknown",
         });
         return "resolved";
+    }
+
+    /** A checkout resolved in this run opens the plan its customer's renewals wait on. */
+    private forgetCustomer(
+        purchase: PurchaseSelect,
+        webhook: MerchantWebhook,
+        context: RunContext
+    ): void {
+        context.linked.delete(`${webhook.id}:${purchase.externalCustomerId}`);
+        if (purchase.identityGroupId) {
+            context.plans.delete(
+                `${webhook.merchantId}:${purchase.identityGroupId}`
+            );
+        }
     }
 
     private linkedOrders(
@@ -369,13 +479,14 @@ export class SubscriptionResolutionOrchestrator {
         webhook: MerchantWebhook,
         context: RunContext
     ): Promise<
-        ResolvedSubscriptionOrder | "retry" | "throttled" | "disconnected"
+        ResolvedSubscriptionOrder | keyof typeof RETRY_POLICIES | "throttled"
     > {
         const connected = await this.connection(webhook, context);
-        if (!connected) return "disconnected";
-        if (connected === "auth_error" || connected === "unavailable") {
-            context.blocked.set(webhook.id, { kind: "unavailable" });
-            return "retry";
+        if (!connected || connected === "auth_error") {
+            return this.blockWebhook(webhook, "down", context);
+        }
+        if (connected === "unavailable") {
+            return this.blockWebhook(webhook, "unavailable", context);
         }
         try {
             return await connected.resolver.resolve(
@@ -401,13 +512,13 @@ export class SubscriptionResolutionOrchestrator {
         purchase: PurchaseSelect,
         webhook: MerchantWebhook,
         context: RunContext
-    ): Promise<"retry" | "throttled"> {
+    ): Promise<"failed" | BlockingAnswer | "throttled"> {
         if (err instanceof SubscriptionRateLimitError) {
             log.warn(
                 { webhookId: webhook.id, retryAfterMs: err.retryAfterMs },
                 "Subscription provider throttled the token"
             );
-            context.blocked.set(webhook.id, { kind: "throttled" });
+            context.blocked.set(webhook.id, "throttled");
             await this.deferThrottled(
                 purchase,
                 webhook,
@@ -417,15 +528,34 @@ export class SubscriptionResolutionOrchestrator {
             return "throttled";
         }
         if (err instanceof SubscriptionAuthError) {
-            context.blocked.set(webhook.id, { kind: "unavailable" });
+            const answer = await this.blockWebhook(webhook, "down", context);
             await this.connectionService.recordAuthError(webhook);
-        } else if (err instanceof SubscriptionUnavailableError) {
-            context.blocked.set(webhook.id, { kind: "unavailable" });
-            log.warn({ webhookId: webhook.id }, "Subscription provider down");
-        } else {
-            log.warn({ err, purchaseId: purchase.id }, "Resolver failed");
+            return answer;
         }
-        return "retry";
+        if (err instanceof SubscriptionUnavailableError) {
+            log.warn({ webhookId: webhook.id }, "Subscription provider down");
+            return this.blockWebhook(webhook, "unavailable", context);
+        }
+        log.warn({ err, purchaseId: purchase.id }, "Resolver failed");
+        return "failed";
+    }
+
+    /** Pushes all of the webhook's due orders back in one write, so a down merchant's backlog cannot fill the next runs' batches. */
+    private async blockWebhook(
+        webhook: MerchantWebhook,
+        answer: BlockingAnswer,
+        context: RunContext
+    ): Promise<BlockingAnswer> {
+        context.blocked.set(webhook.id, answer);
+        const policy = RETRY_POLICIES[answer];
+        await this.purchaseRepository.deferDueSubscriptions(webhook.id, {
+            now: context.now,
+            until: new Date(
+                context.now.getTime() + (policy.delayMs ?? BACKOFF_BASE_MS)
+            ),
+            createdAfter: new Date(context.now.getTime() - policy.window),
+        });
+        return answer;
     }
 
     /** Pushes the throttled order and the webhook's other batch orders back, without counting an attempt. */
@@ -445,7 +575,7 @@ export class SubscriptionResolutionOrchestrator {
                 webhook,
                 order.subscription,
                 context.now,
-                { spendAttempt: false, delayMs }
+                { ...PROVIDER_DOWN, delayMs }
             );
         }
     }
@@ -456,13 +586,10 @@ export class SubscriptionResolutionOrchestrator {
         webhook: MerchantWebhook,
         pending: PurchaseSubscription,
         now: Date,
-        retry: { spendAttempt: boolean; delayMs?: number } = {
-            spendAttempt: true,
-        }
+        retry: RetryPolicy
     ): Promise<"retry" | "unresolved"> {
         const attempts = pending.attempts + (retry.spendAttempt ? 1 : 0);
-        const age = now.getTime() - (purchase.createdAt ?? now).getTime();
-        if (age >= GIVE_UP_AFTER_MS) {
+        if (isPastWindow(purchase, now, retry)) {
             await this.giveUp(purchase, webhook, { ...pending, attempts });
             return "unresolved";
         }
@@ -605,6 +732,7 @@ export class SubscriptionResolutionOrchestrator {
                 purchase.status === "refunded" ||
                 purchase.status === "cancelled",
             subscription: resolved,
+            createdAt: purchase.createdAt ?? undefined,
         });
         if (!interactionLogId) {
             // A claim created it first, from the order as it read before this answer.

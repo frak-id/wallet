@@ -55,6 +55,18 @@ export function merchantPurchaseWebhookStatusQueryKey(
     ] as const;
 }
 
+/** Mode-scoped subscription-provider connection status. */
+export function merchantSubscriptionStatusQueryKey(
+    merchantId: string,
+    isDemoMode: boolean
+) {
+    return [
+        ...merchantByIdQueryKey(merchantId),
+        "subscription-status",
+        isDemoMode ? "demo" : "live",
+    ] as const;
+}
+
 /** Mode-scoped merchant setup-status checklist. */
 export function merchantSetupStatusQueryKey(
     merchantId: string,

@@ -656,7 +656,6 @@
     "services/backend/src/jobs/pairing.ts": 1,
     "services/backend/src/orchestration/BatchRewardOrchestrator.ts": 1,
     "services/backend/src/orchestration/ExplorerOrchestrator.ts": 2,
-    "services/backend/src/orchestration/PurchaseInteractionCreator.ts": 1,
     "services/backend/src/orchestration/PurchaseLinkingOrchestrator.ts": 2,
     "services/backend/src/orchestration/PurchaseWebhookOrchestrator.ts": 2,
     "services/backend/src/orchestration/RewardHistoryOrchestrator.ts": 1,

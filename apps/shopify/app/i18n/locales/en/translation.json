@@ -261,7 +261,7 @@
         },
         "disconnectModal": {
             "heading": "Disconnect your subscription app?",
-            "body": "Frak will stop recognising subscription orders, so renewals no longer count toward rewards until you reconnect.",
+            "body": "Frak will stop recognising subscription orders, so renewals no longer count toward rewards until you reconnect. If you reconnect within 7 days, the orders received in between are still counted.",
             "cancel": "Cancel"
         },
         "messages": {
@@ -270,8 +270,8 @@
         },
         "lastError": {
             "heading": "Recharge rejected the token. Paste a new one.",
-            "body": "Subscription orders are not recognised until you paste a valid token.",
-            "bodyAt": "Recharge rejected the token on {{date}} (UTC). Subscription orders are not recognised until you paste a valid token."
+            "body": "Subscription orders are not recognised until you paste a valid token. Orders from the last 7 days will be counted once your token works again.",
+            "bodyAt": "Recharge rejected the token on {{date}} (UTC). Subscription orders are not recognised until you paste a valid token. Orders from the last 7 days will be counted once your token works again."
         },
         "errors": {
             "invalidToken": "Recharge rejected this token. Check that it is correct and has the read_orders and read_subscriptions scopes.",

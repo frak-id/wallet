@@ -663,7 +663,7 @@
                     "subscription": {
                         "title": "Abonnements",
                         "description": "Récompensez les parrainages qui deviennent abonnés, au premier paiement puis tant qu’ils continuent de payer.",
-                        "notConnected": "Les abonnements fonctionnent pour l’instant avec Recharge : connectez-le dans l’application Shopify Frak (Paramètres > Abonnements) pour utiliser cet objectif."
+                        "notConnected": "Les abonnements fonctionnent pour l’instant avec Recharge sur les boutiques Shopify : connectez-le dans l’onglet Intégration des paramètres de votre marchand pour utiliser cet objectif."
                     },
                     "traffic": {
                         "title": "Trafic",
@@ -2245,10 +2245,50 @@
             },
             "intro": "Votre fiche est la page de votre boutique dans l'app Frak, où vos clients peuvent la découvrir."
         },
-        "subscriptionRejected": "Frak ne parvient pas à lire votre connexion Recharge : les renouvellements d’abonnement ne sont pas comptabilisés et leurs récompenses ne sont pas versées. Reconnectez votre jeton Recharge dans l’application Shopify Frak (Paramètres > Abonnements).",
+        "subscriptionRejected": "Frak ne parvient pas à lire votre connexion Recharge : les renouvellements d’abonnement ne sont pas comptabilisés et leurs récompenses ne sont pas versées. Reconnectez votre jeton Recharge dans l’onglet Intégration : les commandes des 7 derniers jours seront comptabilisées dès qu’il fonctionnera de nouveau.",
+        "subscriptions": {
+            "title": "Abonnements (Recharge)",
+            "description": "Connectez Recharge pour que Frak reconnaisse les commandes d’abonnement et récompense les abonnés tant qu’ils continuent de payer. Cette étape est facultative.",
+            "status": "Statut",
+            "connected": "Connecté",
+            "rejected": "Jeton rejeté",
+            "notConnected": "Non connecté",
+            "rejectedOn": "Rejeté le",
+            "pendingOrders": "Commandes en attente",
+            "disconnectedNotice": "Déconnecté le {{disconnectedOn}} : reconnectez Recharge avant le {{deadline}} pour comptabiliser les commandes reçues entre-temps.",
+            "needsWebhook": "Configurez d’abord le suivi des achats ci-dessus, puis revenez connecter Recharge.",
+            "unsupportedPlatform": "Les abonnements ne peuvent être connectés que sur les boutiques Shopify pour l’instant.",
+            "loadFailed": "Le statut des abonnements n’a pas pu être chargé. Veuillez actualiser la page dans quelques secondes.",
+            "tokenLabel": "Jeton d’API Recharge",
+            "tokenHint": "Créez-le dans Recharge sous Tools & apps > API tokens, avec les permissions read_orders et read_subscriptions. Frak le stocke chiffré et ne l’affiche plus ensuite.",
+            "actions": {
+                "connect": "Connecter",
+                "reconnect": "Reconnecter",
+                "replace": "Remplacer le jeton",
+                "disconnect": "Déconnecter"
+            },
+            "disconnectDialog": {
+                "title": "Déconnecter Recharge ?",
+                "description": "Frak ne reconnaîtra plus les commandes d’abonnement : les renouvellements ne compteront plus pour les récompenses. Si vous reconnectez Recharge dans les 7 jours, les commandes reçues entre-temps seront tout de même comptabilisées."
+            },
+            "errors": {
+                "invalidToken": "Recharge a rejeté ce jeton. Vérifiez qu’il est correct et qu’il a les permissions read_orders et read_subscriptions.",
+                "webhookMissing": "Configurez d’abord le suivi des achats Frak de votre boutique Shopify, puis réessayez.",
+                "unavailable": "Recharge est injoignable. Veuillez réessayer dans quelques secondes.",
+                "failed": "La connexion a échoué. Veuillez réessayer.",
+                "disconnect": "La déconnexion a échoué. Veuillez réessayer."
+            },
+            "banner": {
+                "message": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés. Les commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau.",
+                "messageWithOrders_one": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés. {{count}} commande des 7 derniers jours sera comptabilisée dès que votre jeton fonctionnera de nouveau.",
+                "messageWithOrders_other": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés. {{count}} commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau.",
+                "cta": "Reconnecter Recharge"
+            }
+        },
         "purchaseTracker": {
             "title": "Suivi des commandes",
             "description": "Frak doit connaître vos commandes pour verser les récompenses. Un webhook est un message que votre boutique envoie à Frak quand une commande change. Connectez votre boutique ici.",
+            "loadFailed": "Le statut du suivi des achats n’a pas pu être chargé. Veuillez actualiser la page dans quelques secondes.",
             "status": "Statut",
             "registered": "Connecté",
             "notRegistered": "Non connecté",

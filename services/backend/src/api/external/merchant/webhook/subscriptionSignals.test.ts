@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { hasRenewalSignal, pendingSubscription } from "./subscriptionSignals";
 
+vi.mock("@backend-infrastructure", () => ({
+    log: { error: vi.fn(), warn: vi.fn() },
+}));
+
 const line = (over: Record<string, unknown> = {}) =>
     ({
         product_id: 1,

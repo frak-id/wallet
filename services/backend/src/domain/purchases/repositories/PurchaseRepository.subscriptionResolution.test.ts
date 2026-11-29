@@ -52,16 +52,71 @@ describe("PurchaseRepository subscription resolution queries", () => {
         await new PurchaseRepository().findDueSubscriptionResolutions(
             new Date("2026-11-26T12:00:00Z"),
             50,
-            25
+            25,
+            { above: 50, perWebhook: 10 }
         );
 
         const [query] = captured;
         expect(query?.sql).toContain(
             'row_number() over (partition by "webhook_id" order by "created_at")'
         );
-        expect(query?.sql).toContain('where "position" <= $2');
         expect(query?.params).toContain(25);
         expect(query?.params).toContain(50);
+    });
+
+    it("drains a webhook with a large due backlog in smaller slices", async () => {
+        await new PurchaseRepository().findDueSubscriptionResolutions(
+            new Date("2026-11-26T12:00:00Z"),
+            50,
+            25,
+            { above: 50, perWebhook: 10 }
+        );
+
+        const [query] = captured;
+        expect(query?.sql).toContain(
+            'count(*) over (partition by "webhook_id")'
+        );
+        expect(query?.sql).toMatch(
+            /"position" <= case when "due_count" > \$\d+::int then \$\d+::int else \$\d+::int end/
+        );
+        expect(query?.params).toEqual(expect.arrayContaining([50, 10, 25]));
+    });
+
+    it("never drains a backlog faster than the plain per-webhook cap", async () => {
+        await new PurchaseRepository().findDueSubscriptionResolutions(
+            new Date("2026-11-26T12:00:00Z"),
+            4,
+            2,
+            { above: 50, perWebhook: 10 }
+        );
+
+        const [query] = captured;
+        expect(query?.params).not.toContain(10);
+    });
+
+    it("pushes a webhook's due pending orders back in one write", async () => {
+        await new PurchaseRepository().deferDueSubscriptions(7, {
+            now: new Date("2026-11-26T12:00:00Z"),
+            until: new Date("2026-11-26T12:15:00Z"),
+            createdAfter: new Date("2026-11-19T12:00:00Z"),
+        });
+
+        const [query] = captured;
+        expect(query?.sql).toContain(
+            `"subscription" || jsonb_build_object('nextAttemptAt', $`
+        );
+        expect(query?.sql).toContain("'state' = 'pending'");
+        expect(query?.sql).toContain("'nextAttemptAt', '') <=");
+        expect(query?.sql).toContain(
+            '"created_at" is null or "purchases"."created_at" >'
+        );
+        expect(query?.params).toEqual(
+            expect.arrayContaining([
+                7,
+                "2026-11-26T12:15:00.000Z",
+                "2026-11-26T12:00:00.000Z",
+            ])
+        );
     });
 
     it("finds a counted charge among the other orders of the webhook", async () => {
@@ -99,5 +154,73 @@ describe("PurchaseRepository subscription resolution queries", () => {
         const [query] = captured;
         expect(query?.sql).toContain("limit");
         expect(query?.params).toContain(100);
+    });
+
+    it("drops only the unclaimed orders of the webhooks it is scoped to", async () => {
+        const dropped =
+            await new PurchaseRepository().dropUnclaimedSubscriptions(
+                new Date("2026-11-19T12:00:00Z"),
+                { only: [3, 4] }
+            );
+
+        expect(dropped).toBe(0);
+        const [query] = captured;
+        expect(query?.sql).toContain('"webhook_id" in ($');
+        expect(query?.params).toEqual(expect.arrayContaining([3, 4]));
+    });
+
+    it("drops the unclaimed orders of every webhook but the excluded ones", async () => {
+        await new PurchaseRepository().dropUnclaimedSubscriptions(
+            new Date("2026-11-25T12:00:00Z"),
+            { except: [3] }
+        );
+
+        const [query] = captured;
+        expect(query?.sql).toContain('"webhook_id" not in ($');
+        expect(query?.params).toContain(3);
+    });
+
+    it("has nothing to drop for an empty scope", async () => {
+        await expect(
+            new PurchaseRepository().dropUnclaimedSubscriptions(new Date(), {
+                only: [],
+            })
+        ).resolves.toBe(0);
+
+        expect(captured).toHaveLength(0);
+    });
+
+    it("finds the webhooks holding stale unclaimed orders", async () => {
+        await new PurchaseRepository().findWebhookIdsWithUnclaimedSubscriptions(
+            new Date("2026-11-25T12:00:00Z")
+        );
+
+        const [query] = captured;
+        expect(query?.sql).toContain('select distinct "webhook_id"');
+        expect(query?.sql).toContain("'state' = 'pending'");
+    });
+
+    it("makes a webhook's backed-off pending orders due again", async () => {
+        await new PurchaseRepository().resetPendingBackoff(7);
+
+        const [query] = captured;
+        expect(query?.sql).toContain(
+            `"subscription" || '{"nextAttemptAt":null}'::jsonb`
+        );
+        expect(query?.sql).toContain("'nextAttemptAt' is not null");
+        expect(query?.params).toContain(7);
+    });
+
+    it("summarises the pending orders a resolution can still reward", async () => {
+        const summary =
+            await new PurchaseRepository().summarisePendingSubscriptions(7);
+
+        expect(summary).toEqual({ count: 0, oldestAt: null });
+        const [query] = captured;
+        expect(query?.sql).toContain("count(*)");
+        expect(query?.sql).toContain('min("created_at")');
+        expect(query?.sql).toContain("'state' = 'pending'");
+        expect(query?.sql).toContain("linked_order");
+        expect(query?.params).toContain(7);
     });
 });

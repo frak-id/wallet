@@ -133,7 +133,7 @@ export class PurchaseWebhookOrchestrator {
         const identityGroupId = claim.claimingIdentityGroupId;
         await this.purchaseClaimRepository.delete(claim.id);
 
-        const { purchaseId, items, subscription } =
+        const { purchaseId, items, subscription, createdAt } =
             await this.purchaseRepository.upsertWithItems({
                 purchase,
                 items: purchaseItems,
@@ -151,6 +151,7 @@ export class PurchaseWebhookOrchestrator {
             merchantId,
             cancelled: isCancelled,
             subscription,
+            createdAt: createdAt ?? undefined,
         });
 
         return {
@@ -186,7 +187,7 @@ export class PurchaseWebhookOrchestrator {
         const { finalGroupId: identityGroupId } =
             await this.identityOrchestrator.resolveAndAssociate([identityNode]);
 
-        const { purchaseId, items, subscription } =
+        const { purchaseId, items, subscription, createdAt } =
             await this.purchaseRepository.upsertWithItems({
                 purchase,
                 items: purchaseItems,
@@ -204,6 +205,7 @@ export class PurchaseWebhookOrchestrator {
             merchantId,
             cancelled,
             subscription,
+            createdAt: createdAt ?? undefined,
         });
 
         log.info(

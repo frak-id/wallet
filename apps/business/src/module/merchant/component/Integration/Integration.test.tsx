@@ -2,10 +2,6 @@ import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-const merchantState = vi.hoisted(() => ({
-    status: null as "connected" | "rejected" | null,
-}));
-
 vi.mock("react-i18next", () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -14,7 +10,6 @@ vi.mock("@/module/merchant/hook/useMerchant", () => ({
         data: {
             allowedDomains: [],
             allowedPackageIds: [],
-            subscriptionStatus: merchantState.status,
         },
     }),
 }));
@@ -33,23 +28,26 @@ vi.mock("./NewsletterShareLink", () => ({ NewsletterShareLink: () => null }));
 vi.mock("../PurchaseTrackerSheet", () => ({
     PurchaseTrackerSheet: () => null,
 }));
+vi.mock("../SubscriptionConnection", () => ({
+    SubscriptionConnection: ({ isReadOnly }: { isReadOnly: boolean }) => (
+        <p>{`subscription-connection:${isReadOnly}`}</p>
+    ),
+}));
 
 import { MerchantIntegration } from "./index";
 
-const REJECTED = "merchantEdit.subscriptionRejected";
-
 describe("MerchantIntegration subscription connection", () => {
-    it("warns that renewals are not counted when the token is rejected", () => {
-        merchantState.status = "rejected";
+    it("renders the Recharge section with the read-only flag", () => {
         render(<MerchantIntegration merchantId="m1" />);
 
-        expect(screen.getByRole("status")).toHaveTextContent(REJECTED);
+        expect(
+            screen.getByText("subscription-connection:true")
+        ).toBeInTheDocument();
     });
 
-    it("shows no warning for a connected provider", () => {
-        merchantState.status = "connected";
+    it("leaves the rejected-token notice to the subscription section", () => {
         render(<MerchantIntegration merchantId="m1" />);
 
-        expect(screen.queryByText(REJECTED)).not.toBeInTheDocument();
+        expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 });

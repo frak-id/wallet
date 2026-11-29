@@ -1,5 +1,9 @@
 import type { SubscriptionProvider } from "../schemas";
 
+export const OUTAGE_GRACE_DAYS = 7;
+/** How long orders wait on a down or disconnected provider before they are given up. */
+export const OUTAGE_GRACE_MS = OUTAGE_GRACE_DAYS * 24 * 60 * 60 * 1000;
+
 type SubscriptionResolutionState = "pending" | "resolved" | "unresolved";
 
 type SubscriptionOrderKind =
@@ -67,6 +71,15 @@ export type SubscriptionConnectionError = {
 export type SubscriptionStatus = {
     provider: SubscriptionProvider | null;
     lastError: SubscriptionConnectionError | null;
+    /** Set after an explicit disconnect, while `provider` already reads `null`. */
+    disconnectedAt: string | null;
+};
+
+/** The connection status plus the orders waiting on it, for the dashboard. */
+export type SubscriptionStatusDetail = SubscriptionStatus & {
+    graceDays: number;
+    pendingOrders: number;
+    oldestPendingAt: string | null;
 };
 
 /** Raised by a resolver when the provider rejects the stored credentials. */

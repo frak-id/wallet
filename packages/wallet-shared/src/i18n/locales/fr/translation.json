@@ -1411,6 +1411,7 @@
             "progress_other": "{{count}} paiements sur {{total}}",
             "progressSteps_one": "{{count}} récompense sur {{total}}",
             "progressSteps_other": "{{count}} récompenses sur {{total}}",
+            "stopsWithSubscription": "Les récompenses s'arrêtent quand l'abonnement prend fin.",
             "status": {
                 "inProgress": "En cours"
             },

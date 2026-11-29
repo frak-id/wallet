@@ -47,9 +47,13 @@ export function usePurchaseWebhookStatus({
                 };
             }
 
-            const { data: webhookStatus } = await authenticatedBackendApi
+            const { data: webhookStatus, error } = await authenticatedBackendApi
                 .merchant({ merchantId })
                 .webhooks.get();
+
+            if (error) {
+                throw new Error("Failed to fetch purchase webhook status");
+            }
 
             if (!webhookStatus?.setup) {
                 return { setup: false };

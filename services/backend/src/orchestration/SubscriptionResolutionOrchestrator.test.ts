@@ -19,6 +19,9 @@ vi.mock("@backend-infrastructure", () => ({
 
 const NOW = new Date("2026-11-26T12:00:00Z");
 const MERCHANT = "merchant-1";
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+const createdAgo = (ms: number) => new Date(NOW.getTime() - ms);
 
 const webhook: MerchantWebhook = {
     id: 1,
@@ -71,6 +74,8 @@ type Setup = {
     unreadable?: boolean;
     loadError?: Error;
     chargeCounted?: boolean;
+    staleWebhookIds?: number[];
+    usable?: boolean;
 };
 
 function setup(options: Setup = {}) {
@@ -82,6 +87,7 @@ function setup(options: Setup = {}) {
             .fn()
             .mockResolvedValue(options.webhooks ?? [webhook]),
         updateSubscription: vi.fn().mockResolvedValue(undefined),
+        deferDueSubscriptions: vi.fn().mockResolvedValue(undefined),
         updateIdentityGroup: vi
             .fn()
             .mockImplementation(async (_id: string, group: string) => group),
@@ -95,6 +101,9 @@ function setup(options: Setup = {}) {
         dropUnclaimedSubscriptions: vi
             .fn()
             .mockResolvedValue(options.dropped ?? 0),
+        findWebhookIdsWithUnclaimedSubscriptions: vi
+            .fn()
+            .mockResolvedValue(options.staleWebhookIds ?? []),
     };
     const assetLogRepository = {
         hasPlan: vi.fn().mockResolvedValue(options.hasPlan ?? true),
@@ -115,6 +124,7 @@ function setup(options: Setup = {}) {
         hasAuthError: vi.fn().mockReturnValue(options.authError ?? false),
         recheckAuthError: vi.fn().mockResolvedValue(options.recovered ?? false),
         recordAuthError: vi.fn().mockResolvedValue(undefined),
+        isConnectionUsable: vi.fn().mockReturnValue(options.usable ?? true),
     };
     const interactionLogRepository = {
         findPurchaseByExternalId: vi
@@ -391,7 +401,7 @@ describe("SubscriptionResolutionOrchestrator: renewal subscriber", () => {
             due: [
                 purchase({
                     identityGroupId: null,
-                    createdAt: new Date(NOW.getTime() - 25 * 3_600_000),
+                    createdAt: createdAgo(8 * DAY_MS),
                     subscription: {
                         state: "pending",
                         attempts: 3,
@@ -566,12 +576,32 @@ describe("SubscriptionResolutionOrchestrator: who is worth asking", () => {
         );
     });
 
-    it("gives up on an unlinked order after 24 hours without asking the provider", async () => {
+    it("keeps an unlinked order a day old, without asking the provider", async () => {
         const s = setup({
             due: [
                 purchase({
                     identityGroupId: null,
-                    createdAt: new Date(NOW.getTime() - 25 * 3_600_000),
+                    createdAt: createdAgo(25 * HOUR_MS),
+                }),
+            ],
+            linked: [linkedCheckout],
+            hasPlan: false,
+        });
+
+        await expect(run(s)).resolves.toMatchObject({
+            skipped: 1,
+            unresolved: 0,
+        });
+
+        expect(s.resolve).not.toHaveBeenCalled();
+    });
+
+    it("gives up on an unlinked order after 7 days without asking the provider", async () => {
+        const s = setup({
+            due: [
+                purchase({
+                    identityGroupId: null,
+                    createdAt: createdAgo(7 * DAY_MS + HOUR_MS),
                 }),
             ],
             linked: [linkedCheckout],
@@ -599,7 +629,45 @@ describe("SubscriptionResolutionOrchestrator: who is worth asking", () => {
 
         expect(
             s.purchaseRepository.dropUnclaimedSubscriptions
-        ).toHaveBeenCalledWith(new Date(NOW.getTime() - 24 * 3_600_000));
+        ).toHaveBeenCalledWith(new Date(NOW.getTime() - DAY_MS), {
+            except: [],
+        });
+    });
+
+    it("keeps the unclaimed orders of a merchant whose connection is down for 7 days", async () => {
+        const s = setup({
+            due: [],
+            staleWebhookIds: [1],
+            usable: false,
+        });
+
+        await run(s);
+
+        expect(
+            s.purchaseRepository.dropUnclaimedSubscriptions
+        ).toHaveBeenCalledWith(new Date(NOW.getTime() - DAY_MS), {
+            except: [1],
+        });
+        expect(
+            s.purchaseRepository.dropUnclaimedSubscriptions
+        ).toHaveBeenCalledWith(new Date(NOW.getTime() - 7 * DAY_MS), {
+            only: [1],
+        });
+    });
+
+    it("drops the unclaimed orders of a healthy merchant after a day", async () => {
+        const s = setup({ due: [], staleWebhookIds: [1], usable: true });
+
+        await run(s);
+
+        expect(
+            s.purchaseRepository.dropUnclaimedSubscriptions
+        ).toHaveBeenCalledWith(new Date(NOW.getTime() - DAY_MS), {
+            except: [],
+        });
+        expect(
+            s.purchaseRepository.dropUnclaimedSubscriptions
+        ).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -667,7 +735,7 @@ describe("SubscriptionResolutionOrchestrator: rate limits", () => {
 
         expect(
             s.purchaseRepository.findDueSubscriptionResolutions
-        ).toHaveBeenCalledWith(NOW, 4, 2);
+        ).toHaveBeenCalledWith(NOW, 4, 2, { above: 50, perWebhook: 10 });
     });
 
     it("keeps resolving the orders of other merchants", async () => {
@@ -704,14 +772,17 @@ describe("SubscriptionResolutionOrchestrator: failing providers", () => {
 
         expect(s.resolve).toHaveBeenCalledTimes(1);
         expect(s.connectionService.recordAuthError).toHaveBeenCalledTimes(1);
-        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
-            "purchase-2",
-            expect.objectContaining({
-                state: "pending",
-                attempts: 0,
-                nextAttemptAt: new Date(NOW.getTime() + 60_000).toISOString(),
-            })
+        expect(s.purchaseRepository.deferDueSubscriptions).toHaveBeenCalledWith(
+            1,
+            {
+                now: NOW,
+                until: new Date(NOW.getTime() + 15 * 60_000),
+                createdAfter: new Date(NOW.getTime() - 7 * DAY_MS),
+            }
         );
+        expect(
+            s.purchaseRepository.updateSubscription
+        ).not.toHaveBeenCalledWith("purchase-2", expect.anything());
     });
 
     it("does not call a merchant whose stored token was already rejected", async () => {
@@ -723,17 +794,48 @@ describe("SubscriptionResolutionOrchestrator: failing providers", () => {
         expect(s.resolve).not.toHaveBeenCalled();
     });
 
-    it("lets orders of a merchant with a rejected token age out", async () => {
+    it("keeps the orders of a merchant with a rejected token past a day, rechecking every 15 minutes", async () => {
         const s = setup({
             authError: true,
-            due: [
-                purchase({
-                    createdAt: new Date(NOW.getTime() - 25 * 3_600_000),
-                }),
-            ],
+            due: [purchase({ createdAt: createdAgo(6 * DAY_MS) })],
+        });
+
+        await expect(run(s)).resolves.toMatchObject({
+            retry: 1,
+            unresolved: 0,
+        });
+
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
+            "purchase-1",
+            expect.objectContaining({
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: new Date(
+                    NOW.getTime() + 15 * 60_000
+                ).toISOString(),
+            })
+        );
+    });
+
+    it("lets the orders of a merchant with a rejected token age out after 7 days", async () => {
+        const s = setup({
+            authError: true,
+            due: [purchase({ createdAt: createdAgo(7 * DAY_MS + HOUR_MS) })],
         });
 
         await expect(run(s)).resolves.toMatchObject({ unresolved: 1 });
+    });
+
+    it("keeps the orders of a merchant whose rejection lands mid-run past a day", async () => {
+        const s = setup({
+            answer: new SubscriptionAuthError(),
+            due: [purchase({ createdAt: createdAgo(3 * DAY_MS) })],
+        });
+
+        await expect(run(s)).resolves.toMatchObject({
+            retry: 1,
+            unresolved: 0,
+        });
     });
 
     it("stops asking about a merchant's orders after the provider is unreachable", async () => {
@@ -745,6 +847,113 @@ describe("SubscriptionResolutionOrchestrator: failing providers", () => {
         await expect(run(s)).resolves.toMatchObject({ retry: 1, skipped: 1 });
 
         expect(s.resolve).toHaveBeenCalledTimes(1);
+    });
+
+    it("pushes a down merchant's due orders back with one write instead of one per order", async () => {
+        const orders = Array.from({ length: 20 }, (_, index) =>
+            purchase({ id: `purchase-${index}`, externalId: `order-${index}` })
+        );
+        const s = setup({ answer: new SubscriptionAuthError(), due: orders });
+
+        await expect(run(s)).resolves.toMatchObject({ retry: 1, skipped: 19 });
+
+        expect(
+            s.purchaseRepository.deferDueSubscriptions
+        ).toHaveBeenCalledOnce();
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledOnce();
+    });
+
+    it("pushes a disconnected merchant's due orders back 15 minutes with one write", async () => {
+        const s = setup({ connected: false, due: twoOrders });
+
+        await expect(run(s)).resolves.toMatchObject({ retry: 1, skipped: 1 });
+
+        expect(s.purchaseRepository.deferDueSubscriptions).toHaveBeenCalledWith(
+            1,
+            expect.objectContaining({
+                until: new Date(NOW.getTime() + 15 * 60_000),
+            })
+        );
+    });
+
+    it("pushes a rejected-token merchant's due orders back 15 minutes, as soon as the stored error is read", async () => {
+        const s = setup({ authError: true, due: twoOrders });
+
+        await run(s);
+
+        expect(s.purchaseRepository.deferDueSubscriptions).toHaveBeenCalledWith(
+            1,
+            expect.objectContaining({
+                until: new Date(NOW.getTime() + 15 * 60_000),
+            })
+        );
+    });
+
+    it("retries a provider outage after one minute, not 15", async () => {
+        const s = setup({
+            answer: new SubscriptionUnavailableError(),
+            due: twoOrders,
+        });
+
+        await run(s);
+
+        expect(s.purchaseRepository.deferDueSubscriptions).toHaveBeenCalledWith(
+            1,
+            expect.objectContaining({
+                until: new Date(NOW.getTime() + 60_000),
+            })
+        );
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
+            "purchase-1",
+            expect.objectContaining({
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: new Date(NOW.getTime() + 60_000).toISOString(),
+            })
+        );
+    });
+
+    it("retries a failed connection check after one minute, not 15", async () => {
+        const s = setup({ loadError: new Error("kms down"), due: twoOrders });
+
+        await run(s);
+
+        expect(s.purchaseRepository.deferDueSubscriptions).toHaveBeenCalledWith(
+            1,
+            expect.objectContaining({
+                until: new Date(NOW.getTime() + 60_000),
+            })
+        );
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
+            "purchase-1",
+            expect.objectContaining({
+                nextAttemptAt: new Date(NOW.getTime() + 60_000).toISOString(),
+            })
+        );
+    });
+
+    it("gives up the orders of a blocked merchant that are older than 7 days", async () => {
+        const s = setup({
+            answer: new SubscriptionAuthError(),
+            due: [
+                purchase({ id: "young" }),
+                purchase({
+                    id: "old",
+                    externalId: "order-old",
+                    createdAt: createdAgo(7 * DAY_MS + HOUR_MS),
+                }),
+            ],
+        });
+
+        await expect(run(s)).resolves.toMatchObject({
+            retry: 1,
+            unresolved: 1,
+        });
+
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
+            "old",
+            expect.objectContaining({ state: "unresolved" })
+        );
     });
 
     it("leaves the rest of the batch for the next run once the time budget is spent", async () => {
@@ -775,14 +984,22 @@ describe("SubscriptionResolutionOrchestrator: unexpected failures", () => {
         );
     });
 
-    it("gives up on a failing order once it is a day old", async () => {
+    it("keeps a failing order past a day", async () => {
         const s = setup({
             interaction: { id: "interaction-1" },
-            due: [
-                purchase({
-                    createdAt: new Date(NOW.getTime() - 25 * 3_600_000),
-                }),
-            ],
+            due: [purchase({ createdAt: createdAgo(25 * HOUR_MS) })],
+        });
+        s.interactionLogRepository.setPurchaseSubscription.mockRejectedValueOnce(
+            new Error("db down")
+        );
+
+        await expect(run(s)).resolves.toMatchObject({ retry: 1 });
+    });
+
+    it("gives up on a failing order once it is 7 days old", async () => {
+        const s = setup({
+            interaction: { id: "interaction-1" },
+            due: [purchase({ createdAt: createdAgo(7 * DAY_MS + HOUR_MS) })],
         });
         s.interactionLogRepository.setPurchaseSubscription.mockRejectedValueOnce(
             new Error("db down")
@@ -849,7 +1066,7 @@ describe("SubscriptionResolutionOrchestrator: unexpected failures", () => {
 });
 
 describe("SubscriptionResolutionOrchestrator: lookups shared by a run", () => {
-    it("looks up a customer's linked orders, plan and token once per run", async () => {
+    it("reuses a customer's plan and the token across a run, and reloads the linked orders once one resolved", async () => {
         const s = setup({
             due: [
                 purchase({ id: "purchase-1", identityGroupId: null }),
@@ -872,7 +1089,7 @@ describe("SubscriptionResolutionOrchestrator: lookups shared by a run", () => {
 
         expect(
             s.purchaseRepository.findLinkedSubscriptionOrders
-        ).toHaveBeenCalledOnce();
+        ).toHaveBeenCalledTimes(2);
         expect(s.assetLogRepository.hasPlan).toHaveBeenCalledOnce();
         expect(s.connectionService.resolveProvider).toHaveBeenCalledOnce();
     });
@@ -1001,11 +1218,47 @@ describe("SubscriptionResolutionOrchestrator: retries", () => {
         expect(emit).not.toHaveBeenCalled();
     });
 
-    it("closes the interaction of a possible renewal whose merchant disconnected", async () => {
+    it("keeps the order of a merchant that disconnected pending, rechecking every 15 minutes", async () => {
         const s = setup({
             connected: false,
             due: [
                 purchase({
+                    createdAt: createdAgo(3 * DAY_MS),
+                    subscription: {
+                        state: "pending",
+                        attempts: 0,
+                        nextAttemptAt: null,
+                        candidate: "possible_renewal",
+                    },
+                }),
+            ],
+            interaction: { id: "interaction-1" },
+        });
+
+        await expect(run(s)).resolves.toMatchObject({ retry: 1 });
+
+        expect(s.resolve).not.toHaveBeenCalled();
+        expect(
+            s.interactionLogRepository.setPurchaseSubscription
+        ).not.toHaveBeenCalled();
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
+            "purchase-1",
+            expect.objectContaining({
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: new Date(
+                    NOW.getTime() + 15 * 60_000
+                ).toISOString(),
+            })
+        );
+    });
+
+    it("closes the interaction of a possible renewal once the merchant stayed disconnected for 7 days", async () => {
+        const s = setup({
+            connected: false,
+            due: [
+                purchase({
+                    createdAt: createdAgo(7 * DAY_MS + HOUR_MS),
                     subscription: {
                         state: "pending",
                         attempts: 0,
@@ -1022,6 +1275,38 @@ describe("SubscriptionResolutionOrchestrator: retries", () => {
         expect(
             s.interactionLogRepository.setPurchaseSubscription
         ).toHaveBeenCalledWith("interaction-1", null, { close: true });
+    });
+
+    it("lets a selling-plan order wait past a day while the merchant is disconnected, then proceed as a purchase", async () => {
+        const planOrder = (ageMs: number) =>
+            purchase({
+                createdAt: createdAgo(ageMs),
+                subscription: {
+                    state: "pending",
+                    attempts: 0,
+                    nextAttemptAt: null,
+                    candidate: "selling_plan",
+                },
+            });
+        const waiting = setup({
+            connected: false,
+            due: [planOrder(5 * DAY_MS)],
+            interaction: { id: "interaction-1" },
+        });
+        await expect(run(waiting)).resolves.toMatchObject({ retry: 1 });
+        expect(
+            waiting.interactionLogRepository.setPurchaseSubscription
+        ).not.toHaveBeenCalled();
+
+        const expired = setup({
+            connected: false,
+            due: [planOrder(7 * DAY_MS + HOUR_MS)],
+            interaction: { id: "interaction-1" },
+        });
+        await expect(run(expired)).resolves.toMatchObject({ unresolved: 1 });
+        expect(
+            expired.interactionLogRepository.setPurchaseSubscription
+        ).toHaveBeenCalledWith("interaction-1", null, { close: false });
     });
 
     it("records a credential integrity failure on the merchant and retries", async () => {
@@ -1077,14 +1362,6 @@ describe("SubscriptionResolutionOrchestrator: retries", () => {
         expect(s.connectionService.recordAuthError).not.toHaveBeenCalled();
     });
 
-    it("gives up at once on a merchant that disconnected", async () => {
-        const s = setup({ connected: false, interaction: { id: "i-1" } });
-
-        await expect(run(s)).resolves.toMatchObject({ unresolved: 1 });
-
-        expect(s.resolve).not.toHaveBeenCalled();
-    });
-
     it("does nothing when no order is due", async () => {
         const s = setup({ due: [] });
 
@@ -1097,5 +1374,249 @@ describe("SubscriptionResolutionOrchestrator: retries", () => {
             dropped: 0,
         });
         expect(s.purchaseRepository.findWebhooksByIds).not.toHaveBeenCalled();
+    });
+});
+
+describe("SubscriptionResolutionOrchestrator: outage grace", () => {
+    const withheldPlanOrder = (over: Partial<PurchaseSelect> = {}) =>
+        purchase({
+            createdAt: createdAgo(3 * DAY_MS),
+            subscription: {
+                state: "pending",
+                attempts: 4,
+                nextAttemptAt: null,
+                candidate: "selling_plan",
+            },
+            ...over,
+        });
+
+    it("does not give up a throttled order of a backlog before 7 days", async () => {
+        const s = setup({
+            answer: new SubscriptionRateLimitError(300_000),
+            due: [
+                withheldPlanOrder({ id: "purchase-1" }),
+                withheldPlanOrder({ id: "purchase-2", externalId: "order-2" }),
+            ],
+        });
+
+        await expect(run(s)).resolves.toMatchObject({
+            throttled: 2,
+            unresolved: 0,
+        });
+
+        for (const id of ["purchase-1", "purchase-2"]) {
+            expect(
+                s.purchaseRepository.updateSubscription
+            ).toHaveBeenCalledWith(
+                id,
+                expect.objectContaining({ state: "pending", attempts: 4 })
+            );
+        }
+    });
+
+    it("gives up a throttled order once it is 7 days old", async () => {
+        const s = setup({
+            answer: new SubscriptionRateLimitError(300_000),
+            due: [withheldPlanOrder({ createdAt: createdAgo(8 * DAY_MS) })],
+        });
+
+        await expect(run(s)).resolves.toMatchObject({ throttled: 1 });
+
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
+            "purchase-1",
+            expect.objectContaining({ state: "unresolved" })
+        );
+    });
+
+    it("keeps asking a working provider's unknown order for a day only", async () => {
+        const s = setup({
+            answer: "retry",
+            due: [withheldPlanOrder({ createdAt: createdAgo(2 * DAY_MS) })],
+            interaction: { id: "interaction-1" },
+        });
+
+        await expect(run(s)).resolves.toMatchObject({ unresolved: 1 });
+    });
+
+    it("waits for an order's other failures for 7 days", async () => {
+        const s = setup({
+            answer: new Error("boom"),
+            due: [withheldPlanOrder({ createdAt: createdAgo(6 * DAY_MS) })],
+        });
+
+        await expect(run(s)).resolves.toMatchObject({
+            retry: 1,
+            unresolved: 0,
+        });
+    });
+
+    it("drains a backlog oldest first", async () => {
+        const s = setup({
+            due: [
+                purchase({
+                    id: "oldest",
+                    externalId: "order-1",
+                    createdAt: createdAgo(5 * DAY_MS),
+                }),
+                purchase({
+                    id: "middle",
+                    externalId: "order-2",
+                    createdAt: createdAgo(3 * DAY_MS),
+                }),
+                purchase({
+                    id: "newest",
+                    externalId: "order-3",
+                    createdAt: createdAgo(DAY_MS),
+                }),
+            ],
+        });
+
+        await expect(run(s)).resolves.toMatchObject({ resolved: 3 });
+
+        expect(
+            s.resolve.mock.calls.map(([order]) => order?.externalId)
+        ).toEqual(["order-1", "order-2", "order-3"]);
+    });
+
+    it("defers the rest of a backlog without giving it up when Recharge throttles mid-drain", async () => {
+        const s = setup({
+            due: [
+                purchase({
+                    id: "first",
+                    externalId: "order-1",
+                    createdAt: createdAgo(5 * DAY_MS),
+                }),
+                purchase({
+                    id: "second",
+                    externalId: "order-2",
+                    createdAt: createdAgo(4 * DAY_MS),
+                }),
+                purchase({
+                    id: "third",
+                    externalId: "order-3",
+                    createdAt: createdAgo(3 * DAY_MS),
+                }),
+            ],
+        });
+        s.resolve
+            .mockResolvedValueOnce(answer())
+            .mockRejectedValueOnce(new SubscriptionRateLimitError(120_000));
+        const nextAttemptAt = new Date(NOW.getTime() + 120_000).toISOString();
+
+        await expect(run(s)).resolves.toMatchObject({
+            resolved: 1,
+            throttled: 2,
+            unresolved: 0,
+        });
+
+        for (const id of ["second", "third"]) {
+            expect(
+                s.purchaseRepository.updateSubscription
+            ).toHaveBeenCalledWith(
+                id,
+                expect.objectContaining({
+                    state: "pending",
+                    attempts: 0,
+                    nextAttemptAt,
+                })
+            );
+        }
+        expect(s.resolve).toHaveBeenCalledTimes(2);
+    });
+
+    it("lets a renewal see the checkout resolved earlier in the same run", async () => {
+        const checkout = purchase({
+            id: "checkout",
+            externalId: "order-checkout",
+            createdAt: createdAgo(5 * DAY_MS),
+        });
+        const earlier = purchase({
+            id: "earlier",
+            externalId: "order-earlier",
+            identityGroupId: null,
+            createdAt: createdAgo(6 * DAY_MS),
+        });
+        const renewal = purchase({
+            id: "renewal",
+            externalId: "order-renewal",
+            identityGroupId: null,
+            createdAt: createdAgo(4 * DAY_MS),
+        });
+        const s = setup({
+            due: [earlier, checkout, renewal],
+            answer: answer({ kind: "renewal" }),
+            hasPlan: true,
+        });
+        const resolvedCheckout = purchase({
+            id: "checkout",
+            identityGroupId: "group-buyer",
+            subscription: {
+                state: "resolved",
+                attempts: 1,
+                nextAttemptAt: null,
+                kind: "checkout",
+                providerSubscriptionIds: ["sub-1"],
+                cyclesCovered: 1,
+                merchandiseAmount: 27,
+            },
+        });
+        s.purchaseRepository.findLinkedSubscriptionOrders
+            .mockResolvedValueOnce([])
+            .mockResolvedValue([resolvedCheckout]);
+
+        await expect(run(s)).resolves.toMatchObject({
+            skipped: 1,
+            resolved: 2,
+        });
+
+        expect(s.creator.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                purchaseId: "renewal",
+                identityGroupId: "group-buyer",
+            })
+        );
+    });
+
+    it("creates a renewal's interaction once when the same backlog is drained twice", async () => {
+        const renewal = purchase({
+            identityGroupId: null,
+            createdAt: createdAgo(3 * DAY_MS),
+        });
+        const s = setup({
+            due: [renewal],
+            answer: answer({ kind: "renewal" }),
+            linked: [
+                purchase({ id: "checkout", identityGroupId: "group-first" }),
+            ],
+        });
+        s.interactionLogRepository.findPurchaseByExternalId
+            .mockResolvedValueOnce(null)
+            .mockResolvedValue({ id: "interaction-new" });
+
+        await run(s);
+        await run(s);
+
+        expect(s.creator.create).toHaveBeenCalledOnce();
+        expect(
+            s.interactionLogRepository.setPurchaseSubscription
+        ).toHaveBeenCalledWith(
+            "interaction-new",
+            expect.objectContaining({ kind: "renewal" }),
+            { close: false }
+        );
+    });
+
+    it("dates a backfilled renewal's interaction at its order, not at the drain", async () => {
+        const createdAt = createdAgo(3 * DAY_MS);
+        const s = setup({
+            due: [purchase({ identityGroupId: "group-own", createdAt })],
+            answer: answer({ kind: "renewal" }),
+        });
+
+        await run(s);
+
+        expect(s.creator.create).toHaveBeenCalledWith(
+            expect.objectContaining({ createdAt })
+        );
     });
 });

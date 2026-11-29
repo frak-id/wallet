@@ -7,6 +7,7 @@ import {
     planRowStatus,
     planStepLabelKey,
     planStepViews,
+    planStopsWithSubscription,
 } from "./rewardPlan";
 import { eur, makePlan, makeStep } from "./rewardPlan.fixtures";
 
@@ -335,5 +336,43 @@ describe("planRowStatus", () => {
         const plan = makePlan([makeStep(1, { status: "paid" })]);
 
         expect(planRowStatus(plan, NOW)).toBeUndefined();
+    });
+});
+
+describe("planStopsWithSubscription", () => {
+    test("is true while a step is upcoming", () => {
+        const plan = makePlan([
+            makeStep(1, { status: "paid" }),
+            makeStep(2, { status: "upcoming" }),
+        ]);
+
+        expect(planStopsWithSubscription(plan)).toBe(true);
+    });
+
+    test("is false when the only unpaid step has expired", () => {
+        const plan = makePlan([
+            makeStep(1, { status: "paid" }),
+            makeStep(2, { status: "expired" }),
+        ]);
+
+        expect(planStopsWithSubscription(plan)).toBe(false);
+    });
+
+    test("is true while a step is upcoming next to an expired one", () => {
+        const plan = makePlan([
+            makeStep(1, { status: "expired" }),
+            makeStep(2, { status: "upcoming" }),
+        ]);
+
+        expect(planStopsWithSubscription(plan)).toBe(true);
+    });
+
+    test("is false once every step is paid or unlocking", () => {
+        const plan = makePlan([
+            makeStep(1, { status: "paid" }),
+            makeStep(2, { status: "unlocking" }),
+        ]);
+
+        expect(planStopsWithSubscription(plan)).toBe(false);
     });
 });
