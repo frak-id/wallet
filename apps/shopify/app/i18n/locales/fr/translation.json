@@ -261,7 +261,7 @@
         },
         "disconnectModal": {
             "heading": "Déconnecter votre application d’abonnements ?",
-            "body": "Frak ne reconnaîtra plus les commandes d’abonnement : les renouvellements ne compteront plus pour les récompenses tant que vous ne vous reconnectez pas.",
+            "body": "Frak ne reconnaîtra plus les commandes d’abonnement : les renouvellements ne compteront plus pour les récompenses tant que vous ne vous reconnectez pas. Si vous vous reconnectez dans les 7 jours, les commandes reçues entre-temps seront tout de même comptabilisées.",
             "cancel": "Annuler"
         },
         "messages": {
@@ -270,8 +270,8 @@
         },
         "lastError": {
             "heading": "Recharge a rejeté le jeton. Collez-en un nouveau.",
-            "body": "Les commandes d’abonnement ne sont pas reconnues tant que vous n’avez pas collé un jeton valide.",
-            "bodyAt": "Recharge a rejeté le jeton le {{date}} (UTC). Les commandes d’abonnement ne sont pas reconnues tant que vous n’avez pas collé un jeton valide."
+            "body": "Les commandes d’abonnement ne sont pas reconnues tant que vous n’avez pas collé un jeton valide. Les commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau.",
+            "bodyAt": "Recharge a rejeté le jeton le {{date}} (UTC). Les commandes d’abonnement ne sont pas reconnues tant que vous n’avez pas collé un jeton valide. Les commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau."
         },
         "errors": {
             "invalidToken": "Recharge a rejeté ce jeton. Vérifiez qu’il est correct et qu’il a les permissions read_orders et read_subscriptions.",

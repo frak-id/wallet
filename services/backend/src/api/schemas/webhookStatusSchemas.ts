@@ -26,4 +26,8 @@ export const WebhookStatusResponseSchema = t.Union([
 export const SubscriptionStatusResponseSchema = t.Object({
     provider: t.Union([SubscriptionProviderSchema, t.Null()]),
     lastError: t.Union([t.Object({ at: t.String() }), t.Null()]),
+    disconnectedAt: t.Union([t.String(), t.Null()]),
+    graceDays: t.Number(),
+    pendingOrders: t.Number(),
+    oldestPendingAt: t.Union([t.String(), t.Null()]),
 });

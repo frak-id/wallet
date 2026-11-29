@@ -31,6 +31,10 @@ function setup(options: {
         getWebhookByMerchantId: vi.fn().mockResolvedValue(options.webhook),
         setSubscriptionConnection: vi.fn().mockResolvedValue(undefined),
         setSubscriptionCredentials: vi.fn().mockResolvedValue(undefined),
+        resetPendingBackoff: vi.fn().mockResolvedValue(undefined),
+        summarisePendingSubscriptions: vi
+            .fn()
+            .mockResolvedValue({ count: 0, oldestAt: null }),
     };
     const resolver = {
         provider: "recharge",
@@ -391,6 +395,10 @@ describe("SubscriptionConnectionService status", () => {
         await expect(service.getStatus(MERCHANT)).resolves.toEqual({
             provider: null,
             lastError: null,
+            disconnectedAt: null,
+            graceDays: 7,
+            pendingOrders: 0,
+            oldestPendingAt: null,
         });
     });
 
@@ -435,14 +443,310 @@ describe("SubscriptionConnectionService status", () => {
         ).toBe(true);
     });
 
-    it("clears the connection on disconnect", async () => {
+    it("reports the orders waiting on the connection", async () => {
+        const { service, repository, row } = await connected();
+        repository.getWebhookByMerchantId.mockResolvedValue(row);
+        repository.summarisePendingSubscriptions.mockResolvedValue({
+            count: 3,
+            oldestAt: new Date("2026-11-25T10:00:00Z"),
+        });
+
+        await expect(service.getStatus(MERCHANT)).resolves.toMatchObject({
+            provider: "recharge",
+            pendingOrders: 3,
+            oldestPendingAt: "2026-11-25T10:00:00.000Z",
+        });
+        expect(repository.summarisePendingSubscriptions).toHaveBeenCalledWith(
+            row.id
+        );
+    });
+});
+
+describe("SubscriptionConnectionService soft disconnect", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    const NOW = new Date("2026-11-26T12:00:00Z");
+
+    async function disconnected() {
+        vi.useFakeTimers();
+        vi.setSystemTime(NOW);
+        const { service, repository, row } = await connected();
+        repository.getWebhookByMerchantId.mockResolvedValue(row);
+        await service.disconnect(MERCHANT);
+        const stub = repository.setSubscriptionConnection.mock
+            .calls[1]?.[1] as {
+            provider: "recharge";
+            credentials: string;
+        };
+        return {
+            service,
+            repository,
+            row: webhook({
+                subscriptionProvider: stub.provider,
+                subscriptionCredentials: stub.credentials,
+            }),
+            stub,
+        };
+    }
+
+    it("keeps the provider and replaces the token with the disconnect time", async () => {
+        const { stub } = await disconnected();
+
+        expect(stub.provider).toBe("recharge");
+        expect(JSON.parse(stub.credentials)).toEqual({
+            v: 1,
+            disconnectedAt: NOW.toISOString(),
+        });
+    });
+
+    it("reports a disconnected merchant without a provider, with the time", async () => {
+        const { service, row } = await disconnected();
+
+        expect(service.statusOf(row)).toEqual({
+            provider: null,
+            lastError: null,
+            disconnectedAt: NOW.toISOString(),
+        });
+        expect(service.hasAuthError(row)).toBe(false);
+    });
+
+    it("has no provider to resolve orders with", async () => {
+        const { service, row } = await disconnected();
+
+        await expect(service.resolveProvider(row)).resolves.toBeNull();
+    });
+
+    it("records no authentication error on a disconnected merchant", async () => {
+        const { service, repository, row } = await disconnected();
+
+        await service.recordAuthError(row);
+
+        expect(repository.setSubscriptionCredentials).not.toHaveBeenCalled();
+        await expect(service.recheckAuthError(row)).resolves.toBe(false);
+    });
+
+    it("keeps the first disconnect time when disconnecting again", async () => {
+        const { service, repository, row } = await disconnected();
+        repository.getWebhookByMerchantId.mockResolvedValue(row);
+        vi.setSystemTime(NOW.getTime() + 60_000);
+
+        await service.disconnect(MERCHANT);
+
+        expect(repository.setSubscriptionConnection).toHaveBeenCalledTimes(2);
+    });
+
+    it("has nothing to disconnect without a provider", async () => {
         const { service, repository } = setup({ webhook: webhook() });
 
         await service.disconnect(MERCHANT);
 
-        expect(repository.setSubscriptionConnection).toHaveBeenCalledWith(
-            MERCHANT,
-            null
+        expect(repository.setSubscriptionConnection).not.toHaveBeenCalled();
+    });
+
+    it("overwrites the stub when the merchant connects again, and wakes the backlog", async () => {
+        const { service, repository, row } = await disconnected();
+        repository.getWebhookByMerchantId.mockResolvedValue(row);
+
+        await service.connect({
+            merchantId: MERCHANT,
+            provider: "recharge",
+            token: "recharge-token",
+        });
+
+        const stored = repository.setSubscriptionConnection.mock
+            .calls[2]?.[1] as {
+            credentials: string;
+        };
+        expect(JSON.parse(stored.credentials)).toHaveProperty("token");
+        expect(JSON.parse(stored.credentials)).not.toHaveProperty(
+            "disconnectedAt"
         );
+        expect(repository.resetPendingBackoff).toHaveBeenLastCalledWith(row.id);
+    });
+});
+
+describe("SubscriptionConnectionService backlog wake-up", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("makes the pending orders due again when a token is connected", async () => {
+        const { repository } = await connected();
+
+        expect(repository.resetPendingBackoff).toHaveBeenCalledWith(1);
+    });
+
+    it("leaves the backlog alone when the token is refused", async () => {
+        const { service, repository } = setup({
+            webhook: webhook(),
+            check: "unauthorized",
+        });
+
+        await service.connect({
+            merchantId: MERCHANT,
+            provider: "recharge",
+            token: "recharge-token",
+        });
+
+        expect(repository.resetPendingBackoff).not.toHaveBeenCalled();
+    });
+
+    it("makes the pending orders due again when a rejected token works again", async () => {
+        vi.useFakeTimers();
+        const { service, repository, row } = await connected();
+        await service.recordAuthError(row);
+        const rejected = {
+            ...row,
+            subscriptionCredentials: repository.setSubscriptionCredentials.mock
+                .calls[0]?.[2] as string,
+        };
+        repository.resetPendingBackoff.mockClear();
+        vi.setSystemTime(Date.now() + 16 * 60_000);
+
+        await expect(service.recheckAuthError(rejected)).resolves.toBe(true);
+
+        expect(repository.resetPendingBackoff).toHaveBeenCalledWith(1);
+    });
+
+    it("leaves the backlog alone while the token is still refused", async () => {
+        vi.useFakeTimers();
+        const { service, repository, resolver, row } = await connected();
+        await service.recordAuthError(row);
+        const rejected = {
+            ...row,
+            subscriptionCredentials: repository.setSubscriptionCredentials.mock
+                .calls[0]?.[2] as string,
+        };
+        repository.resetPendingBackoff.mockClear();
+        resolver.verifyToken.mockResolvedValue("unauthorized");
+        vi.setSystemTime(Date.now() + 16 * 60_000);
+
+        await service.recheckAuthError(rejected);
+
+        expect(repository.resetPendingBackoff).not.toHaveBeenCalled();
+    });
+});
+
+describe("SubscriptionConnectionService.isTracking", () => {
+    const NOW = new Date("2026-11-26T12:00:00Z");
+    const stubbed = (ageMs: number) =>
+        webhook({
+            subscriptionProvider: "recharge",
+            subscriptionCredentials: JSON.stringify({
+                v: 1,
+                disconnectedAt: new Date(NOW.getTime() - ageMs).toISOString(),
+            }),
+        });
+    const { service } = setup({ webhook: null });
+
+    it("tracks a connected merchant, rejected token or not", async () => {
+        const { service: connectedService, row } = await connected();
+
+        expect(connectedService.isTracking(row, NOW)).toBe(true);
+        expect(
+            connectedService.isTracking(
+                { ...row, subscriptionCredentials: "not json" },
+                NOW
+            )
+        ).toBe(true);
+    });
+
+    it("does not track a merchant without a provider", () => {
+        expect(service.isTracking(webhook(), NOW)).toBe(false);
+    });
+
+    it("tracks a merchant that disconnected 6 days 23 hours ago", () => {
+        expect(
+            service.isTracking(
+                stubbed(6 * 24 * 3_600_000 + 23 * 3_600_000),
+                NOW
+            )
+        ).toBe(true);
+    });
+
+    it("stops tracking a merchant that disconnected 7 days 1 hour ago", () => {
+        expect(
+            service.isTracking(stubbed(7 * 24 * 3_600_000 + 3_600_000), NOW)
+        ).toBe(false);
+    });
+
+    it("stops tracking a disconnect time it cannot read", () => {
+        expect(
+            service.isTracking(
+                webhook({
+                    subscriptionProvider: "recharge",
+                    subscriptionCredentials: JSON.stringify({
+                        v: 1,
+                        disconnectedAt: "not a date",
+                    }),
+                }),
+                NOW
+            )
+        ).toBe(false);
+    });
+});
+
+describe("SubscriptionConnectionService.trackedProvider", () => {
+    const NOW = new Date("2026-11-26T12:00:00Z");
+    const disconnected = (ageMs: number) =>
+        webhook({
+            subscriptionProvider: "recharge",
+            subscriptionCredentials: JSON.stringify({
+                v: 1,
+                disconnectedAt: new Date(NOW.getTime() - ageMs).toISOString(),
+            }),
+        });
+    const { service } = setup({ webhook: null });
+
+    it("names the provider of a connected merchant", async () => {
+        const { service: connectedService, row } = await connected();
+
+        expect(connectedService.trackedProvider(row, NOW)).toBe("recharge");
+    });
+
+    it("names the provider of a merchant that disconnected within 7 days", () => {
+        expect(
+            service.trackedProvider(disconnected(6 * 24 * 3_600_000), NOW)
+        ).toBe("recharge");
+    });
+
+    it("names none once the disconnect is 7 days old", () => {
+        expect(
+            service.trackedProvider(
+                disconnected(7 * 24 * 3_600_000 + 3_600_000),
+                NOW
+            )
+        ).toBeNull();
+    });
+
+    it("names none for a merchant without a provider", () => {
+        expect(service.trackedProvider(webhook(), NOW)).toBeNull();
+    });
+});
+
+describe("SubscriptionConnectionService.isConnectionUsable", () => {
+    it("is usable for a connected token only", async () => {
+        const { service, repository, row } = await connected();
+        await service.recordAuthError(row);
+        const rejected = {
+            ...row,
+            subscriptionCredentials: repository.setSubscriptionCredentials.mock
+                .calls[0]?.[2] as string,
+        };
+
+        expect(service.isConnectionUsable(row)).toBe(true);
+        expect(service.isConnectionUsable(rejected)).toBe(false);
+        expect(service.isConnectionUsable(webhook())).toBe(false);
+        expect(
+            service.isConnectionUsable({
+                ...row,
+                subscriptionCredentials: JSON.stringify({
+                    v: 1,
+                    disconnectedAt: new Date().toISOString(),
+                }),
+            })
+        ).toBe(false);
     });
 });

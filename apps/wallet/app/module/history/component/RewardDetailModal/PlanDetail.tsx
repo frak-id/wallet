@@ -1,3 +1,4 @@
+import { Box } from "@frak-labs/design-system/components/Box";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import {
@@ -15,6 +16,7 @@ import {
     planProgressKey,
     planStepLabelKey,
     planStepViews,
+    planStopsWithSubscription,
 } from "@/module/history/utils/rewardPlan";
 
 type PlanDetailProps = {
@@ -96,6 +98,13 @@ export function PlanDetail({ item, plan, locale }: PlanDetailProps) {
                     />
                 ))}
             </InfoCard>
+            {planStopsWithSubscription(plan) && (
+                <Box paddingX="m">
+                    <Text variant="bodySmall" color="secondary">
+                        {t("reward.plan.stopsWithSubscription")}
+                    </Text>
+                </Box>
+            )}
         </Stack>
     );
 }

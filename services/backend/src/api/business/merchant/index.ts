@@ -136,7 +136,7 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                           trackingLink: brand.trackingLink,
                       }
                     : null,
-                subscriptionProvider: webhook?.subscriptionProvider ?? null,
+                subscriptionProvider: subscription.provider,
                 subscriptionStatus: subscriptionStatusOf(subscription),
             };
         },

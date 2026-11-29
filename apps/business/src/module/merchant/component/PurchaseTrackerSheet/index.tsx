@@ -1,6 +1,7 @@
 import { Button } from "@frak-labs/design-system/components/Button";
 import { Inline } from "@frak-labs/design-system/components/Inline";
 import { Input } from "@frak-labs/design-system/components/Input";
+import { Notice } from "@frak-labs/design-system/components/Notice";
 import {
     Sheet,
     SheetContent,
@@ -67,9 +68,22 @@ export function PurchaseTrackerSheet({ merchantId }: { merchantId: string }) {
 }
 
 function PurchaseTrackerSheetBody({ merchantId }: { merchantId: string }) {
-    const { data: webhookStatus, isLoading } = usePurchaseWebhookStatus({
-        merchantId,
-    });
+    const { t } = useTranslation();
+    const {
+        data: webhookStatus,
+        isLoading,
+        isError,
+    } = usePurchaseWebhookStatus({ merchantId });
+
+    if (isError) {
+        return (
+            <Stack space="l" padding="l">
+                <Notice tone="error" role="alert">
+                    {t("merchantEdit.purchaseTracker.loadFailed")}
+                </Notice>
+            </Stack>
+        );
+    }
 
     if (isLoading || !webhookStatus) {
         return (

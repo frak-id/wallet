@@ -40,6 +40,8 @@ type PurchaseInteractionParams = {
     cancelled?: boolean;
     /** Resolution state of the order: copied into the payload, and a withheld order is born closed. */
     subscription?: PurchaseSubscription | null;
+    /** Backdates a subscription order's interaction to its order, so cycle order and `paidAt` follow the payment, not the moment it was claimed or resolved. */
+    createdAt?: Date;
 };
 
 /**
@@ -91,6 +93,7 @@ export class PurchaseInteractionCreator {
                 payload,
                 cancelledAt: params.cancelled ? new Date() : null,
                 processedAt: withheld ? new Date() : null,
+                createdAt: params.subscription ? params.createdAt : undefined,
             });
 
         if (!interactionLog) {

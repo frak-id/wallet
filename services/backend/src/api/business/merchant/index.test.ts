@@ -138,6 +138,7 @@ describe("GET /merchant/:merchantId subscription status", () => {
         statusOf.mockReturnValue({
             provider: "recharge",
             lastError: { at: "2026-01-01T00:00:00.000Z" },
+            disconnectedAt: null,
         });
 
         await expect(getMerchant()).resolves.toMatchObject({
@@ -150,7 +151,11 @@ describe("GET /merchant/:merchantId subscription status", () => {
         getWebhookByMerchantId.mockResolvedValue({
             subscriptionProvider: "recharge",
         });
-        statusOf.mockReturnValue({ provider: "recharge", lastError: null });
+        statusOf.mockReturnValue({
+            provider: "recharge",
+            lastError: null,
+            disconnectedAt: null,
+        });
 
         await expect(getMerchant()).resolves.toMatchObject({
             subscriptionProvider: "recharge",
@@ -160,7 +165,27 @@ describe("GET /merchant/:merchantId subscription status", () => {
 
     it("reports no status without a provider", async () => {
         getWebhookByMerchantId.mockResolvedValue(null);
-        statusOf.mockReturnValue({ provider: null, lastError: null });
+        statusOf.mockReturnValue({
+            provider: null,
+            lastError: null,
+            disconnectedAt: null,
+        });
+
+        await expect(getMerchant()).resolves.toMatchObject({
+            subscriptionProvider: null,
+            subscriptionStatus: null,
+        });
+    });
+
+    it("reports a disconnected merchant without a provider even though the column keeps it", async () => {
+        getWebhookByMerchantId.mockResolvedValue({
+            subscriptionProvider: "recharge",
+        });
+        statusOf.mockReturnValue({
+            provider: null,
+            lastError: null,
+            disconnectedAt: "2026-11-26T12:00:00.000Z",
+        });
 
         await expect(getMerchant()).resolves.toMatchObject({
             subscriptionProvider: null,

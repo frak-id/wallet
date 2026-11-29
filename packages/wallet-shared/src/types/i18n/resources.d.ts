@@ -1334,6 +1334,7 @@ export default interface Resources {
           "upcomingLaterReferee": "Unlocks with your payment {{step}}",
           "upcomingReferee": "Unlocks at your next renewal"
         },
+        "stopsWithSubscription": "Rewards stop when the subscription ends.",
         "total": "Plan total"
       },
       "status": {

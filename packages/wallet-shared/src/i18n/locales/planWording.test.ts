@@ -40,6 +40,17 @@ describe.each([
     );
 });
 
+describe.each([
+    ["en", en],
+    ["fr", fr],
+])("%s subscription plan notice", (_lang, translation) => {
+    it("says nothing of a cancellation in the stop notice", () => {
+        expect(translation.reward.plan.stopsWithSubscription).not.toMatch(
+            cancellationWording
+        );
+    });
+});
+
 describe("en subscription plan wording", () => {
     it("ties an upcoming step to the next renewal", () => {
         expect(en.reward.plan.step.upcoming).toBe(

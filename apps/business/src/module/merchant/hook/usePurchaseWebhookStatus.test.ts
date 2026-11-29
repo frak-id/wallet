@@ -124,6 +124,30 @@ describe("usePurchaseWebhookStatus", () => {
         expect(result.current.data?.setup).toBe(false);
     });
 
+    it("should fail instead of reporting a tracker that is not set up when the request errors", async () => {
+        const queryClient = createQueryClient();
+        const { authenticatedBackendApi } = await import("@/api/backendClient");
+        const mockGet = vi.fn().mockResolvedValue({
+            data: null,
+            error: { status: 500 },
+        });
+
+        vi.mocked(authenticatedBackendApi.merchant).mockReturnValue({
+            webhooks: { get: mockGet },
+        } as any);
+
+        const { result } = renderHook(
+            () => usePurchaseWebhookStatus({ merchantId: "merchant-1" }),
+            { wrapper: createWrapper(queryClient) }
+        );
+
+        await waitFor(() => {
+            expect(result.current.isError).toBe(true);
+        });
+
+        expect(result.current.data).toBeUndefined();
+    });
+
     it("should be disabled when merchantId is empty", () => {
         const queryClient = createQueryClient();
         const { result } = renderHook(

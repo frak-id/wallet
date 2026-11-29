@@ -239,6 +239,61 @@ describe("PurchaseInteractionCreator subscription", () => {
             .calls[0]?.[0].payload as PurchasePayload;
     };
 
+    it("dates a subscription order's interaction at the order it is backdated to", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+        const createdAt = new Date("2026-11-23T10:00:00Z");
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            createdAt,
+            subscription: {
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: null,
+            },
+        });
+
+        expect(interactionLogRepository.createIdempotent).toHaveBeenCalledWith(
+            expect.objectContaining({ createdAt })
+        );
+    });
+
+    it("dates an ordinary purchase's interaction at its creation, whatever date it is given", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            createdAt: new Date("2026-11-23T10:00:00Z"),
+        });
+
+        expect(
+            vi.mocked(interactionLogRepository.createIdempotent).mock
+                .calls[0]?.[0].createdAt
+        ).toBeUndefined();
+    });
+
+    it("leaves the creation date to the database when none is given", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+
+        await creator.create({ ...baseParams, items: [] });
+
+        expect(
+            vi.mocked(interactionLogRepository.createIdempotent).mock
+                .calls[0]?.[0].createdAt
+        ).toBeUndefined();
+    });
+
     it("marks the payload pending while the provider has not answered", async () => {
         const payload = await create({
             state: "pending",

@@ -2,11 +2,14 @@ import { log } from "@backend-infrastructure";
 import type { MerchantWebhook } from "../db/schema";
 import type { PurchaseRepository } from "../repositories/PurchaseRepository";
 import type { SubscriptionProvider } from "../schemas";
-import type {
-    SubscriptionConnectionError,
-    SubscriptionResolver,
-    SubscriptionStatus,
-    TokenCheck,
+import {
+    OUTAGE_GRACE_DAYS,
+    OUTAGE_GRACE_MS,
+    type SubscriptionConnectionError,
+    type SubscriptionResolver,
+    type SubscriptionStatus,
+    type SubscriptionStatusDetail,
+    type TokenCheck,
 } from "../subscription/types";
 import {
     SubscriptionCipherIntegrityError,
@@ -14,15 +17,23 @@ import {
 } from "./SubscriptionCredentialsCipher";
 
 /** A rejected token is probed again after this long, so a transient 401/403 does not block the merchant for good. */
-const AUTH_ERROR_RECHECK_MS = 15 * 60 * 1000;
+export const AUTH_ERROR_RECHECK_MS = 15 * 60 * 1000;
 /** Visible ASCII only: anything else cannot be sent as a header value. */
 const TOKEN_PATTERN = /^[\x21-\x7e]+$/;
 
-type StoredCredentials = {
+type ConnectedCredentials = {
     v: 1;
     token: string;
     lastError: SubscriptionConnectionError | null;
 };
+
+/** Left in place of the token by a disconnect, so orders received meanwhile stay recoverable. */
+type DisconnectedCredentials = {
+    v: 1;
+    disconnectedAt: string;
+};
+
+type StoredCredentials = ConnectedCredentials | DisconnectedCredentials;
 
 type ConnectResult =
     | Exclude<TokenCheck, "valid">
@@ -36,16 +47,28 @@ export type ConnectedProvider = {
     token: string;
 };
 
+function isDisconnected(
+    stored: StoredCredentials
+): stored is DisconnectedCredentials {
+    return "disconnectedAt" in stored;
+}
+
 function parseStored(raw: string | null): StoredCredentials | null {
     if (!raw) return null;
     try {
-        const parsed = JSON.parse(raw) as Partial<StoredCredentials>;
-        return parsed.v === 1 && typeof parsed.token === "string"
-            ? {
-                  v: 1,
-                  token: parsed.token,
-                  lastError: parsed.lastError ?? null,
-              }
+        const parsed = JSON.parse(raw) as Partial<
+            ConnectedCredentials & DisconnectedCredentials
+        >;
+        if (parsed.v !== 1) return null;
+        if (typeof parsed.token === "string") {
+            return {
+                v: 1,
+                token: parsed.token,
+                lastError: parsed.lastError ?? null,
+            };
+        }
+        return typeof parsed.disconnectedAt === "string"
+            ? { v: 1, disconnectedAt: parsed.disconnectedAt }
             : null;
     } catch {
         return null;
@@ -88,38 +111,73 @@ export class SubscriptionConnectionService {
             v: 1,
             token: await this.cipher.encrypt(token, merchantId),
             lastError: null,
-        } satisfies StoredCredentials);
+        } satisfies ConnectedCredentials);
         await this.purchaseRepository.setSubscriptionConnection(merchantId, {
             provider,
             credentials,
         });
+        await this.purchaseRepository.resetPendingBackoff(webhook.id);
         return "connected";
     }
 
+    /**
+     * Keeps the provider and drops the token, so the orders received while
+     * disconnected can still be counted if the merchant reconnects in time.
+     */
     async disconnect(merchantId: string): Promise<void> {
-        await this.purchaseRepository.setSubscriptionConnection(
-            merchantId,
-            null
-        );
+        const webhook =
+            await this.purchaseRepository.getWebhookByMerchantId(merchantId);
+        if (!webhook?.subscriptionProvider) return;
+        const stored = parseStored(webhook.subscriptionCredentials);
+        if (stored && isDisconnected(stored)) return;
+
+        await this.purchaseRepository.setSubscriptionConnection(merchantId, {
+            provider: webhook.subscriptionProvider,
+            credentials: JSON.stringify({
+                v: 1,
+                disconnectedAt: new Date().toISOString(),
+            } satisfies DisconnectedCredentials),
+        });
     }
 
-    async getStatus(merchantId: string): Promise<SubscriptionStatus> {
-        return this.statusOf(
-            await this.purchaseRepository.getWebhookByMerchantId(merchantId)
-        );
+    async getStatus(merchantId: string): Promise<SubscriptionStatusDetail> {
+        const webhook =
+            await this.purchaseRepository.getWebhookByMerchantId(merchantId);
+        const pending = webhook
+            ? await this.purchaseRepository.summarisePendingSubscriptions(
+                  webhook.id
+              )
+            : { count: 0, oldestAt: null };
+        return {
+            ...this.statusOf(webhook),
+            graceDays: OUTAGE_GRACE_DAYS,
+            pendingOrders: pending.count,
+            oldestPendingAt: pending.oldestAt?.toISOString() ?? null,
+        };
     }
 
-    /** A provider whose stored credentials cannot be parsed reports an error too: nothing can be resolved with them. */
+    /**
+     * A disconnected merchant reports no provider. One whose stored credentials
+     * cannot be parsed reports an error: nothing can be resolved with them.
+     */
     statusOf(webhook: MerchantWebhook | null | undefined): SubscriptionStatus {
         if (!webhook?.subscriptionProvider) {
-            return { provider: null, lastError: null };
+            return { provider: null, lastError: null, disconnectedAt: null };
         }
         const stored = parseStored(webhook.subscriptionCredentials);
         if (stored) {
             this.unreadableSince.delete(webhook.merchantId);
+            if (isDisconnected(stored)) {
+                return {
+                    provider: null,
+                    lastError: null,
+                    disconnectedAt: stored.disconnectedAt,
+                };
+            }
             return {
                 provider: webhook.subscriptionProvider,
                 lastError: stored.lastError && { at: stored.lastError.at },
+                disconnectedAt: null,
             };
         }
         const at =
@@ -129,13 +187,43 @@ export class SubscriptionConnectionService {
         return {
             provider: webhook.subscriptionProvider,
             lastError: { at },
+            disconnectedAt: null,
         };
     }
 
+    /** Whether new orders of this webhook are marked for resolution: a connected provider, or a disconnect still inside the grace window. */
+    isTracking(webhook: MerchantWebhook, now: Date): boolean {
+        if (!webhook.subscriptionProvider) return false;
+        const stored = parseStored(webhook.subscriptionCredentials);
+        if (!(stored && isDisconnected(stored))) return true;
+        const disconnectedAt = Date.parse(stored.disconnectedAt);
+        return (
+            Number.isFinite(disconnectedAt) &&
+            now.getTime() - disconnectedAt < OUTAGE_GRACE_MS
+        );
+    }
+
+    /** The provider whose orders are marked for resolution, `null` when none is tracked. */
+    trackedProvider(
+        webhook: MerchantWebhook,
+        now: Date
+    ): SubscriptionProvider | null {
+        return this.isTracking(webhook, now)
+            ? webhook.subscriptionProvider
+            : null;
+    }
+
+    /** Connected with a token the provider has not refused. */
+    isConnectionUsable(webhook: MerchantWebhook): boolean {
+        const status = this.statusOf(webhook);
+        return status.provider !== null && status.lastError === null;
+    }
+
     /**
-     * `null`: no provider connected. `"unreadable"`: the stored credentials fail
-     * their integrity check. Any other failure, such as a key that cannot be
-     * loaded, is thrown: it says nothing about the credentials.
+     * `null`: no provider connected, or the merchant disconnected.
+     * `"unreadable"`: the stored credentials fail their integrity check. Any
+     * other failure, such as a key that cannot be loaded, is thrown: it says
+     * nothing about the credentials.
      */
     async resolveProvider(
         webhook: MerchantWebhook
@@ -146,6 +234,7 @@ export class SubscriptionConnectionService {
             this.logUnreadable(webhook, "Subscription credentials malformed");
             return "unreadable";
         }
+        if (isDisconnected(stored)) return null;
         try {
             return {
                 resolver: this.resolvers[webhook.subscriptionProvider],
@@ -182,7 +271,7 @@ export class SubscriptionConnectionService {
             this.logUnreadable(webhook, "Subscription credentials malformed");
             return;
         }
-        if (stored.lastError) return;
+        if (isDisconnected(stored) || stored.lastError) return;
         await this.writeLastError(webhook, raw, stored);
     }
 
@@ -198,6 +287,7 @@ export class SubscriptionConnectionService {
             this.logUnreadable(webhook, "Subscription credentials malformed");
             return false;
         }
+        if (isDisconnected(stored)) return false;
         if (!stored.lastError) return true;
         if (!this.probeDue(webhook.merchantId, stored.lastError.at)) {
             return false;
@@ -213,8 +303,9 @@ export class SubscriptionConnectionService {
                 JSON.stringify({
                     ...stored,
                     lastError: null,
-                } satisfies StoredCredentials)
+                } satisfies ConnectedCredentials)
             );
+            await this.purchaseRepository.resetPendingBackoff(webhook.id);
             return true;
         }
         if (check === "unauthorized") {
@@ -251,7 +342,7 @@ export class SubscriptionConnectionService {
     private async writeLastError(
         webhook: MerchantWebhook,
         raw: string,
-        stored: StoredCredentials
+        stored: ConnectedCredentials
     ): Promise<void> {
         await this.purchaseRepository.setSubscriptionCredentials(
             webhook.merchantId,
@@ -259,7 +350,7 @@ export class SubscriptionConnectionService {
             JSON.stringify({
                 ...stored,
                 lastError: { at: new Date().toISOString() },
-            } satisfies StoredCredentials)
+            } satisfies ConnectedCredentials)
         );
     }
 }
