@@ -2,6 +2,8 @@
 
 The backend publishes a minimum app version per platform (`GET /common/version`). An app below it shows a full-screen "Update the app" gate that can't be dismissed; its only action opens the store. `0.0.0` means no floor. Production stays at `0.0.0` between incidents.
 
+The floor applies to the wallet app on iOS and Android only; the web wallet has no install to gate.
+
 The floor blocks, it doesn't fix. A user who is blocked can't use the wallet at all until they install a newer version from the store.
 
 ## When to raise it
