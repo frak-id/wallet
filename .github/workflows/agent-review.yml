@@ -3,13 +3,19 @@ name: "🔬 Agent review (Atelier)"
 # The repo's PR reviewer: Atelier's agent-review action
 # (KONFeature/atelier, actions/agent-review/README.md) reviews each non-draft
 # PR in an Atelier sandbox booted from this repo's prebuild at the PR's head.
-# Two pi agents review the merge base to the head, one after the other: one
-# for issues (critical/major become line comments and block), then one for
+# Two pi agents review the merge base to the head at the same time: one for
+# issues (critical/major become line comments and block), one for
 # improvements (performance, duplication, conventions; listed in the body,
 # never blocking). Past 500 changed lines each may use sub-agents. The job
 # posts the issues as one review as github-actions[bot] as soon as they are
-# in, adds the improvements to it after, and keeps findings across pushes
-# (F1, F2…).
+# in, adds the improvements to it after (one review with both when those
+# finish first), and keeps findings across pushes (F1, F2…).
+#
+# `parallel: true` needs the sandbox's pi-acp to be `@konfeature/pi-acp` (the
+# console's pi toolbox installs it); with upstream pi-acp the action falls
+# back to one agent after the other, the issues' one first.
+#
+# Pinned to Atelier's main past v3.1.0: `parallel` isn't in a release yet.
 #
 # Defaults on purpose: `subagents: auto` and the default `allowed-findings`
 # (5 minor, 3 per improvement category, more on a bigger diff). Before tuning
@@ -57,9 +63,10 @@ jobs:
         github.event.pull_request.base.ref == 'main') &&
       (github.event.action == 'closed' || !github.event.pull_request.draft)
     runs-on: 'frak-hetzner-wallet-review'
-    # The sandbox's boot (10 minutes at most), the two agents (40 together,
-    # `agent-timeout-minutes`), the posting. A closed PR's run only destroys
-    # sandboxes (a destroy waits up to 5 minutes for one still being created).
+    # The sandbox's boot (10 minutes at most), the two agents (40 each, at the
+    # same time, `agent-timeout-minutes`), the posting. A closed PR's run only
+    # destroys sandboxes (a destroy waits up to 5 minutes for one still being
+    # created).
     timeout-minutes: ${{ github.event.action == 'closed' && 10 || 60 }}
     permissions:
       contents: read
@@ -67,10 +74,11 @@ jobs:
       pull-requests: write
     steps:
       - name: "🔬 Review"
-        uses: KONFeature/atelier/actions/agent-review@bcc0f041832403b5f5586a8c7ffd4cd7cfd381c3 # v3.1.0
+        uses: KONFeature/atelier/actions/agent-review@a01b78eda31d3aa4404fdbf519766cd754147748 # main (v3.1.0+3)
         with:
           atelier-url: ${{ vars.ATELIER_URL }}
           api-key: ${{ secrets.ATELIER_REVIEWER_API_KEY }}
+          parallel: true
 
       # Cancelled mid-review (a newer push, the timeout): the step above
       # couldn't destroy its sandbox. Only this head's: the newer push's run
@@ -78,7 +86,7 @@ jobs:
       # improvements, it also replaces the review's "on the way" line.
       - name: "🧹 Destroy the cancelled review's sandbox"
         if: cancelled()
-        uses: KONFeature/atelier/actions/agent-review@bcc0f041832403b5f5586a8c7ffd4cd7cfd381c3 # v3.1.0
+        uses: KONFeature/atelier/actions/agent-review@a01b78eda31d3aa4404fdbf519766cd754147748 # main (v3.1.0+3)
         with:
           atelier-url: ${{ vars.ATELIER_URL }}
           api-key: ${{ secrets.ATELIER_REVIEWER_API_KEY }}
