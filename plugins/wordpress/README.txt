@@ -59,7 +59,7 @@ Use the matching shortcode. Attribute names are snake_case and mirror the block 
 * `[frak_post_purchase variant="referrer" cta_text="Share now"]`
 * `[frak_ambassador]` (no attributes)
 
-For a subscription campaign the SDK words `{REWARD}` itself: "up to 30 €" when the whole plan is capped, "from 10 €" when a share of each payment comes on top. Do not write "up to" before `{REWARD}`; if you do, the SDK keeps it or swaps it for "from" as needed.
+For a subscription campaign the SDK words `{REWARD}` itself: "up to 30 €" when the whole plan is capped, "from 10 €" when a share of each payment comes on top. Do not write "up to" before `{REWARD}`; if you do, the SDK keeps it or swaps it for "from" as needed. `reward_kind="subscription"` or `reward_kind="purchase"` on the banner, share button and post-purchase shortcodes keeps the advertised reward to that kind of order; leave it out unless the store sells subscriptions.
 
 = How do I add a Frak component to a classic-theme sidebar or footer? =
 

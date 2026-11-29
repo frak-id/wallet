@@ -1,4 +1,6 @@
 import type { SdkConfig } from "@frak-labs/backend-elysia/domain/merchant";
+import type { RewardKind } from "@frak-labs/core-sdk";
+import type { RewardKindChoice } from "./types";
 
 export function valueOrNull(value: string): string | null {
     return value.trim() === "" ? null : value;
@@ -6,6 +8,18 @@ export function valueOrNull(value: string): string | null {
 
 export function valueOrUndefined(value: string): string | undefined {
     return value.trim() === "" ? undefined : value;
+}
+
+export function rewardKindToChoice(
+    rewardKind: RewardKind | undefined
+): RewardKindChoice {
+    return rewardKind ?? "all";
+}
+
+export function choiceToRewardKind(
+    choice: RewardKindChoice
+): RewardKind | undefined {
+    return choice === "all" ? undefined : choice;
 }
 
 export function getSdkConfig(

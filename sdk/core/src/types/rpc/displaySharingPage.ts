@@ -2,6 +2,7 @@ import type { InteractionTypeKey } from "../../constants/interactionTypes";
 import type { I18nConfig } from "../config";
 import type { ProductDetails } from "../product";
 import type { AttributionParams } from "../tracking";
+import type { RewardKind } from "./merchantInformation";
 
 /**
  * Product information to display on the sharing page.
@@ -94,6 +95,11 @@ export type DisplaySharingPageParamsType = {
          * The target interaction behind this sharing page
          */
         targetInteraction?: InteractionTypeKey;
+        /**
+         * The kind of order behind this sharing page, so it advertises the same
+         * campaign as the surface that opened it
+         */
+        rewardKind?: RewardKind;
         /**
          * The SDK surface that opened this sharing page, for analytics only
          */

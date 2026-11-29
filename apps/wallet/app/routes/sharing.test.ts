@@ -99,6 +99,16 @@ describe("/sharing → /install forwarding", () => {
         });
     });
 
+    it("carries the reward kind the sharing page was opened with", () => {
+        const search = toInstallSearch({
+            merchantId: "merchant-1",
+            rewardKind: "subscription",
+        });
+
+        expect(search.rewardKind).toBe("subscription");
+        expect(parseInstallSearch(search).rewardKind).toBe("subscription");
+    });
+
     it("hands `/install` a search object its own parser accepts unchanged", () => {
         const search = toInstallSearch({
             merchantId: "merchant-1",

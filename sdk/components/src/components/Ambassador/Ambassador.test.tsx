@@ -588,12 +588,16 @@ describe("Ambassador", () => {
         expect(refereeRewardImpl).toHaveBeenCalledWith(
             true,
             undefined,
-            "referee"
+            "referee",
+            undefined,
+            undefined
         );
         expect(referrerRewardImpl).toHaveBeenCalledWith(
             true,
             undefined,
-            "referrer"
+            "referrer",
+            undefined,
+            undefined
         );
     });
 
@@ -708,12 +712,16 @@ describe("Ambassador", () => {
         expect(referrerRewardImpl).toHaveBeenCalledWith(
             true,
             undefined,
-            "referrer"
+            "referrer",
+            undefined,
+            undefined
         );
         expect(refereeRewardImpl).toHaveBeenCalledWith(
             true,
             undefined,
-            "referee"
+            "referee",
+            undefined,
+            undefined
         );
     });
 
@@ -729,12 +737,16 @@ describe("Ambassador", () => {
         expect(referrerRewardImpl).toHaveBeenCalledWith(
             false,
             undefined,
-            "referrer"
+            "referrer",
+            undefined,
+            undefined
         );
         expect(refereeRewardImpl).toHaveBeenCalledWith(
             false,
             undefined,
-            "referee"
+            "referee",
+            undefined,
+            undefined
         );
     });
 
@@ -1012,7 +1024,37 @@ describe("Ambassador", () => {
 
         expect(sharingPageUtils.openSharingPage).toHaveBeenCalledTimes(1);
         expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
-            "ambassador"
+            "ambassador",
+            undefined,
+            undefined,
+            { rewardKind: undefined }
+        );
+    });
+
+    it("hands the reward kind to both reward fetches and the sharing page", () => {
+        const { container } = render(<Ambassador rewardKind="subscription" />);
+        const cta = container.querySelector(".frak-ambassador__hero-cta");
+        if (cta) fireEvent.click(cta);
+
+        expect(referrerRewardImpl).toHaveBeenCalledWith(
+            expect.anything(),
+            undefined,
+            "referrer",
+            undefined,
+            "subscription"
+        );
+        expect(refereeRewardImpl).toHaveBeenCalledWith(
+            expect.anything(),
+            undefined,
+            "referee",
+            undefined,
+            "subscription"
+        );
+        expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
+            "ambassador",
+            undefined,
+            undefined,
+            { rewardKind: "subscription" }
         );
     });
 
@@ -2054,7 +2096,10 @@ describe("Ambassador", () => {
             );
             if (share) fireEvent.click(share);
             expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
-                "ambassador"
+                "ambassador",
+                undefined,
+                undefined,
+                { rewardKind: undefined }
             );
         });
 

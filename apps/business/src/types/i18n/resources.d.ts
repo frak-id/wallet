@@ -1336,6 +1336,13 @@ export default interface Resources {
           "referrer": "Ambassador view"
         },
         "preview": "Preview",
+        "rewardKind": {
+          "all": "All rewards",
+          "hint": "A choice here takes priority over the page’s own setting. On a subscription-only product, the subscription reward is shown, or else the regular reward such an order also earns; on a one-time-only product, a subscription reward never is. Keep “All rewards” for pages that offer both.",
+          "label": "Rewards shown",
+          "purchase": "One-time purchases only",
+          "subscription": "Subscriptions only"
+        },
         "rewardToken": {
           "copy": "Copy {REWARD}",
           "hint": "You can insert <token>{REWARD}</token> in any text. It shows the current campaign reward."

@@ -405,6 +405,9 @@ export class MerchantResolveService {
                 ...(placement.targetInteraction && {
                     targetInteraction: placement.targetInteraction,
                 }),
+                ...(placement.rewardKind && {
+                    rewardKind: placement.rewardKind,
+                }),
                 ...(placementTranslations && {
                     translations: placementTranslations,
                 }),

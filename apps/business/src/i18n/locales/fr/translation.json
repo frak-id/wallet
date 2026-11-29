@@ -2582,6 +2582,13 @@
                 "hint": "Nom de l'action qui donne droit à une récompense sur cet emplacement, comme purchase_completed ou signup.",
                 "error": "Maximum 200 caractères"
             },
+            "rewardKind": {
+                "label": "Récompenses affichées",
+                "hint": "Un choix ici prend le pas sur le réglage de la page elle-même. Sur un produit uniquement en abonnement, la récompense d’abonnement est affichée, sinon la récompense classique que cette commande rapporte aussi ; sur un produit uniquement en achat unique, une récompense d’abonnement ne l’est jamais. Gardez « Toutes les récompenses » pour les pages qui proposent les deux.",
+                "all": "Toutes les récompenses",
+                "subscription": "Abonnements uniquement",
+                "purchase": "Achats uniques uniquement"
+            },
             "fields": {
                 "text": "Texte du bouton",
                 "noRewardText": "Texte du bouton (sans récompense)",

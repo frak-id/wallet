@@ -164,6 +164,13 @@ export type SubscriptionRewards = {
 };
 
 /**
+ * What the order behind a reward surface is; leave it unset when unknown or
+ * when the product offers both.
+ * @group RPC Schema
+ */
+export type RewardKind = "subscription" | "purchase";
+
+/**
  * A reward offer exposed by a merchant campaign.
  *
  * Mirrors the backend `EstimatedRewardItem` one-to-one, enforced by
