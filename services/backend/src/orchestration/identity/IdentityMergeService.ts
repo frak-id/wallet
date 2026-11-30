@@ -35,6 +35,10 @@ import {
     assetLogsTable,
     interactionLogsTable,
 } from "../../domain/rewards/db/schema";
+import {
+    findUnreferredPurchases,
+    requeueReferredPurchases,
+} from "./purchaseRequeue";
 
 type MergeResult = {
     movedNodes: number;
@@ -42,6 +46,8 @@ type MergeResult = {
     migratedPurchaseClaims: number;
     migratedInteractionLogs: number;
     migratedAssetLogs: number;
+    // Purchases evaluated without a referrer that the merged group now has.
+    requeuedPurchaseInteractions: number;
     // Affiliate-attribution counters. Identity-keyed, so they always run.
     // `deletedConflictingAffiliateAttributions` counts loser rows dropped
     // because the anchor already holds a stable token for the same
@@ -202,6 +208,12 @@ export class IdentityMergeService {
                     isNull(identityNodesTable.unlinkedAt)
                 )
             );
+        const unreferredPurchaseIds = await findUnreferredPurchases(
+            trx,
+            allGroupIds,
+            new Date()
+        );
+
         const anchorWallets = walletNodes
             .filter((n) => n.groupId === anchorGroupId)
             .map((n) => n.identityValue as Address);
@@ -315,6 +327,12 @@ export class IdentityMergeService {
             )
             .returning({ id: referralLinksTable.id });
 
+        // After every link move and soft-delete: the anchor's links are final.
+        const requeuedPurchaseInteractions = await requeueReferredPurchases(
+            trx,
+            unreferredPurchaseIds
+        );
+
         const migratedPurchaseClaimsResult = await trx
             .update(purchaseClaimsTable)
             .set({ claimingIdentityGroupId: anchorGroupId })
@@ -377,6 +395,7 @@ export class IdentityMergeService {
             migratedPurchaseClaims: migratedPurchaseClaimsResult.length,
             migratedInteractionLogs: migratedInteractionLogsResult.length,
             migratedAssetLogs: migratedAssetLogsResult.length,
+            requeuedPurchaseInteractions,
             migratedReferralLinksReferrer: migratedReferrerResult.length,
             migratedReferralLinksReferee: migratedRefereeResult.length,
             softDeletedConflictingReferralLinks: softDeletedConflicts,
@@ -1204,6 +1223,7 @@ function emptyMergeResult(): MergeResult {
         migratedPurchaseClaims: 0,
         migratedInteractionLogs: 0,
         migratedAssetLogs: 0,
+        requeuedPurchaseInteractions: 0,
         migratedAffiliateAttributions: 0,
         deletedConflictingAffiliateAttributions: 0,
         migratedInstagramLinks: 0,
