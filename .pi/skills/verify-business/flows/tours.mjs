@@ -1,5 +1,5 @@
 // tours: each page tour from its Help button, every step on its data-tour target, the full tour from a page tour, and the wizard tours.
-import { openFromSidebar } from "./nav.mjs";
+import { lang, openFromSidebar } from "./nav.mjs";
 
 const NAMES = {
     en: {
@@ -46,11 +46,7 @@ const WIZARD_TOURS = [
 ];
 
 export default async ({ page, step, expect }) => {
-    // <html lang> stays "en" in French, so read the browser locale instead.
-    const isFrench = (await page.evaluate(() => navigator.language)).startsWith(
-        "fr"
-    );
-    const t = NAMES[isFrench ? "fr" : "en"];
+    const t = NAMES[await lang(page)];
     const card = page.locator(".driver-popover");
     const progress = card.locator(".driver-popover-progress-text");
     const help = page.getByRole("button", { name: t.help, exact: true });
