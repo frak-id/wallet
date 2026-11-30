@@ -197,9 +197,7 @@ export function TerritoryCampaign() {
             stepKey="territory"
             formId={FORM_ID}
             isValid={form.formState.isValid}
-            isPending={saveCampaign.isPending}
-            isSaved={saveCampaign.isSuccess && !form.formState.isDirty}
-            saveFailed={saveCampaign.isError}
+            save={saveCampaign}
             disabledReason={
                 territories?.length
                     ? undefined

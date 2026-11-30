@@ -404,10 +404,8 @@ export function ReferralChainCampaign() {
             stepKey="referralChain"
             formId={FORM_ID}
             isValid={isValid}
-            isPending={saveCampaign.isPending}
-            isSaved={saveCampaign.isSuccess && !form.formState.isDirty}
+            save={saveCampaign}
             disabledReason={disabledReason}
-            saveFailed={saveCampaign.isError}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(defaultValues)}
             hasUnsavedChanges={form.formState.isDirty}

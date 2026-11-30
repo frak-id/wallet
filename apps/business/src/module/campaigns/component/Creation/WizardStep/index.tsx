@@ -30,10 +30,10 @@ type WizardStepProps = {
     isValid?: boolean;
     /** Disable actions + spin Continue while the step is saving. */
     isPending?: boolean;
-    /** Show a "draft saved" notice: the last save succeeded and nothing changed since. */
-    isSaved?: boolean;
-    /** Show a notice that the last save failed. */
-    saveFailed?: boolean;
+    /** The step's save mutation: spins Continue, shows "draft saved" or the failure notice. */
+    save?: { isPending: boolean; isSuccess: boolean; isError: boolean };
+    /** Replaces the generic failure notice when the step knows the likely cause. */
+    saveErrorMessage?: string;
     /**
      * One short sentence shown next to the button while Continue is disabled,
      * so the user knows what is missing. Ignored when the step is valid.
@@ -55,9 +55,9 @@ export function WizardStep({
     stepKey,
     formId,
     isValid = true,
-    isPending = false,
-    isSaved = false,
-    saveFailed = false,
+    isPending: externalPending = false,
+    save,
+    saveErrorMessage,
     disabledReason,
     onSaveDraft,
     onClose,
@@ -65,6 +65,9 @@ export function WizardStep({
     children,
 }: WizardStepProps) {
     const { t } = useTranslation();
+    const isPending = externalPending || Boolean(save?.isPending);
+    const saveFailed = Boolean(save?.isError);
+    const isSaved = Boolean(save?.isSuccess) && !hasUnsavedChanges;
     const reasonId = useId();
     const navigate = useNavigate();
     const merchantId = useActiveMerchantId();
@@ -168,7 +171,8 @@ export function WizardStep({
             <Stack space="m">
                 {saveFailed && (
                     <InfoBanner tone="error">
-                        {t("campaigns.create.actions.saveError")}
+                        {saveErrorMessage ??
+                            t("campaigns.create.actions.saveError")}
                     </InfoBanner>
                 )}
                 {isSaved && !saveFailed && (
