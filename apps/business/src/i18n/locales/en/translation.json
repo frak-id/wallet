@@ -727,8 +727,8 @@
                     "global": "Whole campaign",
                     "daily": "Per day",
                     "weekly": "Per week",
-                    "monthly": "Per month (30 days)",
-                    "description": "Choose Whole campaign for one total amount, or a limit per day, per week or per month."
+                    "monthly": "Per month",
+                    "description": "Choose Whole campaign for one total amount, or a limit per day, per week or per 30-day month."
                 },
                 "cap": {
                     "label": "Budget amount",

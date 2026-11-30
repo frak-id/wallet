@@ -247,10 +247,10 @@ export default interface Resources {
           },
           "period": {
             "daily": "Per day",
-            "description": "Choose Whole campaign for one total amount, or a limit per day, per week or per month.",
+            "description": "Choose Whole campaign for one total amount, or a limit per day, per week or per 30-day month.",
             "global": "Whole campaign",
             "label": "Budget period",
-            "monthly": "Per month (30 days)",
+            "monthly": "Per month",
             "weekly": "Per week"
           },
           "schedule": {

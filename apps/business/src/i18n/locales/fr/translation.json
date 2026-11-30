@@ -727,8 +727,8 @@
                     "global": "Toute la campagne",
                     "daily": "Par jour",
                     "weekly": "Par semaine",
-                    "monthly": "Par mois (30 jours)",
-                    "description": "Choisissez Toute la campagne pour un montant total, ou une limite par jour, par semaine ou par mois."
+                    "monthly": "Par mois",
+                    "description": "Choisissez Toute la campagne pour un montant total, ou une limite par jour, par semaine ou par mois de 30 jours."
                 },
                 "cap": {
                     "label": "Montant du budget",
