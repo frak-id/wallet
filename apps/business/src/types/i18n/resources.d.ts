@@ -2345,14 +2345,14 @@ export default interface Resources {
       },
       "campaignWizard": {
         "steps": {
-          "body": "The list shows where you are. Each step is saved when you select Continue, so you can leave and come back.",
+          "body": "The list shows which step you are on. Each step is saved when you select “Continue”, so you can leave and come back later.",
           "title": "Step by step"
         }
       },
       "campaignWizardBudget": {
         "amount": {
-          "body": "This is the most this campaign can spend. It is not a deposit: rewards are paid from the budget you added to your store.",
-          "title": "Budget amount"
+          "body": "The “Budget amount” is the most this campaign can spend. Once it is reached, the campaign stops paying rewards. It is not a deposit: rewards are paid from the budget you added to your store.",
+          "title": "Campaign amount"
         }
       },
       "campaignWizardReview": {
@@ -2363,13 +2363,16 @@ export default interface Resources {
       },
       "campaignWizardReward": {
         "cost": {
-          "body": "This is the total you pay for each reward. Frak keeps {{percent}}% of it. You split the rest between the ambassador and the referred customer.",
+          "body": "This is the total amount paid: Frak keeps a {{percent}}% commission, and you split the rest between the ambassador and the referred customer.",
           "title": "Cost of a reward"
+        },
+        "costPurchase": {
+          "title": "Cost of acquiring a paying customer"
         }
       },
       "campaignsList": {
         "actions": {
-          "body": "Hover a row to show its ⋯ menu, which also opens results and settings. Edit and Delete are for drafts, Pause for active campaigns, Resume for paused ones, Archive for active or paused ones.",
+          "body": "Hover a row to show its ⋯ menu, which also opens results and settings. “Edit” and “Delete” are for drafts, “Pause” for active campaigns, “Resume” for paused ones, “Archive” for active or paused ones.",
           "title": "Actions on a campaign"
         },
         "bulk": {
@@ -2381,7 +2384,7 @@ export default interface Resources {
           "title": "Create campaign"
         },
         "list": {
-          "body": "Each row is a campaign. Use the tabs to filter by status: Active, Paused, Draft, Ended or Archived.",
+          "body": "Each row is a campaign. Use the tabs to filter by status: “Active”, “Paused”, “Draft”, “Ended” or “Archived”.",
           "title": "All campaigns"
         }
       },
@@ -2399,13 +2402,13 @@ export default interface Resources {
           "title": "Campaign overview"
         },
         "top": {
-          "body": "The 10 campaigns with the most rewards in the chosen period. Select View all campaigns to see them all.",
+          "body": "The 10 campaigns with the most rewards in the chosen period. Select “View all campaigns” to see them all.",
           "title": "Top campaigns"
         }
       },
       "members": {
         "filters": {
-          "body": "Use Date range to pick when customers joined, and Filters to set a minimum or maximum number of interactions.",
+          "body": "Use “Date range” to pick when customers joined, and “Filters” to set a minimum or maximum number of interactions.",
           "title": "Filters"
         },
         "list": {
@@ -2413,7 +2416,7 @@ export default interface Resources {
           "title": "Members"
         },
         "push": {
-          "body": "Open the Push notifications tab to see past notifications and send a new one.",
+          "body": "Open the “Push notifications” tab to see past notifications and send a new one.",
           "title": "Push notifications"
         }
       },
@@ -2427,13 +2430,13 @@ export default interface Resources {
           "title": "Push notifications"
         },
         "send": {
-          "body": "Select Send push notification to write a message and choose who receives it.",
+          "body": "Select “Send push notification” to write a message and choose who receives it.",
           "title": "Send push notification"
         }
       },
       "pushCreate": {
         "audience": {
-          "body": "Tick Member since or Interactions to choose who receives it. The number of matching members is shown.",
+          "body": "Tick “Member since” or “Interactions” to choose who receives it. The number of matching members is shown.",
           "title": "Choose the audience"
         },
         "content": {
@@ -2441,7 +2444,7 @@ export default interface Resources {
           "title": "Write the notification"
         },
         "schedule": {
-          "body": "Send it now or pick a date and time. Review and send shows the audience and time before anything goes out.",
+          "body": "Send it now or pick a date and time. “Review and send” shows the audience and time before anything goes out.",
           "title": "Choose when to send"
         }
       },
@@ -2457,7 +2460,7 @@ export default interface Resources {
       },
       "setupStatus": {
         "checklist": {
-          "body": "Each step shows a check when it is done and a warning when it is not. Select Complete this step to do it.",
+          "body": "Each step shows a check when it is done and a warning when it is not. Select “Complete this step” to do it.",
           "title": "Setup checklist"
         }
       },
@@ -2467,7 +2470,7 @@ export default interface Resources {
           "title": "Connections"
         },
         "tabs": {
-          "body": "Use the tabs to move between Appearance, App listing, Connections and Team.",
+          "body": "Use the tabs to move between “Appearance”, “App listing”, “Connections” and “Team”.",
           "title": "Edit your store"
         },
         "team": {
@@ -2477,7 +2480,7 @@ export default interface Resources {
       },
       "storeWizard": {
         "details": {
-          "body": "Enter your store name and domain, then choose its currency. If a TXT record is shown, add it to prove the domain is yours, then select Continue. On the next screen, check the details and select Register my store. You may be asked to confirm in your Frak wallet; no money moves.",
+          "body": "Enter your store name and domain, then choose its currency. If a TXT record is shown, add it to prove the domain is yours, then select “Continue”. On the next screen, check the details and select “Register my store”. You may be asked to confirm in your Frak wallet; no money moves.",
           "title": "Add a store"
         }
       },
@@ -2487,7 +2490,7 @@ export default interface Resources {
           "title": "Add a store"
         },
         "budget": {
-          "body": "Add funds and check your budget, the money that pays rewards. Turning Pay rewards on or off, changing the spending limit and withdrawing need a linked Frak wallet.",
+          "body": "Add funds and check your budget, the money that pays rewards. Turning “Pay rewards” on or off, changing the spending limit and withdrawing need a linked Frak wallet.",
           "title": "Manage budget"
         },
         "edit": {
@@ -2501,39 +2504,39 @@ export default interface Resources {
       },
       "welcome": {
         "account": {
-          "body": "Use this menu to switch store, open Settings or log out.",
+          "body": "Use this menu to switch store, open “Settings” or log out.",
           "title": "Your account"
         },
         "budget": {
-          "body": "Your budget is the money that pays rewards. Add funds in Manage budget.",
-          "title": "Add funds to your budget"
+          "body": "Funds you add to your budget pay rewards automatically. To add funds, select “Manage budget”.",
+          "title": "Add funds"
         },
         "campaigns": {
-          "body": "A campaign sets the reward an ambassador earns through their share link. Open Campaigns, then select Create campaign.",
+          "body": "A campaign lets you choose the reward amount, who is eligible and the dates. Open “Campaigns”, then select “Create campaign”.",
           "title": "Create a campaign"
         },
         "help": {
-          "body": "Select Help on any page to see what that page does. On pages with a sidebar, it can also show this full tour again.",
+          "body": "Select “Help” on any page to see what that page does. On pages with a sidebar, it can also show this full tour again.",
           "title": "Need help later?"
         },
         "intro": {
-          "body": "Connect your store, add funds to your budget, then create a campaign. To see this tour again, select Help, then Show the full tour.",
-          "title": "Start paying rewards"
+          "body": "Connect your store, manage your budget, then create a campaign. To see this tour again, select “Help”, then “Show the full tour”.",
+          "title": "Launch your first campaign"
         },
         "linkWallet": {
-          "body": "Pausing rewards, changing the spending limit and withdrawing funds need a linked Frak wallet. Select Link wallet in Manage budget.",
+          "body": "Pausing rewards, changing the spending limit and withdrawing funds need a linked Frak wallet. Select “Link wallet” in “Manage budget”.",
           "title": "Link your Frak wallet (optional)"
         },
         "members": {
-          "body": "Members lists the customers who interacted with your store through Frak. You can send them a push notification from here.",
+          "body": "The “Members” page lists the customers who interacted with your store through Frak. You can send them a push notification from here.",
           "title": "Members and push notifications"
         },
         "payouts": {
-          "body": "Use Pay rewards in Manage budget to pause or resume rewards.",
+          "body": "Use “Pay rewards” in “Manage budget” to pause or resume rewards.",
           "title": "Pause or resume rewards"
         },
         "stores": {
-          "body": "Each connected store is listed here. Connect a Shopify store from the Frak app in your Shopify admin, or use Add a store.",
+          "body": "Each connected e-commerce site (a “store”) is listed here. Connect a Shopify store from the Frak app in your Shopify admin, or use “Add a store”.",
           "title": "Your stores"
         }
       }

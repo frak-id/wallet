@@ -2842,40 +2842,40 @@
         },
         "welcome": {
             "intro": {
-                "title": "Commencez à verser des récompenses",
-                "body": "Connectez votre boutique, ajoutez des fonds à votre budget, puis créez une campagne. Pour revoir cette visite, sélectionnez Aide, puis Afficher la visite complète."
+                "title": "Lancez votre première campagne",
+                "body": "Connectez votre boutique, gérez votre budget, puis créez une campagne. Pour revoir cette visite, sélectionnez « Aide », puis « Afficher la visite complète »."
             },
             "stores": {
                 "title": "Vos boutiques",
-                "body": "Chaque boutique connectée est listée ici. Connectez une boutique Shopify depuis l'app Frak dans votre admin Shopify, ou utilisez Ajouter une boutique."
+                "body": "Chaque site e-commerce connecté (une « boutique ») est listé ici. Connectez une boutique Shopify depuis l'app Frak dans votre admin Shopify, ou utilisez « Ajouter une boutique »."
             },
             "budget": {
-                "title": "Ajoutez des fonds à votre budget",
-                "body": "Votre budget est l'argent qui paie les récompenses. Ajoutez des fonds dans Gérer le budget."
+                "title": "Ajoutez des fonds",
+                "body": "Les fonds ajoutés à votre budget permettent de verser automatiquement les récompenses. Pour en ajouter, sélectionnez « Gérer le budget »."
             },
             "linkWallet": {
                 "title": "Liez votre porte-monnaie Frak (facultatif)",
-                "body": "Mettre les récompenses en pause, changer la limite de dépense et retirer des fonds demandent un porte-monnaie Frak lié. Sélectionnez Lier mon porte-monnaie dans Gérer le budget."
+                "body": "Mettre les récompenses en pause, changer la limite de dépense et retirer des fonds demandent un porte-monnaie Frak lié. Sélectionnez « Lier mon porte-monnaie » dans « Gérer le budget »."
             },
             "payouts": {
                 "title": "Pause ou reprise des récompenses",
-                "body": "Utilisez Verser les récompenses dans Gérer le budget pour mettre les récompenses en pause ou les reprendre."
+                "body": "Utilisez « Verser les récompenses » dans « Gérer le budget » pour mettre les récompenses en pause ou les reprendre."
             },
             "campaigns": {
                 "title": "Créez une campagne",
-                "body": "Une campagne fixe la récompense qu'un ambassadeur gagne grâce à son lien de partage. Ouvrez Campagnes, puis sélectionnez Créer une campagne."
+                "body": "Une campagne vous permet de choisir le montant des récompenses, les conditions d'éligibilité et les dates. Ouvrez « Campagnes », puis sélectionnez « Créer une campagne »."
             },
             "members": {
                 "title": "Membres et notifications push",
-                "body": "La page Membres liste les clients qui ont interagi avec votre boutique via Frak. Vous pouvez leur envoyer une notification push depuis cette page."
+                "body": "La page « Membres » liste les clients qui ont interagi avec votre boutique via Frak. Vous pouvez leur envoyer une notification push depuis cette page."
             },
             "account": {
                 "title": "Votre compte",
-                "body": "Utilisez ce menu pour changer de boutique, ouvrir les Paramètres ou vous déconnecter."
+                "body": "Utilisez ce menu pour changer de boutique, ouvrir « Paramètres » ou vous déconnecter."
             },
             "help": {
                 "title": "Besoin d'aide plus tard ?",
-                "body": "Sélectionnez Aide sur n'importe quelle page pour voir à quoi elle sert. Sur les pages avec menu latéral, vous pouvez aussi y afficher la visite complète."
+                "body": "Sélectionnez « Aide » sur n'importe quelle page pour voir à quoi elle sert. Sur les pages avec menu latéral, vous pouvez aussi y afficher la visite complète."
             }
         },
         "stores": {
@@ -2885,7 +2885,7 @@
             },
             "budget": {
                 "title": "Gérer le budget",
-                "body": "Ajoutez des fonds et consultez votre budget, l'argent qui paie les récompenses. Activer ou désactiver Verser les récompenses, changer la limite de dépense et retirer des fonds demandent un porte-monnaie Frak lié."
+                "body": "Ajoutez des fonds et consultez votre budget, l'argent qui paie les récompenses. Activer ou désactiver « Verser les récompenses », changer la limite de dépense et retirer des fonds demandent un porte-monnaie Frak lié."
             },
             "edit": {
                 "title": "Modifier la boutique",
@@ -2907,7 +2907,7 @@
             },
             "top": {
                 "title": "Meilleures campagnes",
-                "body": "Les 10 campagnes avec le plus de récompenses sur la période choisie. Sélectionnez Voir toutes les campagnes pour les afficher toutes."
+                "body": "Les 10 campagnes avec le plus de récompenses sur la période choisie. Sélectionnez « Voir toutes les campagnes » pour les afficher toutes."
             },
             "create": {
                 "title": "Créer une campagne",
@@ -2917,11 +2917,11 @@
         "campaignsList": {
             "list": {
                 "title": "Toutes les campagnes",
-                "body": "Chaque ligne est une campagne. Utilisez les onglets pour filtrer par statut : Active, En pause, Brouillon, Terminée ou Archivée."
+                "body": "Chaque ligne est une campagne. Utilisez les onglets pour filtrer par statut : « Active », « En pause », « Brouillon », « Terminée » ou « Archivée »."
             },
             "actions": {
                 "title": "Actions sur une campagne",
-                "body": "Survolez une ligne pour faire apparaître son menu ⋯, qui ouvre aussi les résultats et les réglages. Modifier et Supprimer concernent les brouillons, Mettre en pause les campagnes actives, Reprendre celles en pause, Archiver les campagnes actives ou en pause."
+                "body": "Survolez une ligne pour faire apparaître son menu ⋯, qui ouvre aussi les résultats et les réglages. « Modifier » et « Supprimer » concernent les brouillons, « Mettre en pause » les campagnes actives, « Reprendre » celles en pause, « Archiver » les campagnes actives ou en pause."
             },
             "bulk": {
                 "title": "Plusieurs campagnes à la fois",
@@ -2935,13 +2935,13 @@
         "campaignWizard": {
             "steps": {
                 "title": "Étape par étape",
-                "body": "La liste indique où vous en êtes. Chaque étape est enregistrée quand vous sélectionnez Continuer : vous pouvez partir et reprendre plus tard."
+                "body": "La liste indique à quelle étape vous en êtes. Chaque étape est enregistrée quand vous sélectionnez « Continuer » : vous pouvez quitter et reprendre plus tard."
             }
         },
         "storeWizard": {
             "details": {
                 "title": "Ajouter une boutique",
-                "body": "Saisissez le nom et le domaine de votre boutique, puis choisissez sa devise. Si un enregistrement TXT s'affiche, ajoutez-le pour prouver que le domaine est le vôtre, puis sélectionnez Continuer. À l'écran suivant, vérifiez les informations et sélectionnez Enregistrer ma boutique. Une confirmation dans votre porte-monnaie Frak peut être demandée ; aucun argent n'est déplacé."
+                "body": "Saisissez le nom et le domaine de votre boutique, puis choisissez sa devise. Si un enregistrement TXT s'affiche, ajoutez-le pour prouver que le domaine est le vôtre, puis sélectionnez « Continuer ». À l'écran suivant, vérifiez les informations et sélectionnez « Enregistrer ma boutique ». Une confirmation dans votre porte-monnaie Frak peut être demandée ; aucun argent n'est déplacé."
             }
         },
         "members": {
@@ -2951,11 +2951,11 @@
             },
             "filters": {
                 "title": "Filtres",
-                "body": "Utilisez Période pour choisir quand les clients sont arrivés, et Filtres pour fixer un minimum ou un maximum d'interactions."
+                "body": "Utilisez « Période » pour choisir quand les clients sont arrivés, et « Filtres » pour fixer un minimum ou un maximum d'interactions."
             },
             "push": {
                 "title": "Notifications push",
-                "body": "Ouvrez l'onglet Notifications push pour voir les notifications passées et en envoyer une nouvelle."
+                "body": "Ouvrez l'onglet « Notifications push » pour voir les notifications passées et en envoyer une nouvelle."
             }
         },
         "push": {
@@ -2965,7 +2965,7 @@
             },
             "send": {
                 "title": "Envoyer une notification push",
-                "body": "Sélectionnez Envoyer une notification push pour écrire un message et choisir qui le reçoit."
+                "body": "Sélectionnez « Envoyer une notification push » pour écrire un message et choisir qui le reçoit."
             }
         },
         "pushCreate": {
@@ -2975,17 +2975,17 @@
             },
             "audience": {
                 "title": "Choisissez le public",
-                "body": "Cochez Membre depuis ou Interactions pour choisir qui la reçoit. Le nombre de membres correspondants s'affiche."
+                "body": "Cochez « Membre depuis » ou « Interactions » pour choisir qui la reçoit. Le nombre de membres correspondants s'affiche."
             },
             "schedule": {
                 "title": "Choisissez quand l'envoyer",
-                "body": "Envoyez-la tout de suite ou choisissez une date et une heure. Vérifier et envoyer affiche l'audience et l'heure avant tout envoi."
+                "body": "Envoyez-la tout de suite ou choisissez une date et une heure. « Vérifier et envoyer » affiche l'audience et l'heure avant tout envoi."
             }
         },
         "storeEdit": {
             "tabs": {
                 "title": "Modifier votre boutique",
-                "body": "Utilisez les onglets pour passer d'une section à l'autre : Apparence, Fiche dans l'app, Connexions et Équipe."
+                "body": "Utilisez les onglets pour passer d'une section à l'autre : « Apparence », « Fiche dans l'app », « Connexions » et « Équipe »."
             },
             "connections": {
                 "title": "Connexions",
@@ -2999,7 +2999,7 @@
         "setupStatus": {
             "checklist": {
                 "title": "Étapes de configuration",
-                "body": "Chaque étape affiche une coche si elle est faite, un avertissement sinon. Sélectionnez Compléter cette étape pour la faire."
+                "body": "Chaque étape affiche une coche si elle est faite, un avertissement sinon. Sélectionnez « Compléter cette étape » pour la faire."
             }
         },
         "settings": {
@@ -3020,14 +3020,17 @@
         },
         "campaignWizardBudget": {
             "amount": {
-                "title": "Montant du budget",
-                "body": "C'est le maximum que cette campagne peut dépenser. Ce n'est pas un dépôt : les récompenses sont versées depuis le budget ajouté à votre boutique."
+                "title": "Montant de la campagne",
+                "body": "Le « Montant du budget » est la somme maximale allouée à cette campagne. Quand il est atteint, la campagne cesse de verser des récompenses. Ce n'est pas un dépôt : les récompenses sont versées depuis le budget ajouté à votre boutique."
             }
         },
         "campaignWizardReward": {
             "cost": {
                 "title": "Coût d'une récompense",
-                "body": "C'est le total que vous payez pour chaque récompense. Frak en garde {{percent}} %. Vous répartissez le reste entre l'ambassadeur et le client parrainé."
+                "body": "Il s'agit du montant total versé : Frak garde une commission de {{percent}} %, vous répartissez le reste entre l'ambassadeur et le client parrainé."
+            },
+            "costPurchase": {
+                "title": "Coût d'acquisition d'un client payant"
             }
         },
         "campaignWizardReview": {

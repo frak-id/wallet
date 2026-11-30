@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { FRAK_COMMISSION_PERCENT } from "@/module/campaigns/component/Creation/RewardCampaign/utils";
 import { useCapabilities } from "@/module/common/hook/useCapabilities";
+import { campaignStore, isPurchaseCampaign } from "@/stores/campaignStore";
 import type { TourId } from "@/stores/onboardingTourStore";
 
 export type TourStep = {
@@ -85,6 +86,8 @@ export function canAutoStartOn(pathname: string): boolean {
 export function useTours(): Record<TourId, TourStep[]> {
     const { t } = useTranslation();
     const { canOnchain } = useCapabilities();
+    const isPurchase = campaignStore((s) => isPurchaseCampaign(s.draft.rule));
+    const cost = isPurchase ? "costPurchase" : "cost";
 
     return useMemo(
         () => ({
@@ -257,7 +260,7 @@ export function useTours(): Record<TourId, TourStep[]> {
                     id: "cost",
                     target: "campaign-reward-model",
                     side: "bottom",
-                    title: t("onboarding.campaignWizardReward.cost.title"),
+                    title: t(`onboarding.campaignWizardReward.${cost}.title`),
                     body: t("onboarding.campaignWizardReward.cost.body", {
                         percent: FRAK_COMMISSION_PERCENT,
                     }),
@@ -397,6 +400,6 @@ export function useTours(): Record<TourId, TourStep[]> {
                 },
             ],
         }),
-        [t, canOnchain]
+        [t, canOnchain, cost]
     );
 }
