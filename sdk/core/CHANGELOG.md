@@ -1,5 +1,17 @@
 # @frak-labs/core-sdk
 
+## 1.7.4
+
+### Patch Changes
+
+- [#552](https://github.com/frak-id/wallet/pull/552) [`ea0b2ae`](https://github.com/frak-id/wallet/commit/ea0b2aef8fd3d3100aff2e0ac366bfd1851f154d) Thanks [@srod](https://github.com/srod)! - `setupClient` starts the merchant config fetch before the wallet iframe loads, so a cold or stale-cache start no longer waits for the iframe `load` event.
+
+- [#554](https://github.com/frak-id/wallet/pull/554) [`e723622`](https://github.com/frak-id/wallet/commit/e7236223cb7069341294001d0b1371faff60c79d) Thanks [@srod](https://github.com/srod)! - Return visits no longer re-derive the anonymous identity's public key before creating the wallet iframe: it is stored next to the private key and reused for that exact key.
+
+- [#551](https://github.com/frak-id/wallet/pull/551) [`dd4f038`](https://github.com/frak-id/wallet/commit/dd4f038b408d1d1c9270c4bd38a988a53950b51f) Thanks [@srod](https://github.com/srod)! - `setupClient` no longer waits for the merchant config fetch when a cached config was already sent to the wallet iframe. The fresh config is still applied and sent when it arrives.
+
+- [#555](https://github.com/frak-id/wallet/pull/555) [`bec13f0`](https://github.com/frak-id/wallet/commit/bec13f080a7e762d71b996c881662e3d7432121e) Thanks [@srod](https://github.com/srod)! - `createIframe` preconnects the wallet and backend before deriving the client id, and the wallet hint no longer carries `crossorigin`, which put it in a socket pool the iframe navigation never uses.
+
 ## 1.7.3
 
 ### Patch Changes
