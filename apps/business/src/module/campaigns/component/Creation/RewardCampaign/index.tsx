@@ -95,8 +95,8 @@ export function RewardCampaign() {
                 stepKey="reward"
                 formId={FORM_ID}
                 isValid={isValid}
-                isPending={saveCampaign.isPending}
-                isSaved={saveCampaign.isSuccess && !form.formState.isDirty}
+                save={saveCampaign}
+                saveErrorMessage={t("campaigns.create.reward.saveError")}
                 disabledReason={disabledReason}
                 onSaveDraft={handleSaveDraft}
                 onClose={() => form.reset(defaultValues)}
@@ -104,11 +104,6 @@ export function RewardCampaign() {
             >
                 <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                     <Stack space="l">
-                        {saveCampaign.isError && (
-                            <InfoBanner tone="error">
-                                {t("campaigns.create.reward.saveError")}
-                            </InfoBanner>
-                        )}
                         <WizardFieldCard
                             space="xs"
                             dataTour="campaign-reward-model"

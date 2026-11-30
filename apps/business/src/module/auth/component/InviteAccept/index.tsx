@@ -10,7 +10,7 @@ import {
     useInviteClaim,
     useInvitePreview,
 } from "@/module/auth/hooks/useInvite";
-import { AuthError, isRejectedInput } from "@/module/auth/utils/authError";
+import { AuthError, authFailureKey } from "@/module/auth/utils/authError";
 import { Input } from "@/module/forms/Input";
 import {
     MIN_PASSWORD_LENGTH,
@@ -32,11 +32,7 @@ function inviteErrorMessage(
     if (error instanceof AuthError && error.code === "INVALID_INVITATION") {
         return t("auth.invite.invalidToken");
     }
-    return t(
-        isRejectedInput(error)
-            ? "auth.invite.genericError"
-            : "errors.auth.unavailable"
-    );
+    return t(authFailureKey(error, "auth.invite.genericError"));
 }
 
 /**

@@ -103,6 +103,62 @@ describe("WizardStep disabledReason", () => {
     });
 });
 
+describe("WizardStep save notices", () => {
+    const idle = { isPending: false, isSuccess: false, isError: false };
+
+    it("shows draft saved after a save with nothing changed since", () => {
+        renderStep({
+            save: { ...idle, isSuccess: true },
+            hasUnsavedChanges: false,
+        });
+
+        expect(
+            screen.getByText("campaigns.create.actions.draftSaved")
+        ).toBeInTheDocument();
+    });
+
+    it("hides draft saved once the form changed again", () => {
+        renderStep({
+            save: { ...idle, isSuccess: true },
+            hasUnsavedChanges: true,
+        });
+
+        expect(
+            screen.queryByText("campaigns.create.actions.draftSaved")
+        ).not.toBeInTheDocument();
+    });
+
+    it("shows the step's own message when a save fails, once", () => {
+        renderStep({
+            save: { ...idle, isError: true },
+            saveErrorMessage: "step specific",
+        });
+
+        expect(screen.getAllByText("step specific")).toHaveLength(1);
+        expect(
+            screen.queryByText("campaigns.create.actions.saveError")
+        ).not.toBeInTheDocument();
+    });
+
+    it("falls back to the generic failure message", () => {
+        renderStep({ save: { ...idle, isError: true } });
+
+        expect(
+            screen.getByText("campaigns.create.actions.saveError")
+        ).toBeInTheDocument();
+    });
+
+    it("spins Continue while the save is running", () => {
+        renderStep({ save: { ...idle, isPending: true } });
+
+        expect(
+            screen.getByRole("button", {
+                name: "campaigns.create.actions.continue",
+            })
+        ).toBeDisabled();
+    });
+});
+
 describe("WizardStep tour anchors", () => {
     it("marks the last step button as the publish anchor", () => {
         renderStep({ stepKey: "validation" });

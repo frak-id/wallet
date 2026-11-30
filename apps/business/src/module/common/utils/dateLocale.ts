@@ -1,6 +1,7 @@
 import { enUS, fr, type Locale } from "date-fns/locale";
+import { resolveLang } from "@/i18n/config";
 
 /** Map an i18next language code to the matching date-fns locale. */
 export function getDateFnsLocale(language: string): Locale {
-    return language.startsWith("fr") ? fr : enUS;
+    return resolveLang(language) === "fr" ? fr : enUS;
 }

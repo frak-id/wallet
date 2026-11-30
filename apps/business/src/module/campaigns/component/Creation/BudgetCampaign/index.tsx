@@ -5,7 +5,6 @@ import {
 } from "@frak-labs/design-system/components/RadioGroup";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
-import { DoubleChevronIcon } from "@frak-labs/design-system/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { startOfDay } from "date-fns";
 import { useMemo } from "react";
@@ -31,6 +30,7 @@ import {
 } from "@/stores/campaignStore";
 import { DistributionBar } from "../DistributionBar";
 import { shouldShowError } from "../fieldError";
+import { NumberStepper } from "../RewardCampaign/StepperField";
 import { WizardFieldCard } from "../WizardFieldCard";
 import { WizardStep } from "../WizardStep";
 import * as styles from "./budget.css";
@@ -199,46 +199,6 @@ function BudgetBreakdown({
                 suffix={currencyGlyph}
             />
         </div>
-    );
-}
-
-/**
- * Double-chevron stepper: a single glyph with two transparent hit zones
- * (top half increments, bottom half decrements). Clamped to >= 0.
- */
-function NumberStepper({
-    value,
-    onChange,
-    step = 1,
-}: {
-    value: number | string;
-    onChange: (next: number) => void;
-    step?: number;
-}) {
-    const { t } = useTranslation();
-    const current = typeof value === "number" ? value : Number(value) || 0;
-    return (
-        <span className={styles.stepper}>
-            <DoubleChevronIcon
-                width={24}
-                height={24}
-                className={styles.stepperIcon}
-            />
-            <button
-                type="button"
-                tabIndex={-1}
-                aria-label={t("campaigns.create.stepper.increase")}
-                className={styles.stepperUp}
-                onClick={() => onChange(current + step)}
-            />
-            <button
-                type="button"
-                tabIndex={-1}
-                aria-label={t("campaigns.create.stepper.decrease")}
-                className={styles.stepperDown}
-                onClick={() => onChange(Math.max(0, current - step))}
-            />
-        </span>
     );
 }
 
@@ -553,9 +513,7 @@ export function BudgetCampaign() {
             stepKey="budget"
             formId={FORM_ID}
             isValid={form.formState.isValid}
-            isPending={saveCampaign.isPending}
-            isSaved={saveCampaign.isSuccess && !form.formState.isDirty}
-            saveFailed={saveCampaign.isError}
+            save={saveCampaign}
             disabledReason={t(budgetContinueHintKey({ amount, scheduleMode }))}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(defaultValues)}

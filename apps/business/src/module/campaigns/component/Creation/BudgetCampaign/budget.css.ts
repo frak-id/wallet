@@ -56,32 +56,6 @@ export const capRight = style({
     gap: alias.spacing.m,
 });
 
-/** Double-chevron stepper: the glyph with two stacked, transparent hit zones. */
-export const stepper = style({
-    position: "relative",
-    width: "24px",
-    height: "24px",
-    flexShrink: 0,
-    color: vars.icon.secondary,
-});
-
-export const stepperIcon = style({
-    display: "block",
-    pointerEvents: "none",
-});
-
-const stepperZone = style({
-    all: "unset",
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: "50%",
-    cursor: "pointer",
-});
-
-export const stepperUp = style([stepperZone, { top: 0 }]);
-export const stepperDown = style([stepperZone, { bottom: 0 }]);
-
 /** Trailing currency glyph (€/£/$), tertiary colour, after the stepper. */
 export const capGlyph = style({
     flexShrink: 0,

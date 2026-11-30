@@ -58,9 +58,7 @@ export function NewCampaign() {
             stepKey="basics"
             formId={FORM_ID}
             isValid={form.formState.isValid}
-            isPending={saveCampaign.isPending}
-            isSaved={saveCampaign.isSuccess && !form.formState.isDirty}
-            saveFailed={saveCampaign.isError}
+            save={saveCampaign}
             disabledReason={t("campaigns.create.basics.title.continueHint")}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(draft)}

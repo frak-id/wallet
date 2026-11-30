@@ -37,6 +37,7 @@ import {
     DEFAULT_REFERRAL_CHAIN_FORM,
     draftToReferralChainForm,
     hasReferrerReward,
+    isDecreaseValid,
     isMaxDepthValid,
     isReferralChainFormValid,
     MAX_DEPERDITION_PER_LEVEL,
@@ -158,7 +159,7 @@ function ChainPreview({
     const decrease = Number(useWatch({ control, name: "deperditionPerLevel" }));
     const maxDepthRaw = useWatch({ control, name: "maxDepth" });
 
-    const inRange = decrease >= MIN_DEPERDITION_PER_LEVEL && decrease < 100;
+    const inRange = isDecreaseValid(decrease);
     // Outside [50,100) the distribution is broken (below 50% deeper levels
     // out-earn the direct referrer; at 100% they get nothing), so warn instead
     // of rendering a misleading preview.
@@ -363,8 +364,7 @@ export function ReferralChainCampaign() {
         watched.deperditionPerLevel ??
             DEFAULT_REFERRAL_CHAIN_FORM.deperditionPerLevel
     );
-    const decreaseOk =
-        decreaseValue >= MIN_DEPERDITION_PER_LEVEL && decreaseValue < 100;
+    const decreaseOk = isDecreaseValid(decreaseValue);
     const disabledReason = enabled
         ? !hasReferrer
             ? t("campaigns.create.referralChain.noReferrer")
@@ -404,10 +404,8 @@ export function ReferralChainCampaign() {
             stepKey="referralChain"
             formId={FORM_ID}
             isValid={isValid}
-            isPending={saveCampaign.isPending}
-            isSaved={saveCampaign.isSuccess && !form.formState.isDirty}
+            save={saveCampaign}
             disabledReason={disabledReason}
-            saveFailed={saveCampaign.isError}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(defaultValues)}
             hasUnsavedChanges={form.formState.isDirty}

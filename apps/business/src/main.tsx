@@ -8,6 +8,7 @@ import {
     defaultNS,
     fallbackLng,
     interpolation,
+    resolveLang,
     supportedLngs,
 } from "./i18n/config";
 import { loadEnglishBundle } from "./i18n/loadBundle";
@@ -61,7 +62,7 @@ async function main() {
     // Detector resolved a language by the time `init()` returned. If it's EN,
     // block first render on the EN bundle so the user never sees the FR
     // fallback flash before EN strings hydrate.
-    if (i18next.language?.startsWith("en")) {
+    if (resolveLang(i18next.language) === "en") {
         await loadEnglishBundle();
     }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    authFailureKey,
     extractAuthErrorMessage,
     isRejectedInput,
     toAuthError,
@@ -58,5 +59,17 @@ describe("isRejectedInput", () => {
 
     it("is false for an error with no HTTP status", () => {
         expect(isRejectedInput(new Error("boom"))).toBe(false);
+    });
+});
+
+describe("authFailureKey", () => {
+    it.each([
+        [400, "custom.key"],
+        [401, "custom.key"],
+        [429, "errors.auth.unavailable"],
+        [503, "errors.auth.unavailable"],
+    ])("maps a %i to %s", (status, expected) => {
+        const error = toAuthError({ status, value: "x" }, "x");
+        expect(authFailureKey(error, "custom.key")).toBe(expected);
     });
 });

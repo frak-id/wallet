@@ -6,6 +6,7 @@ import screenShareButton from "../../assets/share-button.png";
 import { Activated } from "../Activated";
 import { Instructions } from "../Instructions";
 import { ExternalLink } from "../ui/ExternalLink";
+import { NoProduct } from "../ui/NoProduct";
 
 type ButtonTabProps = {
     isThemeHasFrakButton: boolean;
@@ -35,29 +36,18 @@ export function ButtonTab({
                                 {t("appearance.shareButton.link")}
                             </ExternalLink>
                         ) : (
-                            <NoProduct />
+                            <NoProduct
+                                text={t("appearance.shareButton.noProduct")}
+                                linkText={t(
+                                    "appearance.shareButton.noProductLink"
+                                )}
+                            />
                         )}
                     </s-box>
                 </>
             )}
             {!isThemeHasFrakButton && <ButtonNotActivated />}
         </s-box>
-    );
-}
-
-function NoProduct() {
-    const { t } = useTranslation();
-    const rootData = useRouteLoaderData<typeof rootLoader>("routes/app");
-
-    return (
-        <s-stack gap="small" alignItems="start">
-            <s-text>{t("appearance.shareButton.noProduct")}</s-text>
-            <ExternalLink
-                href={`https://${rootData?.shop?.myshopifyDomain}/admin/products`}
-            >
-                {t("appearance.shareButton.noProductLink")}
-            </ExternalLink>
-        </s-stack>
     );
 }
 
@@ -81,7 +71,10 @@ function ButtonNotActivated() {
                     {t("appearance.shareButton.link")}
                 </ExternalLink>
             ) : (
-                <NoProduct />
+                <NoProduct
+                    text={t("appearance.shareButton.noProduct")}
+                    linkText={t("appearance.shareButton.noProductLink")}
+                />
             )}
         </Instructions>
     );

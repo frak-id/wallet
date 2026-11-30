@@ -99,6 +99,14 @@ export function isRejectedInput(error: unknown): boolean {
     return error.status >= 400 && error.status < 500 && error.status !== 429;
 }
 
+/** `rejectedKey` when the user can fix the input, the generic outage message otherwise. */
+export function authFailureKey<K extends string>(
+    error: unknown,
+    rejectedKey: K
+): K | "errors.auth.unavailable" {
+    return isRejectedInput(error) ? rejectedKey : "errors.auth.unavailable";
+}
+
 /** Seconds parsed out of an `OTP_THROTTLED` "Retry in Ns" backend message. */
 function otpRetrySeconds(error: unknown): number | undefined {
     const match = extractAuthErrorMessage(error, "").match(

@@ -6,7 +6,8 @@ import {
 import { Trans, useTranslation } from "react-i18next";
 import { useRouteLoaderData } from "react-router";
 import screenShareButton from "../../assets/share-button.png";
-import { ExternalButton, ExternalLink } from "../ui/ExternalLink";
+import { ExternalButton } from "../ui/ExternalLink";
+import { NoProduct } from "../ui/NoProduct";
 import { CollapsibleStep } from "./CollapsibleStep";
 
 export function Step6({
@@ -29,14 +30,10 @@ export function Step6({
             title={t("stepper.step6.title")}
         >
             {!isThemeHasFrakButton && !firstProduct && (
-                <s-stack gap="small" alignItems="start">
-                    <s-text>{t("stepper.step6.noProduct")}</s-text>
-                    <ExternalLink
-                        href={`https://${rootData?.shop?.myshopifyDomain}/admin/products`}
-                    >
-                        {t("stepper.step6.noProductLink")}
-                    </ExternalLink>
-                </s-stack>
+                <NoProduct
+                    text={t("stepper.step6.noProduct")}
+                    linkText={t("stepper.step6.noProductLink")}
+                />
             )}
             <s-grid gridTemplateColumns="1fr 1fr" gap="base">
                 {!isThemeHasFrakButton && firstProduct && (

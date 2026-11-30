@@ -469,8 +469,9 @@ export function ProductsCampaign() {
             stepKey="products"
             formId={FORM_ID}
             isValid={isValid}
-            isPending={saveCampaign.isPending}
-            isSaved={saveCampaign.isSuccess && !form.formState.isDirty}
+            save={saveCampaign}
+            // The backend rejects a negated scope whose rewards are not matched-basis.
+            saveErrorMessage={t("campaigns.create.products.saveError")}
             disabledReason={t("campaigns.create.products.disabledReason")}
             onSaveDraft={form.handleSubmit(persist)}
             onClose={() => form.reset(defaultValues)}
@@ -478,14 +479,6 @@ export function ProductsCampaign() {
         >
             <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                 <Stack space="l">
-                    {/* The backend rejects a negated scope whose rewards
-                        aren't matched-basis; without this the failure is
-                        silent and Continue just stops. */}
-                    {saveCampaign.isError && (
-                        <InfoBanner tone="error">
-                            {t("campaigns.create.products.saveError")}
-                        </InfoBanner>
-                    )}
                     {!isPurchase ? (
                         <WizardFieldCard
                             space="xs"

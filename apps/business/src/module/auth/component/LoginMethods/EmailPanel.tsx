@@ -14,6 +14,7 @@ import {
 } from "@/module/auth/hooks/useEmailAuth";
 import {
     authErrorMessage,
+    authFailureKey,
     isRejectedInput,
 } from "@/module/auth/utils/authError";
 import { Input } from "@/module/forms/Input";
@@ -122,9 +123,10 @@ function LoginForm({
                 hint={
                     error
                         ? t(
-                              isRejectedInput(error)
-                                  ? "auth.login.email.loginError"
-                                  : "errors.auth.unavailable"
+                              authFailureKey(
+                                  error,
+                                  "auth.login.email.loginError"
+                              )
                           )
                         : undefined
                 }
@@ -223,9 +225,10 @@ function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => void }) {
                     hint={
                         requestError
                             ? t(
-                                  isRejectedInput(requestError)
-                                      ? "auth.login.email.resetRequestError"
-                                      : "errors.auth.unavailable"
+                                  authFailureKey(
+                                      requestError,
+                                      "auth.login.email.resetRequestError"
+                                  )
                               )
                             : undefined
                     }
@@ -379,9 +382,10 @@ function RegisterForm({
                 hint={
                     failure
                         ? t(
-                              isRejectedInput(failure)
-                                  ? "auth.login.email.registerError"
-                                  : "errors.auth.unavailable"
+                              authFailureKey(
+                                  failure,
+                                  "auth.login.email.registerError"
+                              )
                           )
                         : t("auth.login.email.passwordHint")
                 }

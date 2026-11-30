@@ -10,7 +10,7 @@ import { Tiles } from "@frak-labs/design-system/components/Tiles";
 import { PlayIcon } from "@frak-labs/design-system/icons";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fallbackLng, type SupportedLang } from "@/i18n/config";
+import { resolveLang } from "@/i18n/config";
 import { LinkButton } from "@/module/common/component/LinkButton";
 import logo from "@/module/login/component/Login/logo-frak.svg";
 import { tutorials } from "../../tutorials";
@@ -78,9 +78,7 @@ function TutorialCard({
 export function TutorialPage() {
     const { t, i18n } = useTranslation();
     // Not resolvedLanguage: it settles on "fr" before the lazy EN bundle lands.
-    const lang: SupportedLang = i18n.language?.startsWith("en")
-        ? "en"
-        : fallbackLng;
+    const lang = resolveLang(i18n.language);
     const items: Tutorial[] = tutorials.map(({ id, video }) => ({
         id,
         src: video[lang],
