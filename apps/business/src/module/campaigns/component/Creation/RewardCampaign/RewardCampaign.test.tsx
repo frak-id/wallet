@@ -451,13 +451,17 @@ describe("RewardCampaign subscriptions", () => {
             screen.getByText(`${PERIODS}.title.cycle.all`)
         ).toBeInTheDocument();
         expect(
-            screen.getAllByLabelText("campaigns.create.reward.fixed.cpaLabel")
+            screen.getAllByLabelText(
+                "campaigns.create.reward.fixed.cpaLabelReward"
+            )
         ).toHaveLength(1);
 
         fireEvent.click(screen.getByRole("button", { name: `${PERIODS}.add` }));
 
         expect(
-            screen.getAllByLabelText("campaigns.create.reward.fixed.cpaLabel")
+            screen.getAllByLabelText(
+                "campaigns.create.reward.fixed.cpaLabelReward"
+            )
         ).toHaveLength(2);
         expect(
             screen.getByRole("button", { name: `${PERIODS}.remove` })

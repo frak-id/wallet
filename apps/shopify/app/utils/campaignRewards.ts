@@ -8,7 +8,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 export const isSubscriptionCampaign = (rewards: readonly ListedReward[]) =>
     rewards.some((reward) => reward.cycles !== undefined);
 
-/** "Referrer: 5 € (steps 2–5)"; the steps only show on a plan reward. */
+/** "Ambassador: 5 € (steps 2 to 5)"; the steps only show on a plan reward. */
 export function rewardLine(
     reward: ListedReward,
     { t, currency }: { t: Translate; currency: Currency }

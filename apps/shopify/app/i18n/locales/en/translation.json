@@ -243,8 +243,8 @@
     },
     "subscriptions": {
         "description": "Connect your subscription app so Frak can recognise subscription orders and reward subscribers as they keep paying. The token needs the read_orders and read_subscriptions scopes. This is optional.",
-        "unavailable": "The subscription status could not be loaded. Please refresh the page in a few seconds.",
-        "noMerchant": "Your shop is not linked to Frak yet. Set up the Webhook section first, then come back to connect your subscription app.",
+        "unavailable": "We could not load the subscription status. Refresh the page in a few seconds.",
+        "noMerchant": "Your shop is not linked to Frak yet. Set up “Order updates” first, then come back to connect your subscription app.",
         "connected": "{{provider}} is connected.",
         "connectedTokenRejected": "{{provider}} is connected but its token was rejected.",
         "providers": {
@@ -265,8 +265,8 @@
             "cancel": "Cancel"
         },
         "messages": {
-            "connected": "Subscription provider connected",
-            "disconnected": "Subscription provider disconnected"
+            "connected": "Subscription app connected",
+            "disconnected": "Subscription app disconnected"
         },
         "lastError": {
             "heading": "Recharge rejected the token. Paste a new one.",
@@ -275,10 +275,10 @@
         },
         "errors": {
             "invalidToken": "Recharge rejected this token. Check that it is correct and has the read_orders and read_subscriptions scopes.",
-            "webhookMissing": "Set up the Frak purchase tracker in the Webhook section first, then connect again.",
-            "unavailable": "Recharge could not be reached. Please try again in a few seconds.",
-            "failed": "The connection failed. Please try again.",
-            "disconnect": "The disconnection failed. Please try again."
+            "webhookMissing": "Set up order tracking in “Order updates” first, then connect again.",
+            "unavailable": "Recharge could not be reached. Try again in a few seconds.",
+            "failed": "We could not connect your subscription app. Try again.",
+            "disconnect": "We could not disconnect your subscription app. Try again."
         }
     },
     "theme": {
@@ -369,7 +369,7 @@
             "tiered": "Varies by order total",
             "subscription": "Subscription",
             "step": "step {{from}}",
-            "steps": "steps {{from}}–{{to}}",
+            "steps": "steps {{from}} to {{to}}",
             "viewDetails": "View details",
             "statusDraft": "Draft",
             "statusActive": "Active",

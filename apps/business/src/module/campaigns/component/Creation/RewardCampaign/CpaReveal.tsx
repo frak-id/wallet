@@ -116,6 +116,48 @@ export function RewardExample({
     );
 }
 
+/** The worked example and the once-per-order note, for a reward paid per order. */
+function PerOrderNotes({
+    control,
+    unit,
+    ambassador,
+    referee,
+    hasPool,
+}: {
+    control: Control<RewardFormValues>;
+    unit: UnitKind;
+    ambassador: number;
+    referee: number;
+    hasPool: boolean;
+}) {
+    const { t } = useTranslation();
+    const glyph = useCurrencyGlyph();
+    const basis = useWatch({ control, name: "rewardBasis" });
+    const isScoped = campaignStore((s) => supportsMatchedBasis(s.draft));
+    // A percentage on matched items is not a share of the order total.
+    const showExample =
+        ambassador > 0 &&
+        referee > 0 &&
+        !(unit === "percent" && basis === "matchedItems");
+    return (
+        <>
+            {showExample && (
+                <RewardExample
+                    unit={unit}
+                    ambassador={ambassador}
+                    referee={referee}
+                    glyph={glyph}
+                />
+            )}
+            {unit === "amount" && isScoped && hasPool && (
+                <Text variant="caption" color="tertiary">
+                    {t("campaigns.create.reward.fixed.perOrderHint")}
+                </Text>
+            )}
+        </>
+    );
+}
+
 // Cleared inputs become "" (not 0); coerce so the empty checks hold.
 const num = (v: number | string | undefined) => (typeof v === "number" ? v : 0);
 
@@ -134,6 +176,8 @@ export type CpaSplitProps = {
     recipientHint: (poolPercent: number) => string;
     /** Show the hint even while the input is empty (the % model's static hint). */
     hintWhenEmpty?: boolean;
+    /** A subscription plan period: priced per reward, so no per-order wording. */
+    perReward?: boolean;
 };
 
 /**
@@ -154,14 +198,14 @@ export function CpaSplit({
     refPlaceholder,
     recipientHint,
     hintWhenEmpty = false,
+    perReward = false,
 }: CpaSplitProps) {
     const { t } = useTranslation();
     const cpa = num(useWatch({ control, name: cpaName }));
     const ambassador = num(useWatch({ control, name: ambName }));
     const referee = num(useWatch({ control, name: refName }));
-    const basis = useWatch({ control, name: "rewardBasis" });
     const isPurchase = campaignStore((s) => isPurchaseCampaign(s.draft.rule));
-    const isScoped = campaignStore((s) => supportsMatchedBasis(s.draft));
+    const perOrder = isPurchase && !perReward;
     const { rewardsPool, frakCommission } = splitTargetCpa(cpa);
     const hasPool = rewardsPool > 0;
     const glyph = useCurrencyGlyph();
@@ -174,13 +218,6 @@ export function CpaSplit({
     const splitSum = ambassador + referee;
     const splitMismatch =
         hasPool && splitSum > 0 && Math.abs(splitSum - rewardsPool) >= 0.01;
-
-    // A percentage on matched items is not a share of the order total.
-    const showExample =
-        isPurchase &&
-        ambassador > 0 &&
-        referee > 0 &&
-        !(unit === "percent" && basis === "matchedItems");
 
     const cpaTooHigh = unit === "percent" && cpa > 100;
 
@@ -239,7 +276,7 @@ export function CpaSplit({
                             placeholder={cpaPlaceholder}
                             label={cpaLabel}
                             hint={t(
-                                isPurchase
+                                perOrder
                                     ? "campaigns.create.reward.cpa.hint"
                                     : "campaigns.create.reward.cpa.hintReward",
                                 { percent: FRAK_COMMISSION_PERCENT }
@@ -311,19 +348,14 @@ export function CpaSplit({
                 </div>
             )}
 
-            {showExample && (
-                <RewardExample
+            {perOrder && (
+                <PerOrderNotes
+                    control={control}
                     unit={unit}
                     ambassador={ambassador}
                     referee={referee}
-                    glyph={glyph}
+                    hasPool={hasPool}
                 />
-            )}
-
-            {unit === "amount" && isPurchase && isScoped && hasPool && (
-                <Text variant="caption" color="tertiary">
-                    {t("campaigns.create.reward.fixed.perOrderHint")}
-                </Text>
             )}
 
             {cpaTooHigh && (
