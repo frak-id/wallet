@@ -1,7 +1,14 @@
 // Generic, framework-agnostic utilities. Keep this surface narrow.
 export {
+    createPostHogClient,
     createPostHogMirror,
-    createSdkOpenPanel,
+    getSdkAnalytics,
+    getStoredId,
+    type PostHogClient,
+    type PostHogClientOptions,
+    type PostHogEvent,
+    type PostHogProperties,
+    type SdkAnalytics,
     trackEvent,
 } from "./analytics";
 export {

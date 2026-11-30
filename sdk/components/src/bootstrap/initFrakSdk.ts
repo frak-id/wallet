@@ -1,11 +1,11 @@
 import * as coreSdkIndex from "@frak-labs/core-sdk";
 import {
-    createSdkOpenPanel,
     decodeProductsParam,
     deleteQueryParamCaseInsensitive,
     type FrakWalletSdkConfig,
     getClientIdAsync,
     getQueryParamCaseInsensitive,
+    getSdkAnalytics,
     setupClient,
     trackEvent,
     withCache,
@@ -53,7 +53,7 @@ function initFailure(reason: InitFailureReason, message: string) {
     return Object.assign(new Error(message), { reason });
 }
 
-/** A code, not the message: OpenPanel drops a value starting with `[`. */
+/** A code, not the message: the messages carry free text and would not group. */
 function failureReason(err: unknown): string {
     if (!(err instanceof Error)) return "unknown";
     if ("reason" in err && typeof err.reason === "string") return err.reason;
@@ -62,10 +62,11 @@ function failureReason(err: unknown): string {
     return err.name;
 }
 
-/** No client exists after a failed init, so the event goes through its own OpenPanel. */
+/** No client exists after a failed init, so the event goes through the page's analytics client. */
 async function reportInitFailure(err: unknown) {
-    const clientId = await getClientIdAsync().catch(() => undefined);
-    trackEvent({ openPanel: createSdkOpenPanel(clientId) }, "sdk_init_failed", {
+    // Resolved first so the event is keyed on the client id, not the page fallback.
+    await getClientIdAsync().catch(() => undefined);
+    trackEvent({ analytics: getSdkAnalytics() }, "sdk_init_failed", {
         reason: failureReason(err),
         config_missing: !window.FrakSetup?.config,
         domain: window.FrakSetup?.config?.domain ?? window.location.hostname,

@@ -16,6 +16,7 @@ vi.mock("@frak-labs/core-sdk", async () => {
         // Deterministic: the real one needs WebCrypto and would make every
         // assertion here depend on key generation.
         getClientIdAsync: vi.fn(async () => "test-derived-client-id"),
+        getSdkAnalytics: vi.fn(() => ({ sessionId: "test-sdk-session-id" })),
     };
 });
 
@@ -89,6 +90,29 @@ describe("FrakIFrameClientProvider", () => {
         await waitFor(() => {
             const iframe = document.querySelector("iframe");
             expect(iframe?.src).toContain("clientId=");
+        });
+    });
+
+    test("should hand the SDK analytics session to the listener URL", async ({
+        mockFrakConfig,
+        queryWrapper,
+    }) => {
+        const Wrapper = ({ children }: { children: ReactNode }) =>
+            queryWrapper.wrapper({
+                children: createElement(
+                    FrakConfigProvider,
+                    { config: mockFrakConfig },
+                    children
+                ),
+            });
+
+        render(createElement(FrakIFrameClientProvider), {
+            wrapper: Wrapper,
+        });
+
+        await waitFor(() => {
+            const iframe = document.querySelector("iframe");
+            expect(iframe?.src).toContain("sessionId=test-sdk-session-id");
         });
     });
 

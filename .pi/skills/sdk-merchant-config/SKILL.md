@@ -65,7 +65,7 @@ Any commit listed there, or your own diff on those files, needs a look. Your cha
 - whether `handleResolvedConfig` awaits anything before `setContext`;
 - what `destroy` stops.
 
-CSS, i18n, backup pushes, proofs' contents and OpenPanel properties do not matter to it.
+CSS, i18n, backup pushes, proofs' contents and analytics event properties do not matter to it.
 
 `Connect` and `Merge` already include FRA-435 (`perf(sdk/core): don't block setup on the config fetch when the cached config was sent`), which the command above lists: setup no longer awaits `configPromise` once the cached config was sent.
 
@@ -74,7 +74,7 @@ CSS, i18n, backup pushes, proofs' contents and OpenPanel properties do not matte
 ## When the check fails
 
 1. **Your change was meant to change behavior.** Edit the action that stands for the code you changed. Rerun. If a rule now breaks, that is the change's effect, not a modeling detail.
-2. **A rule breaks that should hold.** Replay the path against the real code before you believe it. The quickest replay is a Vitest file in `sdk/core/src/clients/` that mocks only `@frak-labs/frame-connector`'s `createRpcClient`, `./transports/iframeLifecycleManager`, `../config/clientId`, `../identity/sign`, `./ssoUrlListener` and `@openpanel/web`. Keep the real `sdkConfigStore` and `localStorage`, and stub `fetch` with `vi.stubGlobal`. The existing `createIFrameFrakClient.test.ts` mocks the store, so it cannot replay cache paths. Run it with `bunx vitest run <file>` from `sdk/core`. All three findings below were replayed this way.
+2. **A rule breaks that should hold.** Replay the path against the real code before you believe it. The quickest replay is a Vitest file in `sdk/core/src/clients/` that mocks only `@frak-labs/frame-connector`'s `createRpcClient`, `./transports/iframeLifecycleManager`, `../config/clientId`, `../identity/sign`, `./ssoUrlListener` and the PostHog capture client. Keep the real `sdkConfigStore` and `localStorage`, and stub `fetch` with `vi.stubGlobal`. The existing `createIFrameFrakClient.test.ts` mocks the store, so it cannot replay cache paths. Run it with `bunx vitest run <file>` from `sdk/core`. All three findings below were replayed this way.
    - **It reproduces:** it is a bug. Report the path in code words. Do not weaken the rule or narrow the model to make it pass.
    - **It does not reproduce:** the model is wrong. Find the action that allows a step the code forbids, fix it, and check it against the table above.
 3. **A known finding now holds.** Someone fixed it. Confirm the fix in the code, set its rule to `holds` in `expected.json`, and update the status column above.

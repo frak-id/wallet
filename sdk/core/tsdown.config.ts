@@ -1,40 +1,20 @@
 import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 import nodePolyfills from "@rolldown/plugin-node-polyfills";
 import { defineConfig } from "tsdown";
 import { postHogDefines } from "../../packages/dev-tooling/src/posthog.ts";
-
-const openPanelClientId = {
-    dev: "6eacc8d7-49ac-4936-95e9-81ef29449570",
-    production: "f305d11d-b93b-487c-80d4-92deb7903e98",
-};
-
-// Get the right client id based on the stage
-let opClientId = openPanelClientId.dev;
-if (process.env.STAGE === "production") {
-    opClientId = openPanelClientId.production;
-}
 
 // Get the current version from package.json
 const packageJson = JSON.parse(fs.readFileSync("./package.json", "utf8"));
 const sdkVersion = packageJson.version;
 
 const buildDefine = {
-    "process.env.OPEN_PANEL_API_URL": JSON.stringify(
-        "https://op-api.gcp.frak.id"
-    ),
-    "process.env.OPEN_PANEL_SDK_CLIENT_ID": JSON.stringify(opClientId),
+    // Beta and local builds carry no stage and report to the dev project.
     ...postHogDefines(process.env.STAGE === "production"),
     "process.env.SDK_VERSION": JSON.stringify(sdkVersion),
     // Default mobile deep-link scheme baked into the published NPM/CDN bundle.
     // In-monorepo dev consumers (listener-dev) override this via their own Vite `define`.
     "process.env.DEEP_LINK_SCHEME": JSON.stringify("frakwallet://"),
 };
-
-// Aliased in the IIFE build only — see `src/stubs/rrweb.ts`.
-const rrwebStub = fileURLToPath(
-    new URL("./src/stubs/rrweb.ts", import.meta.url)
-);
 
 export default defineConfig([
     // NPM distribution (ESM + CJS)
@@ -104,6 +84,5 @@ export default defineConfig([
         // rather than stubbed out: the IIFE format cannot code-split, so it
         // costs unconditional bundle weight, accepted deliberately so HTTP
         // merchants get a real, provable id instead of an unverifiable one.
-        alias: { rrweb: rrwebStub },
     },
 ]);

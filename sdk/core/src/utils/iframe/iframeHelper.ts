@@ -5,6 +5,7 @@ import {
     setEnvironment,
 } from "../../config/environment";
 import type { FrakWalletSdkConfig, ListenerPreloadOption } from "../../types";
+import { getSdkAnalytics } from "../analytics/sdkAnalytics";
 import { observeIframeBoot } from "./iframeBoot";
 
 /**
@@ -84,6 +85,7 @@ export async function createIframe({
     iframe.src = buildListenerUrl({
         walletUrl,
         clientId,
+        sessionId: getSdkAnalytics()?.sessionId,
         preload: config?.preload,
     });
 
@@ -95,22 +97,28 @@ export async function createIframe({
 
 /**
  * Build the listener iframe URL, shared with `@frak-labs/react-sdk`'s provider
- * so both emit the same one. A missing `clientId` costs the listener its
- * SDK-seeded identity, so it is omitted entirely rather than serialised as
- * `"undefined"`; `preload` rides the hash, read by
+ * so both emit the same one. A missing `clientId` or `sessionId` is omitted
+ * rather than serialised as `"undefined"`; `preload` rides the hash, read by
  * `apps/listener/app/bootstrap.ts#setupPreloadHints`.
  */
 export function buildListenerUrl({
     walletUrl = getWalletUrl(),
     clientId,
+    sessionId,
     preload,
 }: {
     walletUrl?: string;
     clientId?: string;
+    /** The SDK analytics session, so listener events land in the same session. */
+    sessionId?: string;
     preload?: ListenerPreloadOption[];
 }): string {
-    const base = clientId
-        ? `${walletUrl}/listener?clientId=${encodeURIComponent(clientId)}`
+    const params = new URLSearchParams();
+    if (clientId) params.set("clientId", clientId);
+    if (sessionId) params.set("sessionId", sessionId);
+    const query = params.toString();
+    const base = query
+        ? `${walletUrl}/listener?${query}`
         : `${walletUrl}/listener`;
     if (!preload || preload.length === 0) return base;
     return `${base}#preload=${preload.join(",")}`;

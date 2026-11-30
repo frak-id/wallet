@@ -32,7 +32,7 @@ export type SdkLifecycleEventMap = {
         | { reason: "unknown" };
     /**
      * Emitted once per failed `initFrakSdk()` attempt in the CDN bootstrap,
-     * through a transient OpenPanel instance since no client exists yet.
+     * through the page's SDK analytics client since no `FrakClient` exists yet.
      */
     sdk_init_failed: {
         reason: string;
