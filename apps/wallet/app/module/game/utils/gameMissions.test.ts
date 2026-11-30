@@ -195,11 +195,17 @@ describe("missionsListed", () => {
         ]);
     });
 
-    it("drops every other mission once done", () => {
+    it("keeps the purchase mission once a purchase came in, after the ones left to do", () => {
+        const missions = missionsOf(me("certified", true, { purchase: 3 }));
+
+        expect(ids(missionsListed(missions))).toEqual(["friend", "purchase"]);
+    });
+
+    it("drops the one-off missions once done, keeping friend and purchase", () => {
         const missions = missionsOf(
             me("certified", true, { purchase: 3, brandShare: 2 })
         );
 
-        expect(ids(missionsListed(missions))).toEqual(["friend"]);
+        expect(ids(missionsListed(missions))).toEqual(["friend", "purchase"]);
     });
 });

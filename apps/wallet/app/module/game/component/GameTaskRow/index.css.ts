@@ -27,7 +27,7 @@ export const hint = style({ whiteSpace: "pre-line" });
 
 export const reward = style({ flexShrink: 0, whiteSpace: "nowrap" });
 
-export const rewardBelow = style({
+export const badgeBelow = style({
     alignSelf: "flex-start",
     marginTop: alias.spacing.xxs,
     whiteSpace: "nowrap",

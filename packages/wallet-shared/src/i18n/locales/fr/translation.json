@@ -1062,7 +1062,8 @@
             },
             "missions": {
                 "title": "Missions",
-                "allDone": "Toutes les missions sont faites. Chaque ami invité et chaque achat te rapportent encore des tickets.",
+                "earned_one": "Déjà {{count}} ticket gagné",
+                "earned_other": "Déjà {{count}} tickets gagnés",
                 "reward_one": "+{{count}} ticket",
                 "reward_other": "+{{count}} tickets",
                 "rewardPerFriend_one": "+{{count}} ticket / ami",

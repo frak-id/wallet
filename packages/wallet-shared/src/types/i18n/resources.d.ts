@@ -577,7 +577,8 @@ export default interface Resources {
         },
         "intro": "Complete missions, collect tickets and try to win {{prize}} in the draw!",
         "missions": {
-          "allDone": "All missions are done. Every friend and every purchase still adds tickets.",
+          "earned_one": "{{count}} ticket earned so far",
+          "earned_other": "{{count}} tickets earned so far",
           "friend": {
             "hint": "Share it with as many friends as you can.",
             "hintEarned": "{{parts}}. Invite another one.",
