@@ -5,7 +5,7 @@ A full-screen, step-by-step form to create a campaign or resume a draft: basics,
 ## Sub-features
 
 - `wizard-new` opens empty basics from `link "Create campaign"`; `button "Continue"` stays disabled until `textbox "Campaign title"` has a value.
-- `wizard-advance` moves to the next step on Continue and marks the previous one `completed` in the step list (`listitem "Step N: <name>, completed|current|upcoming"`).
+- `wizard-advance` moves to the next step on Continue and marks the previous one `completed` in the step list (`listitem "Step N: <name>, completed|current|upcoming"`; in French `"Étape N : <name>, terminée|en cours|à venir"`).
 - `wizard-resume` reopens a draft with its saved values from the detail sheet's `link "Edit campaign"`.
 - `wizard-budget` sets the budget period (`radio "Whole campaign|Per day|Per week|Per month"`), `spinbutton "Budget amount"` and the schedule (`radio "Start immediately…"`, `"Start date only…"`, `"Start + End date…"`).
 - `wizard-reward` sets the reward model and the ambassador / referee amounts.
@@ -32,6 +32,6 @@ Preconditions:
 - Step numbers are not stable: a new campaign lists 8 steps (with `Products`), `camp_003` lists 7 (no `Products`). Match steps by name.
 - Continue in demo mode never reaches the backend: `useSaveCampaign` fakes the save after 300 ms and assigns a demo id. It proves the form and navigation, not that the API accepts the payload.
 - A draft row click opens the detail sheet, not the wizard.
-- The step list's accessible names stay English in French (`Step 1: Informations de base, completed`): the design-system Stepper hard-codes `Step`, `completed`, `current`, `upcoming`.
+- The step list's accessible names come from `common.stepper.*` in the business translations, passed by `WizardLayout` to the design-system Stepper's `stepLabel`; the store creation wizard uses the same layout.
 - Below 768px the step list stacks above the form and the Continue footer is fixed to the viewport, so a full-page `step()` shows Continue over the middle of the form. For a clean shot of one card, use `locator.screenshot()`. The round badge bottom-right is the TanStack devtools button, dev builds only.
 - Option rows here (budget period, schedule, reward model) once broke labels mid-word on narrow cards; check layout changes at 390px in French, where "Hebdomadaire" and "Récompenses par paliers" are the long labels.

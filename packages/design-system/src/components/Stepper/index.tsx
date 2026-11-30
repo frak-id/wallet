@@ -10,6 +10,8 @@ export type StepperStep = {
     description?: string;
 };
 
+export type StepperStatus = "upcoming" | "current" | "completed";
+
 export type StepperProps = {
     /** Ordered list of steps to display. */
     steps: StepperStep[];
@@ -17,6 +19,12 @@ export type StepperProps = {
     activeStep: number;
     /** When provided, completed steps become clickable to navigate back. */
     onStepClick?: (index: number) => void;
+    /** Accessible name of each step, translated by the caller (the design system ships no copy). */
+    stepLabel: (step: {
+        number: number;
+        title: string;
+        status: StepperStatus;
+    }) => string;
     className?: string;
 };
 
@@ -38,16 +46,17 @@ const descriptionColor = {
     completed: "secondary",
 } as const;
 
-const statusLabel = {
+const publicStatus = {
     default: "upcoming",
     active: "current",
     completed: "completed",
-} as const;
+} as const satisfies Record<StepStatus, StepperStatus>;
 
 export function Stepper({
     steps,
     activeStep,
     onStepClick,
+    stepLabel,
     className,
 }: StepperProps) {
     return (
@@ -105,7 +114,11 @@ export function Stepper({
                     </>
                 );
 
-                const ariaLabel = `Step ${index + 1}: ${stepItem.title}, ${statusLabel[status]}`;
+                const ariaLabel = stepLabel({
+                    number: index + 1,
+                    title: stepItem.title,
+                    status: publicStatus[status],
+                });
 
                 return (
                     <li

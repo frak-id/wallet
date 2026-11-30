@@ -1045,6 +1045,14 @@ export default interface Resources {
         "placeholder": "Search"
       },
       "showPassword": "Show password",
+      "stepper": {
+        "label": "Step {{number}}: {{title}}, {{status}}",
+        "status": {
+          "completed": "completed",
+          "current": "current",
+          "upcoming": "upcoming"
+        }
+      },
       "table": {
         "empty": "Nothing to show yet. If you use filters, reset them."
       }

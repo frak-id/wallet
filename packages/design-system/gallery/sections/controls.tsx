@@ -825,6 +825,9 @@ const checkoutSteps: StepperProps["steps"] = [
     { title: "Launch", description: "Go live" },
 ];
 
+const stepLabel: StepperProps["stepLabel"] = ({ number, title, status }) =>
+    `Step ${number}: ${title}, ${status}`;
+
 // Clicks must not move the active step: the spec presses every tab stop in turn.
 function StepperDemo({
     steps = checkoutSteps,
@@ -834,7 +837,12 @@ function StepperDemo({
     initial: number;
 }) {
     return (
-        <Stepper steps={steps} activeStep={initial} onStepClick={() => {}} />
+        <Stepper
+            steps={steps}
+            activeStep={initial}
+            onStepClick={() => {}}
+            stepLabel={stepLabel}
+        />
     );
 }
 
@@ -852,7 +860,11 @@ export function StepperSection() {
                     <StepperDemo initial={checkoutSteps.length} />
                 </Case>
                 <Case name="read-only">
-                    <Stepper steps={checkoutSteps} activeStep={1} />
+                    <Stepper
+                        steps={checkoutSteps}
+                        activeStep={1}
+                        stepLabel={stepLabel}
+                    />
                 </Case>
             </Cases>
             <Cases title="Worst Case" layout="stack">

@@ -1410,7 +1410,15 @@
         "cancel": "Annuler",
         "copied": "Copié",
         "showPassword": "Afficher le mot de passe",
-        "hidePassword": "Masquer le mot de passe"
+        "hidePassword": "Masquer le mot de passe",
+        "stepper": {
+            "label": "Étape {{number}} : {{title}}, {{status}}",
+            "status": {
+                "upcoming": "à venir",
+                "current": "en cours",
+                "completed": "terminée"
+            }
+        }
     },
     "bank": {
         "banner": {

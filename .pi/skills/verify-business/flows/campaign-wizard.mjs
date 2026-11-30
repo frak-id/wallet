@@ -9,6 +9,7 @@ const NAMES = {
         continue: "Continue",
         title: "Campaign title",
         goal: "Goal",
+        firstDone: (title) => `Step 1: ${title}, completed`,
     },
     fr: {
         list: "Toutes les campagnes",
@@ -17,6 +18,7 @@ const NAMES = {
         continue: "Continuer",
         title: "Titre de la campagne",
         goal: "Objectif",
+        firstDone: (title) => `Étape 1 : ${title}, terminée`,
     },
 };
 
@@ -42,11 +44,8 @@ export default async ({ page, step, expect }) => {
     await expect(
         page.getByRole("heading", { name: t.goal, level: 1 })
     ).toBeVisible();
-    // The design-system Stepper writes this label in English in every locale.
     await expect(
-        page.getByRole("listitem", {
-            name: `Step 1: ${t.basics}, completed`,
-        })
+        page.getByRole("listitem", { name: t.firstDone(t.basics) })
     ).toBeVisible();
     await step("goals");
 };
