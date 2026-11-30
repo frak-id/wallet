@@ -288,7 +288,14 @@ export async function record({
     await keepOnOrigin(context, baseUrl);
     if (!scenario.showAnnouncement)
         await context.addInitScript(dismissAnnouncement);
-    await context.addInitScript(installOverlay, OVERLAY_CSS);
+    const demoBadgeTitle = t("shell.header.demoBadgeTitle").replaceAll(
+        '"',
+        '\\"'
+    );
+    await context.addInitScript(
+        installOverlay,
+        `${OVERLAY_CSS}\na[title="${demoBadgeTitle}"] { display: none !important; }`
+    );
 
     const page = await context.newPage();
     const openedAt = Date.now();
