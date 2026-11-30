@@ -316,7 +316,13 @@ function RegisterForm({
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const { mutate: register, isPending, error } = useRegisterAccount();
-    const { mutate: login, isPending: isLoggingIn } = usePasswordLogin();
+    const {
+        mutate: login,
+        isPending: isLoggingIn,
+        error: loginError,
+    } = usePasswordLogin();
+    // A refused login leaves this form, so only an outage reaches the hint.
+    const failure = error ?? loginError;
 
     // Register → immediately log in with the same credentials → land on the
     // 2FA step (the first email OTP doubles as the email ownership proof).
@@ -336,7 +342,11 @@ function RegisterForm({
                                     to: "/login/2fa",
                                     search: redirect ? { redirect } : {},
                                 }),
-                            onError: onExistingAccount,
+                            onError: (loginFailure) => {
+                                if (isRejectedInput(loginFailure)) {
+                                    onExistingAccount();
+                                }
+                            },
                         }
                     ),
             }
@@ -367,15 +377,15 @@ function RegisterForm({
                 autoComplete="new-password"
                 label={t("auth.login.email.newPasswordPlaceholder")}
                 hint={
-                    error
+                    failure
                         ? t(
-                              isRejectedInput(error)
+                              isRejectedInput(failure)
                                   ? "auth.login.email.registerError"
                                   : "errors.auth.unavailable"
                           )
                         : t("auth.login.email.passwordHint")
                 }
-                error={Boolean(error)}
+                error={Boolean(failure)}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
             />
