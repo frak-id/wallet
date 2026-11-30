@@ -1147,7 +1147,6 @@
             "efficiency": {
                 "title": "Campaign efficiency",
                 "ambassadors": "Return on spend",
-                "roi": "ROI",
                 "revenueBudgetSpent": "Sales generated compared with what you spent",
                 "avgRewardEarned": "Average reward earned",
                 "perActiveAmbassador": "Per active ambassador",

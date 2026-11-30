@@ -859,7 +859,6 @@ export default interface Resources {
           "ofCampaignRev": "Share of the campaign's sales: {{wallet}}",
           "perActiveAmbassador": "Per active ambassador",
           "revenueBudgetSpent": "Sales generated compared with what you spent",
-          "roi": "ROI",
           "title": "Campaign efficiency",
           "topPerformer": "Best ambassador"
         },
