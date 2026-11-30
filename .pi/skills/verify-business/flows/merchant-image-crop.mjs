@@ -1,3 +1,38 @@
+import { lang } from "./nav.mjs";
+
+const NAMES = {
+    en: {
+        tab: "App listing",
+        dialog: "Crop your image",
+        useAsIs: "Use as is",
+        current: "Current image",
+        ratio: /1:2 to 2:1/,
+        confirm: "Crop and upload",
+        cancel: "Cancel",
+        fits: "Drag and zoom to frame your image, or use it as is.",
+        edit: "Edit",
+        done: "Done",
+        slide: (n) => `Slide ${n}`,
+        add: (n) => `Add image (${n}/4)`,
+        remove: (n) => `Remove image ${n}`,
+    },
+    fr: {
+        tab: "Fiche dans l'app",
+        dialog: "Recadrez votre image",
+        useAsIs: "Utiliser telle quelle",
+        current: "Image actuelle",
+        ratio: /1:2 à 2:1/,
+        confirm: "Recadrer et envoyer",
+        cancel: "Annuler",
+        fits: "Déplacez et zoomez pour cadrer votre image, ou utilisez-la telle quelle.",
+        edit: "Modifier",
+        done: "Terminé",
+        slide: (n) => `Image ${n}`,
+        add: (n) => `Ajouter une image (${n}/4)`,
+        remove: (n) => `Supprimer l'image ${n}`,
+    },
+};
+
 async function makePng(page, width, height) {
     const dataUrl = await page.evaluate(
         ([w, h]) => {
@@ -35,7 +70,8 @@ const fileInput = (page, caption) =>
         .locator("xpath=ancestor::div[.//input[@type='file']][1]")
         .locator("input[type=file]");
 
-const LOGO = /At least 128×128 px/;
+// The size captions read the same in both locales from the dimensions on.
+const LOGO = /128×128 px/;
 const HERO = /800×450 px.*maximum\.$/;
 const SLIDER = /800×450 px.*\(\d\/4\)$/;
 
@@ -48,16 +84,17 @@ const imageSize = (page, src) =>
     }, src);
 
 export default async ({ page, merchantId, step, expect }) => {
+    const t = NAMES[await lang(page)];
     await page
         .locator(`a[href$="/m/${merchantId}/merchant/customize"]`)
         .click();
-    await page.getByRole("tab", { name: "App listing", exact: true }).click();
+    await page.getByRole("tab", { name: t.tab, exact: true }).click();
     await expect(page).toHaveURL(/\/merchant\/explorer$/);
     await step("explorer");
 
-    const dialog = page.getByRole("dialog", { name: "Crop your image" });
-    const useAsIs = dialog.getByRole("button", { name: "Use as is" });
-    const current = page.getByRole("img", { name: "Current image" });
+    const dialog = page.getByRole("dialog", { name: t.dialog });
+    const useAsIs = dialog.getByRole("button", { name: t.useAsIs });
+    const current = page.getByRole("img", { name: t.current });
 
     // 1. Too-wide logo (4:1): crop forced on 2:1, no "Use as is".
     await fileInput(page, LOGO).setInputFiles(
@@ -68,12 +105,12 @@ export default async ({ page, merchantId, step, expect }) => {
         "aria-selected",
         "true"
     );
-    await expect(dialog.getByText(/1:2 to 2:1/)).toBeVisible();
+    await expect(dialog.getByText(t.ratio)).toBeVisible();
     await expect(useAsIs).toHaveCount(0);
     await expect(dialog).toHaveCSS("opacity", "1");
     await step("logo-crop-dialog");
     await dialog.getByLabel("Zoom").fill("1.5");
-    await dialog.getByRole("button", { name: "Crop and upload" }).click();
+    await dialog.getByRole("button", { name: t.confirm }).click();
     await expect(dialog).toBeHidden();
     await expect(current).toHaveCount(1);
     await expect(page.getByText(LOGO)).toHaveCount(0);
@@ -89,7 +126,7 @@ export default async ({ page, merchantId, step, expect }) => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("tab")).toHaveText(["4:3", "16:9", "2:1"]);
     await dialog.getByRole("tab", { name: "16:9" }).click();
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.getByRole("button", { name: t.cancel }).click();
     await expect(dialog).toBeHidden();
     await expect(current).toHaveCount(1);
 
@@ -98,9 +135,7 @@ export default async ({ page, merchantId, step, expect }) => {
         await png(page, "wide.png", 1600, 900)
     );
     await expect(dialog).toBeVisible();
-    await expect(
-        dialog.getByText("Drag and zoom to frame your image, or use it as is.")
-    ).toBeVisible();
+    await expect(dialog.getByText(t.fits)).toBeVisible();
     await expect(dialog.getByRole("tab", { name: "16:9" })).toHaveAttribute(
         "aria-selected",
         "true"
@@ -119,13 +154,13 @@ export default async ({ page, merchantId, step, expect }) => {
     await step("hero-uploaded-preview");
 
     // 4. Edit reopens the URL + dropzone for that field only, Done closes it.
-    await page.getByRole("button", { name: "Edit" }).first().click();
+    await page.getByRole("button", { name: t.edit }).first().click();
     await expect(page.getByText(HERO)).toBeVisible();
     await expect(page.getByPlaceholder("https://...").first()).toHaveValue(
         /^blob:/
     );
     await step("hero-editing");
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: t.done }).click();
     await expect(page.getByText(HERO)).toHaveCount(0);
 
     // 5. Slider batch from the empty dropzone: one dialog per file, in order.
@@ -136,7 +171,7 @@ export default async ({ page, merchantId, step, expect }) => {
     ]);
     await expect(dialog).toBeVisible();
     await expect(useAsIs).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Crop and upload" }).click();
+    await dialog.getByRole("button", { name: t.confirm }).click();
     await expect(useAsIs).toBeVisible();
     await useAsIs.click();
     const slides = page.locator("li img[src^='blob:']");
@@ -149,10 +184,10 @@ export default async ({ page, merchantId, step, expect }) => {
         { w: 1000, h: 750 },
         { w: 1800, h: 900 },
     ]);
-    await expect(page.getByRole("img", { name: "Slide 1" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Slide 2" })).toBeVisible();
+    await expect(page.getByRole("img", { name: t.slide(1) })).toBeVisible();
+    await expect(page.getByRole("img", { name: t.slide(2) })).toBeVisible();
     await expect(page.getByText(SLIDER)).toHaveCount(0);
-    const addTile = page.getByRole("button", { name: "Add image (2/4)" });
+    const addTile = page.getByRole("button", { name: t.add(2) });
     await expect(addTile).toBeVisible();
     await step("slider-grid");
 
@@ -163,15 +198,13 @@ export default async ({ page, merchantId, step, expect }) => {
         .setInputFiles(await png(page, "third.png", 1600, 900));
     await useAsIs.click();
     await expect.poll(() => slides.count()).toBe(3);
-    await expect(
-        page.getByRole("button", { name: "Add image (3/4)" })
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: t.add(3) })).toBeVisible();
     const secondSrc = await page
-        .getByRole("img", { name: "Slide 2" })
+        .getByRole("img", { name: t.slide(2) })
         .getAttribute("src");
-    await page.getByRole("button", { name: "Remove image 1" }).click();
+    await page.getByRole("button", { name: t.remove(1) }).click();
     await expect.poll(() => slides.count()).toBe(2);
-    await expect(page.getByRole("img", { name: "Slide 1" })).toHaveAttribute(
+    await expect(page.getByRole("img", { name: t.slide(1) })).toHaveAttribute(
         "src",
         secondSrc
     );

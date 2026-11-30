@@ -23,9 +23,9 @@ Preconditions:
 
 - `H doctor` is all `ok`; demo mode (default).
 
-- **Whole recipe.** `H flow F/merchant-image-crop.mjs --width 1200` (the phone preview is hidden below 1264px, so the field preview is the only visual feedback). Verdict `PASS` (also at `--width 390`, one column), steps `01-explorer` … `09-slider-after-remove`; the console prints `LOGO OUTPUT { width: 400, height: 200 }` and `HERO AS-IS { width: 1600, height: 900 }`.
+- **Whole recipe.** `H flow F/merchant-image-crop.mjs --width 1200` (the phone preview is hidden below 1264px, so the field preview is the only visual feedback). Verdict `PASS` (also at `--width 390`, one column, and in either `--locale`), steps `01-explorer` … `09-slider-after-remove`; the console prints `LOGO OUTPUT { width: 400, height: 200 }` and `HERO AS-IS { width: 1600, height: 900 }`.
 - **Open.** `locator('a[href$="/m/<id>/merchant/customize"]').click()`, then `getByRole("tab", { name: "App listing" }).click()`. URL ends `/merchant/explorer`.
-- **Upload.** Find a dropzone's input from its restriction caption: `getByText(/At least 128×128 px/).locator("xpath=ancestor::div[.//input[@type='file']][1]").locator("input[type=file]")`, then `setInputFiles({ name, mimeType: "image/png", buffer })`. Build the buffer with a canvas in `page.evaluate` (see the flow). Hero and slider captions both hold `800×450 px`; only the slider's ends with `(n/4)`. A field showing its image has no dropzone until `Edit`; a non-empty slider's input sits in the add tile: `getByRole("button", { name: /Add image/ }).locator("xpath=ancestor::div[.//input[@type='file']][1]")`.
+- **Upload.** Find a dropzone's input from its restriction caption: `getByText(/128×128 px/).locator("xpath=ancestor::div[.//input[@type='file']][1]").locator("input[type=file]")`, then `setInputFiles({ name, mimeType: "image/png", buffer })`. Build the buffer with a canvas in `page.evaluate` (see the flow). Hero and slider captions both hold `800×450 px`; only the slider's ends with `(n/4)`. A field showing its image has no dropzone until `Edit`; a non-empty slider's input sits in the add tile: `getByRole("button", { name: /Add image/ }).locator("xpath=ancestor::div[.//input[@type='file']][1]")`.
 - **Result.** Demo uploads return a `blob:` URL; read `img "Current image"`'s `src` size with `new Image()` + `decode()` to prove the ratio.
 
 ## Gotchas

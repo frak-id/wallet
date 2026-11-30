@@ -50,7 +50,7 @@ export default async ({ page, step, expect }) => {
 };
 ```
 
-Ready-made flows live in `flows/`; copy one as a starting point and put throwaway flows in `/tmp`. `flows/nav.mjs` exports `openFromSidebar(page, pathSuffix)`, which works at every width, and `lang(page)`, which returns `"fr"` or `"en"` from the browser locale. Use `getByRole` with the names in the feature files and in the `*.aria.yml` a run writes. `tours`, `campaign-wizard` and `draft-resume` keep an `{ en, fr }` name map and run in either locale, as does `split-words` (it uses no names); the other ready-made flows use `en-US` names only.
+Ready-made flows live in `flows/`; copy one as a starting point and put throwaway flows in `/tmp`. `flows/nav.mjs` exports `openFromSidebar(page, pathSuffix)`, which works at every width, and `lang(page)`, which returns `"fr"` or `"en"` from the browser locale. Use `getByRole` with the names in the feature files and in the `*.aria.yml` a run writes. Every ready-made flow runs in `en-US` and `fr-FR`: each keeps an `{ en, fr }` name map picked by `lang(page)` (`split-words` uses no names). A new flow should do the same; take the French names from `apps/business/src/i18n/locales/fr/translation.json`, not from memory.
 
 ### Layout audit
 
