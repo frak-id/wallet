@@ -1,14 +1,10 @@
 import { RadioGroup } from "@frak-labs/design-system/components/RadioGroup";
 import { useTranslation } from "react-i18next";
-import { type SupportedLang, supportedLngs } from "@/i18n/config";
+import { resolveLang, type SupportedLang, supportedLngs } from "@/i18n/config";
 import { loadEnglishBundle } from "@/i18n/loadBundle";
 import { RadioOption } from "../RadioOption";
 import * as radio from "../RadioOption/radio-option.css";
 import { SettingsCard } from "../SettingsCard";
-
-function resolveLang(language: string | undefined): SupportedLang {
-    return language?.startsWith("fr") ? "fr" : "en";
-}
 
 export function LanguageCard() {
     const { t, i18n } = useTranslation();

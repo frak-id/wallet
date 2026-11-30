@@ -7,6 +7,11 @@ export type SupportedLang = (typeof supportedLngs)[number];
 // in `main.tsx`, so we fall back to French until EN finishes loading.
 export const fallbackLng = "fr" satisfies SupportedLang;
 
+/** The language the UI shows for i18next's `language`: English only when asked for, French otherwise. */
+export function resolveLang(language: string | undefined): SupportedLang {
+    return language?.startsWith("en") ? "en" : fallbackLng;
+}
+
 // The default namespace for the business app.
 export const defaultNS = "translation";
 
