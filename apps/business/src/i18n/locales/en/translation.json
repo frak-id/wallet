@@ -1410,7 +1410,15 @@
         "cancel": "Cancel",
         "copied": "Copied",
         "showPassword": "Show password",
-        "hidePassword": "Hide password"
+        "hidePassword": "Hide password",
+        "stepper": {
+            "label": "Step {{number}}: {{title}}, {{status}}",
+            "status": {
+                "upcoming": "upcoming",
+                "current": "current",
+                "completed": "completed"
+            }
+        }
     },
     "bank": {
         "banner": {
