@@ -1,7 +1,7 @@
 import { style } from "@vanilla-extract/css";
 import { recipe } from "@vanilla-extract/recipes";
 import { vars } from "../../theme.css";
-import { alias } from "../../tokens.css";
+import { alias, shadow } from "../../tokens.css";
 
 export const card = recipe({
     base: {
@@ -44,6 +44,22 @@ export const card = recipe({
             true: {
                 outline: `1.5px solid ${vars.text.action}`,
                 outlineOffset: "-1.5px",
+            },
+        },
+        // A whole card that opens something: lifts on hover, presses in on click.
+        interactive: {
+            true: {
+                border: `1px solid ${vars.border.subtle}`,
+                cursor: "pointer",
+                transition:
+                    "box-shadow 200ms ease-out, transform 150ms cubic-bezier(0.23, 1, 0.32, 1)",
+                selectors: {
+                    "&:hover": { boxShadow: shadow.dialog },
+                    "&:active": { transform: "scale(0.98)" },
+                },
+                "@media": {
+                    "(prefers-reduced-motion: reduce)": { transition: "none" },
+                },
             },
         },
     },

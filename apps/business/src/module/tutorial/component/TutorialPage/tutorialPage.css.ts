@@ -28,16 +28,7 @@ export const card = style({
     display: "flex",
     flexDirection: "column",
     gap: alias.spacing.m,
-    paddingBottom: alias.spacing.l,
-    border: `1px solid ${vars.border.subtle}`,
     textAlign: "left",
-    cursor: "pointer",
-    transition: `box-shadow 200ms ease-out, transform 150ms ${easeOut}`,
-    selectors: {
-        "&:hover": { boxShadow: shadow.dialog },
-        "&:active": { transform: "scale(0.98)" },
-    },
-    "@media": { [reducedMotion]: { transition: "none" } },
 });
 
 export const video = style({
@@ -88,7 +79,11 @@ export const durationBadge = style({
     fontVariantNumeric: "tabular-nums",
 });
 
-export const cardText = style({ paddingInline: alias.spacing.s });
+// With the card's compact padding, this makes a 24px bottom edge under the text.
+export const cardText = style({
+    paddingInline: alias.spacing.s,
+    paddingBottom: alias.spacing.s,
+});
 
 export const lightbox = style({
     width: "min(1100px, 92vw)",

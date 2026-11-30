@@ -35,7 +35,7 @@ function TutorialCard({
     return (
         <button
             type="button"
-            className={`${card({ padding: "compact" })} ${styles.card}`}
+            className={`${card({ padding: "compact", interactive: true })} ${styles.card}`}
             onClick={(e) => onOpen(e.currentTarget)}
             aria-label={t("tutorial.watch", { title: tutorial.title })}
         >
