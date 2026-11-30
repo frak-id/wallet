@@ -5,7 +5,7 @@ import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { ArrowRightIcon, PlusIcon } from "@frak-labs/design-system/icons";
 import type { TFunction } from "i18next";
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
     type Control,
     Controller,
@@ -325,7 +325,7 @@ const PeriodCard = memo(function PeriodCard({
     );
 });
 
-/** The split labels of the model; a percentage reads per payment, or per step amount. */
+/** The split labels of the model, priced per reward; a percentage reads per payment, or per step amount. */
 function useSplitLabels(unit: "amount" | "percent", stepBy: StepBy) {
     const { t } = useTranslation();
     const fixed = useFixedSplitLabels();
@@ -334,7 +334,25 @@ function useSplitLabels(unit: "amount" | "percent", stepBy: StepBy) {
             ? t("campaigns.create.reward.subscription.percentStepHint")
             : t("campaigns.create.reward.subscription.percentHint")
     );
-    return unit === "percent" ? percent : fixed;
+    return useMemo(
+        () =>
+            unit === "percent"
+                ? {
+                      ...percent,
+                      cpaLabel: t(
+                          "campaigns.create.reward.subscription.cpaLabelPercent"
+                      ),
+                      perReward: true,
+                  }
+                : {
+                      ...fixed,
+                      cpaLabel: t(
+                          "campaigns.create.reward.fixed.cpaLabelReward"
+                      ),
+                      perReward: true,
+                  },
+        [unit, percent, fixed, t]
+    );
 }
 
 /** What the whole plan needs to show: its blocking issues, its hint and its totals. */
@@ -393,6 +411,7 @@ function AddPeriodButton({
             type="button"
             variant="primary"
             size="small"
+            data-tour="campaign-reward-add-period"
             disabled={added === undefined}
             rightIcon={<PlusIcon width={16} height={16} />}
             onClick={() => {

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import type { TourId } from "@/stores/onboardingTourStore";
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { campaignStore } from "@/stores/campaignStore";
+import { onboardingTourStore, type TourId } from "@/stores/onboardingTourStore";
 import {
     canAutoStartOn,
     canAutoStartPageTour,
@@ -8,7 +10,16 @@ import {
     resolveTourId,
     type TourStep,
     tourKeys,
+    useTours,
 } from "./tours";
+
+vi.mock("react-i18next", () => ({
+    useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+vi.mock("@/module/common/hook/useCapabilities", () => ({
+    useCapabilities: () => ({ canOnchain: true }),
+}));
 
 describe("resolveTourId", () => {
     it.each([
@@ -177,5 +188,64 @@ describe("nextUnseenTour", () => {
                 "campaignWizardReward:fixed",
             ])
         ).toBeNull();
+    });
+});
+
+describe("useTours on a subscription campaign", () => {
+    function stepIds(subscription: boolean) {
+        onTestFinished(() => {
+            campaignStore.getState().reset();
+            onboardingTourStore.setState({ variants: {} });
+        });
+        campaignStore.getState().updateDraft((draft) => ({
+            ...draft,
+            rule: {
+                ...draft.rule,
+                trigger: "purchase",
+                subscription: subscription ? {} : undefined,
+            },
+        }));
+        onboardingTourStore.setState({ variants: { rewardModel: "fixed" } });
+        const { result } = renderHook(() => useTours());
+        return {
+            budget: result.current.campaignWizardBudget.map((s) => s.id),
+            reward: result.current.campaignWizardReward.map((s) => s.id),
+            costTitle: result.current.campaignWizardReward.find(
+                (s) => s.id === "cost"
+            )?.title,
+        };
+    }
+
+    it("walks through the plan on the budget and reward steps", () => {
+        expect(stepIds(true)).toEqual({
+            budget: ["period", "amount", "breakdown", "plan", "schedule"],
+            reward: [
+                "progression",
+                "model",
+                "cost",
+                "split",
+                "periods",
+                "eligibility",
+                "expiry",
+                "lockup",
+                "qualify",
+            ],
+            costTitle: "onboarding.campaignWizardReward.cost.title",
+        });
+    });
+
+    it("keeps the plan steps out of a one-time sales campaign", () => {
+        expect(stepIds(false)).toEqual({
+            budget: ["period", "amount", "breakdown", "schedule"],
+            reward: [
+                "model",
+                "cost",
+                "split",
+                "eligibility",
+                "lockup",
+                "qualify",
+            ],
+            costTitle: "onboarding.campaignWizardReward.costPurchase.title",
+        });
     });
 });

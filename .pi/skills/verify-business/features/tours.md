@@ -8,7 +8,7 @@ A `Help` button on most pages opens a short driver.js tour of that page: a card 
 - `tour-steps` moves through the steps: each one highlights the element whose `data-tour` the step names, or centers the card when it names none.
 - `tour-full` opens the welcome tour from `button "Show the full tour"` on the first step of a page tour.
 - `tour-close` ends a tour with `Done`, `Close tour` or Escape; focus goes back to where it was.
-- `tour-wizard` gives every campaign wizard step its own tour, from the step rail on Campaign basics to the publish button on Review.
+- `tour-wizard` gives every campaign wizard step its own tour, from the step rail on Campaign basics to the publish button on Review. The Goal tour points at the Subscriptions goal; on a subscription campaign, Budget adds the plan reserve and Rewards walks the progression, periods and expiry.
 - `tour-choice` adds steps for the choice made on a wizard step. Picking another option inside the highlighted card while the tour is open updates the open card in place ("Step 1 of 4"), without closing it.
 
 ## How to get to it (user POV)
@@ -28,8 +28,8 @@ Preconditions:
 - **Steps.** `card.getByRole("button", { name: "Next" }).click()`. `.driver-active-element` carries the step's `data-tour` (My stores: none, `store-budget`, `store-edit`, `add-store`).
 - **Full tour.** `card.getByRole("button", { name: "Show the full tour" }).click()`. `Step 1 of 8`, `button "Skip tour"` on every step but the last.
 - **Close.** `Done` on the last step, or Escape. The card is gone, `Help` has `aria-expanded="false"`, and after a keyboard open `Help` has focus again.
-- **Wizard tours.** On `camp_003` (a Registration draft), Help opens 5 steps on Campaign basics (`wizard-steps` … `campaign-save-draft`), 2 on `/goals`, 2 on `/territory`, 4 on `/budget`, 4 on `/reward` (`campaign-reward-model`, `-cost`, `-split`, `-qualify`), 1 on `/referral-chain`, 2 on `/validation` (`campaign-summary`, `campaign-publish`). No "Show the full tour" there.
-- **Choices.** With a tour open on its first step, click the option inside the highlighted card: `switch` on `/referral-chain` → `Step 1 of 4`; radio `Sales` on `/goals` → the second card is `Sales goal`; then, once the draft is Sales, radio `Selected products` on `/products` → `Step 1 of 4`; radio `Rewards by range` on `/reward` → `Step 1 of 5` (`campaign-reward-tiers`, `-add-tier`).
+- **Wizard tours.** On `camp_003` (a Registration draft), Help opens 5 steps on Campaign basics (`wizard-steps` … `campaign-save-draft`), 3 on `/goals` (`campaign-goal`, `goal-subscription`, `campaign-goal`), 2 on `/territory`, 4 on `/budget`, 4 on `/reward` (`campaign-reward-model`, `-cost`, `-split`, `-qualify`), 1 on `/referral-chain`, 2 on `/validation` (`campaign-summary`, `campaign-publish`). No "Show the full tour" there. The subscription plan steps (`campaign-budget-plan`, `campaign-reward-progression`, `campaign-reward-add-period`, `campaign-reward-expiry`) only show on a subscription draft; `tourAnchors.test.ts` covers them.
+- **Choices.** With a tour open on its first step, click the option inside the highlighted card: `switch` on `/referral-chain` → `Step 1 of 4`; radio `Sales` on `/goals` → the third card is `Sales goal`; then, once the draft is Sales, radio `Selected products` on `/products` → `Step 1 of 4`; radio `Rewards by range` on `/reward` → `Step 1 of 5` (`campaign-reward-tiers`, `-add-tier`).
 
 ## Gotchas
 

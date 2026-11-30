@@ -40,7 +40,11 @@ const VARIANTS: TourVariants[] = [
     { goal: "registration", rewardModel: "tiered", referralChain: "enabled" },
 ];
 
-function setCampaign(isPurchase: boolean, isScoped: boolean) {
+function setCampaign(
+    isPurchase: boolean,
+    isScoped: boolean,
+    isSubscription: boolean
+) {
     const { draft } = campaignStore.getState();
     campaignStore.setState({
         draft: {
@@ -49,6 +53,7 @@ function setCampaign(isPurchase: boolean, isScoped: boolean) {
                 ...draft.rule,
                 trigger: isPurchase ? "purchase" : "referral",
                 productScope: isScoped ? PRODUCT_SCOPE : undefined,
+                subscription: isSubscription ? {} : undefined,
             },
         },
     });
@@ -58,12 +63,15 @@ const BOTH = [true, false];
 const CASES = BOTH.flatMap((onchain) =>
     BOTH.flatMap((isPurchase) =>
         BOTH.flatMap((isScoped) =>
-            VARIANTS.map((variants) => ({
-                onchain,
-                isPurchase,
-                isScoped,
-                variants,
-            }))
+            BOTH.flatMap((isSubscription) =>
+                VARIANTS.map((variants) => ({
+                    onchain,
+                    isPurchase,
+                    isScoped,
+                    isSubscription,
+                    variants,
+                }))
+            )
         )
     )
 );
@@ -72,10 +80,11 @@ function stepsFor({
     onchain,
     isPurchase,
     isScoped,
+    isSubscription,
     variants,
 }: (typeof CASES)[number]) {
     canOnchain.value = onchain;
-    setCampaign(isPurchase, isScoped);
+    setCampaign(isPurchase, isScoped, isSubscription);
     onboardingTourStore.setState({ variants });
     const { result, unmount } = renderHook(() => useTours());
     unmount();
@@ -110,12 +119,17 @@ describe("tour anchors", () => {
                 "campaignWizardGoals.sales",
                 "campaignWizardGoals.traffic",
                 "campaignWizardGoals.registration",
+                "campaignWizardGoals.subscription",
+                "campaignWizardBudget.plan",
                 "campaignWizardProducts.values",
                 "campaignWizardReward.split",
                 "campaignWizardReward.basis",
                 "campaignWizardReward.tiers",
                 "campaignWizardReward.addTier",
                 "campaignWizardReward.eligibility",
+                "campaignWizardReward.progression",
+                "campaignWizardReward.periods",
+                "campaignWizardReward.expiry",
                 "campaignWizardReward.lockup",
                 "campaignWizardReferralChain.preview",
             ])

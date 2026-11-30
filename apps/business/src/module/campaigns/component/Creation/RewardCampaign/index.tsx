@@ -155,6 +155,7 @@ export function RewardCampaign() {
                                 {isSubscription && (
                                     <WizardFieldCard
                                         space="xs"
+                                        dataTour="campaign-reward-progression"
                                         label={t(
                                             "campaigns.create.reward.subscription.stepBy.title"
                                         )}
@@ -280,6 +281,7 @@ export function RewardCampaign() {
                                 {isSubscription && (
                                     <WizardFieldCard
                                         space="xs"
+                                        dataTour="campaign-reward-expiry"
                                         label={t(
                                             "campaigns.create.reward.subscription.inactivity.title"
                                         )}

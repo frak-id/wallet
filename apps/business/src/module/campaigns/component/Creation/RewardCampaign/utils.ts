@@ -632,7 +632,12 @@ export type RewardBlock = {
         | "campaigns.create.reward.tiered.inverted"
         | "campaigns.create.reward.tiered.overlap"
         | "campaigns.create.reward.percentage.tooHigh"
-        | "campaigns.create.reward.cpa.splitMismatch";
+        | "campaigns.create.reward.cpa.splitMismatch"
+        | "campaigns.create.reward.subscription.scopeNotAllowed"
+        | "campaigns.create.reward.disabledReason.stepAmount"
+        | "campaigns.create.reward.disabledReason.stepDays"
+        | "campaigns.create.reward.disabledReason.periods"
+        | "campaigns.create.reward.disabledReason.expiry";
     /** Pool the two rewards must add up to, for the split sentence. */
     amount?: number;
 };
@@ -643,6 +648,7 @@ export function rewardBlock(
     options?: { requiresMatchedBasis?: boolean }
 ): RewardBlock | undefined {
     if (isRewardFormValid(values, options)) return undefined;
+    if (values.subscription) return subscriptionBlock(values, options);
     if (options?.requiresMatchedBasis && values.model === "fixed") {
         return {
             key: "campaigns.create.reward.disabledReason.fixedNotAllowed",
@@ -700,6 +706,32 @@ function isSubscriptionFormValid(
         return false;
     }
     return periodIssues(values).length === 0;
+}
+
+/** What blocks Continue on an invalid subscription plan, in the order of the screen. */
+function subscriptionBlock(
+    values: RewardFormValues,
+    options?: { requiresMatchedBasis?: boolean }
+): RewardBlock {
+    if (options?.requiresMatchedBasis) {
+        return { key: "campaigns.create.reward.subscription.scopeNotAllowed" };
+    }
+    if (values.stepBy === "amount" && !isPositive(values.stepAmount)) {
+        return { key: "campaigns.create.reward.disabledReason.stepAmount" };
+    }
+    if (
+        values.stepBy === "duration" &&
+        !isIntegerIn(values.stepDays, 1, MAX_STEP_DAYS)
+    ) {
+        return { key: "campaigns.create.reward.disabledReason.stepDays" };
+    }
+    if (!values.model || !allowedModels(values.stepBy).includes(values.model)) {
+        return { key: "campaigns.create.reward.disabledReason.noModel" };
+    }
+    if (periodIssues(values).length > 0) {
+        return { key: "campaigns.create.reward.disabledReason.periods" };
+    }
+    return { key: "campaigns.create.reward.disabledReason.expiry" };
 }
 
 /**

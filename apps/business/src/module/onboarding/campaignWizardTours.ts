@@ -28,7 +28,11 @@ export type CampaignWizardTourId =
 
 type RewardModel = NonNullable<TourVariants["rewardModel"]>;
 
-type CampaignShape = { isPurchase: boolean; isScoped: boolean };
+type CampaignShape = {
+    isPurchase: boolean;
+    isScoped: boolean;
+    isSubscription: boolean;
+};
 
 const percent = FRAK_COMMISSION_PERCENT;
 
@@ -69,6 +73,13 @@ function goalTour(t: TFunction, goal: TourVariants["goal"]): TourStep[] {
             side: "bottom",
             title: t("onboarding.campaignWizardGoals.goal.title"),
             body: t("onboarding.campaignWizardGoals.goal.body"),
+        },
+        {
+            id: "subscription",
+            target: "goal-subscription",
+            side: "bottom",
+            title: t("onboarding.campaignWizardGoals.subscription.title"),
+            body: t("onboarding.campaignWizardGoals.subscription.body"),
         },
         ...(goal ? inPart(goal, [goalSteps[goal]]) : []),
     ];
@@ -118,19 +129,21 @@ function productsTour(
 function rewardModelSteps(
     t: TFunction,
     model: RewardModel,
-    { isPurchase, isScoped }: CampaignShape
+    { isPurchase, isScoped, isSubscription }: CampaignShape
 ): TourStep[] {
-    const basis: TourStep[] = isScoped
-        ? [
-              {
-                  id: "basis",
-                  target: "campaign-reward-basis",
-                  side: "bottom",
-                  title: t("onboarding.campaignWizardReward.basis.title"),
-                  body: t("onboarding.campaignWizardReward.basis.body"),
-              },
-          ]
-        : [];
+    // A plan pays on the whole payment, so it has no basis to pick.
+    const basis: TourStep[] =
+        isScoped && !isSubscription
+            ? [
+                  {
+                      id: "basis",
+                      target: "campaign-reward-basis",
+                      side: "bottom",
+                      title: t("onboarding.campaignWizardReward.basis.title"),
+                      body: t("onboarding.campaignWizardReward.basis.body"),
+                  },
+              ]
+            : [];
     const split = {
         id: "split",
         target: "campaign-reward-split",
@@ -179,7 +192,8 @@ function rewardModelSteps(
             ...basis,
         ];
     }
-    const cost = isPurchase ? "costPurchase" : "cost";
+    // A plan prices each reward, not the paying customer.
+    const cost = isPurchase && !isSubscription ? "costPurchase" : "cost";
     return [
         {
             id: "cost",
@@ -192,12 +206,41 @@ function rewardModelSteps(
     ];
 }
 
+function planPeriodsStep(t: TFunction): TourStep {
+    return {
+        id: "periods",
+        target: "campaign-reward-add-period",
+        side: "top",
+        title: t("onboarding.campaignWizardReward.periods.title"),
+        body: t("onboarding.campaignWizardReward.periods.body"),
+    };
+}
+
 function rewardTour(
     t: TFunction,
     model: TourVariants["rewardModel"],
     campaign: CampaignShape
 ): TourStep[] {
-    const { isPurchase } = campaign;
+    const { isPurchase, isSubscription } = campaign;
+    const progression: TourStep = {
+        id: "progression",
+        target: "campaign-reward-progression",
+        side: "bottom",
+        title: t("onboarding.campaignWizardReward.progression.title"),
+        body: t("onboarding.campaignWizardReward.progression.body"),
+    };
+    const expiry: TourStep = {
+        id: "expiry",
+        target: "campaign-reward-expiry",
+        side: "top",
+        title: t("onboarding.campaignWizardReward.expiry.title"),
+        body: t("onboarding.campaignWizardReward.expiry.body"),
+    };
+    // Only a fixed or % model opens the plan periods.
+    const modelSteps = (model: RewardModel) =>
+        isSubscription && model !== "tiered"
+            ? [...rewardModelSteps(t, model, campaign), planPeriodsStep(t)]
+            : rewardModelSteps(t, model, campaign);
     const eligibility: TourStep = {
         id: "eligibility",
         target: "campaign-reward-eligibility",
@@ -213,6 +256,7 @@ function rewardTour(
         body: t("onboarding.campaignWizardReward.lockup.body"),
     };
     return [
+        ...(isSubscription ? [progression] : []),
         {
             id: "model",
             target: "campaign-reward-model",
@@ -224,9 +268,10 @@ function rewardTour(
                     : "onboarding.campaignWizardReward.model.bodyFixedOnly"
             ),
         },
-        ...(model ? inPart(model, rewardModelSteps(t, model, campaign)) : []),
+        ...(model ? inPart(model, modelSteps(model)) : []),
         // Minimum order and payout delay only exist on an order.
         ...(isPurchase && model !== "tiered" ? [eligibility] : []),
+        ...(isSubscription ? [expiry] : []),
         ...(isPurchase ? [lockup] : []),
         {
             id: "qualify",
@@ -295,6 +340,9 @@ export function useCampaignWizardTours(): Record<
     const variants = onboardingTourStore((s) => s.variants);
     const isPurchase = campaignStore((s) => isPurchaseCampaign(s.draft.rule));
     const isScoped = campaignStore((s) => supportsMatchedBasis(s.draft));
+    const isSubscription = campaignStore(
+        (s) => s.draft.rule.subscription !== undefined
+    );
 
     return useMemo(
         () => ({
@@ -382,6 +430,21 @@ export function useCampaignWizardTours(): Record<
                         percent,
                     }),
                 },
+                ...(isSubscription
+                    ? [
+                          {
+                              id: "plan",
+                              target: "campaign-budget-plan",
+                              side: "top",
+                              title: t(
+                                  "onboarding.campaignWizardBudget.plan.title"
+                              ),
+                              body: t(
+                                  "onboarding.campaignWizardBudget.plan.body"
+                              ),
+                          } satisfies TourStep,
+                      ]
+                    : []),
                 {
                     id: "schedule",
                     target: "campaign-budget-schedule",
@@ -394,6 +457,7 @@ export function useCampaignWizardTours(): Record<
             campaignWizardReward: rewardTour(t, variants.rewardModel, {
                 isPurchase,
                 isScoped,
+                isSubscription,
             }),
             campaignWizardReferralChain: referralChainTour(
                 t,
@@ -416,6 +480,6 @@ export function useCampaignWizardTours(): Record<
                 },
             ],
         }),
-        [t, variants, isPurchase, isScoped]
+        [t, variants, isPurchase, isScoped, isSubscription]
     );
 }
