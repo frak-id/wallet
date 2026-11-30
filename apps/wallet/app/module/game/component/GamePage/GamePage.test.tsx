@@ -215,7 +215,7 @@ describe("GamePage", () => {
         expect(screen.queryByText("game.page.hero.labelPending")).toBeNull();
     });
 
-    it("shows the missions title and only the missions left to do", () => {
+    it("shows the missions title, without the one-off missions already done", () => {
         currentGame.data = player(4, true);
         const { container } = render(<GamePage />);
 
@@ -234,7 +234,6 @@ describe("GamePage", () => {
         expect(
             screen.queryByText("game.page.missions.instagram.certified.title")
         ).toBeNull();
-        expect(container.querySelector('a[href="/explorer"]')).toBeNull();
         expect(
             container.querySelector('a[href="/profile/instagram"]')
         ).toBeNull();
@@ -256,24 +255,36 @@ describe("GamePage", () => {
         ).toHaveAttribute("href", "/explorer");
     });
 
-    it("says every mission is done, and keeps the friend one to invite another", () => {
+    it("keeps friend and purchase once every mission is done, with the tickets each brought", () => {
         const data = player(7, true);
         data.me.ticketsBySource.referredSignup = 2;
         currentGame.data = data;
-        const { container } = render(<GamePage />);
+        render(<GamePage />);
 
         expect(
-            screen.getByText("game.page.missions.allDone")
-        ).toBeInTheDocument();
-        expect(
-            screen.getByRole("link", {
-                name: /game.page.missions.friend.hintEarned/,
-            })
-        ).toHaveAttribute("href", "/profile/referral/share");
-        expect(container.querySelector('a[href="/explorer"]')).toBeNull();
-        expect(
-            container.querySelector('a[href="/profile/instagram"]')
-        ).toBeNull();
+            screen.getAllByRole("link").map((link) => link.getAttribute("href"))
+        ).toEqual(["/profile/referral/share", "/explorer"]);
+        const friend = screen.getByRole("link", {
+            name: /game.page.missions.friend.hintEarned/,
+        });
+        expect(friend).toHaveTextContent("game.page.missions.earned:2");
+        expect(friend).toHaveTextContent(
+            "game.page.missions.rewardPerFriend:2"
+        );
+        const purchase = screen.getByRole("link", {
+            name: /game.page.missions.purchase.hintEarned/,
+        });
+        expect(purchase).toHaveTextContent("game.page.missions.earned:6");
+        expect(purchase).toHaveTextContent(
+            "game.page.missions.rewardPerPurchase:3"
+        );
+    });
+
+    it("shows no tickets earned on a mission still to do", () => {
+        currentGame.data = player(1, true);
+        render(<GamePage />);
+
+        expect(screen.queryByText(/game.page.missions.earned/)).toBeNull();
     });
 
     it("lists the friend mission after the to-do ones once a friend joined", () => {

@@ -14,6 +14,8 @@ type GameTaskRowProps = {
     title: string;
     hint?: ReactNode;
     badge?: { label: string; variant: "info" | "success" | "warning" };
+    /** What the row has already brought, as a success badge under the hint. */
+    earned?: string;
     gate?: boolean;
     /** For a long hint: the badge moves under it, so the text gets the row's width. */
     stacked?: boolean;
@@ -28,6 +30,7 @@ export function GameTaskRow({
     title,
     hint,
     badge,
+    earned,
     gate = false,
     stacked = false,
     to,
@@ -37,7 +40,7 @@ export function GameTaskRow({
         <Badge
             size="small"
             variant={badge.variant}
-            className={stacked ? styles.rewardBelow : styles.reward}
+            className={stacked ? styles.badgeBelow : styles.reward}
         >
             {badge.label}
         </Badge>
@@ -57,6 +60,15 @@ export function GameTaskRow({
                     >
                         {hint}
                     </Text>
+                )}
+                {earned && (
+                    <Badge
+                        size="small"
+                        variant="success"
+                        className={styles.badgeBelow}
+                    >
+                        {earned}
+                    </Badge>
                 )}
                 {stacked && tag}
             </Stack>

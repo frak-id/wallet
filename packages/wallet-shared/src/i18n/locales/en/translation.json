@@ -1062,7 +1062,8 @@
             },
             "missions": {
                 "title": "Missions",
-                "allDone": "All missions are done. Every friend and every purchase still adds tickets.",
+                "earned_one": "{{count}} ticket earned so far",
+                "earned_other": "{{count}} tickets earned so far",
                 "reward_one": "+{{count}} ticket",
                 "reward_other": "+{{count}} tickets",
                 "rewardPerFriend_one": "+{{count}} ticket / friend",
