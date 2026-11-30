@@ -75,6 +75,14 @@ export function referralChainFormToDraft(
 }
 
 /** Empty is accepted (the backend then uses its default depth). */
+/** In [50, 100): decimals below 100 pass, since the backend takes any number. */
+export function isDecreaseValid(
+    decrease: number | string | undefined
+): boolean {
+    const value = Number(decrease);
+    return value >= MIN_DEPERDITION_PER_LEVEL && value < 100;
+}
+
 export function isMaxDepthValid(maxDepth: number | "" | undefined): boolean {
     if (maxDepth === undefined) return false;
     if (maxDepth === "") return true;
@@ -91,10 +99,8 @@ export function isReferralChainFormValid(
     draft: CampaignDraft
 ): boolean {
     if (!values.enabled) return true;
-    const decrease = Number(values.deperditionPerLevel);
-    const decreaseOk = decrease >= MIN_DEPERDITION_PER_LEVEL && decrease < 100;
     return (
-        decreaseOk &&
+        isDecreaseValid(values.deperditionPerLevel) &&
         isMaxDepthValid(values.maxDepth) &&
         hasReferrerReward(draft)
     );
