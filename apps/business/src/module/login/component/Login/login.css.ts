@@ -1,9 +1,10 @@
+import { desktop } from "@frak-labs/design-system/breakpoints";
 import { vars } from "@frak-labs/design-system/theme";
 import { alias, brand } from "@frak-labs/design-system/tokens";
 import { style } from "@vanilla-extract/css";
 
-// Aligned to the DS `desktop` token: below it, hero and panel stack.
-const loginStackedMedia = "screen and (max-width: 1023px)";
+// Below desktop width, hero and panel stack.
+const loginStackedMedia = `screen and (width < ${desktop}px)`;
 
 // The footer is absolutely positioned, so the page reserves its band top and bottom (keeping the hero centred).
 const footerHeight = "64px";
