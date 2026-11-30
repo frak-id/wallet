@@ -1,35 +1,51 @@
 // campaign-wizard: from the sidebar's campaign list, "Create campaign" opens basics, a title enables Continue, and Continue reaches Goals.
-import { openFromSidebar } from "./nav.mjs";
+import { lang, openFromSidebar } from "./nav.mjs";
+
+const NAMES = {
+    en: {
+        list: "All campaigns",
+        create: "Create campaign",
+        basics: "Campaign basics",
+        continue: "Continue",
+        title: "Campaign title",
+        goal: "Goal",
+    },
+    fr: {
+        list: "Toutes les campagnes",
+        create: "Créer une campagne",
+        basics: "Informations de base",
+        continue: "Continuer",
+        title: "Titre de la campagne",
+        goal: "Objectif",
+    },
+};
 
 export default async ({ page, step, expect }) => {
+    const t = NAMES[await lang(page)];
     await openFromSidebar(page, "/campaigns/list");
     await expect(
-        page.getByRole("heading", { name: "All campaigns", level: 1 })
+        page.getByRole("heading", { name: t.list, level: 1 })
     ).toBeVisible();
-    await page
-        .getByRole("main")
-        .getByRole("link", { name: "Create campaign" })
-        .click();
+    await page.getByRole("main").getByRole("link", { name: t.create }).click();
 
     await expect(
-        page.getByRole("heading", { name: "Campaign basics", level: 1 })
+        page.getByRole("heading", { name: t.basics, level: 1 })
     ).toBeVisible();
-    const next = page.getByRole("button", { name: "Continue" });
+    const next = page.getByRole("button", { name: t.continue });
     await expect(next).toBeDisabled();
-    await page
-        .getByRole("textbox", { name: "Campaign title" })
-        .fill("Verify wizard");
+    await page.getByRole("textbox", { name: t.title }).fill("Verify wizard");
     await expect(next).toBeEnabled();
     await step("basics-filled");
 
     await next.click();
     await expect(page).toHaveURL(/\/campaigns\/draft\/[^/]+\/goals$/);
     await expect(
-        page.getByRole("heading", { name: "Goal", level: 1 })
+        page.getByRole("heading", { name: t.goal, level: 1 })
     ).toBeVisible();
+    // The design-system Stepper writes this label in English in every locale.
     await expect(
         page.getByRole("listitem", {
-            name: "Step 1: Campaign basics, completed",
+            name: `Step 1: ${t.basics}, completed`,
         })
     ).toBeVisible();
     await step("goals");

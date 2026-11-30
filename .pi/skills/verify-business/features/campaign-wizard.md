@@ -22,8 +22,8 @@ Preconditions:
 
 - `H doctor` is all `ok`; demo mode (default).
 
-- **New campaign.** `H flow F/campaign-wizard.mjs`. Verdict `PASS`, steps `01-basics-filled`, `02-goals`. From the list, `getByRole("main").getByRole("link", { name: "Create campaign" }).click()` → `heading "Campaign basics"`, Continue disabled; fill the title → enabled; Continue → URL ends `/campaigns/draft/<new id>/goals`, `heading "Goal"`, `listitem "Step 1: Campaign basics, completed"`.
-- **Resume a draft to the budget step.** `H flow F/draft-resume.mjs` (add `--width 390` for the phone layout). Verdict `PASS`, steps `01-basics`, `02-budget`. Draft tab → cell "Draft Campaign - Registration Focus" → `dialog` → `link "Edit campaign"` → title prefilled; Continue three times through `Goals`, `Territory & categories` → `heading "Budget and schedule"`, URL `/campaigns/draft/camp_003/budget`, `radio "Per week"` checked, `spinbutton "Budget amount"` = `750`.
+- **New campaign.** `H flow F/campaign-wizard.mjs` (either `--locale`). Verdict `PASS`, steps `01-basics-filled`, `02-goals`. From the list, `getByRole("main").getByRole("link", { name: "Create campaign" }).click()` → `heading "Campaign basics"`, Continue disabled; fill the title → enabled; Continue → URL ends `/campaigns/draft/<new id>/goals`, `heading "Goal"`, `listitem "Step 1: Campaign basics, completed"`.
+- **Resume a draft to the budget step.** `H flow F/draft-resume.mjs` (either `--locale`; add `--width 390` for the phone layout). Verdict `PASS`, steps `01-basics`, `02-budget`. Draft tab → cell "Draft Campaign - Registration Focus" → `dialog` → `link "Edit campaign"` → title prefilled; Continue three times through `Goal`, `Countries` → `heading "Budget and schedule"`, URL `/campaigns/draft/camp_003/budget`, `radio "Per week"` checked, `spinbutton "Budget amount"` = `750`.
 - **Layout of every step.** `H flow F/split-words.mjs --width <w> --locale fr-FR` covers all steps of `camp_003`.
 
 ## Gotchas
@@ -32,5 +32,6 @@ Preconditions:
 - Step numbers are not stable: a new campaign lists 8 steps (with `Products`), `camp_003` lists 7 (no `Products`). Match steps by name.
 - Continue in demo mode never reaches the backend: `useSaveCampaign` fakes the save after 300 ms and assigns a demo id. It proves the form and navigation, not that the API accepts the payload.
 - A draft row click opens the detail sheet, not the wizard.
+- The step list's accessible names stay English in French (`Step 1: Informations de base, completed`): the design-system Stepper hard-codes `Step`, `completed`, `current`, `upcoming`.
 - Below 768px the step list stacks above the form and the Continue footer is fixed to the viewport, so a full-page `step()` shows Continue over the middle of the form. For a clean shot of one card, use `locator.screenshot()`. The round badge bottom-right is the TanStack devtools button, dev builds only.
 - Option rows here (budget period, schedule, reward model) once broke labels mid-word on narrow cards; check layout changes at 390px in French, where "Hebdomadaire" and "Récompenses par paliers" are the long labels.
