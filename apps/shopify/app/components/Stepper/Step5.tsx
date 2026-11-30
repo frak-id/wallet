@@ -32,7 +32,14 @@ export function Step5({
             <s-text>
                 <Trans i18nKey="stepper.step5.description" />
             </s-text>
-            <img src={screenFrakListener} alt={t("stepper.step5.imageAlt")} />
+            {/* Natural size: the stack would stretch it to the text's width and blur it. */}
+            <img
+                src={screenFrakListener}
+                alt={t("stepper.step5.imageAlt")}
+                width={348}
+                height={191}
+                style={{ maxWidth: "100%", height: "auto" }}
+            />
             <ExternalButton
                 variant="primary"
                 href={`${editorUrl}?context=apps&appEmbed=${id}/listener`}
