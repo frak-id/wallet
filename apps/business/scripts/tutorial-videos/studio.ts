@@ -53,7 +53,11 @@ const OVERLAY_CSS = `
 #__tutorial-cursor { position: fixed; z-index: 2147483647; pointer-events: none; width: 22px; height: 22px;
     margin: -11px 0 0 -11px; border-radius: 50%; background: rgba(20, 20, 20, .35); border: 2px solid #fff;
     box-shadow: 0 1px 6px rgba(0, 0, 0, .35); transition: transform .12s; left: -40px; top: -40px; }
-#__tutorial-cursor.down { transform: scale(.7); background: rgba(0, 80, 255, .55); }`;
+#__tutorial-cursor.down { transform: scale(.7); background: rgba(0, 80, 255, .55); }
+.__tutorial-click { position: fixed; z-index: 2147483646; pointer-events: none; width: 44px; height: 44px;
+    margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid rgba(0, 80, 255, .7);
+    animation: __tutorial-click .5s ease-out forwards; }
+@keyframes __tutorial-click { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }`;
 
 // Headless video has no cursor, so the page draws one that follows the mouse events Playwright sends.
 function installOverlay(css: string) {
@@ -69,7 +73,20 @@ function installOverlay(css: string) {
             cursor.style.top = `${e.clientY}px`;
         };
         addEventListener("mousemove", follow, true);
-        addEventListener("mousedown", () => cursor.classList.add("down"), true);
+        // The press lasts ~2 video frames, so a ring that outlives it shows where the click landed.
+        addEventListener(
+            "mousedown",
+            (e: MouseEvent) => {
+                cursor.classList.add("down");
+                const ring = document.createElement("div");
+                ring.className = "__tutorial-click";
+                ring.style.left = `${e.clientX}px`;
+                ring.style.top = `${e.clientY}px`;
+                ring.addEventListener("animationend", () => ring.remove());
+                document.body.append(ring);
+            },
+            true
+        );
         addEventListener(
             "mouseup",
             () => cursor.classList.remove("down"),
