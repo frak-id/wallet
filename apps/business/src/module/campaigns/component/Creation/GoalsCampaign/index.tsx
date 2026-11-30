@@ -47,6 +47,7 @@ const GOALS = [
         icon: <RefreshIcon width={24} height={24} />,
         titleKey: "campaigns.create.goals.options.subscription.title",
         descKey: "campaigns.create.goals.options.subscription.description",
+        dataTour: "goal-subscription",
     },
     {
         id: "traffic",
@@ -74,6 +75,7 @@ function GoalOption({
     return (
         <label
             htmlFor={`goal-${goal.id}`}
+            data-tour={"dataTour" in goal ? goal.dataTour : undefined}
             className={
                 locked ? `${styles.row} ${styles.rowLocked}` : styles.row
             }

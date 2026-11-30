@@ -11,6 +11,7 @@ import {
     isRewardFormValid,
     type RewardFormValues,
     requiresMatchedBasis,
+    rewardBlock,
     rewardFormToDraft,
     supportsMatchedBasis,
     tieredRangeInverted,
@@ -927,6 +928,41 @@ describe("isRewardFormValid (subscription progression)", () => {
                 stepDays: 30,
             })
         ).toBe(false);
+    });
+});
+
+describe("rewardBlock (subscription)", () => {
+    const reason = (
+        overrides: Partial<RewardFormValues>,
+        options?: { requiresMatchedBasis?: boolean }
+    ) => rewardBlock({ ...subscriptionFixed, ...overrides }, options)?.key;
+
+    it("has nothing to say about a complete plan", () => {
+        expect(reason({})).toBeUndefined();
+    });
+
+    it("names the excluded products before anything else", () => {
+        expect(
+            reason({ inactivityDays: "" }, { requiresMatchedBasis: true })
+        ).toBe("campaigns.create.reward.subscription.scopeNotAllowed");
+    });
+
+    it("asks for the step size of an amount or duration progression", () => {
+        expect(reason({ stepBy: "amount", stepAmount: "" })).toBe(
+            "campaigns.create.reward.disabledReason.stepAmount"
+        );
+        expect(reason({ stepBy: "duration", stepDays: 400 })).toBe(
+            "campaigns.create.reward.disabledReason.stepDays"
+        );
+    });
+
+    it("points at the periods, then at the expiry", () => {
+        expect(reason({ periods: [fixedPeriod("", values(10, 6, 2))] })).toBe(
+            "campaigns.create.reward.disabledReason.periods"
+        );
+        expect(reason({ inactivityDays: 0 })).toBe(
+            "campaigns.create.reward.disabledReason.expiry"
+        );
     });
 });
 

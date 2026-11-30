@@ -596,7 +596,7 @@ export function BudgetCampaign() {
                     </WizardFieldCard>
 
                     {isSubscription && (
-                        <InfoBanner>
+                        <InfoBanner dataTour="campaign-budget-plan">
                             {t("campaigns.create.budget.subscriptionReserve")}
                         </InfoBanner>
                     )}

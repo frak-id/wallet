@@ -612,9 +612,9 @@
                 "subscriptionOrders": "Subscription orders",
                 "subscriptionOrdersExcluded": "Excluded",
                 "subscription": {
-                    "inactivity": "Inactivity window",
-                    "inactivityValue_one": "{{count}} day",
-                    "inactivityValue_other": "{{count}} days",
+                    "inactivity": "Reward expiry",
+                    "inactivityValue_one": "{{count}} day without a payment",
+                    "inactivityValue_other": "{{count}} days without a payment",
                     "unchanged": "Custom subscription rewards, kept as saved",
                     "progression": {
                         "label": "Reward progression",
@@ -623,8 +623,8 @@
                         "duration_one": "Every day subscribed",
                         "duration_other": "Every {{count}} days subscribed"
                     },
-                    "planCpa": "Plan CPA",
-                    "planCpaSplit": "Ambassador {{referrer}} · Referee {{referee}} · Frak commission {{commission}}"
+                    "planCpa": "Cost per subscriber",
+                    "planCpaSplit": "Ambassador: {{referrer}} · Referred customer: {{referee}} · Frak commission: {{commission}}"
                 }
             },
             "success": {
@@ -662,8 +662,8 @@
                     },
                     "subscription": {
                         "title": "Subscriptions",
-                        "description": "Reward referrals that become subscribers, on the first payment and as they keep paying.",
-                        "notConnected": "Subscriptions work with Recharge on Shopify stores for now: connect it in the Integration tab of your merchant settings to use this goal."
+                        "description": "A referred customer subscribes through an ambassador’s link. Rewards are paid on the first payment, then as they keep paying.",
+                        "notConnected": "Subscriptions work with Recharge on Shopify stores for now. Connect Recharge in the “Connections” tab of your store to use this goal."
                     },
                     "traffic": {
                         "title": "Traffic",
@@ -793,11 +793,11 @@
                     "schedule": "Choose when the campaign starts to continue.",
                     "dates": "Check the dates to continue."
                 },
-                "subscriptionReserve": "For each new subscriber, the full plan (every reward of every period, for the ambassador and the referee, Frak's commission included) is reserved from this budget upfront.",
+                "subscriptionReserve": "For each new subscriber, the cost of the whole plan is set aside from this budget right away: every reward for the ambassador and the referred customer, plus Frak’s commission.",
                 "planCost_one": "A plan costs {{cost}} per subscriber: this {{period}} budget covers {{count}} new subscriber.",
                 "planCost_other": "A plan costs {{cost}} per subscriber: this {{period}} budget covers {{count}} new subscribers.",
-                "planBelowCap": "This budget ({{cap}}) is below the cost of one plan ({{cost}}): no new subscriber could be rewarded.",
-                "uncappedPercent": "This plan has steps that pay a percentage with no maximum. Their cost depends on each payment: it is not part of the plan cost and not reserved for each subscriber, so leave some margin in your budget."
+                "planBelowCap": "This budget ({{cap}}) is below the cost of one plan ({{cost}}), so no new subscriber can be rewarded. Raise the budget amount.",
+                "uncappedPercent": "Some plan steps pay a percentage with no maximum. Their cost depends on each payment, so it is not part of the plan cost and is not set aside for each subscriber. Leave some margin in your budget."
             },
             "referralChain": {
                 "enable": {
@@ -838,7 +838,7 @@
                     "decrease": "Enter a percentage from {{min}} to {{max}} to continue.",
                     "levels": "Enter a number of levels from 1 to {{max}}, or leave it empty."
                 },
-                "subscription": "Multi-level rewards aren't available on subscription campaigns."
+                "subscription": "Multi-level referral is not available on subscription campaigns."
             },
             "products": {
                 "scope": {
@@ -1027,11 +1027,15 @@
                     "noModel": "Choose a reward type to continue.",
                     "noCost": "Enter the cost to continue.",
                     "tiered": "Fill in every range.",
-                    "fixedNotAllowed": "Choose a percentage or ranges to continue."
+                    "fixedNotAllowed": "Choose a percentage or ranges to continue.",
+                    "stepAmount": "Enter the amount paid per reward to continue.",
+                    "stepDays": "Enter the days per reward, from 1 to 365, to continue.",
+                    "expiry": "Enter the days without a payment, from 1 to 365, to continue.",
+                    "periods": "Fix the plan periods to continue."
                 },
                 "subscription": {
-                    "scopeNotAllowed": "Subscription rewards can't be combined with exclusion-based product targeting. Express the targeting positively or turn subscriptions off.",
-                    "unsupported": "This campaign's subscription rewards use a layout the editor can't display, so they are kept exactly as saved. Create a new campaign to change them.",
+                    "scopeNotAllowed": "Subscription rewards do not work when you exclude products. Pick the products to include instead.",
+                    "unsupported": "This campaign’s subscription rewards use a setup this screen cannot show, so they stay as saved. To change them, create a new campaign.",
                     "exclude": {
                         "label": "Subscription orders",
                         "cardDescription": "Keep subscription orders out of this campaign",
@@ -1040,19 +1044,19 @@
                     },
                     "percentHint": "% of each payment.",
                     "inactivity": {
-                        "title": "Inactivity window",
-                        "description": "How long a subscriber can go without paying before the remaining rewards expire",
-                        "label": "Inactivity window (days)",
+                        "title": "Reward expiry",
+                        "description": "How long a subscriber can go without paying before the rewards left in their plan expire",
+                        "label": "Days without a payment",
                         "placeholder": "E.g. 90",
-                        "hint": "From 1 to 365 days. After this long without a payment, the unpaid rewards expire and their budget returns.",
+                        "hint": "From 1 to 365 days. After this long without a payment, the rewards not paid yet expire and their amount goes back to the budget.",
                         "unit": "days",
                         "error": "Enter a whole number of days from 1 to 365."
                     },
                     "totals": {
                         "title": "Plan totals per subscriber",
                         "ambassador": "Ambassador",
-                        "referee": "Referee",
-                        "cpa": "Plan CPA",
+                        "referee": "Referred customer",
+                        "cpa": "Cost per subscriber",
                         "payments_one": "{{count}} payment",
                         "payments_other": "{{count}} payments"
                     },
@@ -1072,7 +1076,7 @@
                             "title": "Time subscribed",
                             "description": "One reward every set number of days of active subscription"
                         },
-                        "modelFallback": "Rewards now take amounts: this progression can't pay percentages.",
+                        "modelFallback": "Rewards switched to fixed amounts: this progression cannot pay a percentage.",
                         "percentFirstThenStep": "Percentages now apply to the first payment, then to the amount paid per step.",
                         "percentEach": "Percentages now apply to each payment."
                     },
@@ -1086,7 +1090,7 @@
                     "stepDays": {
                         "label": "Days per reward",
                         "placeholder": "E.g. 30",
-                        "hint": "From 1 to 365 days. Each reward unlocks with the first payment made once this many more days of active subscription have passed. Time between two payments longer than the inactivity window does not count.",
+                        "hint": "From 1 to 365 days. Each reward unlocks with the first payment made after this many more days of active subscription. A gap between two payments long enough to make rewards expire does not count.",
                         "unit": "days",
                         "error": "Enter a whole number of days from 1 to 365."
                     },
@@ -1134,24 +1138,25 @@
                         "expandLabel": "Edit period: {{title}}",
                         "collapse": "Collapse",
                         "collapseLabel": "Collapse period: {{title}}",
-                        "summary": "{{title}} · Ambassador {{ambassador}} · Referee {{referee}}",
+                        "summary": "{{title}} · Ambassador: {{ambassador}} · Referred customer: {{referee}}",
                         "hint": {
-                            "cycle": "The plan ends with the last period, at payment {{max}} at most. Its full cost is reserved from your budget for each new subscriber.",
-                            "amount": "The plan ends with the last period, at step {{max}} at most. Its full cost is reserved from your budget for each new subscriber.",
-                            "duration": "The plan ends with the last period, at reward {{max}} at most. Its full cost is reserved from your budget for each new subscriber."
+                            "cycle": "The plan ends with the last period, at payment {{max}} at most. Its full cost is set aside from your budget for each new subscriber.",
+                            "amount": "The plan ends with the last period, at step {{max}} at most. Its full cost is set aside from your budget for each new subscriber.",
+                            "duration": "The plan ends with the last period, at reward {{max}} at most. Its full cost is set aside from your budget for each new subscriber."
                         },
                         "issues": {
                             "range": {
-                                "cycle": "Each period must end on or after its first payment, and the plan can't go past payment {{max}}.",
-                                "amount": "Each period must end on or after its first step, and the plan can't go past step {{max}}.",
-                                "duration": "Each period must end on or after its first reward, and the plan can't go past reward {{max}}."
+                                "cycle": "Each period must end on or after its first payment, and the plan cannot go past payment {{max}}.",
+                                "amount": "Each period must end on or after its first step, and the plan cannot go past step {{max}}.",
+                                "duration": "Each period must end on or after its first reward, and the plan cannot go past reward {{max}}."
                             },
-                            "bounds": "A Target CPA or a reward can't be negative, and a percentage Target CPA can't go over 100.",
+                            "bounds": "A cost or a reward cannot be negative, and a percentage cannot go over 100%.",
                             "edgeEmpty": "The first and last periods need a reward.",
-                            "firstMissing": "Everyone the plan rewards later needs a reward in the first period too: that's where their plan starts."
+                            "firstMissing": "Everyone the plan rewards later also needs a reward in the first period: that is where their plan starts."
                         },
                         "untilEnd": "Until the end of the plan ({{max}})"
-                    }
+                    },
+                    "cpaLabelPercent": "Cost per reward (%)"
                 }
             },
             "stepper": {
@@ -1452,7 +1457,7 @@
                 },
                 "subscription": {
                     "title": "Subscription rewards",
-                    "inactivity": "Inactivity window",
+                    "inactivity": "Reward expiry",
                     "inactivityValue_one": "{{count}} day without a payment",
                     "inactivityValue_other": "{{count}} days without a payment",
                     "progression": {
@@ -2250,7 +2255,7 @@
             },
             "intro": "Your app listing is your store's page in the Frak app, where customers can discover your store."
         },
-        "subscriptionRejected": "Frak can't read your Recharge connection, so subscription renewals are not being counted and their rewards are not paid. Reconnect your Recharge token in the Integration tab: orders from the last 7 days will be counted once it works again.",
+        "subscriptionRejected": "Frak cannot read your Recharge connection, so subscription renewals are not counted and their rewards are not paid. Reconnect your Recharge token in the “Connections” tab: orders from the last 7 days will be counted once it works again.",
         "subscriptions": {
             "title": "Subscriptions (Recharge)",
             "description": "Connect Recharge so Frak can recognise subscription orders and reward subscribers as they keep paying. This is optional.",
@@ -2261,9 +2266,9 @@
             "rejectedOn": "Rejected on",
             "pendingOrders": "Orders waiting",
             "disconnectedNotice": "Disconnected on {{disconnectedOn}}: reconnect before {{deadline}} to count the orders received in the meantime.",
-            "needsWebhook": "Set up the purchase tracker above first, then come back to connect Recharge.",
+            "needsWebhook": "Set up order tracking above first, then come back to connect Recharge.",
             "unsupportedPlatform": "Subscriptions can only be connected on Shopify stores for now.",
-            "loadFailed": "The subscription status could not be loaded. Please refresh the page in a few seconds.",
+            "loadFailed": "We could not load the subscription status. Refresh the page in a few seconds.",
             "tokenLabel": "Recharge API token",
             "tokenHint": "Create it in Recharge under Tools & apps > API tokens, with the read_orders and read_subscriptions scopes. Frak stores it encrypted and never shows it again.",
             "actions": {
@@ -2278,22 +2283,22 @@
             },
             "errors": {
                 "invalidToken": "Recharge rejected this token. Check that it is correct and has the read_orders and read_subscriptions scopes.",
-                "webhookMissing": "Set up the Frak purchase tracker for your Shopify store first, then connect again.",
-                "unavailable": "Recharge could not be reached. Please try again in a few seconds.",
-                "failed": "The connection failed. Please try again.",
-                "disconnect": "The disconnection failed. Please try again."
+                "webhookMissing": "Set up order tracking for your Shopify store first, then connect Recharge again.",
+                "unavailable": "Recharge could not be reached. Try again in a few seconds.",
+                "failed": "We could not connect Recharge. Try again.",
+                "disconnect": "We could not disconnect Recharge. Try again."
             },
             "banner": {
-                "message": "Your Recharge connection isn't working, so subscription renewals are not being counted. Orders from the last 7 days will be counted once your token works again.",
-                "messageWithOrders_one": "Your Recharge connection isn't working, so subscription renewals are not being counted. {{count}} order from the last 7 days will be counted once your token works again.",
-                "messageWithOrders_other": "Your Recharge connection isn't working, so subscription renewals are not being counted. {{count}} orders from the last 7 days will be counted once your token works again.",
+                "message": "Your Recharge connection is not working, so subscription renewals are not counted. Orders from the last 7 days will be counted once your token works again.",
+                "messageWithOrders_one": "Your Recharge connection is not working, so subscription renewals are not counted. {{count}} order from the last 7 days will be counted once your token works again.",
+                "messageWithOrders_other": "Your Recharge connection is not working, so subscription renewals are not counted. {{count}} orders from the last 7 days will be counted once your token works again.",
                 "cta": "Reconnect Recharge"
             }
         },
         "purchaseTracker": {
             "title": "Order tracking",
             "description": "Frak needs to know about your orders to pay rewards. A webhook is a message your shop sends to Frak when an order changes. Connect your shop here.",
-            "loadFailed": "The purchase tracker status could not be loaded. Please refresh the page in a few seconds.",
+            "loadFailed": "We could not load the order tracking status. Refresh the page in a few seconds.",
             "status": "Status",
             "registered": "Connected",
             "notRegistered": "Not connected",
@@ -3218,7 +3223,7 @@
             },
             "connections": {
                 "title": "Connections",
-                "body": "Order tracking tells Frak about your orders, which it needs to pay rewards. Domains, mobile apps and the newsletter link are here too."
+                "body": "Order tracking tells Frak about your orders, which it needs to pay rewards. If you sell subscriptions with Recharge, connect it here too. Domains, mobile apps and the newsletter link are here as well."
             },
             "team": {
                 "title": "Team",
@@ -3285,6 +3290,10 @@
             "registration": {
                 "title": "Registration goal",
                 "body": "A sign-up on your store earns a fixed reward. There is no Products step, because a sign-up has no order."
+            },
+            "subscription": {
+                "title": "Subscription campaigns",
+                "body": "Choose “Subscriptions” to reward referred customers who subscribe, on the first payment and as they keep paying. It needs Recharge, connected in the “Connections” tab of your store."
             }
         },
         "campaignWizardTerritory": {
@@ -3313,6 +3322,10 @@
             "schedule": {
                 "title": "Schedule",
                 "body": "Start as soon as you publish, or on a date you choose. Add an end date if the campaign must stop on its own."
+            },
+            "plan": {
+                "title": "One plan per new subscriber",
+                "body": "When someone subscribes, the cost of their whole plan is set aside from this budget. Rewards that expire before they are paid go back to the budget."
             }
         },
         "campaignWizardProducts": {
@@ -3380,6 +3393,18 @@
             "qualify": {
                 "title": "Who qualifies",
                 "body": "Rewards only go to customers who came through an ambassador's link, and to that ambassador."
+            },
+            "progression": {
+                "title": "Reward progression",
+                "body": "The first payment always pays a reward. Choose what unlocks the next ones: each renewal, an amount paid, or time subscribed."
+            },
+            "periods": {
+                "title": "Plan periods",
+                "body": "Each period sets what the ambassador and the referred customer get for part of the plan. Select “Add a period” to change the reward along the way. The last period ends the plan."
+            },
+            "expiry": {
+                "title": "Reward expiry",
+                "body": "If a subscriber goes this many days without paying, the rewards left in their plan expire and their amount goes back to the budget."
             }
         },
         "campaignWizardReferralChain": {
