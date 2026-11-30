@@ -13,6 +13,8 @@ Each run starts its own `vite dev` for `apps/business` on a free port and stops 
 
 Output goes to `out/<scenario>.<lang>.mp4` (gitignored). The video starts where the scenario calls `markStart()`, which `openDashboard()` does for you. The loading frames before that point are cut. Without `ffmpeg` on the `PATH` you get the raw, untrimmed `.webm` instead. When a scenario fails, it leaves `<scenario>.<lang>.fail.png`, `.fail.aria.yml` and `.fail.webm` behind, then the run moves on to the next scenario.
 
+The public `/guide` page plays these files from `src/module/tutorial/assets/`. To refresh them, run `bun run videos --locale fr,en`, then copy `out/*.mp4` into that folder.
+
 ## Writing a scenario
 
 Add a file in `scenarios/` that exports a `Scenario`, then register it in `scenarios/index.ts`. Use `salesCampaign.ts` as the reference. `run` gets a `Studio` (`studio.ts`):

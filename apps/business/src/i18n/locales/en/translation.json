@@ -3039,5 +3039,20 @@
                 "body": "Publishing does not charge you. You may be asked to confirm with 2-step verification first."
             }
         }
+    },
+    "tutorial": {
+        "title": "Discover the Frak dashboard",
+        "intro": "Two short videos to get you started with your dashboard: the guided tour, then creating a campaign.",
+        "cta": "Go to the dashboard",
+        "videoLabel": "Video: {{title}}",
+        "watch": "Watch the video: {{title}}",
+        "welcomeTour": {
+            "title": "Guided tour",
+            "description": "The main dashboard screens, in one minute."
+        },
+        "createSalesCampaign": {
+            "title": "Create a sales campaign",
+            "description": "From creation to launch, step by step."
+        }
     }
 }

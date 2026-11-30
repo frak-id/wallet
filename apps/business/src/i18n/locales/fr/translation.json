@@ -3039,5 +3039,20 @@
                 "body": "La publication ne vous débite pas. Une vérification en deux étapes peut d'abord vous être demandée."
             }
         }
+    },
+    "tutorial": {
+        "title": "Découvrez le tableau de bord Frak",
+        "intro": "Deux courtes vidéos pour prendre en main votre tableau de bord : la visite guidée, puis la création d'une campagne.",
+        "cta": "Accéder au tableau de bord",
+        "videoLabel": "Vidéo : {{title}}",
+        "watch": "Regarder la vidéo : {{title}}",
+        "welcomeTour": {
+            "title": "Visite guidée",
+            "description": "Les écrans principaux du tableau de bord, en une minute."
+        },
+        "createSalesCampaign": {
+            "title": "Créer une campagne de ventes",
+            "description": "De la création au lancement, étape par étape."
+        }
     }
 }

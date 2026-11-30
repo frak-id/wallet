@@ -3036,6 +3036,21 @@ export default interface Resources {
         "preview": "Preview"
       }
     },
+    "tutorial": {
+      "createSalesCampaign": {
+        "description": "From creation to launch, step by step.",
+        "title": "Create a sales campaign"
+      },
+      "cta": "Go to the dashboard",
+      "intro": "Two short videos to get you started with your dashboard: the guided tour, then creating a campaign.",
+      "title": "Discover the Frak dashboard",
+      "videoLabel": "Video: {{title}}",
+      "watch": "Watch the video: {{title}}",
+      "welcomeTour": {
+        "description": "The main dashboard screens, in one minute.",
+        "title": "Guided tour"
+      }
+    },
     "welcomePopup": {
       "cta": "Got it",
       "description": "Manage your campaigns and see their results from this dashboard.",
