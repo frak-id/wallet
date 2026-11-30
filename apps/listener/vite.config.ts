@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import * as path from "node:path";
 import * as process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,7 @@ import {
     assertBundleEsVersion,
     assertEagerBundleBudget,
     BROWSER_TARGET,
+    collectEagerClosure,
     getSandboxEnv,
     getSstResource,
     inlineFontFaces,
@@ -75,10 +77,10 @@ const LAZY_CHUNK_NAMES = [
 const LAZY_CHUNK_ALTERNATION = LAZY_CHUNK_NAMES.join("|");
 
 // Hard ceiling on the gzipped eager boot JS (transitive static-import closure
-// from the entry, walked by `assertEagerBundleBudget`). Measured ~28 KB; 32 KB
-// leaves headroom while failing the build if a lazy chunk leaks into the eager
-// path.
-const EAGER_JS_BUDGET_GZIP = 32 * 1024;
+// from the entry, walked by `assertEagerBundleBudget`). Sized on the deploy
+// build (~28 KB): OPEN_PANEL_* pulls OpenPanel into `common` (+3 KB), and CI
+// sets it too. Without it the build measures ~24.5 KB.
+const EAGER_JS_BUDGET_GZIP = 29 * 1024;
 
 const isProd = process.env.STAGE?.includes("prod") ?? false;
 const isSandbox = !!process.env.ATELIER_SANDBOX_ID;
@@ -207,6 +209,75 @@ function assertNoLazyCssLeak(htmlSource: string) {
             "Lazy-chunk CSS leaked into boot index.html — stripEagerLazyCss matched nothing (did Vite change <link> output?)."
         );
     }
+}
+
+/** The sharing page is hosted in `lazy-shared`; fail if its closure reaches viem. */
+function assertSharingPageSkipsBlockchain() {
+    return {
+        name: "assert-sharing-page-skips-blockchain",
+        apply: "build" as const,
+        writeBundle({ dir }: { dir?: string }) {
+            if (!dir) return;
+            const host = readdirSync(path.join(dir, "assets")).find((f) =>
+                /^lazy-shared-[A-Za-z0-9_-]+\.js$/.test(f)
+            );
+            if (!host) {
+                throw new Error(
+                    "No lazy-shared chunk emitted: cannot check the sharing page closure."
+                );
+            }
+            const leaked = [
+                ...collectEagerClosure(dir, [`assets/${host}`]).keys(),
+            ].find((key) => key.includes("blockchain-vendor-"));
+            if (leaked) {
+                throw new Error(
+                    `The sharing page now loads ${leaked}: a Modal-only module matches the lazy-shared regex.`
+                );
+            }
+        },
+    };
+}
+
+// Ring 1 only: the byte budget misses the i18n applier (~0.5 KB gz) leaking back.
+const UI_ONLY_MODULES = [
+    /sdk[\\/]core[\\/]src[\\/]rewards[\\/]/,
+    /apps[\\/]listener[\\/]app[\\/]module[\\/]utils[\\/]i18nMapper\./,
+    /apps[\\/]listener[\\/]app[\\/]ui[\\/]applyI18nEntry\./,
+];
+
+function assertUiOnlyModulesStayLazy() {
+    type Chunk = { type?: string; isEntry?: boolean; moduleIds?: string[] };
+    return {
+        name: "assert-ui-only-modules-stay-lazy",
+        apply: "build" as const,
+        writeBundle({ dir }: { dir?: string }, bundle: Record<string, Chunk>) {
+            if (!dir) return;
+            const allIds = Object.values(bundle).flatMap(
+                (chunk) => chunk.moduleIds ?? []
+            );
+            const stale = UI_ONLY_MODULES.find(
+                (re) => !allIds.some((id) => re.test(id))
+            );
+            if (stale) {
+                throw new Error(
+                    `UI-only module pattern ${stale} matches nothing in the bundle: update UI_ONLY_MODULES after a rename.`
+                );
+            }
+            const entries = Object.keys(bundle).filter(
+                (key) => bundle[key].type === "chunk" && bundle[key].isEntry
+            );
+            for (const key of collectEagerClosure(dir, entries).keys()) {
+                const leaked = bundle[key]?.moduleIds?.find((id) =>
+                    UI_ONLY_MODULES.some((re) => re.test(id))
+                );
+                if (leaked) {
+                    throw new Error(
+                        `Eager chunk ${key} now bundles ${leaked}: a Ring 0 module imports UI-only code.`
+                    );
+                }
+            }
+        },
+    };
 }
 
 export default defineConfig(async () => {
@@ -349,6 +420,8 @@ export default defineConfig(async () => {
                 budgetGzip: EAGER_JS_BUDGET_GZIP,
                 assertHtml: assertNoLazyCssLeak,
             }),
+            assertSharingPageSkipsBlockchain(),
+            assertUiOnlyModulesStayLazy(),
             assertBundleEsVersion({
                 subdir: "assets",
                 // @radix-ui/react-collection defines `toSorted` on its own
@@ -480,31 +553,9 @@ export default defineConfig(async () => {
                             // • `blockchain-vendor` → viem + wagmi +
                             //   permissionless + BaseProvider + provider glue.
                             //   Modal only.
-                            // • `ui-vendor` → heavy lazy UI libs (@radix-ui,
-                            //   qr, @tanstack/markdown). radix + alert-dialog are
-                            //   Modal-only; qr + markdown land here through
-                            //   wallet-shared pairing/Markdown, reachable from
-                            //   the Modal. SharingPage pulls @radix-ui/react-accordion
-                            //   via design-system Accordion (FAQ section).
-                            // • `lazy-shared` → design-system + sonner +
-                            //   lucide + listener shared components +
-                            //   Toast/Markdown/etc + pairing UI. Pulled by
-                            //   any lazy boundary that needs UI primitives.
-                            //   `minShareCount: 1` ensures it materialises
-                            //   even when only one boundary uses a given file.
-                            //
-                            // NOTE: SharingPage does NOT get a chunk of its
-                            // own — `lazy-shared`'s regex claims it. And
-                            // `lazy-shared` statically imports BOTH
-                            // `ui-vendor` and `blockchain-vendor`, because it
-                            // also hosts Modal-only code (SsoButton,
-                            // ToastLoading, Markdown, the pairing UI). So a
-                            // first sharing-page display currently costs
-                            // ~204 KB gz, not the ~56 KB this grouping
-                            // implies. Narrowing the `lazy-shared` regex to
-                            // the genuinely sharing-reachable set is the open
-                            // win here; measure with
-                            // `bun run chunk:closure` before/after.
+                            // • `ui-vendor` → @radix-ui: alert-dialog for the
+                            //   Modal, Accordion for the SharingPage FAQ.
+                            //   Modal-only markdown stays in the Modal chunk.
                             {
                                 name: "blockchain-vendor",
                                 test: /(?:node_modules[\\/](?:viem|wagmi|@wagmi|permissionless|@noble|@scure|ox|abitype|radash|mipd|eventemitter3)[\\/])|(?:packages[\\/]app-essentials[\\/]src[\\/](?:blockchain|webauthn))|(?:wallet-shared[\\/]src[\\/](?:providers[\\/]BaseProvider|wallet[\\/]|blockchain[\\/]|authentication[\\/]webauthn[\\/]tauriBridge))/,
@@ -530,21 +581,13 @@ export default defineConfig(async () => {
                                 name: "ui-vendor",
                                 test: /node_modules[\\/](?:@radix-ui|@tanstack[\\/]markdown|qr)[\\/]/,
                                 priority: 30,
-                                // No explicit minShareCount: `@radix-ui` is
-                                // reached from BOTH boundaries (Modal via
-                                // alert-dialog, SharingPage via design-system
-                                // Accordion in the FAQ), so the group
-                                // materialises on the default. Leave it that
-                                // way — forcing 1 additionally hoists
-                                // markdown/qr (single-consumer, Modal-only)
-                                // out of `lazy-shared` into this chunk, and
-                                // since `lazy-shared` statically imports
-                                // `ui-vendor` anyway that moves ~8 KB gz ONTO
-                                // the sharing page. Measured, don't guess.
+                                // Default minShareCount on purpose: forcing 1
+                                // also hoists Modal-only markdown into this
+                                // chunk, which the sharing page loads.
                             },
                             {
                                 name: "lazy-shared",
-                                test: /(?:node_modules[\\/](?:sonner|lucide-react|use-sync-external-store|@vanilla-extract)[\\/])|(?:packages[\\/]design-system[\\/])|(?:wallet-shared[\\/]src[\\/](?:(?:common|pairing)[\\/]component|common[\\/](?:hook[\\/](?:useCopyToClipboardWithState|useFormattedEstimatedReward)|utils[\\/]openExternalUrl)|sharing|pairing[\\/](?:clients|types)))|(?:sdk[\\/]core[\\/]src[\\/](?:context|types[\\/]context))|(?:apps[\\/]listener[\\/]app[\\/]module[\\/](?:component[\\/](?:SsoButton|ToastLoading)|stores[\\/]hooks|utils[\\/](?:resolveBackendMetadata|normalizeTargetInteraction|deprecatedModalMetadataMapper)|hooks[\\/](?:useTrackSharing|useDisplaySharingPageListener\.impl)|sharing[\\/]component))/,
+                                test: /(?:node_modules[\\/](?:sonner|lucide-react|use-sync-external-store|@vanilla-extract)[\\/])|(?:packages[\\/]design-system[\\/])|(?:wallet-shared[\\/]src[\\/](?:common[\\/]component[\\/]ExternalLink|common[\\/](?:hook[\\/](?:useCopyToClipboardWithState|useFormattedEstimatedReward)|utils[\\/]openExternalUrl)|sharing))|(?:sdk[\\/]core[\\/]src[\\/](?:context|types[\\/]context))|(?:apps[\\/]listener[\\/]app[\\/]module[\\/](?:stores[\\/]hooks|utils[\\/](?:resolveBackendMetadata|normalizeTargetInteraction|deprecatedModalMetadataMapper)|hooks[\\/](?:useTrackSharing|useDisplaySharingPageListener\.impl)|sharing[\\/]component))/,
                                 priority: 25,
                                 minShareCount: 1,
                             },
@@ -594,7 +637,7 @@ export default defineConfig(async () => {
                                 // hook .impl chunks) out of this chunk — they
                                 // belong in `lazy-shared` / their boundary chunk.
                                 tags: ["$initial"],
-                                test: /(?:vite[\\/](?:dist[\\/])?preload-helper)|(?:wallet-shared[\\/]src[\\/](?:stores|i18n|polyfills|stubs|types|pairing[\\/]types|common[\\/](?:analytics|api|lib|utils|storage|tauri|queryKeys)|common[\\/]hook[\\/](?:useEstimatedReward|useGetSafeSdkSession)))|(?:packages[\\/]app-essentials[\\/])|(?:packages[\\/]rpc[\\/](?:dist|src)[\\/])|(?:sdk[\\/]core[\\/]src[\\/])|(?:apps[\\/]listener[\\/]app[\\/](?:uiBus|queryClient|i18nOverrideQueue)\.ts)|(?:apps[\\/]listener[\\/]app[\\/]module[\\/](?:stores|middleware|handlers|types|utils[\\/](?:i18nMapper|deprecatedModalMetadataMapper|normalizeTargetInteraction|backup)|hooks[\\/](?:useDisplayModalListener(?!\.impl)|useDisplaySharingPageListener(?!\.impl)|useOnGet|useSendInteraction(?!Listener\.)|useSendInteractionListener|useUserReferralStatus|useWalletStatusListener|useSsoLink)))/,
+                                test: /(?:vite[\\/](?:dist[\\/])?preload-helper)|(?:wallet-shared[\\/]src[\\/](?:stores|i18n|polyfills|stubs|types|pairing[\\/]types|common[\\/](?:analytics|api|lib|utils|storage|tauri|queryKeys)|common[\\/]hook[\\/](?:useEstimatedReward|useGetSafeSdkSession)))|(?:packages[\\/]app-essentials[\\/])|(?:packages[\\/]rpc[\\/](?:dist|src)[\\/])|(?:sdk[\\/]core[\\/]src[\\/])|(?:apps[\\/]listener[\\/]app[\\/](?:uiBus|queryClient|i18nOverrideQueue)\.ts)|(?:apps[\\/]listener[\\/]app[\\/]module[\\/](?:stores|middleware|handlers|types|utils[\\/](?:deprecatedModalMetadataMapper|normalizeTargetInteraction|backup)|hooks[\\/](?:useDisplayModalListener(?!\.impl)|useDisplaySharingPageListener(?!\.impl)|useOnGet|useSendInteraction(?!Listener\.)|useSendInteractionListener|useUserReferralStatus|useWalletStatusListener|useSsoLink)))/,
                                 priority: 50,
                                 // Single-importer modules must still land here
                                 // (e.g. wallet-shared/common/api/backendClient.ts

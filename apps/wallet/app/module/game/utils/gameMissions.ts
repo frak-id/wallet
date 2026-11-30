@@ -193,11 +193,15 @@ export const missionsToDo = (missions: Mission[]) =>
             (a, b) => Number(b.status === "gate") - Number(a.status === "gate")
         );
 
-/** The game page's rows: the missions left to do, then the friend one once done, since every new friend still adds tickets. */
+/** Missions that pay again on every occurrence, so they stay listed once done. */
+const REPEATABLE: readonly Mission["id"][] = ["friend", "purchase"];
+
+/** The game page's rows: the missions left to do, then the done ones every new friend or purchase still adds to. */
 export const missionsListed = (missions: Mission[]) => [
     ...missionsToDo(missions),
     ...missions.filter(
-        (mission) => mission.id === "friend" && mission.status === "done"
+        (mission) =>
+            mission.status === "done" && REPEATABLE.includes(mission.id)
     ),
 ];
 

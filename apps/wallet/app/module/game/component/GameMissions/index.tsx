@@ -11,7 +11,6 @@ import {
     type Mission,
     type MissionText,
     missionsListed,
-    missionsToDo,
 } from "@/module/game/utils/gameMissions";
 
 function textOf(
@@ -42,6 +41,11 @@ function MissionRow({ mission, gameId }: { mission: Mission; gameId: string }) {
             title={t(mission.title)}
             hint={textOf(t, mission.hint)}
             badge={{ variant: "info", label: rewardOf(t, id) }}
+            earned={
+                status === "done"
+                    ? t("game.page.missions.earned", { count: mission.earned })
+                    : undefined
+            }
             gate={status === "gate"}
             to={mission.route}
             onClick={() =>
@@ -56,7 +60,7 @@ function MissionRow({ mission, gameId }: { mission: Mission; gameId: string }) {
     );
 }
 
-/** The ways to earn tickets the player has left to do, and inviting more friends. */
+/** The ways to earn tickets the player has left to do, then the friends and purchases that keep adding them. */
 export function GameMissions({
     missions,
     gameId,
@@ -65,28 +69,19 @@ export function GameMissions({
     gameId: string;
 }) {
     const { t } = useTranslation();
-    const toDo = missionsToDo(missions);
-    const listed = missionsListed(missions);
 
     return (
         <Stack space="xs">
             <Text weight="semiBold">{t("game.page.missions.title")}</Text>
-            {toDo.length === 0 && (
-                <Text variant="bodySmall" color="secondary">
-                    {t("game.page.missions.allDone")}
-                </Text>
-            )}
-            {listed.length > 0 && (
-                <Card padding="none">
-                    {listed.map((mission) => (
-                        <MissionRow
-                            key={mission.id}
-                            mission={mission}
-                            gameId={gameId}
-                        />
-                    ))}
-                </Card>
-            )}
+            <Card padding="none">
+                {missionsListed(missions).map((mission) => (
+                    <MissionRow
+                        key={mission.id}
+                        mission={mission}
+                        gameId={gameId}
+                    />
+                ))}
+            </Card>
         </Stack>
     );
 }

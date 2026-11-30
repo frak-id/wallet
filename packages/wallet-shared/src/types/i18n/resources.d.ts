@@ -521,6 +521,7 @@ export default interface Resources {
         "gained_other": "{{count}} tickets since your last visit",
         "label": "Frak Game",
         "statusAllDone": "Every mission done",
+        "statusDetails": "See the details",
         "statusJoin": "Join the game",
         "statusResult": "See the result",
         "ticket_one": "ticket",
@@ -576,7 +577,8 @@ export default interface Resources {
         },
         "intro": "Complete missions, collect tickets and try to win {{prize}} in the draw!",
         "missions": {
-          "allDone": "All missions are done. Every friend and every purchase still adds tickets.",
+          "earned_one": "{{count}} ticket earned so far",
+          "earned_other": "{{count}} tickets earned so far",
           "friend": {
             "hint": "Share it with as many friends as you can.",
             "hintEarned": "{{parts}}. Invite another one.",
@@ -666,8 +668,8 @@ export default interface Resources {
             "first_other": "First game: {{tickets}} tickets, your record to beat",
             "held_one": "Your record: {{tickets}} ticket, in the {{date}} game",
             "held_other": "Your record: {{tickets}} tickets, in the {{date}} game",
-            "new_one": "New record: {{tickets}} ticket (before: {{previous}})",
-            "new_other": "New record: {{tickets}} tickets (before: {{previous}})",
+            "new_one": "New record: {{tickets}} ticket",
+            "new_other": "New record: {{tickets}} tickets",
             "tied_one": "Record tied: {{tickets}} ticket, like the {{date}} game",
             "tied_other": "Record tied: {{tickets}} tickets, like the {{date}} game"
           },

@@ -1025,7 +1025,8 @@
             "drawn": "You were drawn!",
             "drawnAriaLabel": "Frak Game: you were drawn for {{prize}}",
             "endedAriaLabel": "Frak Game of {{date}}: {{outcome}}",
-            "statusResult": "See the result"
+            "statusResult": "See the result",
+            "statusDetails": "See the details"
         },
         "page": {
             "none": {
@@ -1061,7 +1062,8 @@
             },
             "missions": {
                 "title": "Missions",
-                "allDone": "All missions are done. Every friend and every purchase still adds tickets.",
+                "earned_one": "{{count}} ticket earned so far",
+                "earned_other": "{{count}} tickets earned so far",
                 "reward_one": "+{{count}} ticket",
                 "reward_other": "+{{count}} tickets",
                 "rewardPerFriend_one": "+{{count}} ticket / friend",
@@ -1136,8 +1138,8 @@
                 "record": {
                     "first_one": "First game: {{tickets}} ticket, your record to beat",
                     "first_other": "First game: {{tickets}} tickets, your record to beat",
-                    "new_one": "New record: {{tickets}} ticket (before: {{previous}})",
-                    "new_other": "New record: {{tickets}} tickets (before: {{previous}})",
+                    "new_one": "New record: {{tickets}} ticket",
+                    "new_other": "New record: {{tickets}} tickets",
                     "tied_one": "Record tied: {{tickets}} ticket, like the {{date}} game",
                     "tied_other": "Record tied: {{tickets}} tickets, like the {{date}} game",
                     "held_one": "Your record: {{tickets}} ticket, in the {{date}} game",
