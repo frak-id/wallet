@@ -1,18 +1,30 @@
-// settings: the header's demo badge opens Settings, and choosing French re-renders the app in French.
+// settings: the header's demo badge opens Settings, and choosing the other language re-renders the app in it.
+import { lang } from "./nav.mjs";
+
+const NAMES = {
+    en: { badge: "demo", heading: "Settings", radio: "English" },
+    fr: { badge: "démo", heading: "Paramètres", radio: "Français" },
+};
+
 export default async ({ page, step, expect }) => {
-    await page.getByRole("banner").getByRole("link", { name: "demo" }).click();
+    const from = await lang(page);
+    const to = from === "fr" ? "en" : "fr";
+    const t = NAMES[from];
+    await page.getByRole("banner").getByRole("link", { name: t.badge }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(
-        page.getByRole("heading", { name: "Settings", level: 1 })
+        page.getByRole("heading", { name: t.heading, level: 1 })
     ).toBeVisible();
     await expect(page.getByRole("radio", { name: "EUR" })).toBeChecked();
-    await expect(page.getByRole("radio", { name: "English" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: t.radio })).toBeChecked();
     await step("settings");
 
-    await page.getByRole("radio", { name: "Français" }).click();
+    await page.getByRole("radio", { name: NAMES[to].radio }).click();
     await expect(
-        page.getByRole("heading", { name: "Paramètres", level: 1 })
+        page.getByRole("heading", { name: NAMES[to].heading, level: 1 })
     ).toBeVisible();
-    await expect(page.getByRole("radio", { name: "Français" })).toBeChecked();
-    await step("settings-fr");
+    await expect(
+        page.getByRole("radio", { name: NAMES[to].radio })
+    ).toBeChecked();
+    await step(`settings-${to}`);
 };

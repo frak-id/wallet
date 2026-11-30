@@ -21,9 +21,9 @@ Preconditions:
 
 - `H doctor` is all `ok`; demo mode (default).
 
-- **Whole recipe.** `H flow F/settings.mjs`. Verdict `PASS`, steps `01-settings`, `02-settings-fr`.
+- **Whole recipe.** `H flow F/settings.mjs` (either `--locale`: it switches to the other language). Verdict `PASS`, steps `01-settings`, then `02-settings-fr` from `en-US` or `02-settings-en` from `fr-FR`.
 - **Open.** `getByRole("banner").getByRole("link", { name: "demo" }).click()`. URL ends `/settings`; `heading "Settings" [level=1]`; `radio "EUR"` and `radio "English"` checked.
-- **Language.** `getByRole("radio", { name: "Français" }).click()`. `heading "Paramètres"`, `radio "Français"` checked, the sidebar reads "Mes boutiques", "Campagnes".
+- **Language.** `getByRole("radio", { name: "Français" }).click()`. `heading "Paramètres"`, `radio "Français"` checked, the sidebar reads "Mes boutiques", "Campagnes". From `fr-FR` the badge is `link "démo"` and the switch goes the other way, `radio "English"` → `heading "Settings"`.
 
 ## Gotchas
 
