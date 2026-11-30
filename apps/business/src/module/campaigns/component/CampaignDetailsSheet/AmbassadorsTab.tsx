@@ -55,7 +55,6 @@ export function AmbassadorsTab({ data }: { data: CampaignDetailsStats }) {
                 <Tiles columns={3} space="m">
                     <MetricCard
                         label={t("campaigns.details.efficiency.ambassadors")}
-                        descriptor={t("campaigns.details.efficiency.roi")}
                         sub={t(
                             "campaigns.details.efficiency.revenueBudgetSpent"
                         )}
@@ -63,7 +62,7 @@ export function AmbassadorsTab({ data }: { data: CampaignDetailsStats }) {
                         <BigNumber
                             format={fmt.decimal1}
                             value={efficiency.roi}
-                            prefix="x"
+                            prefix="×"
                         />
                     </MetricCard>
                     <MetricCard

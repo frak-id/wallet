@@ -103,24 +103,18 @@ export function TableCampaignFilters({
                                             <>
                                                 {format(
                                                     currentDate.from,
-                                                    "LLL dd, y",
+                                                    "PP",
                                                     { locale }
                                                 )}{" "}
                                                 -{" "}
-                                                {format(
-                                                    currentDate.to,
-                                                    "LLL dd, y",
-                                                    { locale }
-                                                )}
+                                                {format(currentDate.to, "PP", {
+                                                    locale,
+                                                })}
                                             </>
                                         ) : (
-                                            format(
-                                                currentDate.from,
-                                                "LLL dd, y",
-                                                {
-                                                    locale,
-                                                }
-                                            )
+                                            format(currentDate.from, "PP", {
+                                                locale,
+                                            })
                                         )
                                     ) : (
                                         t("campaigns.filter.dateRange")
@@ -146,6 +140,7 @@ export function TableCampaignFilters({
                 <TabsList
                     variant="navigation"
                     aria-label={t("campaigns.filter.tabsLabel")}
+                    data-tour="campaigns-tabs"
                 >
                     {tabValues.map((tab) => (
                         <TabsTrigger key={tab} value={tab} variant="navigation">

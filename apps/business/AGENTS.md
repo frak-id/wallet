@@ -9,6 +9,7 @@ bun run dev          # SST + Vite on port 3001
 bun run build        # Static output (dist/)
 bun run typecheck    # tsc (native, TypeScript 7)
 bun run test         # business-unit Vitest project
+bun run videos       # tutorial videos (Playwright + demo mode) → scripts/tutorial-videos/README.md
 ```
 
 ## Key Files

@@ -55,6 +55,13 @@ const PERIODS = [
     { value: "monthly", labelKey: "campaigns.create.budget.period.monthly" },
 ] as const satisfies ReadonlyArray<{ value: BudgetType; labelKey: string }>;
 
+const CAP_HINT_KEYS = {
+    global: "campaigns.create.budget.cap.hint",
+    daily: "campaigns.create.budget.cap.hintDaily",
+    weekly: "campaigns.create.budget.cap.hintWeekly",
+    monthly: "campaigns.create.budget.cap.hintMonthly",
+} as const satisfies Record<BudgetType, string>;
+
 const SCHEDULE_OPTIONS = [
     {
         value: "immediate",
@@ -76,6 +83,20 @@ const SCHEDULE_OPTIONS = [
     titleKey: string;
     descKey: string;
 }>;
+
+/** Names what keeps Continue disabled: the amount first, then the schedule, then its dates. */
+export function budgetContinueHintKey(values: {
+    amount?: number;
+    scheduleMode?: ScheduleMode;
+}) {
+    if (!((values.amount ?? 0) > 0)) {
+        return "campaigns.create.budget.continueHint.amount";
+    }
+    if (!values.scheduleMode) {
+        return "campaigns.create.budget.continueHint.schedule";
+    }
+    return "campaigns.create.budget.continueHint.dates";
+}
 
 function draftToBudgetValues(draft: CampaignDraft): BudgetFormValues {
     const budget = draft.budgetConfig[0];
@@ -194,6 +215,7 @@ function NumberStepper({
     onChange: (next: number) => void;
     step?: number;
 }) {
+    const { t } = useTranslation();
     const current = typeof value === "number" ? value : Number(value) || 0;
     return (
         <span className={styles.stepper}>
@@ -205,14 +227,14 @@ function NumberStepper({
             <button
                 type="button"
                 tabIndex={-1}
-                aria-label="increment"
+                aria-label={t("campaigns.create.stepper.increase")}
                 className={styles.stepperUp}
                 onClick={() => onChange(current + step)}
             />
             <button
                 type="button"
                 tabIndex={-1}
-                aria-label="decrement"
+                aria-label={t("campaigns.create.stepper.decrease")}
                 className={styles.stepperDown}
                 onClick={() => onChange(Math.max(0, current - step))}
             />
@@ -228,6 +250,7 @@ export function BudgetCapField({
 }) {
     const { t } = useTranslation();
     const amount = useWatch({ control, name: "amount" });
+    const period = useWatch({ control, name: "period" });
     const currencyGlyph = useCampaignCurrencyGlyph();
 
     return (
@@ -251,7 +274,7 @@ export function BudgetCapField({
                                 error={showError}
                                 classNameWrapper={styles.capInputWrapper}
                                 label={t("campaigns.create.budget.cap.label")}
-                                hint={t("campaigns.create.budget.cap.hint")}
+                                hint={t(CAP_HINT_KEYS[period ?? "global"])}
                                 rightSection={
                                     <span className={styles.capRight}>
                                         <NumberStepper
@@ -520,12 +543,20 @@ export function BudgetCampaign() {
 
     const handleSaveDraft = form.handleSubmit(persist);
 
+    const [period, amount, scheduleMode] = useWatch({
+        control: form.control,
+        name: ["period", "amount", "scheduleMode"],
+    });
+
     return (
         <WizardStep
             stepKey="budget"
             formId={FORM_ID}
             isValid={form.formState.isValid}
             isPending={saveCampaign.isPending}
+            isSaved={saveCampaign.isSuccess && !form.formState.isDirty}
+            saveFailed={saveCampaign.isError}
+            disabledReason={t(budgetContinueHintKey({ amount, scheduleMode }))}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(defaultValues)}
             hasUnsavedChanges={form.formState.isDirty}
@@ -535,11 +566,14 @@ export function BudgetCampaign() {
                     <WizardFieldCard
                         space="xs"
                         label={t("campaigns.create.budget.period.label")}
+                        description={t(
+                            "campaigns.create.budget.period.description"
+                        )}
                     >
                         <BudgetPeriodField control={form.control} />
                     </WizardFieldCard>
 
-                    <WizardFieldCard>
+                    <WizardFieldCard dataTour="campaign-budget-amount">
                         <BudgetCapField control={form.control} />
                     </WizardFieldCard>
 
@@ -547,7 +581,9 @@ export function BudgetCampaign() {
                         space="xs"
                         label={t("campaigns.create.budget.schedule.label")}
                         description={t(
-                            "campaigns.create.budget.schedule.description"
+                            period === "global"
+                                ? "campaigns.create.budget.schedule.description"
+                                : "campaigns.create.budget.schedule.descriptionRecurring"
                         )}
                     >
                         <ScheduleField control={form.control} />

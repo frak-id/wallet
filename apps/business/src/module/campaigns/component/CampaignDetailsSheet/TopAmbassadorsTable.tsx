@@ -6,28 +6,13 @@ import { Text } from "@frak-labs/design-system/components/Text";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { CampaignDetailsStats } from "@/module/campaigns/queries/queryOptions";
+import * as styles from "./campaign-details-sheet.css";
 import { useDetailFormatters } from "./parts";
 import { truncateWallet } from "./truncateWallet";
 
 type Ambassador = CampaignDetailsStats["topAmbassadors"][number];
 
 const columnHelper = createDataTableColumnHelper<Ambassador>();
-
-/**
- * Top-3 ranks show a medal; the rest show the number (Figma leaderboard).
- * The medal is exposed to assistive tech as its rank number so it reads
- * consistently with rows 4+.
- */
-function rankLabel(rank: number) {
-    if (rank > 3) {
-        return rank;
-    }
-    return (
-        <span role="img" aria-label={String(rank)}>
-            {["🥇", "🥈", "🥉"][rank - 1]}
-        </span>
-    );
-}
 
 export function TopAmbassadorsTable({
     topAmbassadors,
@@ -46,12 +31,16 @@ export function TopAmbassadorsTable({
                     id: "rank",
                     size: 38,
                     header: t("campaigns.details.top.rank"),
-                    cell: ({ row }) => rankLabel(row.index + 1),
+                    cell: ({ row }) => row.index + 1,
                 }),
                 columnHelper.accessor("wallet", {
                     size: 150,
                     header: t("campaigns.details.top.wallet"),
-                    cell: ({ getValue }) => truncateWallet(getValue()),
+                    cell: ({ getValue }) => (
+                        <span className={styles.wallet}>
+                            {truncateWallet(getValue())}
+                        </span>
+                    ),
                 }),
                 columnHelper.accessor("shares", {
                     size: 71,
@@ -106,7 +95,7 @@ export function TopAmbassadorsTable({
         <DataTable
             data={topAmbassadors}
             columns={columns}
-            emptyMessage={t("common.table.empty")}
+            emptyMessage={t("campaigns.details.top.empty")}
             enableSorting={false}
         />
     );

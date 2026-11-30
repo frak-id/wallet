@@ -1,13 +1,20 @@
+import { desktop } from "@frak-labs/design-system/breakpoints";
 import { vars } from "@frak-labs/design-system/theme";
 import { alias, brand } from "@frak-labs/design-system/tokens";
 import { style } from "@vanilla-extract/css";
-import { loginStackedMedia } from "./breakpoints";
+
+// Below desktop width, hero and panel stack.
+const loginStackedMedia = `screen and (width < ${desktop}px)`;
+
+// The footer is absolutely positioned, so the page reserves its band top and bottom (keeping the hero centred).
+const footerHeight = "64px";
 
 export const login = style({
     position: "relative",
     display: "flex",
     width: "100%",
     minHeight: "100vh",
+    paddingBlock: footerHeight,
     background: vars.surface.background2,
     // Clip horizontally only, so a hero taller than the viewport still scrolls
     // (overflow-x:hidden forces overflow-y to auto) instead of clipping the
@@ -18,6 +25,7 @@ export const login = style({
         [loginStackedMedia]: {
             flexDirection: "column",
             minHeight: "100dvh",
+            paddingBlock: 0,
             overflow: "visible",
         },
     },
@@ -135,7 +143,8 @@ export const footer = style({
     left: 0,
     bottom: 0,
     width: "100%",
-    padding: `0 120px ${alias.spacing.l}`,
+    height: footerHeight,
+    padding: "0 120px",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",

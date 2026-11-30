@@ -1,5 +1,6 @@
 import { ContentBlock } from "@frak-labs/design-system/components/ContentBlock";
 import { GlassCloseButton } from "@frak-labs/design-system/components/GlassCloseButton";
+import { Inline } from "@frak-labs/design-system/components/Inline";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import {
     Tabs,
@@ -12,6 +13,7 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useMerchant } from "@/module/merchant/hook/useMerchant";
+import { PageTourButton } from "@/module/onboarding/component/PageTourButton";
 import * as styles from "./edit-page-layout.css";
 
 export type EditPage =
@@ -79,55 +81,65 @@ export function EditPageLayout({
                     }
                     aria-label={t("merchantEdit.close")}
                 />
-                <Text as="h1">{t("merchantEdit.title")}</Text>
+                <Inline space="m" align="space-between" alignY="center">
+                    <Text as="h1">{t("merchantEdit.title")}</Text>
+                    <PageTourButton />
+                </Inline>
             </Stack>
             <div className={styles.gutter}>
                 <ContentBlock maxWidth="720px" align="left">
                     <Stack space="l" className={styles.content}>
-                        <Tabs
-                            value={page}
-                            onValueChange={(value) =>
-                                guarded(() =>
-                                    navigate({
-                                        to: PAGE_ROUTES[value as EditPage],
-                                        params: { merchantId },
-                                    })
-                                )
-                            }
-                        >
-                            <TabsList variant="navigation">
-                                {isAffiliate ? (
+                        <div data-tour="edit-tabs">
+                            <Tabs
+                                value={page}
+                                onValueChange={(value) =>
+                                    guarded(() =>
+                                        navigate({
+                                            to: PAGE_ROUTES[value as EditPage],
+                                            params: { merchantId },
+                                        })
+                                    )
+                                }
+                            >
+                                <TabsList variant="navigation">
+                                    {isAffiliate ? (
+                                        <TabsTrigger
+                                            variant="navigation"
+                                            value="affiliate"
+                                        >
+                                            {t("merchantEdit.tabs.affiliate")}
+                                        </TabsTrigger>
+                                    ) : (
+                                        <TabsTrigger
+                                            variant="navigation"
+                                            value="customize"
+                                        >
+                                            {t("merchantEdit.tabs.identity")}
+                                        </TabsTrigger>
+                                    )}
                                     <TabsTrigger
                                         variant="navigation"
-                                        value="affiliate"
+                                        value="explorer"
                                     >
-                                        {t("merchantEdit.tabs.affiliate")}
+                                        {t("merchantEdit.tabs.explorer")}
                                     </TabsTrigger>
-                                ) : (
                                     <TabsTrigger
                                         variant="navigation"
-                                        value="customize"
+                                        value="integration"
+                                        data-tour="edit-tab-connections"
                                     >
-                                        {t("merchantEdit.tabs.identity")}
+                                        {t("merchantEdit.tabs.integration")}
                                     </TabsTrigger>
-                                )}
-                                <TabsTrigger
-                                    variant="navigation"
-                                    value="explorer"
-                                >
-                                    {t("merchantEdit.tabs.explorer")}
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    variant="navigation"
-                                    value="integration"
-                                >
-                                    {t("merchantEdit.tabs.integration")}
-                                </TabsTrigger>
-                                <TabsTrigger variant="navigation" value="team">
-                                    {t("merchantEdit.tabs.team")}
-                                </TabsTrigger>
-                            </TabsList>
-                        </Tabs>
+                                    <TabsTrigger
+                                        variant="navigation"
+                                        value="team"
+                                        data-tour="edit-tab-team"
+                                    >
+                                        {t("merchantEdit.tabs.team")}
+                                    </TabsTrigger>
+                                </TabsList>
+                            </Tabs>
+                        </div>
                         {children}
                     </Stack>
                 </ContentBlock>

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as RestrictedRouteImport } from './routes/_restricted'
 import { Route as DemoRouteImport } from './routes/demo'
+import { Route as GuideRouteImport } from './routes/guide'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
@@ -82,6 +83,11 @@ const RestrictedRoute = RestrictedRouteImport.update({
 const DemoRoute = DemoRouteImport.update({
   id: '/demo',
   path: '/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuideRoute = GuideRouteImport.update({
+  id: '/guide',
+  path: '/guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteRoute = InviteRouteImport.update({
@@ -412,6 +418,7 @@ const RestrictedMMerchantIdCampaignsDraftCampaignIdValidationRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/demo': typeof DemoRoute
+  '/guide': typeof GuideRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
@@ -473,6 +480,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/demo': typeof DemoRoute
+  '/guide': typeof GuideRoute
   '/invite': typeof InviteRoute
   '/verify-email': typeof VerifyEmailRoute
   '/dashboard': typeof RestrictedDashboardRoute
@@ -532,6 +540,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_restricted': typeof RestrictedRouteWithChildren
   '/demo': typeof DemoRoute
+  '/guide': typeof GuideRoute
   '/invite': typeof InviteRoute
   '/login': typeof LoginRouteWithChildren
   '/verify-email': typeof VerifyEmailRoute
@@ -595,6 +604,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/demo'
+    | '/guide'
     | '/invite'
     | '/login'
     | '/verify-email'
@@ -656,6 +666,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/demo'
+    | '/guide'
     | '/invite'
     | '/verify-email'
     | '/dashboard'
@@ -714,6 +725,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_restricted'
     | '/demo'
+    | '/guide'
     | '/invite'
     | '/login'
     | '/verify-email'
@@ -777,6 +789,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   RestrictedRoute: typeof RestrictedRouteWithChildren
   DemoRoute: typeof DemoRoute
+  GuideRoute: typeof GuideRoute
   InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRouteWithChildren
   VerifyEmailRoute: typeof VerifyEmailRoute
@@ -803,6 +816,13 @@ declare module '@tanstack/react-router' {
       path: '/demo'
       fullPath: '/demo'
       preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guide': {
+      id: '/guide'
+      path: '/guide'
+      fullPath: '/guide'
+      preLoaderRoute: typeof GuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite': {
@@ -1400,6 +1420,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   RestrictedRoute: RestrictedRouteWithChildren,
   DemoRoute: DemoRoute,
+  GuideRoute: GuideRoute,
   InviteRoute: InviteRoute,
   LoginRoute: LoginRouteWithChildren,
   VerifyEmailRoute: VerifyEmailRoute,

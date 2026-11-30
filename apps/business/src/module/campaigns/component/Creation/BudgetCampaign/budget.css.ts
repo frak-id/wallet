@@ -4,23 +4,23 @@ import { globalStyle, style } from "@vanilla-extract/css";
 
 /* ---- budget period ---- */
 
-/** Horizontal row of period radios. `&&` beats the DS RadioGroup column. */
+/** Period radios: 2×2 in the card, 1 column on phones (four in a row never fit in French). `&&` beats the DS RadioGroup column. */
 export const periodRow = style({
-    display: "flex",
     gap: alias.spacing.m,
     alignItems: "center",
-    flexWrap: "wrap",
     width: "100%",
     selectors: {
         "&&": {
-            flexDirection: "row",
+            display: "grid",
+            // 240px fits "Toute la campagne" with its radio and padding on one line.
+            gridTemplateColumns:
+                "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
         },
     },
 });
 
 export const periodOption = style({
     display: "flex",
-    flex: "1 1 auto",
     alignItems: "center",
     gap: alias.spacing.m,
     padding: alias.spacing.m,

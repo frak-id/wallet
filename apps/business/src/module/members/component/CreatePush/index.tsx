@@ -100,10 +100,18 @@ export function CreatePushNotification() {
                     preview={preview}
                 >
                     <Stack space={"l"}>
-                        <PushTitlePanel />
-                        <PushPayloadPanel />
-                        <AudiencePanel />
-                        <SchedulePanel />
+                        <div data-tour="push-content">
+                            <Stack space={"l"}>
+                                <PushTitlePanel />
+                                <PushPayloadPanel />
+                            </Stack>
+                        </div>
+                        <div data-tour="push-audience">
+                            <AudiencePanel />
+                        </div>
+                        <div data-tour="push-schedule">
+                            <SchedulePanel />
+                        </div>
                     </Stack>
                 </PushCreateLayout>
             </div>
@@ -130,7 +138,11 @@ export function CreatePushNotification() {
                 schedule={values.schedule}
                 targetCount={values.targetCount ?? 0}
                 isPending={sendMutation.isPending}
-                error={sendMutation.error?.message}
+                error={
+                    sendMutation.error
+                        ? t("push.create.review.error")
+                        : undefined
+                }
                 onConfirm={() => sendMutation.mutate(form.getValues())}
             />
             <ConfirmDialog
