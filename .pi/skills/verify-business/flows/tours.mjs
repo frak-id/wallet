@@ -1,4 +1,4 @@
-// tours: each page tour from its Help button, every step on its data-tour target, the full tour from a page tour, and the wizard tours.
+// tours: each page tour from its Help button, every step on its data-tour target, the full tour from a page tour, every campaign wizard step's tour, and wizard tours that change with the choice made.
 import { lang, openFromSidebar } from "./nav.mjs";
 
 const NAMES = {
@@ -11,6 +11,12 @@ const NAMES = {
         draft: "Draft",
         edit: "Edit campaign",
         continue: "Continue",
+        back: "Back",
+        sales: /^Sales/,
+        selectedProducts: /^Selected products/,
+        allProducts: /^All products/,
+        byRange: /^Rewards by range/,
+        salesGoal: "Sales goal",
         progress: (current, total) => `Step ${current} of ${total}`,
     },
     fr: {
@@ -22,6 +28,12 @@ const NAMES = {
         draft: "Brouillon",
         edit: "Modifier la campagne",
         continue: "Continuer",
+        back: "Retour",
+        sales: /^Ventes/,
+        selectedProducts: /^Produits choisis/,
+        allProducts: /^Tous les produits/,
+        byRange: /^Récompenses par paliers/,
+        salesGoal: "Objectif Ventes",
         progress: (current, total) => `Étape ${current} sur ${total}`,
     },
 };
@@ -39,10 +51,67 @@ const WELCOME = [
     "page-tour-button",
 ];
 
+const BASICS = [
+    "wizard-steps",
+    "campaign-title",
+    "campaign-store",
+    "campaign-currency",
+    "campaign-save-draft",
+];
+
+// camp_003 is a Registration draft: no Products step, a fixed reward, multi-level off.
 const WIZARD_TOURS = [
-    ["budget", "wizard-budget", "campaign-budget-amount"],
-    ["reward", "wizard-reward", "campaign-reward-model"],
-    ["validation", "wizard-review", "campaign-publish"],
+    ["goals", "wizard-goals", ["campaign-goal", "campaign-goal"]],
+    [
+        "territory",
+        "wizard-territory",
+        ["campaign-countries", "campaign-special-categories"],
+    ],
+    [
+        "budget",
+        "wizard-budget",
+        [
+            "campaign-budget-period",
+            "campaign-budget-amount",
+            "campaign-budget-breakdown",
+            "campaign-budget-schedule",
+        ],
+    ],
+    [
+        "reward",
+        "wizard-reward",
+        [
+            "campaign-reward-model",
+            "campaign-reward-cost",
+            "campaign-reward-split",
+            "campaign-reward-qualify",
+        ],
+    ],
+    ["referral-chain", "wizard-chain", ["campaign-chain-toggle"]],
+    ["validation", "wizard-review", ["campaign-summary", "campaign-publish"]],
+];
+
+const CHAIN_ON = [
+    "campaign-chain-toggle",
+    "campaign-chain-share",
+    "campaign-chain-levels",
+    "campaign-chain-preview",
+];
+
+const PRODUCTS_SELECTED = [
+    "campaign-products-scope",
+    "campaign-products-predicate",
+    "campaign-products-values",
+    "campaign-products-predicate",
+];
+
+const REWARD_SALES_FIXED = 6;
+const REWARD_SALES_RANGES = [
+    "campaign-reward-model",
+    "campaign-reward-tiers",
+    "campaign-reward-add-tier",
+    "campaign-reward-lockup",
+    "campaign-reward-qualify",
 ];
 
 export default async ({ page, step, expect }) => {
@@ -148,23 +217,70 @@ export default async ({ page, step, expect }) => {
         .getByRole("link", { name: t.edit })
         .click();
     await expect(page).toHaveURL(/\/campaigns\/draft\/camp_003$/);
-    await openTour(1);
-    await walkTour("wizard", ["wizard-steps"], { fullTour: false });
+    await openTour(BASICS.length);
+    await walkTour("wizard-basics", BASICS, { fullTour: false });
 
     const heading = page.getByRole("heading", { level: 1 });
     const continueButton = page.getByRole("button", {
         name: t.continue,
         exact: true,
     });
-    for (const [segment, name, target] of WIZARD_TOURS) {
+    const backButton = page.getByRole("button", { name: t.back, exact: true });
+    // The URL changes before the next screen renders: wait on the heading.
+    const goTo = async (segment, button) => {
         const url = new RegExp(`/camp_003/${segment}$`);
         while (!url.test(page.url())) {
-            // The URL changes before the next screen renders: wait on the heading.
             const before = await heading.textContent();
-            await continueButton.click();
+            await button.click();
             await expect(heading).not.toHaveText(before);
         }
-        await openTour(1);
-        await walkTour(name, [target], { fullTour: false });
+    };
+    // A tour restarts on its current step when a choice inside the highlighted card adds steps.
+    const choose = async (control, total, name) => {
+        await control.click();
+        await expect(progress).toHaveText(t.progress(1, total));
+        await step(name);
+    };
+
+    for (const [segment, name, targets] of WIZARD_TOURS) {
+        await goTo(segment, continueButton);
+        await openTour(targets.length);
+        if (segment === "referral-chain") {
+            await choose(page.getByRole("switch"), CHAIN_ON.length, "chain-on");
+            await walkTour(name, CHAIN_ON, { fullTour: false });
+            await page.getByRole("switch").click();
+            continue;
+        }
+        await walkTour(name, targets, { fullTour: false });
     }
+
+    // Switching the draft to Sales brings the Products step and the order-based reward types.
+    await goTo("goals", backButton);
+    await openTour(2);
+    await choose(page.getByRole("radio", { name: t.sales }), 2, "goal-sales");
+    await card.getByRole("button", { name: t.next }).click();
+    await expect(card).toHaveAccessibleName(t.salesGoal);
+    await card.getByRole("button", { name: t.done }).click();
+    await expect(card).toHaveCount(0);
+
+    await goTo("products", continueButton);
+    await openTour(1);
+    await choose(
+        page.getByRole("radio", { name: t.selectedProducts }),
+        PRODUCTS_SELECTED.length,
+        "products-selected"
+    );
+    await walkTour("wizard-products", PRODUCTS_SELECTED, { fullTour: false });
+    await page.getByRole("radio", { name: t.allProducts }).click();
+
+    await goTo("reward", continueButton);
+    await openTour(REWARD_SALES_FIXED);
+    await choose(
+        page.getByRole("radio", { name: t.byRange }),
+        REWARD_SALES_RANGES.length,
+        "reward-ranges"
+    );
+    await walkTour("wizard-reward-ranges", REWARD_SALES_RANGES, {
+        fullTour: false,
+    });
 };
