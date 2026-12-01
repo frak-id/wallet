@@ -604,7 +604,6 @@
                 "minPurchase": "Montant minimum de la commande",
                 "minPurchaseNone": "Aucun",
                 "multiLevel": "Parrainage multi-niveaux",
-                "multiLevelOff": "Désactivé",
                 "multiLevelOn_one": "{{count}} niveau, {{percent}} % par niveau",
                 "multiLevelOn_other": "{{count}} niveaux, {{percent}} % par niveau",
                 "targetCpaReward": "Coût par récompense",
@@ -3073,7 +3072,7 @@
         "campaignWizardBudget": {
             "amount": {
                 "title": "Montant de la campagne",
-                "body": "Le « Montant du budget » est la somme maximale allouée à cette campagne. Quand il est atteint, la campagne cesse de verser des récompenses. Ce n'est pas un dépôt : les récompenses sont versées depuis le budget ajouté à votre boutique."
+                "body": "Le « Montant du budget » est la somme maximale allouée à cette campagne. Lorsque ce montant est entièrement distribué, la campagne s'arrête automatiquement."
             },
             "period": {
                 "title": "Période du budget",

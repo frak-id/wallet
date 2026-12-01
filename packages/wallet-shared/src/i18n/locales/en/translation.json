@@ -1021,7 +1021,7 @@
             "gained_one": "{{count}} ticket since your last visit",
             "gained_other": "{{count}} tickets since your last visit",
             "statusJoin": "Join the game",
-            "statusAllDone": "Every mission done",
+            "statusAllDone": "Boost your chances of winning",
             "drawn": "You were drawn!",
             "drawnAriaLabel": "Frak Game: you were drawn for {{prize}}",
             "endedAriaLabel": "Frak Game of {{date}}: {{outcome}}",

@@ -329,16 +329,16 @@ function ConditionRows({
                 </DetailRow>
             )}
 
-            <DetailRow label={t("campaigns.create.validation.multiLevel")}>
-                <DetailValue>
-                    {chaining
-                        ? t("campaigns.create.validation.multiLevelOn", {
-                              count: chaining.maxDepth ?? DEFAULT_PREVIEW_DEPTH,
-                              percent: chaining.deperditionPerLevel,
-                          })
-                        : t("campaigns.create.validation.multiLevelOff")}
-                </DetailValue>
-            </DetailRow>
+            {chaining && (
+                <DetailRow label={t("campaigns.create.validation.multiLevel")}>
+                    <DetailValue>
+                        {t("campaigns.create.validation.multiLevelOn", {
+                            count: chaining.maxDepth ?? DEFAULT_PREVIEW_DEPTH,
+                            percent: chaining.deperditionPerLevel,
+                        })}
+                    </DetailValue>
+                </DetailRow>
+            )}
         </>
     );
 }

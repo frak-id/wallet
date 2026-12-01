@@ -80,7 +80,7 @@ const STATUS_TONE = {
     join: "action",
     locked: "locked",
     next: "action",
-    allDone: "done",
+    allDone: "action",
 } as const satisfies Record<TicketCardStatus["kind"], string>;
 
 const countSize = (count: number) =>
@@ -415,7 +415,7 @@ function iconOf(status: TicketCardStatus) {
     if (status.kind === "join") return GiftIcon;
     if (status.kind === "locked") return LockIcon;
     if (status.kind === "next") return ICONS[status.mission.id];
-    return CheckIcon;
+    return ICONS.friend;
 }
 
 function StatusLine({ status }: { status: TicketCardStatus }) {

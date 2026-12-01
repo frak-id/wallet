@@ -84,7 +84,7 @@ export function RewardCampaign() {
     async function onSubmit(values: RewardFormValues) {
         const saved = await persist(values);
         navigate({
-            to: "/m/$merchantId/campaigns/draft/$campaignId/referral-chain",
+            to: "/m/$merchantId/campaigns/draft/$campaignId/validation",
             params: { merchantId, campaignId: saved.id },
         });
     }
