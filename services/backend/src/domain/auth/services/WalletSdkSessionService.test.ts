@@ -79,6 +79,21 @@ describe("WalletSdkSessionService", () => {
             Date.now = originalDateNow;
         });
 
+        it("carries the identity group when one is given", async () => {
+            await service.generateSdkJwt({
+                wallet: mockWallet,
+                identityGroupId: "group-1",
+            });
+
+            expect(JwtContextMock.walletSdk.sign).toHaveBeenLastCalledWith({
+                address: mockWallet,
+                scopes: ["interaction"],
+                sub: mockWallet,
+                identityGroupId: "group-1",
+                additionalData: undefined,
+            });
+        });
+
         it("should handle empty additional data object", async () => {
             const mockCurrentTime = 1609459200000;
             const originalDateNow = Date.now;

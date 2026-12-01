@@ -177,6 +177,17 @@ const installCredentialOutcomeTotal = register(
     })
 );
 
+/** `config`: env missing · `http`: request failed or timed out · `shape`: body without columns/results. */
+export type PostHogEndpointFailureKind = "config" | "http" | "shape";
+
+const posthogEndpointFailureTotal = register(
+    new Counter({
+        name: "posthog_endpoint_failure_total",
+        help: "PostHog endpoint runs that degraded to empty analytics, by endpoint and failure kind",
+        labelNames: ["endpoint", "kind"] as const,
+    })
+);
+
 export const infraMetrics = {
     advisoryLockAcquired(lock: string) {
         advisoryLockTotal.inc({ lock, outcome: "acquired" });
@@ -238,5 +249,8 @@ export const infraMetrics = {
         callSite: InstallCredentialCallSite
     ) {
         installClaimAgeTotal.inc({ verdict, call_site: callSite });
+    },
+    posthogEndpointFailure(endpoint: string, kind: PostHogEndpointFailureKind) {
+        posthogEndpointFailureTotal.inc({ endpoint, kind });
     },
 };

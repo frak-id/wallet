@@ -14,6 +14,8 @@ type MintForCredentialArgs = {
     walletAddress: Address;
     publicKey: { x: Hex; y: Hex };
     transports?: string[];
+    /** Carried by the SDK JWT for analytics; omitted when it could not be resolved. */
+    identityGroupId?: string;
 };
 
 export type MintForCredentialResult = {
@@ -40,6 +42,7 @@ export class WalletJwtService {
         walletAddress,
         publicKey,
         transports,
+        identityGroupId,
     }: MintForCredentialArgs): Promise<MintForCredentialResult> {
         const token = await JwtContext.wallet.sign({
             type: "webauthn",
@@ -52,6 +55,7 @@ export class WalletJwtService {
 
         const sdkJwt = await this.sdkSessionService.generateSdkJwt({
             wallet: walletAddress,
+            identityGroupId,
         });
 
         return {

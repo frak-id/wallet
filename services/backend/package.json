@@ -55,6 +55,7 @@
     "pdf-lib": "^1.17.1",
     "permissionless": "catalog:",
     "postgres": "^3.4.9",
+    "posthog-node": "catalog:",
     "viem": "catalog:",
     "web-push": "^4.0.0"
   },

@@ -1,7 +1,7 @@
 import { sessionContext } from "@backend-infrastructure";
 import { t } from "@backend-utils";
 import { Elysia } from "elysia";
-import { AuthContext } from "../../../../domain/auth";
+import { OrchestrationContext } from "../../../../orchestration/context";
 
 export const walletSdkRoutes = new Elysia({ prefix: "/sdk" })
     .use(sessionContext)
@@ -9,9 +9,9 @@ export const walletSdkRoutes = new Elysia({ prefix: "/sdk" })
     .get(
         "/generate",
         async ({ walletSession }) => {
-            return await AuthContext.services.walletSdkSession.generateSdkJwt({
-                wallet: walletSession.address,
-            });
+            return await OrchestrationContext.orchestrators.walletSession.mintSdkJwt(
+                { wallet: walletSession.address }
+            );
         },
         {
             withWalletAuthent: true,

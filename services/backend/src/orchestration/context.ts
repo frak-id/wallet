@@ -18,6 +18,7 @@ import { WalletContext } from "../domain/wallet/context";
 import { tokenMetadataRepository } from "../infrastructure/blockchain/TokenMetadataRepository";
 import { webAuthNValidatorReader } from "../infrastructure/blockchain/WebAuthNValidatorReader";
 import { DrandClient } from "../infrastructure/integrations/drand";
+import { getPostHog } from "../infrastructure/integrations/posthog";
 import { slackClient } from "../infrastructure/integrations/slack";
 import { getTakeAdsClient } from "../infrastructure/integrations/takeads";
 import { pricingRepository } from "../infrastructure/pricing/PricingRepository";
@@ -43,6 +44,7 @@ import {
     IdentityOrchestrator,
     IdentityWeightService,
     InstallCredentialOrchestrator,
+    PostHogPersonLinker,
     RecoveryClaimOrchestrator,
     WalletMergeOrchestrator,
     WalletSessionOrchestrator,
@@ -102,7 +104,8 @@ const identityWeightService = new IdentityWeightService(
 const identityMergeService = new IdentityMergeService(
     AttributionContext.repositories.referralLink,
     IdentityContext.repositories.identity,
-    MerchantContext.repositories.merchant
+    MerchantContext.repositories.merchant,
+    new PostHogPersonLinker(getPostHog())
 );
 
 const identityOrchestrator = new IdentityOrchestrator(
@@ -300,7 +303,9 @@ const walletSessionOrchestrator = new WalletSessionOrchestrator(
     IdentityContext.repositories.walletBinding,
     AuthContext.repositories.authenticator,
     AuthContext.services.webAuthN,
-    AuthContext.services.walletJwt
+    AuthContext.services.walletJwt,
+    AuthContext.services.walletSdkSession,
+    identityOrchestrator
 );
 
 const recoveryClaimOrchestrator = new RecoveryClaimOrchestrator(
@@ -323,7 +328,7 @@ const pairingOrchestrator = new PairingOrchestrator(
     PairingContext.repositories.pairingSignature,
     AuthContext.repositories.authenticator,
     IdentityContext.repositories.walletBinding,
-    AuthContext.services.walletSdkSession
+    walletSessionOrchestrator
 );
 
 const walletMergeOrchestrator = new WalletMergeOrchestrator(

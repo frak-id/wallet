@@ -2,14 +2,17 @@ import { log } from "@backend-infrastructure";
 import { HttpError } from "@backend-utils";
 import { currentChainId } from "@frak-labs/app-essentials/blockchain";
 import type { Address, Hex } from "viem";
+import type { StaticWalletSdkTokenDto } from "../../domain/auth/models/WalletSessionDto";
 import type { AuthenticatorRepository } from "../../domain/auth/repositories/AuthenticatorRepository";
 import type {
     MintForCredentialResult,
     WalletJwtService,
 } from "../../domain/auth/services/WalletJwtService";
+import type { WalletSdkSessionService } from "../../domain/auth/services/WalletSdkSessionService";
 import type { WebAuthNService } from "../../domain/auth/services/WebAuthNService";
 import type { AuthenticatorWalletBindingSelect } from "../../domain/identity/db/schema";
 import type { WalletBindingRepository } from "../../domain/identity/repositories/WalletBindingRepository";
+import type { IdentityOrchestrator } from "./IdentityOrchestrator";
 
 type Pubkey = { x: Hex; y: Hex };
 
@@ -24,8 +27,40 @@ export class WalletSessionOrchestrator {
         private readonly walletBindingRepository: WalletBindingRepository,
         private readonly authenticatorRepository: AuthenticatorRepository,
         private readonly webAuthNService: WebAuthNService,
-        private readonly walletJwtService: WalletJwtService
+        private readonly walletJwtService: WalletJwtService,
+        private readonly walletSdkSessionService: WalletSdkSessionService,
+        private readonly identityOrchestrator: Pick<
+            IdentityOrchestrator,
+            "resolve"
+        >
     ) {}
+
+    /** SDK JWT for `wallet`, carrying its identity group (the PostHog person) when it resolves. */
+    async mintSdkJwt(params: {
+        wallet: Address;
+        additionalData?: StaticWalletSdkTokenDto["additionalData"];
+    }): Promise<{ token: string; expires: number }> {
+        return this.walletSdkSessionService.generateSdkJwt({
+            ...params,
+            identityGroupId: await this.identityGroupIdFor(params.wallet),
+        });
+    }
+
+    /** Analytics only: a failed lookup mints a token without the claim rather than failing the session. */
+    private async identityGroupIdFor(
+        wallet: Address
+    ): Promise<string | undefined> {
+        try {
+            const { groupId } = await this.identityOrchestrator.resolve({
+                type: "wallet",
+                value: wallet,
+            });
+            return groupId;
+        } catch (err) {
+            log.warn({ err, wallet }, "No identity group for the SDK JWT");
+            return undefined;
+        }
+    }
 
     /**
      * Resolve the wallet currently owned by the verified credential and
@@ -60,6 +95,7 @@ export class WalletSessionOrchestrator {
             walletAddress,
             publicKey: params.publicKey,
             transports: params.transports,
+            identityGroupId: await this.identityGroupIdFor(walletAddress),
         });
     }
 
@@ -92,6 +128,9 @@ export class WalletSessionOrchestrator {
             walletAddress: params.walletAddress,
             publicKey: credential.publicKey,
             transports: credential.transports,
+            identityGroupId: await this.identityGroupIdFor(
+                params.walletAddress
+            ),
         });
     }
 

@@ -52,6 +52,8 @@ export const WalletAuthResponseDto = t.Composite([
 export const WalletSdkTokenDto = t.Object({
     address: t.Address(),
     scopes: t.Array(t.Literal("interaction")),
+    // The wallet's identity group, the PostHog person; absent on older tokens
+    identityGroupId: t.Optional(t.String()),
     // Some potential additionnal stuff we can put in the webauthn token
     additionalData: t.Optional(
         t.Object({

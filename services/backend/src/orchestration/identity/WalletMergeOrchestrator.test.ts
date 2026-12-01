@@ -7,6 +7,7 @@ import type { WebAuthNValidatorReader } from "../../infrastructure/blockchain/We
 import type { PairingRouterOrchestrator } from "../pairing/PairingRouterOrchestrator";
 import type { IdentityMergeService } from "./IdentityMergeService";
 import type { IdentityWeightService } from "./IdentityWeightService";
+import type { PersonLinks } from "./PostHogPersonLinker";
 import { WalletMergeOrchestrator } from "./WalletMergeOrchestrator";
 import type { WalletSessionOrchestrator } from "./WalletSessionOrchestrator";
 
@@ -44,6 +45,7 @@ function makeMergeResult(
         mergedGroupIds: string[];
         previouslyMergedGroupIds: string[];
         affectedMerchantIds: string[];
+        personLinks: PersonLinks;
     }> = {}
 ) {
     return {
@@ -74,6 +76,7 @@ function makeMergeResult(
         affectedMerchantIds: [],
         mergedGroupIds: [],
         previouslyMergedGroupIds: [],
+        personLinks: { aliases: [], merges: [] },
         ...overrides,
     };
 }
@@ -99,6 +102,7 @@ function makeOrchestrator() {
         mergeGroupsByWallet: vi.fn(),
         clearReferralChainCache: vi.fn(),
         invalidateMerchantCaches: vi.fn(),
+        sendPersonLinks: vi.fn(),
     };
     const webAuthNValidatorReader = {
         getPasskey: vi.fn(),
@@ -653,6 +657,87 @@ describe("WalletMergeOrchestrator.settle — cache invalidation ordering", () =>
             "group-target"
         );
     });
+
+    it("sends the merge's PostHog person links once its own transaction committed", async () => {
+        const { db } = await import("@backend-infrastructure");
+        const events: string[] = [];
+        vi.mocked(db.transaction).mockImplementationOnce(async (run) => {
+            const result = await run({} as never);
+            events.push("commit");
+            return result;
+        });
+        ctx.identityMergeService.sendPersonLinks.mockImplementation(() =>
+            events.push("send")
+        );
+        stubFreshMergeUpTo({ winnerIsRequester: true });
+        const personLinks: PersonLinks = {
+            aliases: [],
+            merges: [
+                {
+                    anchorGroupId: "group-requester",
+                    mergedGroupId: "group-target",
+                },
+            ],
+        };
+        ctx.identityMergeService.mergeGroupsByWallet.mockResolvedValue(
+            makeMergeResult({ mergedGroupIds: ["group-target"], personLinks })
+        );
+
+        await ctx.orchestrator.settle({
+            requesterWallet: REQUESTER_WALLET,
+            requesterAuthenticatorId: REQUESTER_CRED,
+            targetAuthenticatorId: TARGET_CRED,
+            loserConsentSignature: "sig",
+        });
+
+        expect(
+            ctx.identityMergeService.mergeGroupsByWallet
+        ).toHaveBeenCalledWith(
+            expect.objectContaining({ tx: expect.anything() })
+        );
+        expect(ctx.identityMergeService.sendPersonLinks).toHaveBeenCalledWith(
+            personLinks
+        );
+        expect(events).toEqual(["commit", "send"]);
+    });
+
+    it("sends the person links even when the post-commit winner lookup throws", async () => {
+        stubFreshMergeUpTo({ winnerIsRequester: true });
+        const personLinks: PersonLinks = {
+            aliases: [],
+            merges: [
+                {
+                    anchorGroupId: "group-requester",
+                    mergedGroupId: "group-target",
+                },
+            ],
+        };
+        ctx.identityMergeService.mergeGroupsByWallet.mockResolvedValue(
+            makeMergeResult({ mergedGroupIds: ["group-target"], personLinks })
+        );
+        let call = 0;
+        ctx.identityRepository.findGroupByIdentity.mockImplementation(
+            async ({ value }: { value: string }) => {
+                call++;
+                if (call > 2) throw new Error("db down");
+                return value === REQUESTER_WALLET
+                    ? { id: "group-requester" }
+                    : { id: "group-target" };
+            }
+        );
+
+        await expect(
+            ctx.orchestrator.settle({
+                requesterWallet: REQUESTER_WALLET,
+                requesterAuthenticatorId: REQUESTER_CRED,
+                targetAuthenticatorId: TARGET_CRED,
+                loserConsentSignature: "sig",
+            })
+        ).rejects.toThrow("db down");
+        expect(ctx.identityMergeService.sendPersonLinks).toHaveBeenCalledWith(
+            personLinks
+        );
+    });
 });
 
 describe("WalletMergeOrchestrator.settle — consent and on-chain verification", () => {
@@ -774,6 +859,7 @@ describe("WalletMergeOrchestrator.settle — consent and on-chain verification",
         expect(
             ctx.identityMergeService.clearReferralChainCache
         ).not.toHaveBeenCalled();
+        expect(ctx.identityMergeService.sendPersonLinks).not.toHaveBeenCalled();
         expect(
             ctx.walletSessionOrchestrator.mintSessionForExplicitWallet
         ).not.toHaveBeenCalled();

@@ -291,6 +291,8 @@ export class WalletMergeOrchestrator {
                 tx,
             });
         });
+        // Sent before any post-commit read that could throw: the merge is already durable.
+        this.identityMergeService.sendPersonLinks(mergeResult.personLinks);
         // Evict caches after the transaction commits — doing it inside
         // would let concurrent readers repopulate from pre-commit state.
         // `invalidateCachesForGroup` drops the `(groupId → wallet)` mapping
@@ -321,7 +323,6 @@ export class WalletMergeOrchestrator {
         this.identityMergeService.invalidateMerchantCaches(
             mergeResult.affectedMerchantIds
         );
-
         log.info(
             {
                 chainId: currentChainId,

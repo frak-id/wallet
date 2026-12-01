@@ -8,15 +8,18 @@ export class WalletSdkSessionService {
      */
     async generateSdkJwt({
         wallet,
+        identityGroupId,
         additionalData,
     }: {
         wallet: Address;
+        identityGroupId?: string;
         additionalData?: StaticWalletSdkTokenDto["additionalData"];
     }) {
         const jwtToken = await JwtContext.walletSdk.sign({
             address: wallet,
             scopes: ["interaction"],
             sub: wallet,
+            ...(identityGroupId && { identityGroupId }),
             additionalData:
                 additionalData && Object.keys(additionalData).length > 0
                     ? additionalData

@@ -70,10 +70,12 @@ export const loginRoutes = new Elysia()
             });
 
             const sdkJwt =
-                await AuthContext.services.walletSdkSession.generateSdkJwt({
-                    wallet: walletAddress,
-                    additionalData: { demoPkey },
-                });
+                await OrchestrationContext.orchestrators.walletSession.mintSdkJwt(
+                    {
+                        wallet: walletAddress,
+                        additionalData: { demoPkey },
+                    }
+                );
 
             await OrchestrationContext.orchestrators.identity.linkWalletToFingerprint(
                 {

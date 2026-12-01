@@ -17,7 +17,7 @@ export const ExplorerMerchantItemSchema = t.Object({
     // by the frontend to surface merchants users engage with the most.
     popularity: t.Number(),
     // Total `explorer_card_viewed` impressions for this merchant, sourced from
-    // OpenPanel (heavily cached, see ExplorerOrchestrator). A top-of-funnel
+    // PostHog (heavily cached, see ExplorerOrchestrator). A top-of-funnel
     // visibility signal, distinct from `popularity` (actual interactions).
     views: t.Number(),
     // ISO timestamp of the freshest active campaign (published-, else created-

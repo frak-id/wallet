@@ -9,7 +9,6 @@ import type {
     StaticWalletWebauthnTokenDto,
 } from "../../domain/auth/models/WalletSessionDto";
 import type { AuthenticatorRepository } from "../../domain/auth/repositories/AuthenticatorRepository";
-import type { WalletSdkSessionService } from "../../domain/auth/services/WalletSdkSessionService";
 import type { WalletBindingRepository } from "../../domain/identity/repositories/WalletBindingRepository";
 import { WsCloseCode } from "../../domain/pairing/dto/WebSocketCloseCode";
 import type { WsDirectMessageResponse } from "../../domain/pairing/dto/WebsocketDirectMessage";
@@ -17,6 +16,7 @@ import type { WsTopicMessage } from "../../domain/pairing/dto/WebsocketTopicMess
 import type { PairingRepository } from "../../domain/pairing/repositories/PairingRepository";
 import type { PairingSignatureRepository } from "../../domain/pairing/repositories/PairingSignatureRepository";
 import { originTopic, targetTopic } from "../../domain/pairing/topics";
+import type { WalletSessionOrchestrator } from "../identity/WalletSessionOrchestrator";
 import { sendTopic } from "./wsHelpers";
 
 /**
@@ -37,7 +37,10 @@ export class PairingOrchestrator {
         private readonly pairingSignatureRepository: PairingSignatureRepository,
         private readonly authenticatorRepository: AuthenticatorRepository,
         private readonly walletBindingRepository: WalletBindingRepository,
-        private readonly walletSdkSessionService: WalletSdkSessionService
+        private readonly sdkJwtMinter: Pick<
+            WalletSessionOrchestrator,
+            "mintSdkJwt"
+        >
     ) {}
 
     async handleOpen({
@@ -315,7 +318,7 @@ export class PairingOrchestrator {
 
         const [walletToken, sdkJwt] = await Promise.all([
             JwtContext.wallet.sign(walletPayload),
-            this.walletSdkSessionService.generateSdkJwt({
+            this.sdkJwtMinter.mintSdkJwt({
                 wallet: walletAddress,
             }),
         ]);
@@ -409,7 +412,7 @@ export class PairingOrchestrator {
 
         const [walletToken, sdkJwt] = await Promise.all([
             JwtContext.wallet.sign(walletPayload),
-            this.walletSdkSessionService.generateSdkJwt({
+            this.sdkJwtMinter.mintSdkJwt({
                 wallet: wallet.address,
             }),
         ]);

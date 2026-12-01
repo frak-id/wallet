@@ -628,8 +628,8 @@ describe("PairingOrchestrator handleJoin — no identity merge", () => {
         const walletBindingRepository = {
             getActiveBinding: vi.fn(),
         };
-        const walletSdkSessionService = {
-            generateSdkJwt: vi.fn(() =>
+        const sdkJwtMinter = {
+            mintSdkJwt: vi.fn(() =>
                 Promise.resolve({ token: "mock-sdk-jwt", expires: 9999 })
             ),
         };
@@ -639,7 +639,7 @@ describe("PairingOrchestrator handleJoin — no identity merge", () => {
             pairingSignatureRepository as any,
             authenticatorRepository as any,
             walletBindingRepository as any,
-            walletSdkSessionService as any
+            sdkJwtMinter as any
         );
 
         return { orchestrator, pairingRepository };

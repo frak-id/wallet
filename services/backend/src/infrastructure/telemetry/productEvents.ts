@@ -1,7 +1,7 @@
 import { log } from "@backend-infrastructure/external/logger";
-import ky, { type KyInstance } from "ky";
+import { getPostHog } from "../integrations/posthog/client";
 
-/** Server-side product events, sent to the wallet's OpenPanel project. */
+/** Server-side product events, sent to the wallet's PostHog project. */
 export type ProductEventMap = {
     game_joined: {
         game_id: string;
@@ -30,53 +30,35 @@ export type ProductEventMap = {
     };
 };
 
-function createClient(): KyInstance | null {
-    const url = process.env.OPEN_PANEL_API_URL;
-    const clientId = process.env.OPEN_PANEL_TRACK_CLIENT_ID;
-    const clientSecret = process.env.OPEN_PANEL_TRACK_CLIENT_SECRET;
-    if (!(url && clientId && clientSecret)) return null;
-    return ky.create({
-        prefix: url.replace(/\/+$/, ""),
-        headers: {
-            "openpanel-client-id": clientId,
-            "openpanel-client-secret": clientSecret,
-        },
-        timeout: 5_000,
-        retry: { limit: 1, statusCodes: [429, 503] },
-    });
-}
-
-let client: KyInstance | null | undefined;
+/** Personless `distinct_id` of events no player is behind. */
+const BACKEND_DISTINCT_ID = "backend";
 
 export const productEvents = {
-    /** Fire and forget: no-op without a write client, never throws into the caller. `null` = no player behind it. */
+    /** Fire and forget: no-op without a PostHog client, never throws into the caller. `null` = no player behind it. */
     track<K extends keyof ProductEventMap>(
         name: K,
         identityGroupId: string | null,
         properties: ProductEventMap[K]
     ): void {
-        client ??= createClient();
-        if (!client) return;
-        const profile = identityGroupId
-            ? { identity_group_id: identityGroupId }
-            : {};
-        client
-            .post("track", {
-                json: {
-                    type: "track",
-                    payload: {
-                        name,
-                        ...(identityGroupId && { profileId: identityGroupId }),
-                        properties: {
-                            ...properties,
-                            ...profile,
-                            source_surface: "backend",
-                        },
-                    },
+        const posthog = getPostHog();
+        if (!posthog) return;
+        try {
+            posthog.capture({
+                distinctId: identityGroupId ?? BACKEND_DISTINCT_ID,
+                event: name,
+                properties: {
+                    ...properties,
+                    ...(identityGroupId && {
+                        identity_group_id: identityGroupId,
+                    }),
+                    source_surface: "backend",
                 },
-            })
-            .catch((err) =>
-                log.warn({ err, event: name }, "Product event not sent")
-            );
+                ...(!identityGroupId && {
+                    options: { process_person_profile: false },
+                }),
+            });
+        } catch (err) {
+            log.warn({ err, event: name }, "Product event not sent");
+        }
     },
 };
