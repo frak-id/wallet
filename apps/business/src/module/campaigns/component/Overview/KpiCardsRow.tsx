@@ -24,7 +24,7 @@ export function KpiCardsRow({ kpis, from, to }: Props) {
     const merchantId = useActiveMerchantId();
     const isDemoMode = useIsDemoMode();
     // Non-suspense read: KpiCardsRow renders immediately with the
-    // postgres-backed `kpis` while the (slower) OpenPanel analytics
+    // postgres-backed `kpis` while the (slower) PostHog analytics
     // query loads. Shares the cache entry with the suspense readers in
     // sibling Funnel / Sharing cards — only one network round-trip.
     const { data: analytics } = useQuery(
@@ -66,8 +66,8 @@ export function KpiCardsRow({ kpis, from, to }: Props) {
         [locale, revenueCurrency, rewardsCurrency]
     );
 
-    // Prefer the accurate OpenPanel counts, but fall back to the Postgres
-    // summary when OpenPanel reports 0 — a degraded/empty analytics result
+    // Prefer the accurate PostHog counts, but fall back to the Postgres
+    // summary when PostHog reports 0 — a degraded/empty analytics result
     // must not zero out a KPI the summary can still populate.
     const { value: ambassadors, accurate: ambassadorsAccurate } = pickKpi(
         accurateKpis?.ambassadors,
@@ -158,15 +158,15 @@ function percentDelta(current: number, previous: number): number | undefined {
 
 type Kpi = { current: number; previous: number };
 
-// Prefer the OpenPanel count; fall back to the Postgres value when OpenPanel
+// Prefer the PostHog count; fall back to the Postgres value when PostHog
 // is absent or reports 0. `accurate` flags whether the accurate source won,
 // so the card can show the approximate hint on fallback.
 function pickKpi(
-    openPanel: Kpi | undefined,
+    accurate: Kpi | undefined,
     fallback: Kpi
 ): { value: Kpi; accurate: boolean } {
-    if (openPanel && openPanel.current > 0) {
-        return { value: openPanel, accurate: true };
+    if (accurate && accurate.current > 0) {
+        return { value: accurate, accurate: true };
     }
     return { value: fallback, accurate: false };
 }

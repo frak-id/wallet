@@ -11,9 +11,8 @@ import {
     firebaseAndroidConfigBase64,
     firebaseIosConfigBase64,
     nexusRpcSecret,
-    openPanelApiUrl,
-    openPanelWalletClientId,
     pimlicoApiKey,
+    postHogPersonalApiKey,
     vapidPublicKey,
     walletUrl,
 } from "../config";
@@ -23,6 +22,7 @@ import {
     cachedImage,
     getRegistryPath,
     walletNamespace,
+    withPostHogKey,
     withPreviousImage,
 } from "./utils";
 
@@ -41,9 +41,7 @@ export const walletEnv = {
     NEXUS_RPC_SECRET: nexusRpcSecret.value,
     VAPID_PUBLIC_KEY: vapidPublicKey.value,
     FRAK_WALLET_URL: walletUrl,
-    OPEN_PANEL_API_URL: openPanelApiUrl,
-    OPEN_PANEL_WALLET_CLIENT_ID: openPanelWalletClientId.value,
-    OPEN_PANEL_LISTENER_CLIENT_ID: openPanelWalletClientId.value,
+    POSTHOG_PERSONAL_API_KEY: postHogPersonalApiKey.value,
     ANDROID_SHA256_FINGERPRINT: androidSha256Fingerprint.value,
 };
 
@@ -69,17 +67,19 @@ if (!$dev) {
             BACKEND_URL: walletEnv.BACKEND_URL,
             ERPC_URL: walletEnv.ERPC_URL,
             FRAK_WALLET_URL: walletEnv.FRAK_WALLET_URL,
-            OPEN_PANEL_API_URL: walletEnv.OPEN_PANEL_API_URL,
         },
         // Secrets passed via BuildKit (not stored in layers)
-        secrets: {
-            DRPC_API_KEY: walletEnv.DRPC_API_KEY,
-            PIMLICO_API_KEY: walletEnv.PIMLICO_API_KEY,
-            NEXUS_RPC_SECRET: walletEnv.NEXUS_RPC_SECRET,
-            VAPID_PUBLIC_KEY: walletEnv.VAPID_PUBLIC_KEY,
-            OPEN_PANEL_WALLET_CLIENT_ID: walletEnv.OPEN_PANEL_WALLET_CLIENT_ID,
-            ANDROID_SHA256_FINGERPRINT: walletEnv.ANDROID_SHA256_FINGERPRINT,
-        },
+        secrets: withPostHogKey(
+            {
+                DRPC_API_KEY: walletEnv.DRPC_API_KEY,
+                PIMLICO_API_KEY: walletEnv.PIMLICO_API_KEY,
+                NEXUS_RPC_SECRET: walletEnv.NEXUS_RPC_SECRET,
+                VAPID_PUBLIC_KEY: walletEnv.VAPID_PUBLIC_KEY,
+                ANDROID_SHA256_FINGERPRINT:
+                    walletEnv.ANDROID_SHA256_FINGERPRINT,
+            },
+            walletEnv.POSTHOG_PERSONAL_API_KEY
+        ),
         platforms: ["linux/amd64"],
         push: true,
         tags: getRegistryPath("wallet"),
@@ -100,17 +100,18 @@ if (!$dev) {
             BACKEND_URL: walletEnv.BACKEND_URL,
             ERPC_URL: walletEnv.ERPC_URL,
             FRAK_WALLET_URL: walletEnv.FRAK_WALLET_URL,
-            OPEN_PANEL_API_URL: walletEnv.OPEN_PANEL_API_URL,
         }),
         // Secrets passed via BuildKit (not stored in layers)
-        secrets: {
-            DRPC_API_KEY: walletEnv.DRPC_API_KEY,
-            PIMLICO_API_KEY: walletEnv.PIMLICO_API_KEY,
-            NEXUS_RPC_SECRET: walletEnv.NEXUS_RPC_SECRET,
-            OPEN_PANEL_LISTENER_CLIENT_ID:
-                walletEnv.OPEN_PANEL_LISTENER_CLIENT_ID,
-            ANDROID_SHA256_FINGERPRINT: walletEnv.ANDROID_SHA256_FINGERPRINT,
-        },
+        secrets: withPostHogKey(
+            {
+                DRPC_API_KEY: walletEnv.DRPC_API_KEY,
+                PIMLICO_API_KEY: walletEnv.PIMLICO_API_KEY,
+                NEXUS_RPC_SECRET: walletEnv.NEXUS_RPC_SECRET,
+                ANDROID_SHA256_FINGERPRINT:
+                    walletEnv.ANDROID_SHA256_FINGERPRINT,
+            },
+            walletEnv.POSTHOG_PERSONAL_API_KEY
+        ),
         platforms: ["linux/amd64"],
         push: true,
         tags: getRegistryPath("wallet-listener"),

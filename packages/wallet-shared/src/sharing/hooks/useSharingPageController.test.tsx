@@ -145,7 +145,7 @@ describe("outcome hand-off", () => {
 
     it("reports the tap when the host takes the share", () => {
         // `useShareLink` never runs on this path, so without this the whole
-        // handed-off share funnel is invisible in OpenPanel.
+        // handed-off share funnel is invisible in PostHog.
         const { result } = setup({ share: () => true });
 
         act(() => result.current.actions.onShare());

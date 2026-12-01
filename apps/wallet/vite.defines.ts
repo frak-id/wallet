@@ -3,6 +3,8 @@ import {
     getSandboxEnv,
     getSstResource,
     postHogDefines,
+    postHogProject,
+    postHogSourceMaps,
 } from "../../packages/dev-tooling/index.ts";
 import walletPackage from "./package.json" with { type: "json" };
 
@@ -18,6 +20,8 @@ import walletPackage from "./package.json" with { type: "json" };
 
 const DEBUG = JSON.stringify(false);
 
+const appVersion = process.env.COMMIT_HASH ?? walletPackage.version;
+
 /** CrabNebula rejects dots in a channel name, so `1.1.8` becomes `1-1-8`. */
 export function otaChannelFor(
     stage: string,
@@ -32,6 +36,21 @@ export type PlatformFlags = {
     isTauriIos: boolean;
     isTauriAndroid: boolean;
 };
+
+/** A prod app never ships without analytics; a missing upload key only costs source maps. */
+function assertProdAnalytics() {
+    if (process.env.FRAK_VARIANT !== "prod") return;
+    if (!postHogProject(getSstResource("STAGE"))) {
+        throw new Error(
+            "[wallet build] FRAK_VARIANT=prod but no stage resolved a PostHog project: a prod app must never ship without analytics."
+        );
+    }
+    if (!getSstResource("POSTHOG_PERSONAL_API_KEY")) {
+        console.warn(
+            "[wallet build] FRAK_VARIANT=prod without POSTHOG_PERSONAL_API_KEY: source maps are not uploaded."
+        );
+    }
+}
 
 export async function getDefineProps({
     isTauri,
@@ -62,7 +81,7 @@ export async function getDefineProps({
         );
     }
 
-    const appVersion = process.env.COMMIT_HASH ?? walletPackage.version;
+    assertProdAnalytics();
 
     const stage = getSstResource("STAGE") ?? "dev";
     const isProd = process.env.STAGE?.includes("prod") ?? false;
@@ -113,13 +132,7 @@ export async function getDefineProps({
                 getSstResource("FRAK_WALLET_URL") ??
                 "https://wallet-dev.frak.id"
         ),
-        "process.env.OPEN_PANEL_API_URL": JSON.stringify(
-            getSstResource("OPEN_PANEL_API_URL") ?? "https://op-api.gcp.frak.id"
-        ),
-        "process.env.OPEN_PANEL_WALLET_CLIENT_ID": JSON.stringify(
-            getSstResource("OPEN_PANEL_WALLET_CLIENT_ID")
-        ),
-        ...postHogDefines(isProd),
+        ...postHogDefines(getSstResource("STAGE")),
         "process.env.WEBAUTHN_RP_ID": JSON.stringify(
             process.env.WEBAUTHN_RP_ID
         ),
@@ -131,6 +144,15 @@ export async function getDefineProps({
             getSstResource("ANDROID_SHA256_FINGERPRINT")
         ),
     };
+}
+
+/** Source-map upload shared by both builds, released as `APP_VERSION`. */
+export function walletSourceMaps() {
+    return postHogSourceMaps({
+        stage: getSstResource("STAGE"),
+        releaseName: "frak-wallet",
+        releaseVersion: appVersion,
+    });
 }
 
 export type WalletDefines = Awaited<ReturnType<typeof getDefineProps>>;

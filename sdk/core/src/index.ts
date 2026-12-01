@@ -120,7 +120,6 @@ export {
     coerceProductCandidates,
     compressJsonToB64,
     createPostHogClient,
-    createPostHogMirror,
     type DeepLinkFallbackOptions,
     decodeProductsParam,
     decompressJsonFromB64,

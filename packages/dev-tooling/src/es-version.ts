@@ -8,21 +8,11 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 
 /**
- * The supported browser floor for every wallet-facing bundle.
- *
- * Derived 2026-08-26 from OpenPanel: `browser is Safari` + `origin is
- * https://wallet.frak.id`, range `Last 12 months`, reading the full Browser
- * Version distribution via the search box. 205 sessions sit at 15.4-15.6.8,
- * 17 below 15.4, 2 at 14.x. A 15.4 floor covers the 205 and needs no
- * polyfill: 15.4 is exactly where `Object.hasOwn` and `Array.prototype.at`
- * shipped.
- *
- * When re-deriving, read the FULL version list, not the top-15 ranking — the
- * tail is the whole decision, and searching for "14" also matches "17.14".
- *
- * Pinned rather than `baseline-widely-available` because that alias moves:
- * it was safari16 under vite 7 and is safari16.4 under vite 8, and it changed
- * once already inside an unrelated bundler migration.
+ * Supported browser floor for every wallet-facing bundle: Safari 15.4 covers
+ * the 205 of ~224 wallet sessions (12 months, 2026-08-26) and needs no polyfill.
+ * Re-derive from the FULL Safari version list, not the top-15: the tail is the
+ * decision, and a search for "14" also matches "17.14". Pinned, never
+ * `baseline-widely-available`, which moves silently between vite majors.
  */
 export const BROWSER_TARGET_SAFARI = "safari15.4";
 

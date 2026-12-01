@@ -7,24 +7,27 @@ import {
     erpcUrl,
     nexusRpcSecret,
     onRampUrl,
-    openPanelApiUrl,
-    openPanelBusinessClientId,
+    postHogPersonalApiKey,
     walletUrl,
 } from "../config";
 import { normalizedStageName } from "../utils";
 import { gatewayRoute } from "./gateway";
-import { cachedImage, getRegistryPath, walletNamespace } from "./utils";
+import {
+    cachedImage,
+    getRegistryPath,
+    walletNamespace,
+    withPostHogKey,
+} from "./utils";
 
 export const businessEnv = {
     STAGE: normalizedStageName,
     FRAK_WALLET_URL: walletUrl,
     BACKEND_URL: backendUrl,
     ERPC_URL: erpcUrl,
-    OPEN_PANEL_API_URL: openPanelApiUrl,
-    OPEN_PANEL_BUSINESS_CLIENT_ID: openPanelBusinessClientId.value,
     DRPC_API_KEY: drpcApiKey.value,
     NEXUS_RPC_SECRET: nexusRpcSecret.value,
     FUNDING_ON_RAMP_URL: onRampUrl.value,
+    POSTHOG_PERSONAL_API_KEY: postHogPersonalApiKey.value,
 };
 
 let businessImage = $output("");
@@ -46,18 +49,18 @@ if (!$dev) {
             FRAK_WALLET_URL: businessEnv.FRAK_WALLET_URL,
             BACKEND_URL: businessEnv.BACKEND_URL,
             ERPC_URL: businessEnv.ERPC_URL,
-            OPEN_PANEL_API_URL: businessEnv.OPEN_PANEL_API_URL,
             // Query-persister cache buster; empty locally disables busting.
             COMMIT_HASH: process.env.COMMIT_HASH ?? "",
         },
         // Secrets passed via BuildKit (not stored in layers)
-        secrets: {
-            DRPC_API_KEY: businessEnv.DRPC_API_KEY,
-            NEXUS_RPC_SECRET: businessEnv.NEXUS_RPC_SECRET,
-            FUNDING_ON_RAMP_URL: businessEnv.FUNDING_ON_RAMP_URL,
-            OPEN_PANEL_BUSINESS_CLIENT_ID:
-                businessEnv.OPEN_PANEL_BUSINESS_CLIENT_ID,
-        },
+        secrets: withPostHogKey(
+            {
+                DRPC_API_KEY: businessEnv.DRPC_API_KEY,
+                NEXUS_RPC_SECRET: businessEnv.NEXUS_RPC_SECRET,
+                FUNDING_ON_RAMP_URL: businessEnv.FUNDING_ON_RAMP_URL,
+            },
+            businessEnv.POSTHOG_PERSONAL_API_KEY
+        ),
         platforms: ["linux/amd64"],
         push: true,
         tags: getRegistryPath("business"),

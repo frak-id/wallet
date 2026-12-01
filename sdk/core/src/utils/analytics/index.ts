@@ -13,7 +13,6 @@ export {
     type PostHogEvent,
     type PostHogProperties,
 } from "./postHogClient";
-export { createPostHogMirror } from "./postHogMirror";
 export {
     acquireSdkAnalytics,
     getSdkAnalytics,

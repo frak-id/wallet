@@ -13,7 +13,7 @@ bun run typecheck                           # runs across all packages from root
 |---------|---------|------------------------|
 | `wallet-shared` | Shared state/flows (auth, smart wallet, pairing) | wallet, listener ONLY |
 | `design-system` | Vanilla Extract tokens + components + Box | wallet, sdk/components |
-| `app-essentials` | ABIs, addresses, viem provider, WebAuthn RP | backend, business, wallet, listener, wallet-shared, sdk/components |
+| `app-essentials` | ABIs, addresses, viem provider, WebAuthn RP, PostHog exception helper | backend, business, wallet, listener, wallet-shared, sdk/components |
 | `rpc` (published as `@frak-labs/frame-connector`) | Iframe/postMessage RPC | all SDKs, listener |
 | `client` | Elysia Eden Treaty client | wallet, business, shopify |
 | `dev-tooling` | Centralised Vite + Lightning CSS configs | business, listener, sdk/legacy |
@@ -25,7 +25,7 @@ bun run typecheck                           # runs across all packages from root
 - **`development` export condition** everywhere: apps use `src/index.ts` directly in dev — no build step needed in the monorepo.
 - **Subpath exports are explicit**: wildcard re-exports forbidden. Public API is locked per-package.
 - **`test-foundation` setup order matters**: `shared-setup → react-setup → RTL → wallet-mocks → apps-setup → project-setup`. Breaking the order breaks hoisting-safe mocks.
-- **`app-essentials` is workspace-only** (not published). Only runtime dep: `viem`.
+- **`app-essentials` is workspace-only** (not published). Runtime deps: `viem` and `@posthog/core` (lazy, `./analytics` only).
 - **Lightning CSS targets** are centralised in `dev-tooling`, derived from `BROWSER_TARGET` — Safari 15.4+, Chrome 111+, Edge 111+, Firefox 114+.
 - **Zustand rule**: individual selectors mandatory everywhere.
 

@@ -46,7 +46,7 @@ function generateFlowId(): string {
  *  - `track()` after `end()` drops silently — late async callbacks can't leak
  *    events without flow context
  *
- * `flow_id` lives in the closure, never in OpenPanel global properties, so
+ * `flow_id` lives in the closure, never in the super properties, so
  * concurrent flows (e.g. token-send + a sharing page opened by a push
  * notification) don't cross-contaminate.
  */

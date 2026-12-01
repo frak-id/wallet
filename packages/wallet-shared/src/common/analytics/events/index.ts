@@ -1,6 +1,5 @@
 import type { AuthEventMap } from "./auth";
 import type { DeepLinkEventMap } from "./deepLink";
-import type { DiagnosticsEventMap } from "./diagnostics";
 import type { ExplorerEventMap } from "./explorer";
 import type { FavoritesEventMap } from "./favorites";
 import type { GameEventMap } from "./game";
@@ -20,7 +19,7 @@ import type { WalletMergeEventMap } from "./walletMerge";
 
 export type { AuthEventMap } from "./auth";
 export type { DeepLinkEventMap, DeepLinkSource } from "./deepLink";
-export type { AppErrorSource, DiagnosticsEventMap } from "./diagnostics";
+export type { AppErrorSource } from "./diagnostics";
 export type { ExplorerEventMap } from "./explorer";
 export type { FavoritesEventMap } from "./favorites";
 export type {
@@ -96,7 +95,6 @@ export type EventMap = AuthEventMap &
     InstallEventMap &
     MoneriumEventMap &
     DeepLinkEventMap &
-    DiagnosticsEventMap &
     WalletMergeEventMap &
     ExplorerEventMap &
     FavoritesEventMap &

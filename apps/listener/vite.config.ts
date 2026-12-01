@@ -19,7 +19,9 @@ import {
     lightningCssConfig,
     onwarn,
     postHogDefines,
+    postHogSourceMaps,
 } from "../../packages/dev-tooling/index.ts";
+import listenerPackage from "./package.json" with { type: "json" };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -77,9 +79,8 @@ const LAZY_CHUNK_NAMES = [
 const LAZY_CHUNK_ALTERNATION = LAZY_CHUNK_NAMES.join("|");
 
 // Hard ceiling on the gzipped eager boot JS (transitive static-import closure
-// from the entry, walked by `assertEagerBundleBudget`). Sized on the deploy
-// build (~28 KB): OPEN_PANEL_* pulls OpenPanel into `common` (+3 KB), and CI
-// sets it too. Without it the build measures ~24.5 KB.
+// from the entry, walked by `assertEagerBundleBudget`). Measure it with a stage
+// set, as deploys do: without one `POSTHOG_TOKEN` is undefined and analytics can drop out.
 const EAGER_JS_BUDGET_GZIP = 29 * 1024;
 
 const isProd = process.env.STAGE?.includes("prod") ?? false;
@@ -381,13 +382,7 @@ export default defineConfig(async () => {
             "process.env.FRAK_WALLET_URL": JSON.stringify(
                 sandboxEnv.walletUrl ?? getSstResource("FRAK_WALLET_URL")
             ),
-            "process.env.OPEN_PANEL_API_URL": JSON.stringify(
-                getSstResource("OPEN_PANEL_API_URL")
-            ),
-            "process.env.OPEN_PANEL_LISTENER_CLIENT_ID": JSON.stringify(
-                getSstResource("OPEN_PANEL_LISTENER_CLIENT_ID")
-            ),
-            ...postHogDefines(isProd),
+            ...postHogDefines(getSstResource("STAGE")),
             "process.env.WEBAUTHN_RP_ID": JSON.stringify(
                 process.env.WEBAUTHN_RP_ID
             ),
@@ -403,7 +398,6 @@ export default defineConfig(async () => {
             __IS_TAURI__: "false",
             __IS_IOS__: "false",
             __IS_ANDROID__: "false",
-            "process.env.OPEN_PANEL_WALLET_CLIENT_ID": "undefined",
             "process.env.APP_VERSION": "undefined",
         },
         plugins: [
@@ -431,6 +425,12 @@ export default defineConfig(async () => {
                     features: "ArrayToSorted",
                     in: "radix-collection",
                 },
+            }),
+            ...postHogSourceMaps({
+                stage: getSstResource("STAGE"),
+                releaseName: "frak-listener",
+                releaseVersion:
+                    process.env.COMMIT_HASH || listenerPackage.version,
             }),
         ],
         server: {

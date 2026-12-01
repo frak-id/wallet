@@ -144,8 +144,8 @@ async function mockBackendMerchant(page: Page) {
 }
 
 async function mockAnalytics(page: Page) {
-    await page.route("https://op-api.*/*", (route) =>
-        route.fulfill({ status: 200, body: "{}" })
+    await page.route("https://e.frak.id/**", (route) =>
+        route.fulfill({ status: 200, body: '{"status":"Ok"}' })
     );
 }
 

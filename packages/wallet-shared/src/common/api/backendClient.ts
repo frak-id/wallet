@@ -1,6 +1,7 @@
 import { treaty } from "@elysiajs/eden";
 import type { App } from "@frak-labs/backend-elysia";
 import { clientIdStore } from "../../stores/clientIdStore";
+import { getAnalyticsClient } from "../analytics/client";
 import { notifyWalletAuthExpired } from "../auth/authRecovery";
 import { getSafeSdkSession, getSafeSession } from "../utils/safeSession";
 import { getTokenExpMs } from "../utils/tokenExpiry";
@@ -34,6 +35,12 @@ export const authenticatedBackendApi = treaty<App>(backendUrl, {
         }
         if (clientId && !headers.has("x-frak-client-id")) {
             headers.append("x-frak-client-id", clientId);
+        }
+        // Lets the backend attach its exceptions to this session and person.
+        const analytics = getAnalyticsClient();
+        if (analytics) {
+            headers.set("x-posthog-session-id", analytics.sessionId);
+            headers.set("x-posthog-distinct-id", analytics.distinctId);
         }
 
         // Return the new headers

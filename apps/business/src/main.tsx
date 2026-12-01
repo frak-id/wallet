@@ -5,6 +5,10 @@ import { StrictMode, startTransition } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import {
+    captureBusinessPageview,
+    initBusinessAnalytics,
+} from "@/module/common/utils/analytics";
+import {
     defaultNS,
     fallbackLng,
     interpolation,
@@ -15,7 +19,12 @@ import { loadEnglishBundle } from "./i18n/loadBundle";
 import { translation as frTranslation } from "./i18n/locales/fr";
 import { getRouter } from "./router";
 
+initBusinessAnalytics();
+
 const router = getRouter();
+router.subscribe("onResolved", ({ pathChanged }) => {
+    if (pathChanged) captureBusinessPageview();
+});
 
 declare module "@tanstack/react-router" {
     interface Register {

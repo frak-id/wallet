@@ -2,29 +2,16 @@ import type { Address, Hex } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "../../types/Session";
 
-type FakePanel = {
-    profileId: string | undefined;
-    global: Record<string, unknown>;
-    identify: ReturnType<typeof vi.fn>;
-    setGlobalProperties: ReturnType<typeof vi.fn>;
-};
-
-const { panel } = vi.hoisted(() => {
-    const panel: FakePanel = {
-        profileId: undefined,
-        global: {},
-        identify: vi.fn(),
-        setGlobalProperties: vi.fn((props: Record<string, unknown>) => {
-            panel.global = { ...panel.global, ...props };
-        }),
-    };
-    return { panel };
-});
-
-vi.mock("./openpanel", () => ({
-    openPanel: panel,
-    getPlatformInfo: () => ({ isTauri: false, platform: "web" }),
+const fakePostHog = await vi.hoisted(
+    () => import("../../test/fakePostHogClient")
+);
+vi.mock("@frak-labs/core-sdk", fakePostHog.mockCoreSdk);
+const created = fakePostHog.createdClients;
+const { crashlyticsMock } = vi.hoisted(() => ({
+    crashlyticsMock: { setUserId: vi.fn(), setKey: vi.fn() },
 }));
+
+vi.mock("./crashlytics", () => ({ crashlytics: crashlyticsMock }));
 
 const INSTALL_KEY = "frak_analytics_install_id";
 const WALLET_A = "0x1111111111111111111111111111111111111111" as Address;
@@ -40,22 +27,44 @@ function session(address: Address): Session {
     };
 }
 
+function sdkToken(claims: Record<string, unknown>): string {
+    const payload = btoa(JSON.stringify(claims))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    return `e30.${payload}.sig`;
+}
+
+/** An SDK JWT for `address`; without `identityGroupId` it is a pre-claim token. */
+function sdkSession(address: Address, identityGroupId?: string) {
+    return {
+        token: sdkToken({ address, scopes: ["interaction"], identityGroupId }),
+        expires: Date.now() + 60_000,
+    };
+}
+
 async function load() {
     vi.resetModules();
     const identity = await import("./identity");
+    const client = await import("./client");
     const { resolveAnonymousId } = await import("./anonymousId");
-    const { clientIdStore } = await import("../../stores/clientIdStore");
     const { sessionStore } = await import("../../stores/sessionStore");
-    return { ...identity, resolveAnonymousId, clientIdStore, sessionStore };
+    return { ...identity, ...client, resolveAnonymousId, sessionStore };
+}
+
+async function start(surface: "wallet" | "listener" = "wallet") {
+    const loaded = await load();
+    loaded.startAnalyticsClient(surface);
+    loaded.startIdentity();
+    return { ...loaded, client: created[0] };
 }
 
 describe("analytics identity", () => {
+    fakePostHog.usePostHogStage();
+
     beforeEach(() => {
         window.localStorage.clear();
-        panel.profileId = undefined;
-        panel.global = {};
-        panel.identify.mockClear();
-        panel.setGlobalProperties.mockClear();
+        vi.clearAllMocks();
     });
 
     afterEach(() => {
@@ -91,160 +100,175 @@ describe("analytics identity", () => {
         });
     });
 
-    describe("wallet surface", () => {
-        it("keys the profile on the install id and the device on the SDK id", async () => {
-            window.localStorage.setItem(INSTALL_KEY, "install");
-            const { startIdentity, clientIdStore } = await load();
-            clientIdStore.setState({ clientId: "sdk-client" });
-            startIdentity("wallet");
-            expect(panel.profileId).toBe("install");
-            expect(panel.global.__deviceId).toBe("sdk-client");
+    describe("identify", () => {
+        it("identifies the SDK JWT's identity group, with the wallet on the person", async () => {
+            const { client, sessionStore } = await start();
+            sessionStore.getState().setSession(session(WALLET_A));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-a"));
+
+            expect(client.identify).toHaveBeenCalledWith("group-a", {
+                wallet: WALLET_A,
+                session_type: "webauthn",
+                isTauri: false,
+                platform: "web",
+            });
+            expect(client.register).toHaveBeenCalledWith({ wallet: WALLET_A });
+            expect(crashlyticsMock.setUserId).toHaveBeenCalledWith(WALLET_A);
         });
 
-        it("keeps the install profile when an SSO id re-keys the device", async () => {
-            window.localStorage.setItem(INSTALL_KEY, "install");
-            const { startIdentity, clientIdStore } = await load();
-            startIdentity("wallet");
-            clientIdStore.getState().setClientId("merchant-a");
-            clientIdStore.getState().setClientId("merchant-b");
-            expect(panel.profileId).toBe("install");
-            expect(panel.global.__deviceId).toBe("merchant-b");
+        it("stays anonymous on a token minted before the claim", async () => {
+            const { client, sessionStore } = await start();
+            sessionStore.getState().setSession(session(WALLET_A));
+            sessionStore.getState().setSdkSession(sdkSession(WALLET_A));
+
+            expect(client.identify).not.toHaveBeenCalled();
+            expect(client.register).toHaveBeenCalledWith({ wallet: WALLET_A });
+        });
+
+        it("identifies once a renewed token carries the group", async () => {
+            const { client, sessionStore } = await start();
+            sessionStore.getState().setSession(session(WALLET_A));
+            sessionStore.getState().setSdkSession(sdkSession(WALLET_A));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-a"));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-a"));
+
+            expect(client.identify).toHaveBeenCalledTimes(1);
+            expect(client.identify).toHaveBeenCalledWith(
+                "group-a",
+                expect.objectContaining({ wallet: WALLET_A })
+            );
+        });
+
+        it("ignores the group of another wallet's token", async () => {
+            const { client, sessionStore } = await start();
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_B, "group-b"));
+            sessionStore.getState().setSession(session(WALLET_A));
+
+            expect(client.identify).not.toHaveBeenCalled();
+        });
+
+        it("follows a wallet moved to another group", async () => {
+            const { client, sessionStore } = await start();
+            sessionStore.getState().setSession(session(WALLET_A));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-a"));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-m"));
+
+            expect(client.identify).toHaveBeenLastCalledWith(
+                "group-m",
+                expect.anything()
+            );
+        });
+
+        it("identifies a rehydrated session at start", async () => {
+            const loaded = await load();
+            loaded.sessionStore.setState({
+                session: session(WALLET_A),
+                sdkSession: sdkSession(WALLET_A, "group-a"),
+            });
+            loaded.startAnalyticsClient("wallet");
+            loaded.startIdentity();
+            expect(created[0].identify).toHaveBeenCalledWith(
+                "group-a",
+                expect.anything()
+            );
+        });
+
+        it("drops the previous person when another wallet logs in before its group is known", async () => {
+            const { client, sessionStore } = await start();
+            sessionStore.getState().setSession(session(WALLET_A));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-a"));
+            sessionStore.getState().setSession(session(WALLET_B));
+
+            expect(client.reset).toHaveBeenCalledTimes(1);
+            expect(client.isIdentified).toBe(false);
+            expect(client.register).toHaveBeenLastCalledWith({
+                wallet: WALLET_B,
+            });
+            expect(crashlyticsMock.setUserId).toHaveBeenLastCalledWith(
+                WALLET_B
+            );
+
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_B, "group-b"));
+            expect(client.identify).toHaveBeenLastCalledWith(
+                "group-b",
+                expect.objectContaining({ wallet: WALLET_B })
+            );
         });
     });
 
-    describe("hosted surfaces", () => {
-        it("keys profile and device on the clientIdStore id", async () => {
-            const { startIdentity, clientIdStore } = await load();
-            clientIdStore.setState({ clientId: "sdk-client" });
-            startIdentity("listener");
-            expect(panel.profileId).toBe("sdk-client");
-            expect(panel.global.__deviceId).toBe("sdk-client");
+    describe("logout", () => {
+        it("resets the client, clears the wallet and the Crashlytics user", async () => {
+            const { client, sessionStore } = await start();
+            sessionStore.getState().setSession(session(WALLET_A));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-a"));
+            sessionStore.getState().clearSession();
+
+            expect(client.reset).toHaveBeenCalledTimes(1);
+            expect(client.register).toHaveBeenLastCalledWith({
+                wallet: undefined,
+            });
+            expect(crashlyticsMock.setUserId).toHaveBeenLastCalledWith("");
         });
 
-        it("prefers the host id over the clientIdStore id", async () => {
-            const { startIdentity, setHostAnonymousId, clientIdStore } =
-                await load();
-            clientIdStore.setState({ clientId: "sdk-client" });
-            startIdentity("wallet_standalone");
-            setHostAnonymousId("host-id");
-            expect(panel.profileId).toBe("host-id");
-            expect(panel.global.__deviceId).toBe("host-id");
+        it("re-identifies the same wallet after logging back in", async () => {
+            const { client, sessionStore } = await start();
+            sessionStore.getState().setSession(session(WALLET_A));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-a"));
+            sessionStore.getState().clearSession();
+            sessionStore.getState().setSession(session(WALLET_A));
+            sessionStore
+                .getState()
+                .setSdkSession(sdkSession(WALLET_A, "group-a"));
+            expect(client.identify).toHaveBeenCalledTimes(2);
+        });
+
+        it("drops a persisted identity when no session is left at start", async () => {
+            const loaded = await load();
+            loaded.startAnalyticsClient("wallet");
+            created[0].identify("group-a");
+            loaded.startIdentity();
+            expect(created[0].reset).toHaveBeenCalledTimes(1);
+        });
+
+        it("does not reset an anonymous visitor", async () => {
+            const { client } = await start();
+            expect(client.reset).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("host anonymous id", () => {
+        it("re-keys the hosted surface's anonymous id", async () => {
+            const { client, setHostAnonymousId } = await start("listener");
+            setHostAnonymousId("sdk-client");
+            expect(client.distinctId).toBe("sdk-client");
         });
 
         it("ignores an empty host id", async () => {
-            const { setHostAnonymousId } = await load();
-            setHostAnonymousId(undefined);
+            const { client, setHostAnonymousId } = await start("listener");
+            setHostAnonymousId("sdk-client");
             setHostAnonymousId("");
-            expect(panel.profileId).toBeUndefined();
-        });
-
-        it("re-keys profile and device when the clientIdStore id changes", async () => {
-            const { startIdentity, clientIdStore } = await load();
-            startIdentity("listener");
-            clientIdStore.getState().setClientId("late-client");
-            expect(panel.profileId).toBe("late-client");
-            expect(panel.global.__deviceId).toBe("late-client");
-        });
-    });
-
-    describe("wallet sync", () => {
-        it("identifies a rehydrated session once at start", async () => {
-            const { startIdentity, sessionStore } = await load();
-            sessionStore.setState({ session: session(WALLET_A) });
-            startIdentity("wallet");
-            expect(panel.global.wallet).toBe(WALLET_A);
-            expect(panel.identify).toHaveBeenCalledTimes(1);
-            expect(panel.identify).toHaveBeenCalledWith({
-                profileId: panel.profileId,
-                properties: expect.objectContaining({
-                    session_type: "webauthn",
-                    platform: "web",
-                }),
-            });
-        });
-
-        it("identifies a login exactly once, even when also synced by hand", async () => {
-            const { startIdentity, syncWallet, sessionStore } = await load();
-            startIdentity("listener");
-            sessionStore.getState().setSession(session(WALLET_A));
-            syncWallet(session(WALLET_A));
-            expect(panel.global.wallet).toBe(WALLET_A);
-            expect(panel.identify).toHaveBeenCalledTimes(1);
-        });
-
-        it("ignores session store changes that keep the same wallet", async () => {
-            const { startIdentity, sessionStore } = await load();
-            startIdentity("wallet");
-            sessionStore.getState().setSession(session(WALLET_A));
-            sessionStore.getState().setSdkSession({ token: "t", expires: 1 });
-            expect(panel.identify).toHaveBeenCalledTimes(1);
-        });
-
-        it("drops the wallet on logout and keeps the anonymous profile", async () => {
-            const { startIdentity, sessionStore } = await load();
-            startIdentity("wallet");
-            const anon = panel.profileId;
-            sessionStore.getState().setSession(session(WALLET_A));
-            sessionStore.getState().clearSession();
-            expect(panel.global.wallet).toBeUndefined();
-            expect(panel.profileId).toBe(anon);
-            expect(panel.identify).toHaveBeenCalledTimes(1);
-        });
-
-        it("re-identifies the wallet on the new profile when the id is re-keyed", async () => {
-            const { startIdentity, sessionStore, clientIdStore } = await load();
-            startIdentity("listener");
-            sessionStore.getState().setSession(session(WALLET_A));
-            clientIdStore.getState().setClientId("sso-client");
-            expect(panel.identify).toHaveBeenCalledTimes(2);
-            expect(panel.identify).toHaveBeenLastCalledWith({
-                profileId: "sso-client",
-                properties: {},
-            });
-        });
-
-        it("does not identify an anonymous re-key", async () => {
-            const { startIdentity, clientIdStore } = await load();
-            startIdentity("listener");
-            clientIdStore.getState().setClientId("late-client");
-            expect(panel.identify).not.toHaveBeenCalled();
-        });
-
-        it("never makes the wallet address the profile id", async () => {
-            const { startIdentity, setHostAnonymousId, sessionStore } =
-                await load();
-            startIdentity("listener");
-            sessionStore.getState().setSession(session(WALLET_A));
-            setHostAnonymousId("host-id");
-            sessionStore.getState().setSession(session(WALLET_B));
-            for (const call of panel.identify.mock.calls) {
-                expect(call[0].profileId.startsWith("0x")).toBe(false);
-            }
-            expect(panel.profileId?.startsWith("0x")).toBe(false);
-        });
-    });
-
-    describe("profile properties", () => {
-        it("buffers properties set before start and flushes them on start", async () => {
-            const { startIdentity, setProfileProperties } = await load();
-            setProfileProperties({ install_source: "play" });
-            expect(panel.identify).not.toHaveBeenCalled();
-            startIdentity("wallet");
-            expect(panel.identify).toHaveBeenCalledWith({
-                profileId: panel.profileId,
-                properties: { install_source: "play" },
-            });
-        });
-
-        it("sends properties straight to the anonymous profile after start", async () => {
-            const { startIdentity, setProfileProperties } = await load();
-            startIdentity("wallet");
-            setProfileProperties({ install_source: "play" });
-            expect(panel.identify).toHaveBeenCalledTimes(1);
-            expect(panel.identify).toHaveBeenCalledWith({
-                profileId: panel.profileId,
-                properties: { install_source: "play" },
-            });
+            setHostAnonymousId(undefined);
+            expect(client.distinctId).toBe("sdk-client");
         });
     });
 });

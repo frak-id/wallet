@@ -13,8 +13,11 @@ import {
     inlineFontFaces,
     lightningCssConfig,
     onwarn,
+    postHogDefines,
+    postHogSourceMaps,
     reactVendorChunkGroup,
 } from "../../packages/dev-tooling/index.ts";
+import businessPackage from "./package.json" with { type: "json" };
 
 const isSandbox = !!process.env.ATELIER_SANDBOX_ID;
 const isProd = process.env.NODE_ENV === "production";
@@ -204,6 +207,12 @@ export default defineConfig(async () => {
                     in: "radix-collection",
                 },
             }),
+            ...postHogSourceMaps({
+                stage: getSstResource("STAGE"),
+                releaseName: "frak-business",
+                releaseVersion:
+                    process.env.COMMIT_HASH || businessPackage.version,
+            }),
         ],
         resolve: {
             tsconfigPaths: true,
@@ -223,12 +232,7 @@ export default defineConfig(async () => {
                 sandboxEnv.backendUrl ?? getSstResource("BACKEND_URL")
             ),
             "process.env.ERPC_URL": JSON.stringify(getSstResource("ERPC_URL")),
-            "process.env.OPEN_PANEL_API_URL": JSON.stringify(
-                getSstResource("OPEN_PANEL_API_URL")
-            ),
-            "process.env.OPEN_PANEL_BUSINESS_CLIENT_ID": JSON.stringify(
-                getSstResource("OPEN_PANEL_BUSINESS_CLIENT_ID")
-            ),
+            ...postHogDefines(getSstResource("STAGE")),
             "process.env.DRPC_API_KEY": JSON.stringify(
                 getSstResource("DRPC_API_KEY")
             ),

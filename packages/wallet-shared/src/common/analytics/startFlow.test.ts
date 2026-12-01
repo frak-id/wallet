@@ -5,9 +5,7 @@ const { mockTrack } = vi.hoisted(() => ({
     mockTrack: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("./openpanel", () => ({
-    openPanel: { track: mockTrack },
-}));
+vi.mock("./client", () => ({ capture: mockTrack }));
 
 describe("startFlow", () => {
     beforeEach(() => {

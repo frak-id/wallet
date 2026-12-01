@@ -14,7 +14,7 @@ test("should login existing wallet with biometrics successfully", async ({
     let analyticsRequestsCount = 0;
     await analyticsApi.interceptAnalyticsRoute((route) => {
         analyticsRequestsCount++;
-        route.continue();
+        route.fulfill({ status: 200, body: '{"status":"Ok"}' });
     });
 
     // Now test login
@@ -26,7 +26,9 @@ test("should login existing wallet with biometrics successfully", async ({
     await authPage.verifyWalletPage();
 
     // Ensure that we have at least one analytics request
-    expect(analyticsRequestsCount).toBeGreaterThan(0);
+    await expect
+        .poll(() => analyticsRequestsCount, { timeout: 5_000 })
+        .toBeGreaterThan(0);
 });
 
 // todo: pass that to the mocked webauthn helper

@@ -21,7 +21,6 @@ export type {
     AuthEventMap,
     DeepLinkEventMap,
     DeepLinkSource,
-    DiagnosticsEventMap,
     EventMap,
     Flow,
     FlowEndExtras,
@@ -66,10 +65,8 @@ export type {
 export {
     crashlytics,
     extractAuthError,
-    getOrCreateSessionId,
     identifyAuthenticatedUser,
     initAnalytics,
-    openPanel,
     recordError,
     setInstallSource,
     startFlow,
