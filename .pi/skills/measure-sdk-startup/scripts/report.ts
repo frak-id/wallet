@@ -25,7 +25,7 @@ export type Visit = {
     stage: string;
     hosts: Hosts;
     condition: "desktop" | "mobile";
-    kind: "cold" | "warm";
+    kind: "cold" | "warm" | "nav";
     error: string | null;
     oopif: boolean;
     marks: Record<string, number>;
@@ -78,6 +78,7 @@ const MILESTONES: [string, (r: Visit) => number][] = [
     ["client ready (frak:client)", (r) => r.marks.ready],
     ["first RPC answered", (r) => r.marks.firstRpc],
     ["share button visible", (r) => r.marks.button],
+    ["share button shows the reward", (r) => r.marks.reward],
     ["click → sharing CTA visible (Δ)", (r) => r.uiMs ?? Number.NaN],
 ];
 
@@ -216,7 +217,7 @@ function section(rs: Visit[], out: string[]) {
     for (const [name, f] of MILESTONES)
         out.push(`  ${name.padEnd(32)} ${cell(rs.map(f))}`);
     requestLines(rs, out);
-    if (kind === "warm") return;
+    if (kind !== "cold") return;
     connectLines(rs, out);
     criticalPath(rs, out);
 }
@@ -240,7 +241,7 @@ export function report(rows: Visit[]): string {
     );
 
     for (const condition of ["desktop", "mobile"] as const)
-        for (const kind of ["cold", "warm"] as const)
+        for (const kind of ["cold", "warm", "nav"] as const)
             section(
                 ok.filter((r) => r.condition === condition && r.kind === kind),
                 out
