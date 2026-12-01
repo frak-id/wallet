@@ -12,9 +12,8 @@
             "footerPrivacy": "Privacy policy",
             "ssoError": "We could not log you in with Shopify. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
             "sessionError": "We could not finish logging you in. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
-            "walletError": "We could not log you in with your Frak account. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
+            "walletError": "We could not log you in with your Frak wallet. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
             "methods": {
-                "wallet": "Frak account",
                 "email": "Continue with email",
                 "shopify": "Continue with Shopify"
             },
@@ -22,6 +21,7 @@
                 "emailPlaceholder": "Email address",
                 "passwordPlaceholder": "Password",
                 "newPasswordPlaceholder": "New password",
+                "createPasswordPlaceholder": "Create a password",
                 "passwordHint": "At least 10 characters.",
                 "submit": "Log in",
                 "registerSubmit": "Create account",
@@ -247,7 +247,7 @@
                 "nav": "Budget"
             },
             "setupStatus": {
-                "nav": "Setup status"
+                "nav": "Setup checklist"
             },
             "push": {
                 "nav": "Push"
@@ -728,7 +728,7 @@
                     "daily": "Per day",
                     "weekly": "Per week",
                     "monthly": "Per month",
-                    "description": "Choose Whole campaign for one total amount, or a limit per day, per week or per 30-day month."
+                    "description": "Choose “Whole campaign” for one total amount, or a limit per day, per week or per 30-day month."
                 },
                 "cap": {
                     "label": "Budget amount",
@@ -1423,8 +1423,8 @@
     "bank": {
         "banner": {
             "depleted": "Your reward budget is empty. Rewards can't be paid.",
-            "paused": "Rewards are paused, so no reward is paid. Open Manage budget. Turning Pay rewards back on needs a linked Frak wallet.",
-            "warning": "Your budget is low, or your spending limit is below your budget. Open Manage budget, then add funds or raise the limit.",
+            "paused": "Rewards are paused, so no reward is paid. Open “Manage budget”. Turning “Pay rewards” back on needs a linked Frak wallet.",
+            "warning": "Your budget is low, or your spending limit is below your budget. Open “Manage budget”, then add funds or raise the limit.",
             "notDeployed": "Your reward budget isn't set up yet. Set it up to add funds and pay rewards.",
             "ctaAddFunds": "Add funds",
             "ctaManageBank": "Manage budget",
@@ -1471,11 +1471,11 @@
                 "withdrawPlaceholder": "Max {{amount}}",
                 "limitHint": "The most Frak can pay out as rewards. Keep it at or above 'Available for rewards'.",
                 "withdrawHint": "You can withdraw up to the amount available for rewards. The funds go to your Frak wallet, which opens so you can confirm.",
-                "withdrawLocked": "To withdraw, turn Pay rewards off first."
+                "withdrawLocked": "To withdraw, turn “Pay rewards” off first."
             },
             "noLimit": "No spending limit",
             "intro": "Your budget is the money Frak uses to pay rewards to your ambassadors.",
-            "walletlessPayRewards": "Pay rewards needs a linked Frak wallet. Link it with the card below.",
+            "walletlessPayRewards": "“Pay rewards” needs a linked Frak wallet. Link it with the card below.",
             "distributingHintOn": "Frak pays rewards from your budget through your active campaigns.",
             "distributingHintOff": "No reward is paid while this is off. You can withdraw your funds.",
             "currencyName": {
@@ -1510,7 +1510,7 @@
         },
         "linkWallet": {
             "title": "Link your Frak wallet",
-            "description": "You need it to turn Pay rewards on or off, change the spending limit and withdraw funds. Adding funds works without it.",
+            "description": "You need it to turn “Pay rewards” on or off, change the spending limit and withdraw funds. Adding funds works without it.",
             "cta": "Link wallet"
         },
         "errors": {
@@ -1519,11 +1519,11 @@
         "pending": "Confirm in your Frak wallet if it is open. This screen updates once the change is saved.",
         "walletPrompt": {
             "payRewardsOn": {
-                "title": "Turn on Pay rewards",
+                "title": "Turn on “Pay rewards”",
                 "description": "Allow Frak to pay rewards from your budget."
             },
             "payRewardsOff": {
-                "title": "Turn off Pay rewards",
+                "title": "Turn off “Pay rewards”",
                 "description": "Stop paying rewards from your budget."
             },
             "revokeLimit": {
@@ -1789,7 +1789,7 @@
                 "connected": "Email verified",
                 "pending": "Email not verified",
                 "addPasswordCta": "Add password",
-                "linkWalletHint": "Needed to turn Pay rewards on or off, change your spending limit and withdraw funds."
+                "linkWalletHint": "Needed to turn “Pay rewards” on or off, change your spending limit and withdraw funds."
             },
             "sessions": {
                 "title": "Signed-in devices",
@@ -1944,8 +1944,8 @@
                     "description": "Rewards are paid from this budget."
                 },
                 "runningBank": {
-                    "name": "Turn on Pay rewards",
-                    "description": "Rewards are paid only when Pay rewards is on in Manage budget. This needs a linked Frak wallet."
+                    "name": "Turn on “Pay rewards”",
+                    "description": "Rewards are paid only when “Pay rewards” is on in “Manage budget”. This needs a linked Frak wallet."
                 },
                 "addCampaign": {
                     "name": "Launch a campaign",
@@ -2138,7 +2138,7 @@
         },
         "team": {
             "headers": {
-                "wallet": "Member",
+                "wallet": "Team member",
                 "role": "Role",
                 "action": "Action"
             },

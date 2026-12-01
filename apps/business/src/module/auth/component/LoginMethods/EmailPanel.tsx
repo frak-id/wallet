@@ -378,7 +378,7 @@ function RegisterForm({
                 variant="bare"
                 tone="muted"
                 autoComplete="new-password"
-                label={t("auth.login.email.newPasswordPlaceholder")}
+                label={t("auth.login.email.createPasswordPlaceholder")}
                 hint={
                     failure
                         ? t(

@@ -21,6 +21,7 @@ export default interface Resources {
         "dashboardImageAlt": "Preview of the Frak dashboard",
         "email": {
           "backToLogin": "Back to log in",
+          "createPasswordPlaceholder": "Create a password",
           "emailPlaceholder": "Email address",
           "existingAccountHint": "If this email already has an account, log in with its password or reset it.",
           "forgotPassword": "Forgot your password?",
@@ -50,8 +51,7 @@ export default interface Resources {
         "heroTitleLine2": "Frak dashboard",
         "methods": {
           "email": "Continue with email",
-          "shopify": "Continue with Shopify",
-          "wallet": "Frak account"
+          "shopify": "Continue with Shopify"
         },
         "or": "or",
         "sessionError": "We could not finish logging you in. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
@@ -62,7 +62,7 @@ export default interface Resources {
           "submit": "Continue with Shopify"
         },
         "ssoError": "We could not log you in with Shopify. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
-        "walletError": "We could not log you in with your Frak account. Try again. If it keeps failing, use another method or email hello@frak-labs.com."
+        "walletError": "We could not log you in with your Frak wallet. Try again. If it keeps failing, use another method or email hello@frak-labs.com."
       },
       "twoFactor": {
         "codePlaceholder": "6-digit code",
@@ -119,8 +119,8 @@ export default interface Resources {
         "ctaSetup": "Set up budget",
         "depleted": "Your reward budget is empty. Rewards can't be paid.",
         "notDeployed": "Your reward budget isn't set up yet. Set it up to add funds and pay rewards.",
-        "paused": "Rewards are paused, so no reward is paid. Open Manage budget. Turning Pay rewards back on needs a linked Frak wallet.",
-        "warning": "Your budget is low, or your spending limit is below your budget. Open Manage budget, then add funds or raise the limit."
+        "paused": "Rewards are paused, so no reward is paid. Open “Manage budget”. Turning “Pay rewards” back on needs a linked Frak wallet.",
+        "warning": "Your budget is low, or your spending limit is below your budget. Open “Manage budget”, then add funds or raise the limit."
       }
     },
     "campaigns": {
@@ -247,7 +247,7 @@ export default interface Resources {
           },
           "period": {
             "daily": "Per day",
-            "description": "Choose Whole campaign for one total amount, or a limit per day, per week or per 30-day month.",
+            "description": "Choose “Whole campaign” for one total amount, or a limit per day, per week or per 30-day month.",
             "global": "Whole campaign",
             "label": "Budget period",
             "monthly": "Per month",
@@ -1444,7 +1444,7 @@ export default interface Resources {
           "withdraw": "Withdraw",
           "withdrawCta": "Withdraw funds",
           "withdrawHint": "You can withdraw up to the amount available for rewards. The funds go to your Frak wallet, which opens so you can confirm.",
-          "withdrawLocked": "To withdraw, turn Pay rewards off first.",
+          "withdrawLocked": "To withdraw, turn “Pay rewards” off first.",
           "withdrawPlaceholder": "Max {{amount}}",
           "withdrawTooltip": "Sends your available funds to your Frak wallet. You can only withdraw while rewards are paused."
         },
@@ -1476,7 +1476,7 @@ export default interface Resources {
         },
         "totalExclVat": "Total with Frak fees. Only 'Available for rewards' below can be used.",
         "totalInclVat": "Total with VAT and Frak fees. Only 'Available for rewards' below can be used.",
-        "walletlessPayRewards": "Pay rewards needs a linked Frak wallet. Link it with the card below."
+        "walletlessPayRewards": "“Pay rewards” needs a linked Frak wallet. Link it with the card below."
       },
       "error": "We could not load your budget. Check your connection and try again.",
       "errors": {
@@ -1500,7 +1500,7 @@ export default interface Resources {
       },
       "linkWallet": {
         "cta": "Link wallet",
-        "description": "You need it to turn Pay rewards on or off, change the spending limit and withdraw funds. Adding funds works without it.",
+        "description": "You need it to turn “Pay rewards” on or off, change the spending limit and withdraw funds. Adding funds works without it.",
         "title": "Link your Frak wallet"
       },
       "pause": {
@@ -1520,11 +1520,11 @@ export default interface Resources {
         },
         "payRewardsOff": {
           "description": "Stop paying rewards from your budget.",
-          "title": "Turn off Pay rewards"
+          "title": "Turn off “Pay rewards”"
         },
         "payRewardsOn": {
           "description": "Allow Frak to pay rewards from your budget.",
-          "title": "Turn on Pay rewards"
+          "title": "Turn on “Pay rewards”"
         },
         "revokeLimit": {
           "description": "Set the spending limit to zero. No reward is paid in this currency until you raise it.",
@@ -2103,8 +2103,8 @@ export default interface Resources {
             "name": "Add another admin (recommended)"
           },
           "runningBank": {
-            "description": "Rewards are paid only when Pay rewards is on in Manage budget. This needs a linked Frak wallet.",
-            "name": "Turn on Pay rewards"
+            "description": "Rewards are paid only when “Pay rewards” is on in “Manage budget”. This needs a linked Frak wallet.",
+            "name": "Turn on “Pay rewards”"
           }
         },
         "success": "Your store is ready.",
@@ -2315,7 +2315,7 @@ export default interface Resources {
         "headers": {
           "action": "Action",
           "role": "Role",
-          "wallet": "Member"
+          "wallet": "Team member"
         },
         "invited": "Invitation sent",
         "me": "You:",
@@ -3034,7 +3034,7 @@ export default interface Resources {
           "emailMismatch": "Use the email of your account.",
           "emailTaken": "This email is already used by another account. Use another email, or log in with that account.",
           "linkWallet": "Link wallet",
-          "linkWalletHint": "Needed to turn Pay rewards on or off, change your spending limit and withdraw funds.",
+          "linkWalletHint": "Needed to turn “Pay rewards” on or off, change your spending limit and withdraw funds.",
           "password": "Email and password",
           "passwordAdded": "Password added and email verified.",
           "passwordExists": "This account already has a password.",
@@ -3168,7 +3168,7 @@ export default interface Resources {
           "nav": "Settings"
         },
         "setupStatus": {
-          "nav": "Setup status"
+          "nav": "Setup checklist"
         },
         "wallet": {
           "nav": "Frak wallet"
