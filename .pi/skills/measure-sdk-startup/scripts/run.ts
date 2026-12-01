@@ -1,6 +1,6 @@
 /**
  * measure-sdk-startup: time the Frak web SDK and listener of a deployed stage
- * from a synthetic merchant page, cold then warm, desktop and mobile-like.
+ * from a synthetic merchant page, cold then warm and nav, desktop and mobile-like.
  *
  *   bun scripts/run.ts --merchant <domain> [--stage prod|dev] [--runs N]
  *                      [--conditions desktop,mobile] [--label NAME] [--evidence DIR]
@@ -20,6 +20,9 @@ import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import type {
     BrowserContext,
+    CDPSession,
+    Page,
+    Request as PlaywrightRequest,
     Response as PlaywrightResponse,
 } from "@playwright/test";
 import {
@@ -158,7 +161,12 @@ const INIT = `(() => {
   const poll = () => {
     const el = document.querySelector("frak-button-share");
     const b = el && (el.querySelector("button") || (el.shadowRoot && el.shadowRoot.querySelector("button")));
-    if (b && b.getBoundingClientRect().width > 0) mark("button"); else requestAnimationFrame(poll);
+    if (b && b.getBoundingClientRect().width > 0) {
+      mark("button");
+      // The default text holds {REWARD}; the amount ("5 €") replaces it once getMerchantInformation answers.
+      if (/\\d/.test(b.textContent)) return mark("reward");
+    }
+    requestAnimationFrame(poll);
   };
   requestAnimationFrame(poll);
 })();`;
@@ -225,14 +233,35 @@ async function gzipSize(url: URL, res: PlaywrightResponse | null) {
     return gzCache.get(url.href) ?? null;
 }
 
-function recordRequests(
-    ctx: BrowserContext,
-    requests: Promise<Req>[],
-    measureGz: boolean
-) {
-    ctx.on("request", (req) => guardRequest(new URL(req.url()), req.method()));
-    ctx.on("requestfinished", (req) => {
-        requests.push(
+// One browser launch; `load` swaps the per-page fields, which the handlers read at event time.
+type Session = {
+    ctx: BrowserContext;
+    tab: Page;
+    cdp: CDPSession;
+    since: number;
+    marks: Record<string, number>;
+    requests: Promise<Req>[];
+    failed: Visit["failed"];
+    measureGz: boolean;
+};
+
+function recordRequests(s: Session) {
+    // A request that fails before reaching the network (DNS) reports startTime 0, so tag it with its page load instead.
+    const issuedBy = new WeakMap<PlaywrightRequest, number>();
+    s.ctx.on("request", (req) => {
+        issuedBy.set(req, s.since);
+        guardRequest(new URL(req.url()), req.method());
+    });
+    s.ctx.on("requestfailed", (req) => {
+        if (issuedBy.get(req) !== s.since) return;
+        s.failed.push({
+            url: req.url(),
+            error: req.failure()?.errorText ?? "",
+        });
+    });
+    s.ctx.on("requestfinished", (req) => {
+        const measureGz = s.measureGz;
+        s.requests.push(
             (async () => {
                 const res = await req.response();
                 const t = req.timing();
@@ -261,13 +290,7 @@ function recordRequests(
     });
 }
 
-async function visit(
-    dir: string,
-    run: number,
-    condition: Condition,
-    kind: Kind
-): Promise<Visit> {
-    await pace();
+async function launch(dir: string, condition: Condition): Promise<Session> {
     const rules = [
         `MAP ${merchant} 127.0.0.1:${PORT}`,
         ...allowed.map((h) => `EXCLUDE ${h}`),
@@ -286,29 +309,45 @@ async function visit(
                 ? { width: 390, height: 844 }
                 : { width: 1280, height: 800 },
     });
-    const marks: Record<string, number> = {};
-    await ctx.exposeBinding(
-        "__frakMark",
-        (_source, key: string, at: number) => {
-            marks[key] ??= at;
-        }
-    );
-    await ctx.addInitScript(INIT);
-    const requests: Promise<Req>[] = [];
-    const failed: Visit["failed"] = [];
-    recordRequests(
-        ctx,
-        requests,
-        condition === "desktop" && kind === "cold" && run < 2
-    );
-    ctx.on("requestfailed", (req) =>
-        failed.push({ url: req.url(), error: req.failure()?.errorText ?? "" })
-    );
-
     const tab = ctx.pages()[0] ?? (await ctx.newPage());
     const cdp = await ctx.newCDPSession(tab);
     if (condition === "mobile")
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    const s: Session = {
+        ctx,
+        tab,
+        cdp,
+        since: 0,
+        marks: {},
+        requests: [],
+        failed: [],
+        measureGz: false,
+    };
+    await ctx.exposeBinding(
+        "__frakMark",
+        (_source, key: string, at: number) => {
+            // A mark from the page being navigated away from must not fill the next page's slot.
+            if (at >= s.since) s.marks[key] ??= at;
+        }
+    );
+    await ctx.addInitScript(INIT);
+    recordRequests(s);
+    return s;
+}
+
+async function load(
+    s: Session,
+    run: number,
+    condition: Condition,
+    kind: Kind
+): Promise<Visit> {
+    await pace();
+    s.since = Date.now();
+    s.marks = {};
+    s.requests = [];
+    s.failed = [];
+    s.measureGz = condition === "desktop" && kind === "cold" && run < 2;
+    const { tab, cdp, marks } = s;
 
     let error: string | null = null;
     let timeOrigin = Number.NaN;
@@ -336,8 +375,9 @@ async function visit(
     const oopif = targetInfos.some(
         (t) => t.type === "iframe" && t.url.startsWith(hosts.wallet)
     );
-    const settled = await Promise.all(requests);
-    await ctx.close();
+    const settled = (await Promise.all(s.requests)).filter(
+        (x) => x.start >= s.since
+    );
 
     const rel = Object.fromEntries(
         Object.entries(marks).map(([k, v]) => [k, v - timeOrigin])
@@ -358,7 +398,7 @@ async function visit(
                 ? marks.sharingCta - marks.click
                 : null,
         requests: settled,
-        failed,
+        failed: s.failed,
     };
 }
 
@@ -371,15 +411,23 @@ outer: for (let run = 0; run < runs; run++) {
     for (const condition of run % 2 ? [...conditions].reverse() : conditions) {
         const dir = mkdtempSync(join(tmpdir(), "sdk-startup-profile-"));
         try {
-            for (const kind of ["cold", "warm"] as const) {
-                const v = await visit(dir, run, condition, kind);
-                rows.push(v);
-                appendFileSync(results, `${JSON.stringify(v)}\n`);
-                const m = v.marks;
-                console.log(
-                    `run ${run} ${condition.padEnd(7)} ${kind} ${v.error ?? "ok"}: ready ${m.ready?.toFixed(0)} rpc ${m.firstRpc?.toFixed(0)} button ${m.button?.toFixed(0)} sharing ${v.uiMs?.toFixed(0)}`
-                );
-                if (abortReason) break outer;
+            // warm relaunches the profile (new session); nav is the next page in the same tab.
+            for (const kinds of [["cold"], ["warm", "nav"]] as const) {
+                const s = await launch(dir, condition);
+                try {
+                    for (const kind of kinds) {
+                        const v = await load(s, run, condition, kind);
+                        rows.push(v);
+                        appendFileSync(results, `${JSON.stringify(v)}\n`);
+                        const m = v.marks;
+                        console.log(
+                            `run ${run} ${condition.padEnd(7)} ${kind.padEnd(4)} ${v.error ?? "ok"}: ready ${m.ready?.toFixed(0)} rpc ${m.firstRpc?.toFixed(0)} button ${m.button?.toFixed(0)} reward ${m.reward?.toFixed(0)} sharing ${v.uiMs?.toFixed(0)}`
+                        );
+                        if (abortReason) break outer;
+                    }
+                } finally {
+                    await s.ctx.close();
+                }
             }
         } finally {
             rmSync(dir, { recursive: true, force: true });
