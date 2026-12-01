@@ -12,7 +12,7 @@ import { useFrakClient } from "./useFrakClient";
 type QueryOptions = Omit<
     UseQueryOptions<
         GetMerchantInformationReturnType,
-        FrakRpcError,
+        FrakRpcError | Error,
         GetMerchantInformationReturnType
     >,
     "queryKey" | "queryFn"
@@ -51,7 +51,7 @@ export function useGetMerchantInformation({
     cacheTime,
 }: UseGetMerchantInformationParams = {}): UseQueryResult<
     GetMerchantInformationReturnType,
-    FrakRpcError
+    FrakRpcError | Error
 > {
     const client = useFrakClient();
 

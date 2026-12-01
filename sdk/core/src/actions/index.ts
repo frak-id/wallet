@@ -3,6 +3,7 @@ export { displaySharingPage } from "./displaySharingPage";
 export { ensureIdentity } from "./ensureIdentity";
 export { getInstallUrl } from "./getInstallUrl";
 export { getMerchantInformation } from "./getMerchantInformation";
+export { getMerchantRewards } from "./getMerchantRewards";
 export { getMergeToken } from "./getMergeToken";
 export { getRewardSummary } from "./getRewardSummary";
 export { getUserReferralStatus } from "./getUserReferralStatus";
