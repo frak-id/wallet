@@ -41,7 +41,7 @@ export const frakWalletSdkConfig: Omit<FrakWalletSdkConfig, "domain"> = {
                 "sdk.modal.login.primaryAction": "Continuer",
                 "sdk.modal.siweAuthenticate.title": "Confirmez que c'est vous",
                 "sdk.modal.siweAuthenticate.description":
-                    "Confirmez avec votre compte Frak pour continuer.",
+                    "Confirmez avec votre porte-monnaie Frak pour continuer.",
                 "sdk.modal.siweAuthenticate.primaryAction": "Confirmer",
             },
             en: {
@@ -51,7 +51,7 @@ export const frakWalletSdkConfig: Omit<FrakWalletSdkConfig, "domain"> = {
                 "sdk.modal.login.primaryAction": "Continue",
                 "sdk.modal.siweAuthenticate.title": "Confirm it's you",
                 "sdk.modal.siweAuthenticate.description":
-                    "Confirm with your Frak account to continue.",
+                    "Confirm with your Frak wallet to continue.",
                 "sdk.modal.siweAuthenticate.primaryAction": "Confirm",
             },
         },

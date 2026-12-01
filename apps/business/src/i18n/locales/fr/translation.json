@@ -12,9 +12,8 @@
             "footerPrivacy": "Politique de confidentialité",
             "ssoError": "La connexion avec Shopify a échoué. Réessayez. Si cela continue, utilisez une autre méthode ou écrivez à hello@frak-labs.com.",
             "sessionError": "Nous n'avons pas pu finaliser votre connexion. Réessayez. Si cela continue, utilisez une autre méthode ou écrivez à hello@frak-labs.com.",
-            "walletError": "La connexion avec votre compte Frak a échoué. Réessayez. Si cela continue, utilisez une autre méthode ou écrivez à hello@frak-labs.com.",
+            "walletError": "La connexion avec votre porte-monnaie Frak a échoué. Réessayez. Si cela continue, utilisez une autre méthode ou écrivez à hello@frak-labs.com.",
             "methods": {
-                "wallet": "Compte Frak",
                 "email": "Continuer avec un e-mail",
                 "shopify": "Continuer avec Shopify"
             },
@@ -22,6 +21,7 @@
                 "emailPlaceholder": "Adresse e-mail",
                 "passwordPlaceholder": "Mot de passe",
                 "newPasswordPlaceholder": "Nouveau mot de passe",
+                "createPasswordPlaceholder": "Créer un mot de passe",
                 "passwordHint": "Au moins 10 caractères.",
                 "submit": "Se connecter",
                 "registerSubmit": "Créer un compte",
@@ -247,7 +247,7 @@
                 "nav": "Budget"
             },
             "setupStatus": {
-                "nav": "État de configuration"
+                "nav": "Étapes de configuration"
             },
             "push": {
                 "nav": "Push"
@@ -728,7 +728,7 @@
                     "daily": "Par jour",
                     "weekly": "Par semaine",
                     "monthly": "Par mois",
-                    "description": "Choisissez Toute la campagne pour un montant total, ou une limite par jour, par semaine ou par mois de 30 jours."
+                    "description": "Choisissez « Toute la campagne » pour un montant total, ou une limite par jour, par semaine ou par mois de 30 jours."
                 },
                 "cap": {
                     "label": "Montant du budget",
@@ -1423,8 +1423,8 @@
     "bank": {
         "banner": {
             "depleted": "Votre budget de récompenses est vide. Les récompenses ne peuvent pas être versées.",
-            "paused": "Les récompenses sont en pause : aucune n'est versée. Ouvrez Gérer le budget. Réactiver Verser les récompenses demande un porte-monnaie Frak lié.",
-            "warning": "Votre budget est bas, ou votre limite de dépense est inférieure à votre budget. Ouvrez Gérer le budget, puis ajoutez des fonds ou augmentez la limite.",
+            "paused": "Les récompenses sont en pause : aucune n'est versée. Ouvrez « Gérer le budget ». Réactiver « Verser les récompenses » demande un porte-monnaie Frak lié.",
+            "warning": "Votre budget est bas, ou votre limite de dépense est inférieure à votre budget. Ouvrez « Gérer le budget », puis ajoutez des fonds ou augmentez la limite.",
             "notDeployed": "Votre budget de récompenses n'est pas encore configuré. Configurez-le pour ajouter des fonds et verser des récompenses.",
             "ctaAddFunds": "Ajouter des fonds",
             "ctaManageBank": "Gérer le budget",
@@ -1471,11 +1471,11 @@
                 "withdrawPlaceholder": "Max {{amount}}",
                 "limitHint": "Le maximum que Frak peut verser en récompenses. Gardez-la égale ou supérieure à « Disponible pour les récompenses ».",
                 "withdrawHint": "Vous pouvez retirer jusqu'au montant disponible pour les récompenses. Les fonds vont vers votre porte-monnaie Frak, qui s'ouvre pour que vous confirmiez.",
-                "withdrawLocked": "Pour retirer des fonds, désactivez d'abord Verser les récompenses."
+                "withdrawLocked": "Pour retirer des fonds, désactivez d'abord « Verser les récompenses »."
             },
             "noLimit": "Aucune limite de dépense",
             "intro": "Votre budget est l'argent que Frak utilise pour verser les récompenses à vos ambassadeurs.",
-            "walletlessPayRewards": "Verser les récompenses demande un porte-monnaie Frak lié. Liez-le avec la carte ci-dessous.",
+            "walletlessPayRewards": "« Verser les récompenses » demande un porte-monnaie Frak lié. Liez-le avec la carte ci-dessous.",
             "distributingHintOn": "Frak verse les récompenses de votre budget grâce à vos campagnes actives.",
             "distributingHintOff": "Aucune récompense n'est versée tant que c'est désactivé. Vous pouvez retirer vos fonds.",
             "currencyName": {
@@ -1510,7 +1510,7 @@
         },
         "linkWallet": {
             "title": "Liez votre porte-monnaie Frak",
-            "description": "Il est nécessaire pour activer ou désactiver Verser les récompenses, changer la limite de dépense et retirer des fonds. Ajouter des fonds fonctionne sans lui.",
+            "description": "Il est nécessaire pour activer ou désactiver « Verser les récompenses », changer la limite de dépense et retirer des fonds. Ajouter des fonds fonctionne sans lui.",
             "cta": "Lier mon porte-monnaie"
         },
         "errors": {
@@ -1519,11 +1519,11 @@
         "pending": "Confirmez dans votre porte-monnaie Frak s'il est ouvert. Cet écran se met à jour une fois le changement enregistré.",
         "walletPrompt": {
             "payRewardsOn": {
-                "title": "Activer Verser les récompenses",
+                "title": "Activer « Verser les récompenses »",
                 "description": "Autoriser Frak à verser des récompenses depuis votre budget."
             },
             "payRewardsOff": {
-                "title": "Désactiver Verser les récompenses",
+                "title": "Désactiver « Verser les récompenses »",
                 "description": "Arrêter de verser des récompenses depuis votre budget."
             },
             "revokeLimit": {
@@ -1789,7 +1789,7 @@
                 "connected": "E-mail vérifié",
                 "pending": "E-mail à vérifier",
                 "addPasswordCta": "Ajouter un mot de passe",
-                "linkWalletHint": "Nécessaire pour activer ou désactiver Verser les récompenses, changer votre limite de dépense et retirer des fonds."
+                "linkWalletHint": "Nécessaire pour activer ou désactiver « Verser les récompenses », changer votre limite de dépense et retirer des fonds."
             },
             "sessions": {
                 "title": "Appareils connectés",
@@ -1944,8 +1944,8 @@
                     "description": "Les récompenses sont versées à partir de ce budget."
                 },
                 "runningBank": {
-                    "name": "Activer Verser les récompenses",
-                    "description": "Les récompenses ne sont versées que si Verser les récompenses est activé dans Gérer le budget. Cela demande un porte-monnaie Frak lié."
+                    "name": "Activer « Verser les récompenses »",
+                    "description": "Les récompenses ne sont versées que si « Verser les récompenses » est activé dans « Gérer le budget ». Cela demande un porte-monnaie Frak lié."
                 },
                 "addCampaign": {
                     "name": "Lancer une campagne",
@@ -2138,7 +2138,7 @@
         },
         "team": {
             "headers": {
-                "wallet": "Membre",
+                "wallet": "Membre de l'équipe",
                 "role": "Rôle",
                 "action": "Action"
             },

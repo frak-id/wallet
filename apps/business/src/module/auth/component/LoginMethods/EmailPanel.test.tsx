@@ -62,7 +62,7 @@ describe("EmailPanel register then automatic login", () => {
             }
         );
         fireEvent.change(
-            screen.getByLabelText("auth.login.email.newPasswordPlaceholder"),
+            screen.getByLabelText("auth.login.email.createPasswordPlaceholder"),
             { target: { value: "un-mot-de-passe-long" } }
         );
         fireEvent.click(screen.getByText("auth.login.email.registerSubmit"));

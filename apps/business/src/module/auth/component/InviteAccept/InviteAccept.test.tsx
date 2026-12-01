@@ -170,7 +170,7 @@ describe("InviteAccept", () => {
         ).not.toBeInTheDocument();
 
         fireEvent.change(
-            screen.getByLabelText("auth.login.email.newPasswordPlaceholder"),
+            screen.getByLabelText("auth.login.email.createPasswordPlaceholder"),
             { target: { value: "long-enough-password" } }
         );
         fireEvent.click(screen.getByText("auth.invite.submit"));
@@ -215,7 +215,7 @@ describe("InviteAccept", () => {
         render(<InviteAccept token="tok" />);
 
         fireEvent.change(
-            screen.getByLabelText("auth.login.email.newPasswordPlaceholder"),
+            screen.getByLabelText("auth.login.email.createPasswordPlaceholder"),
             { target: { value: "long-enough-password" } }
         );
         fireEvent.click(screen.getByText("auth.invite.submit"));
@@ -248,7 +248,7 @@ describe("InviteAccept", () => {
         render(<InviteAccept token="tok" />);
 
         fireEvent.change(
-            screen.getByLabelText("auth.login.email.newPasswordPlaceholder"),
+            screen.getByLabelText("auth.login.email.createPasswordPlaceholder"),
             { target: { value: "long-enough-password" } }
         );
         fireEvent.click(screen.getByText("auth.invite.submit"));
@@ -264,7 +264,7 @@ describe("InviteAccept", () => {
         render(<InviteAccept token="tok" />);
 
         fireEvent.change(
-            screen.getByLabelText("auth.login.email.newPasswordPlaceholder"),
+            screen.getByLabelText("auth.login.email.createPasswordPlaceholder"),
             { target: { value: "short" } }
         );
         const submit = screen.getByText("auth.invite.submit").closest("button");
