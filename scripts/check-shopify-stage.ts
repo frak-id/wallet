@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+    APP_CONFIG_PATHS,
     applyLiquidRegion,
     LISTENER_PATH,
     renderLiquidRegion,
     renderStageModule,
     STAGE_MODULE_PATH,
     STAGE_ORIGINS,
+    undeclaredOrigins,
 } from "../apps/shopify/scripts/stageArtifacts";
 
 /**
@@ -32,6 +34,22 @@ if (readFileSync(STAGE_MODULE_PATH, "utf8") !== renderStageModule(prod)) {
     drifted.push(relative(STAGE_MODULE_PATH));
 }
 
+const undeclared = (["prod", "dev"] as const).flatMap((stage) =>
+    undeclaredOrigins(
+        STAGE_ORIGINS[stage],
+        readFileSync(APP_CONFIG_PATHS[stage], "utf8")
+    ).map((entry) => `${relative(APP_CONFIG_PATHS[stage])} ${entry}`)
+);
+
+if (undeclared.length > 0) {
+    console.error(
+        `❌ Shopify [network_access] misses the stage origins:\n${undeclared
+            .map((line) => `   ${line}`)
+            .join("\n")}`
+    );
+    process.exit(1);
+}
+
 if (drifted.length > 0) {
     console.error(
         `❌ Shopify stage artifacts are not on the production table:\n${drifted
@@ -42,5 +60,5 @@ if (drifted.length > 0) {
 }
 
 console.log(
-    `✅ Shopify stage artifacts on the production table — ${relative(LISTENER_PATH)} + ${relative(STAGE_MODULE_PATH)}`
+    `✅ Shopify stage artifacts on the production table — ${relative(LISTENER_PATH)} + ${relative(STAGE_MODULE_PATH)}; both app configs declare their stage origins`
 );

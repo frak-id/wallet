@@ -27,6 +27,23 @@ url = "https://sdk.frak.id/shopify/ambassador"
 prefix = "apps"
 subpath = "ambassador"
 
+# What the storefront (theme blocks, app proxy page, web pixel) links to and loads.
+# Must cover the origins of `scripts/stageArtifacts.ts` (prod), checked by
+# `bun run check:shopify-stage`.
+[network_access]
+allowed_navigation_hosts = [
+  # Install link, rewards page, SSO popup
+  "wallet.frak.id",
+  # Ambassador page footer
+  "frak.id",
+]
+allowed_sources = [
+  # SDK pointer, listener iframe, backend, dashboard images, analytics
+  "https://*.frak.id",
+  # The SDK release the pointer imports, and the listener's onerror fallback
+  "https://cdn.jsdelivr.net",
+]
+
 [auth]
 redirect_urls = [
   "https://extension-shop.frak.id/auth/callback",
