@@ -235,7 +235,7 @@ export default async ({ page, step, expect }) => {
             await expect(heading).not.toHaveText(before);
         }
     };
-    // A tour restarts on its current step when a choice inside the highlighted card adds steps.
+    // A choice inside the highlighted card updates the open tour in place, on its current step.
     const choose = async (control, total, name) => {
         await control.click();
         await expect(progress).toHaveText(t.progress(1, total));
