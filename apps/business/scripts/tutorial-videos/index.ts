@@ -1,13 +1,14 @@
-import { spawnSync } from "node:child_process";
 import { mkdirSync, renameSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
+import { type Lang, loadTranslations, parseSize, toMp4 } from "./common";
 import { type DevServer, startDevServer } from "./devServer";
 import { scenarios } from "./scenarios";
-import { type Lang, loadTranslations, record, type Size } from "./studio";
+import { record } from "./studio";
 
 const APP_DIR = resolve(import.meta.dirname, "../..");
+const LOCALES_DIR = join(APP_DIR, "src/i18n/locales");
 const BROWSER_LOCALES: Record<Lang, string> = { fr: "fr-FR", en: "en-US" };
 
 const USAGE = `Records tutorial videos of the business dashboard (demo mode, hermetic).
@@ -40,12 +41,6 @@ function fail(message: string): never {
     process.exit(2);
 }
 
-function parseSize(text: string): Size {
-    const match = text.match(/^(\d+)x(\d+)$/);
-    if (!match) fail(`--size takes WIDTHxHEIGHT, got "${text}"`);
-    return { width: Number(match[1]), height: Number(match[2]) };
-}
-
 function parseLangs(text: string): Lang[] {
     return text.split(",").map((value) => {
         const lang = value.trim().slice(0, 2).toLowerCase();
@@ -53,39 +48,6 @@ function parseLangs(text: string): Lang[] {
             fail(`--locale takes fr and/or en, got "${value}"`);
         return lang;
     });
-}
-
-/** H.264 MP4 without the frames recorded before the scenario's start mark; false when ffmpeg is missing. */
-function toMp4(webm: string, mp4: string, trimStartSec: number): boolean {
-    const { error, status } = spawnSync(
-        "ffmpeg",
-        [
-            ...[
-                "-y",
-                "-loglevel",
-                "error",
-                "-ss",
-                trimStartSec.toFixed(2),
-                "-i",
-                webm,
-            ],
-            ...[
-                "-c:v",
-                "libx264",
-                "-preset",
-                "slow",
-                "-crf",
-                "20",
-                "-pix_fmt",
-                "yuv420p",
-            ],
-            ...["-movflags", "+faststart", "-an", mp4],
-        ],
-        { stdio: "inherit" }
-    );
-    if (error) return false;
-    if (status !== 0) throw new Error(`ffmpeg exited ${status} on ${webm}`);
-    return true;
 }
 
 if (values.help) {
@@ -105,9 +67,9 @@ if (unknown.length) fail(`Unknown scenario: ${unknown.join(", ")}`);
 const selected = positionals.length
     ? scenarios.filter((s) => positionals.includes(s.name))
     : scenarios;
-const size = parseSize(values.size);
+const size = parseSize(values.size, fail);
 const jobs = parseLangs(values.locale).flatMap((lang) => {
-    const t = loadTranslations(APP_DIR, lang);
+    const t = loadTranslations(LOCALES_DIR, lang);
     return selected.map((scenario) => ({ lang, t, scenario }));
 });
 const outDir = resolve(values.out);
