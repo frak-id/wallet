@@ -172,7 +172,12 @@ export class MerchantRepository {
             where: eq(merchantsTable.domain, domain),
         });
         const value = result ?? null;
-        this.domainCache.set(domain, { value });
+        // A miss stays short: another pod may register this domain, and only its own cache is cleared.
+        this.domainCache.set(
+            domain,
+            { value },
+            value ? undefined : { ttl: 60_000 }
+        );
         return value;
     }
 
@@ -259,6 +264,8 @@ export class MerchantRepository {
             if (!result) {
                 throw new Error("Failed to create merchant");
             }
+            // Lookups made before registration cached a miss for this domain.
+            this.invalidateCache(result);
             return result;
         } catch (error) {
             if (isUniqueViolation(error)) {
