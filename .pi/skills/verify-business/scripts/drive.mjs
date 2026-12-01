@@ -23,7 +23,9 @@ if (!BUSINESS_URL || !PLAYWRIGHT_HOME || !EVIDENCE_DIR || !flowPath) {
 const MERCHANT_ID = "11111111-1111-1111-1111-111111111111";
 const require = createRequire(join(PLAYWRIGHT_HOME, "package.json"));
 const pw = require("@playwright/test");
-const { devices, expect } = pw;
+const { devices } = pw;
+// Each run's vite compiles a page on its first visit, which can outlast the default 5 s on a busy machine.
+const expect = pw.expect.configure({ timeout: 15_000 });
 const browserName = VERIFY_BROWSER ?? "chromium";
 const PROFILES = {
     chromium: "Desktop Chrome",
