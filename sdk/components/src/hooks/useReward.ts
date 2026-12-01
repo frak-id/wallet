@@ -1,15 +1,16 @@
 import type { InteractionTypeKey, ProductDetails } from "@frak-labs/core-sdk";
-import { getMerchantInformation } from "@frak-labs/core-sdk/actions";
+import { getMerchantRewards } from "@frak-labs/core-sdk/actions";
 import {
     type RewardAudience,
     selectBestReward,
 } from "@frak-labs/core-sdk/rewards";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 
 /**
  * Hook to fetch and format the best reward for a given interaction type.
  *
- * Calls `getMerchantInformation`, picks the highest-value reward across all
+ * Calls `getMerchantRewards`, which needs no client, so the amount shows as
+ * soon as the component renders. Picks the highest-value reward across all
  * matching live campaigns for the requested `audience` side, and returns it as
  * a formatted string.
  *
@@ -31,16 +32,14 @@ export function useReward(
     const [reward, setReward] = useState<string | undefined>(undefined);
     const [hasReward, setHasReward] = useState(false);
 
-    useEffect(() => {
+    // Layout effect: a cached reward then lands before paint, so the button's first frame shows it.
+    useLayoutEffect(() => {
         if (!shouldUseReward) return;
 
-        const client = window.FrakSetup?.client;
-        if (!client) return;
-
-        getMerchantInformation(client)
-            .then((merchantInfo) => {
-                const best = selectBestReward(merchantInfo.rewards, {
-                    currency: client.config.metadata?.currency,
+        getMerchantRewards()
+            .then((rewards) => {
+                const best = selectBestReward(rewards, {
+                    currency: window.FrakSetup?.config?.metadata?.currency,
                     targetInteraction,
                     audience,
                     products,

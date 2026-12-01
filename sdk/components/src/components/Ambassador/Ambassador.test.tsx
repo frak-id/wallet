@@ -654,6 +654,48 @@ describe("Ambassador", () => {
         ).not.toHaveAttribute("href");
     });
 
+    it("requests both reward sides before the client is ready", () => {
+        vi.mocked(useClientReadyHook.useClientReady).mockReturnValue({
+            shouldRender: true,
+            isHidden: false,
+            isClientReady: false,
+        });
+
+        render(<Ambassador />);
+
+        expect(referrerRewardImpl).toHaveBeenCalledWith(
+            true,
+            undefined,
+            "referrer"
+        );
+        expect(refereeRewardImpl).toHaveBeenCalledWith(
+            true,
+            undefined,
+            "referee"
+        );
+    });
+
+    it("does not request rewards before the SDK config is known", () => {
+        vi.mocked(useClientReadyHook.useClientReady).mockReturnValue({
+            shouldRender: false,
+            isHidden: false,
+            isClientReady: false,
+        });
+
+        render(<Ambassador />);
+
+        expect(referrerRewardImpl).toHaveBeenCalledWith(
+            false,
+            undefined,
+            "referrer"
+        );
+        expect(refereeRewardImpl).toHaveBeenCalledWith(
+            false,
+            undefined,
+            "referee"
+        );
+    });
+
     // ─── Analytics ───
 
     it("reports ambassador_impression once per mount", () => {

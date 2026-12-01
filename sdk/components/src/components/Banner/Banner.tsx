@@ -153,7 +153,7 @@ export function Banner({
         [products]
     );
     const { reward } = useReward(
-        mode === "referral" && isClientReady,
+        mode === "referral" && shouldRender,
         interaction,
         "referee",
         parsedProducts

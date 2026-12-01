@@ -66,7 +66,7 @@ import type { ButtonShareProps } from "./types";
  * ```
  *
  * @see {@link @frak-labs/core-sdk!actions.displaySharingPage | `displaySharingPage()`} for more info about the sharing-page flow
- * @see {@link @frak-labs/core-sdk!actions.getMerchantInformation | `getMerchantInformation()`} for more info about the estimated reward fetching
+ * @see {@link @frak-labs/core-sdk!actions.getMerchantRewards | `getMerchantRewards()`} for more info about the estimated reward fetching
  */
 export function ButtonShare({
     placement: placementId,
@@ -107,7 +107,7 @@ export function ButtonShare({
         [products]
     );
     const { reward } = useReward(
-        wantsReward && isClientReady,
+        wantsReward && shouldRender,
         resolvedTargetInteraction,
         undefined,
         parsedProducts
