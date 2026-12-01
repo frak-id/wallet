@@ -10,7 +10,7 @@ describe("onboardingTourStore", () => {
             welcomeStatus: "pending",
             autoPageTours: true,
             seenTours: [],
-            pageToursOnHold: false,
+            autoToursOnHold: false,
             activeTour: null,
             activePart: null,
             stepIndex: 0,
@@ -70,29 +70,29 @@ describe("onboardingTourStore", () => {
         ).toEqual(["members", "campaignWizardReward:tiered"]);
     });
 
-    it("holds page tours when the first welcome tour is skipped", () => {
+    it("holds automatic tours when the first welcome tour is skipped", () => {
         onboardingTourStore.getState().startTour("welcome");
         onboardingTourStore.getState().closeTour("dismissed");
 
-        expect(onboardingTourStore.getState().pageToursOnHold).toBe(true);
+        expect(onboardingTourStore.getState().autoToursOnHold).toBe(true);
 
-        onboardingTourStore.getState().releasePageTours();
-        expect(onboardingTourStore.getState().pageToursOnHold).toBe(false);
+        onboardingTourStore.getState().releaseAutoTours();
+        expect(onboardingTourStore.getState().autoToursOnHold).toBe(false);
     });
 
-    it("does not hold page tours after a finished welcome tour", () => {
+    it("does not hold automatic tours after a finished welcome tour", () => {
         onboardingTourStore.getState().startTour("welcome");
         onboardingTourStore.getState().closeTour("completed");
 
-        expect(onboardingTourStore.getState().pageToursOnHold).toBe(false);
+        expect(onboardingTourStore.getState().autoToursOnHold).toBe(false);
     });
 
-    it("does not hold page tours when a replayed welcome tour is skipped", () => {
+    it("does not hold automatic tours when a replayed welcome tour is skipped", () => {
         onboardingTourStore.setState({ welcomeStatus: "completed" });
         onboardingTourStore.getState().startTour("welcome");
         onboardingTourStore.getState().closeTour("dismissed");
 
-        expect(onboardingTourStore.getState().pageToursOnHold).toBe(false);
+        expect(onboardingTourStore.getState().autoToursOnHold).toBe(false);
     });
 
     it("keeps the choices made on the page out of storage", () => {
@@ -134,11 +134,22 @@ describe("onboardingTourStore", () => {
     it("closes a welcome tour that could not load without recording an outcome", () => {
         onboardingTourStore.getState().startTour("welcome");
         onboardingTourStore.getState().setStep(2);
-        onboardingTourStore.getState().abortTour();
+        onboardingTourStore.getState().failTour();
 
         expect(onboardingTourStore.getState().activeTour).toBeNull();
         expect(onboardingTourStore.getState().stepIndex).toBe(0);
         expect(onboardingTourStore.getState().welcomeStatus).toBe("pending");
+        expect(onboardingTourStore.getState().autoToursOnHold).toBe(true);
+    });
+
+    it("aborts a tour without holding automatic tours", () => {
+        onboardingTourStore
+            .getState()
+            .startTour("campaignWizardReward", "tiered");
+        onboardingTourStore.getState().abortTour();
+
+        expect(onboardingTourStore.getState().activeTour).toBeNull();
+        expect(onboardingTourStore.getState().autoToursOnHold).toBe(false);
     });
 
     describe("first visit", () => {

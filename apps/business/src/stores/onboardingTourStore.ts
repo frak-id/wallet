@@ -1,5 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { ProductScopeMode } from "@/module/campaigns/component/Creation/ProductsCampaign/utils";
+import type { RewardModel } from "@/module/campaigns/component/Creation/RewardCampaign/utils";
+import type { CampaignGoal } from "@/types/Campaign";
 import { welcomePopupStore } from "./welcomePopupStore";
 
 export type TourId =
@@ -29,9 +32,10 @@ export type TourKey = TourId | `${TourId}:${string}`;
 
 /** Choices made on the current page that add steps to its tour. */
 export type TourVariants = {
-    goal?: "sales" | "traffic" | "registration";
-    productsMode?: "all" | "specific";
-    rewardModel?: "fixed" | "percentage" | "tiered";
+    /** Only the goals the wizard offers. */
+    goal?: Extract<CampaignGoal, "sales" | "traffic" | "registration">;
+    productsMode?: ProductScopeMode;
+    rewardModel?: RewardModel;
     referralChain?: "enabled";
 };
 
@@ -42,8 +46,8 @@ type OnboardingTourState = {
     /** Page tours open by themselves the first time, on a browser that started with the welcome tour. */
     autoPageTours: boolean;
     seenTours: TourKey[];
-    /** No page tour opens by itself until the user leaves the page where they skipped the welcome tour. */
-    pageToursOnHold: boolean;
+    /** No tour opens by itself until the user leaves the page where they skipped the welcome tour, or where a tour failed to load. */
+    autoToursOnHold: boolean;
     activeTour: TourId | null;
     /** When set, only the steps of this part of the active tour are shown. */
     activePart: string | null;
@@ -52,10 +56,12 @@ type OnboardingTourState = {
     startTour: (tourId: TourId, part?: string) => void;
     setStep: (stepIndex: number) => void;
     closeTour: (outcome: "completed" | "dismissed") => void;
-    /** Closes the tour without recording an outcome, e.g. when it could not load. */
+    /** Closes the tour without recording an outcome. */
     abortTour: () => void;
+    /** Closes a tour that could not load, and holds automatic tours so they do not retry on this page. */
+    failTour: () => void;
     markSeen: (keys: TourKey[]) => void;
-    releasePageTours: () => void;
+    releaseAutoTours: () => void;
     setVariant: <K extends keyof TourVariants>(
         name: K,
         value: TourVariants[K] | undefined
@@ -77,7 +83,7 @@ export const onboardingTourStore = create<OnboardingTourState>()(
             welcomeStatus: isNewBrowser ? "pending" : "dismissed",
             autoPageTours: isNewBrowser,
             seenTours: [],
-            pageToursOnHold: false,
+            autoToursOnHold: false,
             activeTour: null,
             activePart: null,
             stepIndex: 0,
@@ -91,16 +97,23 @@ export const onboardingTourStore = create<OnboardingTourState>()(
             setStep: (stepIndex) => set({ stepIndex }),
             abortTour: () =>
                 set({ activeTour: null, activePart: null, stepIndex: 0 }),
+            failTour: () =>
+                set({
+                    activeTour: null,
+                    activePart: null,
+                    stepIndex: 0,
+                    autoToursOnHold: true,
+                }),
             closeTour: (outcome) => {
-                const { activeTour, welcomeStatus, pageToursOnHold } = get();
+                const { activeTour, welcomeStatus, autoToursOnHold } = get();
                 const isWelcome = activeTour === "welcome";
                 set({
                     activeTour: null,
                     activePart: null,
                     stepIndex: 0,
                     welcomeStatus: isWelcome ? outcome : welcomeStatus,
-                    pageToursOnHold:
-                        pageToursOnHold ||
+                    autoToursOnHold:
+                        autoToursOnHold ||
                         (isWelcome &&
                             welcomeStatus === "pending" &&
                             outcome === "dismissed"),
@@ -112,8 +125,8 @@ export const onboardingTourStore = create<OnboardingTourState>()(
                 if (unseen.length > 0)
                     set({ seenTours: [...seenTours, ...unseen] });
             },
-            releasePageTours: () => {
-                if (get().pageToursOnHold) set({ pageToursOnHold: false });
+            releaseAutoTours: () => {
+                if (get().autoToursOnHold) set({ autoToursOnHold: false });
             },
             setVariant: (name, value) => {
                 const { variants } = get();

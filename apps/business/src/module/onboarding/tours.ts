@@ -78,9 +78,14 @@ export function canOpenFullTour(tourId: TourId): boolean {
     return tourId !== "welcome" && !BARE_SHELL_TOURS.has(tourId);
 }
 
+/** The funding routes render their page under the budget sheet: no tour opens by itself over it. */
+function isFundingSheet(pathname: string): boolean {
+    return pathname.endsWith("/funding");
+}
+
 /** Pages where the welcome tour may start by itself. Not over a sheet or a wizard. */
 export function canAutoStartOn(pathname: string): boolean {
-    if (pathname.endsWith("/merchant/funding")) return false;
+    if (isFundingSheet(pathname)) return false;
     const tourId = resolveTourId(pathname);
     return (
         tourId === "stores" ||
@@ -93,11 +98,7 @@ export function canAutoStartOn(pathname: string): boolean {
 /** Pages whose tour may open by itself on a first visit. Not over a sheet. */
 export function canAutoStartPageTour(pathname: string): boolean {
     const tourId = resolveTourId(pathname);
-    return (
-        tourId !== null &&
-        tourId !== "welcome" &&
-        !pathname.endsWith("/funding")
-    );
+    return tourId !== null && tourId !== "welcome" && !isFundingSheet(pathname);
 }
 
 function keyOf(tourId: TourId, step: TourStep): TourKey {

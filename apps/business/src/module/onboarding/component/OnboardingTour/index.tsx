@@ -32,16 +32,18 @@ function useAutoTour(): AutoTour | null {
     const tours = useTours();
     const welcomeStatus = onboardingTourStore((s) => s.welcomeStatus);
     const autoPageTours = onboardingTourStore((s) => s.autoPageTours);
-    const pageToursOnHold = onboardingTourStore((s) => s.pageToursOnHold);
+    const autoToursOnHold = onboardingTourStore((s) => s.autoToursOnHold);
     const seenTours = onboardingTourStore((s) => s.seenTours);
     const activeTour = onboardingTourStore((s) => s.activeTour);
     const hasSeenAnnouncement = welcomePopupStore((s) => s.hasSeenWelcome);
 
-    if (activeTour || isDemoMode || !hasSeenAnnouncement) return null;
+    if (activeTour || autoToursOnHold || isDemoMode || !hasSeenAnnouncement) {
+        return null;
+    }
     if (welcomeStatus === "pending" && !isBare && canAutoStartOn(pathname)) {
         return { tourId: "welcome" };
     }
-    if (!autoPageTours || pageToursOnHold || !canAutoStartPageTour(pathname)) {
+    if (!autoPageTours || !canAutoStartPageTour(pathname)) {
         return null;
     }
     const tourId = resolveTourId(pathname);
@@ -54,13 +56,13 @@ function useAutoStartTours() {
     const { pathname } = useLocation();
     const next = useAutoTour();
     const startTour = onboardingTourStore((s) => s.startTour);
-    const releasePageTours = onboardingTourStore((s) => s.releasePageTours);
+    const releaseAutoTours = onboardingTourStore((s) => s.releaseAutoTours);
     const tourId = next?.tourId;
     const part = next?.part;
 
     useEffect(() => {
-        releasePageTours();
-    }, [pathname, releasePageTours]);
+        releaseAutoTours();
+    }, [pathname, releaseAutoTours]);
 
     useEffect(() => {
         if (!tourId) return;
@@ -118,6 +120,7 @@ function TourRunner({ tourId, part }: { tourId: TourId; part: string | null }) {
     const setStep = onboardingTourStore((s) => s.setStep);
     const closeTour = onboardingTourStore((s) => s.closeTour);
     const abortTour = onboardingTourStore((s) => s.abortTour);
+    const failTour = onboardingTourStore((s) => s.failTour);
     const startTour = onboardingTourStore((s) => s.startTour);
     const markSeen = onboardingTourStore((s) => s.markSeen);
     const { pathname } = useLocation();
@@ -184,14 +187,14 @@ function TourRunner({ tourId, part }: { tourId: TourId; part: string | null }) {
                 markSeen(tourKeys(tourId, stepsRef.current));
             })
             .catch(() => {
-                if (!controller.signal.aborted) abortTour();
+                if (!controller.signal.aborted) failTour();
             });
         return () => {
             controller.abort();
             tourRef.current?.stop();
             tourRef.current = null;
         };
-    }, [tourId, labels, setStep, closeTour, abortTour, startTour, markSeen]);
+    }, [tourId, labels, setStep, closeTour, failTour, startTour, markSeen]);
 
     return null;
 }

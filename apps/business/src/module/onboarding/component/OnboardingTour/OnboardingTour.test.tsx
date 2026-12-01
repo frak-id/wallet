@@ -50,7 +50,7 @@ const resetStores = (
         welcomeStatus,
         autoPageTours,
         seenTours: [],
-        pageToursOnHold: false,
+        autoToursOnHold: false,
         activeTour: null,
         activePart: null,
         stepIndex: 0,
@@ -453,6 +453,18 @@ describe("OnboardingTour", () => {
             pathnameMock.mockReturnValue("/m/store-1/merchant/funding");
             expect(await startsAfterDelay()).toBe(false);
         });
+
+        it("does not retry a tour that could not load on the same page", async () => {
+            startMock.mockRejectedValue(new Error("chunk failed"));
+            await startsAfterDelay();
+            act(() => {
+                vi.advanceTimersByTime(5000);
+            });
+            await flush();
+
+            expect(startMock).toHaveBeenCalledTimes(1);
+            expect(onboardingTourStore.getState().activeTour).toBeNull();
+        });
     });
 
     describe("page tours on a new browser", () => {
@@ -547,6 +559,21 @@ describe("OnboardingTour", () => {
             pathnameMock.mockReturnValue("/m/store-1/members");
             view.rerender(<OnboardingTour />);
             expect((await activeAfterDelay()).activeTour).toBe("members");
+        });
+
+        it("tries a tour that could not load again on the next page", async () => {
+            startMock.mockRejectedValueOnce(new Error("chunk failed"));
+            pathnameMock.mockReturnValue("/m/store-1/members");
+            const view = render(<OnboardingTour />);
+            expect((await activeAfterDelay()).activeTour).toBeNull();
+            expect((await activeAfterDelay()).activeTour).toBeNull();
+            expect(startMock).toHaveBeenCalledTimes(1);
+
+            pathnameMock.mockReturnValue("/m/store-1/campaigns/list");
+            view.rerender(<OnboardingTour />);
+
+            expect((await activeAfterDelay()).activeTour).toBe("campaignsList");
+            expect(startMock).toHaveBeenCalledTimes(2);
         });
     });
 
