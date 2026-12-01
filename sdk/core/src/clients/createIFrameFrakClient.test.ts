@@ -61,8 +61,12 @@ let currentConfig: {
 let resolveFreshConfig: (value: unknown) => void;
 let hasCachedConfig = true;
 
+const fetchRewardsEntry = vi.hoisted(() => vi.fn());
+vi.mock("../actions/getMerchantRewards", () => ({ fetchRewardsEntry }));
+
 vi.mock("../config/sdkConfigStore", () => ({
     sdkConfigStore: {
+        getMerchantId: vi.fn(() => currentConfig.merchantId || undefined),
         setCacheScope: vi.fn(),
         reset: vi.fn(),
         clearCache: vi.fn(),
@@ -94,6 +98,11 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
         vi.clearAllMocks();
         localStorage.clear();
         hasCachedConfig = true;
+        fetchRewardsEntry.mockReset();
+        fetchRewardsEntry.mockResolvedValue({
+            rewards: [],
+            fetchedAt: 1_000,
+        });
 
         // Real hashing by default; only the unhashable-binding case overrides it.
         const { sha256: realSha256 } = await vi.importActual<
@@ -145,6 +154,12 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
         return sendLifecycle.mock.calls
             .map(([event]) => event)
             .filter((event) => event.clientLifecycle === "resolved-config");
+    }
+
+    function merchantRewardsCalls() {
+        return sendLifecycle.mock.calls
+            .map(([event]) => event)
+            .filter((event) => event.clientLifecycle === "merchant-rewards");
     }
 
     function makeIframe(): HTMLIFrameElement {
@@ -249,6 +264,65 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
         await client.destroy({ detachOnly: true });
         await client.destroy();
         expect(releaseAnalytics).toHaveBeenCalled();
+    });
+
+    test("seeds the listener with the page's rewards once they are fetched", async () => {
+        const entry = {
+            rewards: [{ campaignId: "c1" }],
+            fetchedAt: 4_242,
+        };
+        fetchRewardsEntry.mockResolvedValue(entry);
+        const { createIFrameFrakClient } = await import(
+            "./createIFrameFrakClient"
+        );
+
+        void createIFrameFrakClient({
+            config: baseConfig(),
+            iframe: makeIframe(),
+        });
+
+        await vi.waitFor(() => expect(merchantRewardsCalls()).toHaveLength(1));
+        expect(fetchRewardsEntry).toHaveBeenCalledWith("cached-merchant");
+        expect(merchantRewardsCalls()[0]).toEqual({
+            clientLifecycle: "merchant-rewards",
+            data: { merchantId: "cached-merchant", ...entry },
+        });
+    });
+
+    test("sends no rewards when the page's fetch fails, and setup still completes", async () => {
+        fetchRewardsEntry.mockRejectedValue(new Error("backend down"));
+        const { createIFrameFrakClient } = await import(
+            "./createIFrameFrakClient"
+        );
+
+        await createIFrameFrakClient({
+            config: baseConfig(),
+            iframe: makeIframe(),
+        });
+        await vi.waitFor(() => expect(fetchRewardsEntry).toHaveBeenCalled());
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(merchantRewardsCalls()).toHaveLength(0);
+    });
+
+    test("does not hold setup while the rewards are in flight", async () => {
+        fetchRewardsEntry.mockReturnValue(new Promise(() => {}));
+        const { createIFrameFrakClient } = await import(
+            "./createIFrameFrakClient"
+        );
+
+        const client = await createIFrameFrakClient({
+            config: baseConfig(),
+            iframe: makeIframe(),
+        });
+        await vi.waitFor(() => expect(resolveFreshConfig).toBeDefined());
+        resolveFreshConfig({
+            merchantId: "cached-merchant",
+            domain: "cached.example.com",
+            allowedDomains: [],
+        });
+
+        await expect(client.waitForSetup).resolves.toBeUndefined();
     });
 
     test("holds RPC requests until the first resolved-config is actually posted", async () => {
