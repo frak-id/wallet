@@ -2940,12 +2940,6 @@
                 "body": "Lancez une nouvelle campagne ici."
             }
         },
-        "campaignWizard": {
-            "steps": {
-                "title": "Étape par étape",
-                "body": "La liste indique à quelle étape vous en êtes. Chaque étape est enregistrée quand vous sélectionnez « Continuer » : vous pouvez quitter et reprendre plus tard."
-            }
-        },
         "storeWizard": {
             "details": {
                 "title": "Ajouter une boutique",
@@ -3026,10 +3020,90 @@
                 "body": "Ajoutez le nom de votre entreprise, votre numéro de TVA, votre adresse et l'e-mail de facturation. Ils figurent sur toutes vos factures. Une fois enregistrées, vos factures et vos dépôts apparaissent sous cette carte, dans deux onglets. Sélectionnez l'icône de téléchargement pour obtenir un PDF."
             }
         },
+        "campaignWizardBasics": {
+            "steps": {
+                "title": "Étape par étape",
+                "body": "La liste indique à quelle étape vous en êtes. Chaque étape est enregistrée quand vous sélectionnez « Continuer » : vous pouvez quitter et reprendre plus tard."
+            },
+            "title": {
+                "title": "Titre de la campagne",
+                "body": "Vous seul voyez ce nom. Choisissez-en un qui vous aidera à retrouver la campagne dans votre liste, par exemple la saison ou l'offre."
+            },
+            "store": {
+                "title": "Boutique",
+                "body": "La campagne s'applique à cette boutique, et ses récompenses sont versées depuis le budget de cette boutique."
+            },
+            "currency": {
+                "title": "Devise des récompenses",
+                "body": "Les ambassadeurs et les clients parrainés sont payés dans cette devise. Gardez celle de votre boutique, sauf si cette campagne en demande une autre."
+            },
+            "saveDraft": {
+                "title": "Terminer plus tard",
+                "body": "« Enregistrer le brouillon » garde votre travail sans publier. La campagne vous attend ensuite dans l'onglet « Brouillon » de votre liste de campagnes."
+            }
+        },
+        "campaignWizardGoals": {
+            "goal": {
+                "title": "Choisir un objectif",
+                "body": "L'objectif est l'action qui donne droit à une récompense : une commande pour Ventes, une visite pour Trafic, une inscription pour Inscription. Il détermine les étapes et les types de récompense qui suivent."
+            },
+            "sales": {
+                "title": "Objectif Ventes",
+                "body": "Vous pourrez choisir les produits concernés, puis récompenser par un montant fixe, un % du montant de la commande ou un montant par palier de commande."
+            },
+            "traffic": {
+                "title": "Objectif Trafic",
+                "body": "Une visite via le lien d'un ambassadeur donne droit à une récompense fixe. Il n'y a pas d'étape Produits : une visite n'a pas de commande."
+            },
+            "registration": {
+                "title": "Objectif Inscription",
+                "body": "Une inscription sur votre boutique donne droit à une récompense fixe. Il n'y a pas d'étape Produits : une inscription n'a pas de commande."
+            }
+        },
+        "campaignWizardTerritory": {
+            "countries": {
+                "title": "Pays",
+                "body": "Choisissez les pays ciblés par votre campagne. Cochez un continent pour tout sélectionner, ou ouvrez-le pour choisir pays par pays. Choisissez-en au moins un pour continuer."
+            },
+            "special": {
+                "title": "Catégories spéciales",
+                "body": "Les campagnes sur le crédit, l'emploi, le logement ou des sujets sociaux et politiques ne sont pas encore prises en charge. Laissez toutes les catégories décochées."
+            }
+        },
         "campaignWizardBudget": {
             "amount": {
                 "title": "Montant de la campagne",
                 "body": "Le « Montant du budget » est la somme maximale allouée à cette campagne. Quand il est atteint, la campagne cesse de verser des récompenses. Ce n'est pas un dépôt : les récompenses sont versées depuis le budget ajouté à votre boutique."
+            },
+            "period": {
+                "title": "Période du budget",
+                "body": "« Toute la campagne » fixe un montant total pour toute la campagne. « Par jour », « Par semaine » et « Par mois » fixent une limite qui repart à zéro à chaque nouvelle période."
+            },
+            "breakdown": {
+                "title": "Où va le budget",
+                "body": "Frak garde {{percent}} % du budget comme commission, le reste paie les récompenses. La barre affiche les deux montants pendant la saisie."
+            },
+            "schedule": {
+                "title": "Calendrier",
+                "body": "Démarrez dès la publication, ou à la date de votre choix. Ajoutez une date de fin si la campagne doit s'arrêter d'elle-même."
+            }
+        },
+        "campaignWizardProducts": {
+            "scope": {
+                "title": "Produits concernés",
+                "body": "Avec « Tous les produits », chaque commande donne droit à une récompense. Avec « Produits choisis », seules les commandes contenant un produit correspondant y donnent droit."
+            },
+            "predicate": {
+                "title": "Quels produits",
+                "body": "Choisissez une caractéristique du produit, comme son nom, son SKU ou son prix, puis la façon dont elle doit correspondre. Chaque produit de la commande est vérifié séparément."
+            },
+            "values": {
+                "title": "Valeurs à comparer",
+                "body": "Saisissez les valeurs exactement comme dans votre boutique : les majuscules comptent. Avec « fait partie de », ajoutez une valeur par produit."
+            },
+            "exclude": {
+                "title": "Exclure des produits",
+                "body": "Choisissez « ne fait pas partie de » pour écarter des produits. La récompense est alors calculée sur les autres produits seulement, et ne peut pas être un montant fixe."
             }
         },
         "campaignWizardReward": {
@@ -3039,12 +3113,74 @@
             },
             "costPurchase": {
                 "title": "Coût d'acquisition d'un client payant"
+            },
+            "model": {
+                "title": "Type de récompense",
+                "body": "« Montant fixe » verse la même récompense à chaque commande. « % du montant de la commande » suit la commande. « Récompenses par paliers » verse plus sur les grosses commandes.",
+                "bodyFixedOnly": "Votre objectif récompense une action sans montant de commande : la récompense est donc un montant fixe. Les autres types sont réservés à l'objectif Ventes."
+            },
+            "costPercentage": {
+                "title": "Coût en % de la commande",
+                "body": "Chaque commande récompensée vous coûte cette part de son montant. Frak garde {{percent}} % de ce coût, vous répartissez le reste entre l'ambassadeur et le client parrainé."
+            },
+            "split": {
+                "title": "Répartir la récompense",
+                "body": "« Récompenses versées » est ce qui reste après la commission de Frak. Une fois le coût saisi, indiquez ce que reçoivent l'ambassadeur et le client parrainé : ensemble, ils doivent atteindre ce montant. « Utiliser cette répartition » remplit notre suggestion."
+            },
+            "splitPercentage": {
+                "body": "« Récompenses versées » est ce qui reste après la commission de Frak. Une fois le coût saisi, indiquez la récompense de chacun en % du montant de la commande : ensemble, elles doivent atteindre ce montant. « Utiliser cette répartition » remplit notre suggestion."
+            },
+            "basis": {
+                "title": "Calculé sur",
+                "body": "Calculez la récompense sur le montant total de la commande, ou seulement sur les produits choisis à l'étape Produits."
+            },
+            "tiers": {
+                "title": "Paliers de commande",
+                "body": "Chaque palier couvre les commandes entre un montant de début et un montant de fin, avec son propre coût par commande et ses propres récompenses. Le dernier palier n'a pas de fin. Frak garde {{percent}} % de chaque coût."
+            },
+            "addTier": {
+                "title": "Ajouter un palier",
+                "body": "Chaque palier commence là où le précédent se termine. Une commande hors de tous les paliers ne donne aucune récompense."
+            },
+            "eligibility": {
+                "title": "Commande minimale",
+                "body": "Les commandes sous ce montant ne donnent pas de récompense. Saisissez 0 pour récompenser toutes les commandes."
+            },
+            "lockup": {
+                "title": "Délai avant versement",
+                "body": "Les récompenses sont versées après ce nombre de jours, ce qui vous protège des remboursements. Saisissez 0 pour verser juste après la commande."
+            },
+            "qualify": {
+                "title": "Qui est récompensé",
+                "body": "Les récompenses vont seulement aux clients venus par le lien d'un ambassadeur, et à cet ambassadeur."
+            }
+        },
+        "campaignWizardReferralChain": {
+            "toggle": {
+                "title": "Parrainage multi-niveaux",
+                "body": "Récompensez aussi les ambassadeurs qui ont parrainé votre ambassadeur. Cela ne vous coûte pas plus cher : la récompense de l'ambassadeur est partagée, pas augmentée. Cette étape est facultative."
+            },
+            "share": {
+                "title": "Part pour chaque niveau",
+                "body": "L'ambassadeur direct garde cette part de la récompense. L'ambassadeur au-dessus reçoit la même part de ce qui reste, et ainsi de suite. Saisissez une valeur de {{min}} à {{max}}."
+            },
+            "levels": {
+                "title": "Nombre maximum de niveaux",
+                "body": "Combien de niveaux sont récompensés, {{max}} au plus. Laissez vide pour en utiliser {{levels}}."
+            },
+            "preview": {
+                "title": "Aperçu",
+                "body": "Voyez ce que reçoit chaque niveau pour une récompense. S'il y a moins d'ambassadeurs au-dessus, le dernier reçoit ce qui reste."
             }
         },
         "campaignWizardReview": {
             "publish": {
                 "title": "Avant de publier",
                 "body": "La publication ne vous débite pas. Une vérification en deux étapes peut d'abord vous être demandée."
+            },
+            "summary": {
+                "title": "Vérifiez votre campagne",
+                "body": "Chaque ligne résume une étape. Pour modifier un réglage, revenez en arrière avec la flèche en haut à gauche."
             }
         }
     },

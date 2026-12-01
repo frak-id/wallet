@@ -1,6 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type StartTourOptions, startDriverTour } from "./driverTour";
+import {
+    type StartTourOptions,
+    startDriverTour,
+    type TourHandle,
+} from "./driverTour";
 
 const labels = {
     next: "Next",
@@ -58,7 +62,7 @@ const setReducedMotion = (matches: boolean) =>
 
 describe("startDriverTour", () => {
     let options: StartTourOptions;
-    let stop: (() => void) | undefined;
+    let tour: TourHandle | undefined;
 
     const start = async (overrides: Partial<StartTourOptions> = {}) => {
         options = {
@@ -72,7 +76,7 @@ describe("startDriverTour", () => {
             onOpenFullTour: vi.fn(),
             ...overrides,
         };
-        stop = await startDriverTour(options);
+        tour = await startDriverTour(options);
     };
 
     beforeEach(() => {
@@ -80,8 +84,8 @@ describe("startDriverTour", () => {
     });
 
     afterEach(() => {
-        stop?.();
-        stop = undefined;
+        tour?.stop();
+        tour = undefined;
         vi.restoreAllMocks();
         vi.useRealTimers();
         document.body.innerHTML = "";
@@ -278,9 +282,9 @@ describe("startDriverTour", () => {
         it("does not report anything when another tour replaces it", async () => {
             await start();
             const replaced = options;
-            const stopReplaced = stop;
+            const replacedTour = tour;
             await start({ startIndex: 2 });
-            stopReplaced?.();
+            replacedTour?.stop();
 
             expect(replaced.onEnd).not.toHaveBeenCalled();
             expect(screen.getByRole("dialog")).toHaveAccessibleName(
@@ -291,10 +295,50 @@ describe("startDriverTour", () => {
         it("does not report anything when it is stopped from code", async () => {
             await start();
 
-            stop?.();
+            tour?.stop();
 
             expect(screen.queryByRole("dialog")).toBeNull();
             expect(options.onEnd).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("changing steps", () => {
+        it("keeps the card and the current step when the steps change", async () => {
+            await start({ startIndex: 1 });
+            await settle();
+            const overlay = document.querySelector(".driver-overlay");
+            expect(overlay).not.toBeNull();
+
+            tour?.setSteps([
+                steps[0],
+                steps[1],
+                { id: "added", title: "Added step", body: "New body" },
+                steps[2],
+            ]);
+            await settle();
+
+            expect(document.querySelector(".driver-overlay")).toBe(overlay);
+            expect(screen.getByRole("dialog")).toHaveAccessibleName(
+                "Second step"
+            );
+            expect(screen.getByText("Step 2 of 4")).toBeInTheDocument();
+            fireEvent.click(screen.getByRole("button", { name: "Next" }));
+            expect(screen.getByRole("dialog")).toHaveAccessibleName(
+                "Added step"
+            );
+            expect(options.onEnd).not.toHaveBeenCalled();
+        });
+
+        it("moves back to the last step when the current one goes away", async () => {
+            await start({ startIndex: 2 });
+
+            tour?.setSteps([steps[0], steps[1]]);
+            await settle();
+
+            expect(screen.getByRole("dialog")).toHaveAccessibleName(
+                "Second step"
+            );
+            expect(screen.getByText("Step 2 of 2")).toBeInTheDocument();
         });
     });
 

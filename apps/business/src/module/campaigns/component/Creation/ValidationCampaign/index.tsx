@@ -109,7 +109,12 @@ export function ValidationCampaign() {
                             {t("campaigns.create.validation.publishError")}
                         </InfoBanner>
                     )}
-                    <Card radius="m" variant="elevated" padding="none">
+                    <Card
+                        radius="m"
+                        variant="elevated"
+                        padding="none"
+                        data-tour="campaign-summary"
+                    >
                         <Box paddingX="m">
                             <DetailRows draft={draft} />
                         </Box>

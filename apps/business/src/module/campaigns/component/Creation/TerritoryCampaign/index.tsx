@@ -210,6 +210,7 @@ export function TerritoryCampaign() {
             <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                 <Stack space="l">
                     <WizardFieldCard
+                        dataTour="campaign-countries"
                         space="xs"
                         label={t("campaigns.create.territory.card.label")}
                         description={t(
@@ -220,6 +221,7 @@ export function TerritoryCampaign() {
                     </WizardFieldCard>
 
                     <WizardFieldCard
+                        dataTour="campaign-special-categories"
                         space="xs"
                         label={t("campaigns.create.territory.special.label")}
                         description={t(

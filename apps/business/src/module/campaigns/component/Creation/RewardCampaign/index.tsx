@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCurrencyGlyph";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import { campaignStore, isPurchaseCampaign } from "@/stores/campaignStore";
 import { InfoBanner } from "../InfoBanner";
 import { WizardFieldCard } from "../WizardFieldCard";
@@ -53,6 +54,7 @@ export function RewardCampaign() {
     });
 
     const model = useWatch({ control: form.control, name: "model" });
+    useTourVariant("rewardModel", model || undefined);
 
     // A scoped campaign can pay on the matched items; a negated scope must.
     const isScoped = supportsMatchedBasis({ rule });
@@ -122,6 +124,7 @@ export function RewardCampaign() {
 
                         {isScoped && model && model !== "fixed" && (
                             <WizardFieldCard
+                                dataTour="campaign-reward-basis"
                                 space="xs"
                                 label={t("campaigns.create.reward.basis.label")}
                                 description={t(
@@ -147,6 +150,7 @@ export function RewardCampaign() {
                             purchase; neither has a meaning off that trigger. */}
                         {isPurchase && model !== "tiered" && (
                             <WizardFieldCard
+                                dataTour="campaign-reward-eligibility"
                                 space="xs"
                                 label={t(
                                     "campaigns.create.reward.eligibility.label"
@@ -161,6 +165,7 @@ export function RewardCampaign() {
 
                         {isPurchase && (
                             <WizardFieldCard
+                                dataTour="campaign-reward-lockup"
                                 space="xs"
                                 label={t(
                                     "campaigns.create.reward.lockup.label"
@@ -174,6 +179,7 @@ export function RewardCampaign() {
                         )}
 
                         <WizardFieldCard
+                            dataTour="campaign-reward-qualify"
                             space="xs"
                             label={t(
                                 "campaigns.create.reward.campaignType.label"

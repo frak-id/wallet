@@ -25,6 +25,7 @@ import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCur
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
 import { InputNumber } from "@/module/forms/InputNumber";
+import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import { campaignStore } from "@/stores/campaignStore";
 import { InfoBanner } from "../InfoBanner";
 import { draftToRewardForm } from "../RewardCampaign/utils";
@@ -360,6 +361,10 @@ export function ReferralChainCampaign() {
     );
 
     const hasReferrer = hasReferrerReward(draft);
+    useTourVariant(
+        "referralChain",
+        enabled && hasReferrer ? "enabled" : undefined
+    );
     const decreaseValue = Number(
         watched.deperditionPerLevel ??
             DEFAULT_REFERRAL_CHAIN_FORM.deperditionPerLevel
@@ -419,6 +424,7 @@ export function ReferralChainCampaign() {
                         alignY="top"
                         fill
                         className={styles.toggleCell}
+                        data-tour="campaign-chain-toggle"
                     >
                         <Stack space="xxs" className={styles.toggleMain}>
                             <Text variant="body" weight="medium">
@@ -469,56 +475,64 @@ export function ReferralChainCampaign() {
                             <Stack space="m">
                                 <Columns space="m" alignY="top">
                                     <Column width="1/2">
-                                        <LabeledNumberField
-                                            control={form.control}
-                                            name="deperditionPerLevel"
-                                            label={t(
-                                                "campaigns.create.referralChain.decrease.label"
-                                            )}
-                                            hint={t(
-                                                "campaigns.create.referralChain.decrease.hint",
-                                                {
-                                                    min: MIN_DEPERDITION_PER_LEVEL,
-                                                    max: MAX_DEPERDITION_PER_LEVEL,
+                                        <div data-tour="campaign-chain-share">
+                                            <LabeledNumberField
+                                                control={form.control}
+                                                name="deperditionPerLevel"
+                                                label={t(
+                                                    "campaigns.create.referralChain.decrease.label"
+                                                )}
+                                                hint={t(
+                                                    "campaigns.create.referralChain.decrease.hint",
+                                                    {
+                                                        min: MIN_DEPERDITION_PER_LEVEL,
+                                                        max: MAX_DEPERDITION_PER_LEVEL,
+                                                    }
+                                                )}
+                                                placeholder={t(
+                                                    "campaigns.create.referralChain.decrease.placeholder"
+                                                )}
+                                                min={MIN_DEPERDITION_PER_LEVEL}
+                                                rightSection={
+                                                    <PercentIcon
+                                                        width={24}
+                                                        height={24}
+                                                        className={
+                                                            styles.unitIcon
+                                                        }
+                                                    />
                                                 }
-                                            )}
-                                            placeholder={t(
-                                                "campaigns.create.referralChain.decrease.placeholder"
-                                            )}
-                                            min={MIN_DEPERDITION_PER_LEVEL}
-                                            rightSection={
-                                                <PercentIcon
-                                                    width={24}
-                                                    height={24}
-                                                    className={styles.unitIcon}
-                                                />
-                                            }
-                                        />
+                                            />
+                                        </div>
                                     </Column>
                                     <Column width="1/2">
-                                        <LabeledNumberField
-                                            control={form.control}
-                                            name="maxDepth"
-                                            label={t(
-                                                "campaigns.create.referralChain.maxLevels.label"
-                                            )}
-                                            hint={t(
-                                                "campaigns.create.referralChain.maxLevels.hint",
-                                                { max: MAX_REWARDED_LEVELS }
-                                            )}
-                                            placeholder={t(
-                                                "campaigns.create.referralChain.maxLevels.placeholder"
-                                            )}
-                                            max={MAX_REWARDED_LEVELS}
-                                        />
+                                        <div data-tour="campaign-chain-levels">
+                                            <LabeledNumberField
+                                                control={form.control}
+                                                name="maxDepth"
+                                                label={t(
+                                                    "campaigns.create.referralChain.maxLevels.label"
+                                                )}
+                                                hint={t(
+                                                    "campaigns.create.referralChain.maxLevels.hint",
+                                                    { max: MAX_REWARDED_LEVELS }
+                                                )}
+                                                placeholder={t(
+                                                    "campaigns.create.referralChain.maxLevels.placeholder"
+                                                )}
+                                                max={MAX_REWARDED_LEVELS}
+                                            />
+                                        </div>
                                     </Column>
                                 </Columns>
 
-                                <ChainPreview
-                                    control={form.control}
-                                    base={rewardBase}
-                                    glyph={glyph}
-                                />
+                                <div data-tour="campaign-chain-preview">
+                                    <ChainPreview
+                                        control={form.control}
+                                        base={rewardBase}
+                                        glyph={glyph}
+                                    />
+                                </div>
                             </Stack>
                         </WizardFieldCard>
                     )}

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { TourId } from "@/stores/onboardingTourStore";
-import { canAutoStartOn, canOpenFullTour, resolveTourId } from "./tours";
+import {
+    canAutoStartOn,
+    canAutoStartPageTour,
+    canOpenFullTour,
+    nextUnseenTour,
+    resolveTourId,
+    type TourStep,
+    tourKeys,
+} from "./tours";
 
 describe("resolveTourId", () => {
     it.each([
@@ -10,12 +18,15 @@ describe("resolveTourId", () => {
         ["/m/store-1/campaigns", "campaignsOverview"],
         ["/m/store-1/campaigns/", "campaignsOverview"],
         ["/m/store-1/campaigns/list", "campaignsList"],
-        ["/m/store-1/campaigns/draft/new", "campaignWizard"],
-        ["/m/store-1/campaigns/draft/abc", "campaignWizard"],
-        ["/m/store-1/campaigns/draft/abc/goals", "campaignWizard"],
-        ["/m/store-1/campaigns/draft/abc/territory", "campaignWizard"],
-        ["/m/store-1/campaigns/draft/abc/products", "campaignWizard"],
-        ["/m/store-1/campaigns/draft/abc/referral-chain", "campaignWizard"],
+        ["/m/store-1/campaigns/draft/new", "campaignWizardBasics"],
+        ["/m/store-1/campaigns/draft/abc", "campaignWizardBasics"],
+        ["/m/store-1/campaigns/draft/abc/goals", "campaignWizardGoals"],
+        ["/m/store-1/campaigns/draft/abc/territory", "campaignWizardTerritory"],
+        ["/m/store-1/campaigns/draft/abc/products", "campaignWizardProducts"],
+        [
+            "/m/store-1/campaigns/draft/abc/referral-chain",
+            "campaignWizardReferralChain",
+        ],
         ["/m/store-1/campaigns/draft/abc/budget", "campaignWizardBudget"],
         ["/m/store-1/campaigns/draft/abc/budget/", "campaignWizardBudget"],
         ["/m/store-1/campaigns/draft/abc/reward", "campaignWizardReward"],
@@ -68,9 +79,13 @@ describe("canOpenFullTour", () => {
 
     it.each<TourId>([
         "welcome",
-        "campaignWizard",
+        "campaignWizardBasics",
+        "campaignWizardGoals",
+        "campaignWizardTerritory",
         "campaignWizardBudget",
+        "campaignWizardProducts",
         "campaignWizardReward",
+        "campaignWizardReferralChain",
         "campaignWizardReview",
         "storeWizard",
         "storeEdit",
@@ -89,5 +104,78 @@ describe("canAutoStartOn", () => {
         expect(canAutoStartOn("/m/store-1/campaigns/draft/new")).toBe(false);
         expect(canAutoStartOn("/settings")).toBe(false);
         expect(canAutoStartOn("/internal")).toBe(false);
+    });
+});
+
+describe("canAutoStartPageTour", () => {
+    it.each([
+        "/m/store-1/dashboard",
+        "/m/store-1/campaigns/list",
+        "/m/store-1/campaigns/draft/new",
+        "/m/store-1/campaigns/draft/abc/reward",
+        "/m/store-1/members",
+        "/m/store-1/merchant/team",
+        "/merchant/new",
+        "/settings",
+    ])("allows %s", (pathname) => {
+        expect(canAutoStartPageTour(pathname)).toBe(true);
+    });
+
+    it.each([
+        "/m/store-1/merchant/funding",
+        "/merchant/store-1/funding",
+        "/m/store-1/campaigns/abc",
+        "/internal",
+        "/something-else",
+    ])("does not allow %s", (pathname) => {
+        expect(canAutoStartPageTour(pathname)).toBe(false);
+    });
+});
+
+const step = (id: string, part?: string): TourStep => ({
+    id,
+    title: id,
+    body: id,
+    part,
+});
+
+describe("tourKeys", () => {
+    it("names the tour and each of its parts once", () => {
+        const steps = [
+            step("model"),
+            step("cost", "fixed"),
+            step("split", "fixed"),
+            step("lockup"),
+        ];
+
+        expect(tourKeys("campaignWizardReward", steps)).toEqual([
+            "campaignWizardReward",
+            "campaignWizardReward:fixed",
+        ]);
+    });
+});
+
+describe("nextUnseenTour", () => {
+    const steps = [step("model"), step("cost", "fixed"), step("lockup")];
+
+    it("shows the whole tour the first time", () => {
+        expect(nextUnseenTour("campaignWizardReward", steps, [])).toEqual({});
+    });
+
+    it("shows a part the first time its choice is made", () => {
+        expect(
+            nextUnseenTour("campaignWizardReward", steps, [
+                "campaignWizardReward",
+            ])
+        ).toEqual({ part: "fixed" });
+    });
+
+    it("shows nothing once the tour and its parts were seen", () => {
+        expect(
+            nextUnseenTour("campaignWizardReward", steps, [
+                "campaignWizardReward",
+                "campaignWizardReward:fixed",
+            ])
+        ).toBeNull();
     });
 });

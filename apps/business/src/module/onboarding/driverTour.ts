@@ -17,6 +17,13 @@ export type TourLabels = {
 
 export type TourOutcome = "completed" | "dismissed";
 
+export type TourHandle = {
+    /** Ends the tour without reporting an outcome. */
+    stop: () => void;
+    /** Swaps the steps of the running tour and stays on the current one, without closing the card. */
+    setSteps: (steps: TourStep[]) => void;
+};
+
 export type StartTourOptions = {
     steps: TourStep[];
     labels: TourLabels;
@@ -73,6 +80,12 @@ function toDriveStep(
     };
 }
 
+function toDriveSteps(steps: TourStep[], labels: TourLabels): DriveStep[] {
+    return steps.map((step, index) =>
+        toDriveStep(step, index, steps.length, labels)
+    );
+}
+
 function createLink(label: string, onClick: () => void): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
@@ -89,20 +102,22 @@ function fillPopover(popover: PopoverDOM, step: TourStep) {
 }
 
 /**
- * Starts a tour with driver.js (loaded on first use) and returns a function
- * that stops it. `onEnd` only fires when the user ends the tour, not when the
- * returned function is called.
+ * Starts a tour with driver.js (loaded on first use) and returns its handle.
+ * `onEnd` only fires when the user ends the tour, not on `stop()`.
  */
 export async function startDriverTour(
     options: StartTourOptions
-): Promise<() => void> {
-    const { steps, labels } = options;
+): Promise<TourHandle> {
+    const { labels } = options;
+    let { steps } = options;
     const [{ driver }] = await Promise.all([
         import("driver.js"),
         import("driver.js/dist/driver.css"),
     ]);
     // driver.js keeps one live tour: creating a cancelled one would destroy the newer one.
-    if (options.signal?.aborted) return () => undefined;
+    if (options.signal?.aborted) {
+        return { stop: () => undefined, setSteps: () => undefined };
+    }
 
     const isReducedMotion = prefersReducedMotion();
     let isStopped = false;
@@ -127,9 +142,7 @@ export async function startDriverTour(
         prevBtnText: labels.back,
         doneBtnText: labels.done,
         closeBtnLabel: labels.close,
-        steps: steps.map((step, index) =>
-            toDriveStep(step, index, steps.length, labels)
-        ),
+        steps: toDriveSteps(steps, labels),
         onHighlightStarted: (_element, _step, { index }) => {
             if (index !== undefined) options.onStep(index);
         },
@@ -163,9 +176,22 @@ export async function startDriverTour(
     });
     tour.drive(options.startIndex);
 
-    return () => {
-        if (isStopped) return;
-        isStopped = true;
-        tour.destroy();
+    return {
+        stop: () => {
+            if (isStopped) return;
+            isStopped = true;
+            tour.destroy();
+        },
+        setSteps: (next) => {
+            if (isStopped || next.length === 0) return;
+            steps = next;
+            const index = Math.min(tour.getActiveIndex() ?? 0, next.length - 1);
+            // setSteps() would unmount the overlay: swap the config and redraw the step instead.
+            tour.setConfig({
+                ...tour.getConfig(),
+                steps: toDriveSteps(next, labels),
+            });
+            tour.moveTo(index);
+        },
     };
 }
