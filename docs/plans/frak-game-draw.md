@@ -58,7 +58,7 @@ Rejected: Chainlink VRF (needs a consumer contract and a funded subscription, an
 - Review: `rejections jsonb` (`{ pid, reason, actor, at }`, appended only), `winner_identity_group_id`, `confirmed_by`, `confirmed_at`, `asset_log_id`.
 - `status`: `frozen | drawn | confirmed | void`.
 
-Why not more tables: a per-entry table would only add an index nobody queries (one draw at a time, and the endpoint returns the whole list), and an append-only events table guards against editing our own rows, which the published root and the public drand round already expose. The external trail is the `game_draw_*` OpenPanel events and the backend logs. About 150 bytes per player: 10 000 players is about 1.5 MB of jsonb.
+Why not more tables: a per-entry table would only add an index nobody queries (one draw at a time, and the endpoint returns the whole list), and an append-only events table guards against editing our own rows, which the published root and the public drand round already expose. The external trail is the `game_draw_*` PostHog events and the backend logs. About 150 bytes per player: 10 000 players is about 1.5 MB of jsonb.
 
 Why not zero: columns on `games` would work, but `games` is config and every game read (`select()` in `GameRepository`) would load the frozen list.
 
@@ -90,4 +90,4 @@ Draw records are kept 5 years. The public record is pseudonymous, and the winner
 
 - The migrations (DB team): `game_draws` with its candidate-window columns, `interaction_logs_game_join_idx`, and `instagram_pending_links` (typed handle and DM code, one row per uncertified identity group), `instagram_access_tokens`.
 - Replaying the draw in the browser from `/draw` (the root, the drand signature, the ranking). The page only summarises the record; the checks stay in `bun scripts/verifyGameDraw.ts`.
-- Anchoring the root on Arbitrum at freeze time, planned for later. Until then, only our own endpoint, logs and OpenPanel event show that the root came before the round.
+- Anchoring the root on Arbitrum at freeze time, planned for later. Until then, only our own endpoint, logs and PostHog event show that the root came before the round.
