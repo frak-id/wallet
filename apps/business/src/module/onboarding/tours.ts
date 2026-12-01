@@ -1,9 +1,11 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { FRAK_COMMISSION_PERCENT } from "@/module/campaigns/component/Creation/RewardCampaign/utils";
 import { useCapabilities } from "@/module/common/hook/useCapabilities";
-import { campaignStore, isPurchaseCampaign } from "@/stores/campaignStore";
-import type { TourId } from "@/stores/onboardingTourStore";
+import type { TourId, TourKey } from "@/stores/onboardingTourStore";
+import {
+    type CampaignWizardTourId,
+    useCampaignWizardTours,
+} from "./campaignWizardTours";
 
 export type TourStep = {
     id: string;
@@ -12,26 +14,33 @@ export type TourStep = {
     side?: "top" | "right" | "bottom" | "left";
     title: string;
     body: string;
+    /** The optional part of the tour this step belongs to, e.g. a reward type. */
+    part?: string;
 };
 
 const STORE_PREFIX = "(?:/m/[^/]+)?";
+const DRAFT = `^${STORE_PREFIX}/campaigns/draft`;
+
+const WIZARD_STEP_TOURS: ReadonlyArray<
+    readonly [string, CampaignWizardTourId]
+> = [
+    ["goals", "campaignWizardGoals"],
+    ["territory", "campaignWizardTerritory"],
+    ["budget", "campaignWizardBudget"],
+    ["products", "campaignWizardProducts"],
+    ["reward", "campaignWizardReward"],
+    ["referral-chain", "campaignWizardReferralChain"],
+    ["validation", "campaignWizardReview"],
+];
 
 const PAGE_TOURS: ReadonlyArray<readonly [RegExp, TourId | null]> = [
     [/^\/internal(\/|$)/, null],
     [/^\/merchant\/new$/, "storeWizard"],
-    [
-        new RegExp(`^${STORE_PREFIX}/campaigns/draft/[^/]+/budget$`),
-        "campaignWizardBudget",
-    ],
-    [
-        new RegExp(`^${STORE_PREFIX}/campaigns/draft/[^/]+/reward$`),
-        "campaignWizardReward",
-    ],
-    [
-        new RegExp(`^${STORE_PREFIX}/campaigns/draft/[^/]+/validation$`),
-        "campaignWizardReview",
-    ],
-    [new RegExp(`^${STORE_PREFIX}/campaigns/draft(/|$)`), "campaignWizard"],
+    ...WIZARD_STEP_TOURS.map(
+        ([segment, tourId]) =>
+            [new RegExp(`${DRAFT}/[^/]+/${segment}$`), tourId] as const
+    ),
+    [new RegExp(`${DRAFT}(/|$)`), "campaignWizardBasics"],
     [new RegExp(`^${STORE_PREFIX}/campaigns$`), "campaignsOverview"],
     [new RegExp(`^${STORE_PREFIX}/campaigns/list$`), "campaignsList"],
     [new RegExp(`^${STORE_PREFIX}/campaigns/.+`), null],
@@ -57,10 +66,8 @@ export function resolveTourId(pathname: string): TourId | null {
 
 /** Tours of pages with no sidebar or header, where the full tour has nothing to point at. */
 const BARE_SHELL_TOURS: ReadonlySet<TourId> = new Set([
-    "campaignWizard",
-    "campaignWizardBudget",
-    "campaignWizardReward",
-    "campaignWizardReview",
+    "campaignWizardBasics",
+    ...WIZARD_STEP_TOURS.map(([, tourId]) => tourId),
     "storeWizard",
     "storeEdit",
     "pushCreate",
@@ -83,14 +90,49 @@ export function canAutoStartOn(pathname: string): boolean {
     );
 }
 
+/** Pages whose tour may open by itself on a first visit. Not over a sheet. */
+export function canAutoStartPageTour(pathname: string): boolean {
+    const tourId = resolveTourId(pathname);
+    return (
+        tourId !== null &&
+        tourId !== "welcome" &&
+        !pathname.endsWith("/funding")
+    );
+}
+
+function keyOf(tourId: TourId, step: TourStep): TourKey {
+    return step.part ? `${tourId}:${step.part}` : tourId;
+}
+
+/** What showing these steps counts as seen: the tour itself and each of its parts. */
+export function tourKeys(tourId: TourId, steps: TourStep[]): TourKey[] {
+    return [...new Set(steps.map((step) => keyOf(tourId, step)))];
+}
+
+/**
+ * What to show by itself on a page: the whole tour the first time, then each
+ * part the first time its choice is made. `null` when everything was seen.
+ */
+export function nextUnseenTour(
+    tourId: TourId,
+    steps: TourStep[],
+    seenTours: readonly TourKey[]
+): { part?: string } | null {
+    if (!seenTours.includes(tourId)) return {};
+    const part = steps.find(
+        (step) => step.part && !seenTours.includes(keyOf(tourId, step))
+    )?.part;
+    return part ? { part } : null;
+}
+
 export function useTours(): Record<TourId, TourStep[]> {
     const { t } = useTranslation();
     const { canOnchain } = useCapabilities();
-    const isPurchase = campaignStore((s) => isPurchaseCampaign(s.draft.rule));
-    const cost = isPurchase ? "costPurchase" : "cost";
+    const wizardTours = useCampaignWizardTours();
 
     return useMemo(
         () => ({
+            ...wizardTours,
             welcome: [
                 {
                     id: "intro",
@@ -237,44 +279,6 @@ export function useTours(): Record<TourId, TourStep[]> {
                     body: t("onboarding.campaignsList.create.body"),
                 },
             ],
-            campaignWizard: [
-                {
-                    id: "steps",
-                    target: "wizard-steps",
-                    side: "right",
-                    title: t("onboarding.campaignWizard.steps.title"),
-                    body: t("onboarding.campaignWizard.steps.body"),
-                },
-            ],
-            campaignWizardBudget: [
-                {
-                    id: "amount",
-                    target: "campaign-budget-amount",
-                    side: "bottom",
-                    title: t("onboarding.campaignWizardBudget.amount.title"),
-                    body: t("onboarding.campaignWizardBudget.amount.body"),
-                },
-            ],
-            campaignWizardReward: [
-                {
-                    id: "cost",
-                    target: "campaign-reward-model",
-                    side: "bottom",
-                    title: t(`onboarding.campaignWizardReward.${cost}.title`),
-                    body: t("onboarding.campaignWizardReward.cost.body", {
-                        percent: FRAK_COMMISSION_PERCENT,
-                    }),
-                },
-            ],
-            campaignWizardReview: [
-                {
-                    id: "publish",
-                    target: "campaign-publish",
-                    side: "top",
-                    title: t("onboarding.campaignWizardReview.publish.title"),
-                    body: t("onboarding.campaignWizardReview.publish.body"),
-                },
-            ],
             storeWizard: [
                 {
                     id: "details",
@@ -400,6 +404,6 @@ export function useTours(): Record<TourId, TourStep[]> {
                 },
             ],
         }),
-        [t, canOnchain, cost]
+        [t, canOnchain, wizardTours]
     );
 }

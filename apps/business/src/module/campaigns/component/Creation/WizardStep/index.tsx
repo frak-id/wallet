@@ -124,6 +124,7 @@ export function WizardStep({
                         variant="secondary"
                         size="small"
                         onClick={onSaveDraft}
+                        data-tour="campaign-save-draft"
                         disabled={isPending}
                         loading={isPending}
                     >

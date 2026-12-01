@@ -8,7 +8,10 @@ import {
     type Mock,
     vi,
 } from "vitest";
-import type { StartTourOptions } from "@/module/onboarding/driverTour";
+import type {
+    StartTourOptions,
+    TourHandle,
+} from "@/module/onboarding/driverTour";
 
 const { pathnameMock, demoModeMock, bareShellMock, walletMock, startMock } =
     vi.hoisted(() => ({
@@ -39,11 +42,19 @@ import { onboardingTourStore } from "@/stores/onboardingTourStore";
 import { welcomePopupStore } from "@/stores/welcomePopupStore";
 import { OnboardingTour } from "./index";
 
-const resetStores = (welcomeStatus: "pending" | "dismissed" = "pending") => {
+const resetStores = (
+    welcomeStatus: "pending" | "completed" | "dismissed" = "pending",
+    autoPageTours = false
+) => {
     onboardingTourStore.setState({
         welcomeStatus,
+        autoPageTours,
+        seenTours: [],
+        pageToursOnHold: false,
         activeTour: null,
+        activePart: null,
         stepIndex: 0,
+        variants: {},
     });
     welcomePopupStore.setState({ hasSeenWelcome: true });
 };
@@ -55,6 +66,7 @@ const flush = () =>
 
 describe("OnboardingTour", () => {
     let stopTour: Mock<() => void>;
+    let setSteps: Mock<(steps: StartTourOptions["steps"]) => void>;
 
     const lastOptions = (): StartTourOptions => {
         const call = startMock.mock.calls.at(-1);
@@ -65,8 +77,12 @@ describe("OnboardingTour", () => {
     beforeEach(() => {
         vi.useFakeTimers();
         stopTour = vi.fn<() => void>();
+        setSteps = vi.fn();
         startMock.mockReset();
-        startMock.mockImplementation(async () => stopTour);
+        startMock.mockImplementation(async () => ({
+            stop: stopTour,
+            setSteps,
+        }));
         pathnameMock.mockReturnValue("/m/store-1/dashboard");
         demoModeMock.mockReturnValue(false);
         bareShellMock.mockReturnValue(false);
@@ -151,9 +167,123 @@ describe("OnboardingTour", () => {
                 canOpenFullTour: false,
             });
             expect(lastOptions().steps.map((step) => step.id)).toEqual([
+                "period",
                 "amount",
+                "breakdown",
+                "schedule",
             ]);
             view.unmount();
+        });
+
+        describe("with choices made on the page", () => {
+            const openReward = async (part?: string) => {
+                pathnameMock.mockReturnValue(
+                    "/m/store-1/campaigns/draft/abc/reward"
+                );
+                const view = render(<OnboardingTour />);
+                act(() =>
+                    onboardingTourStore
+                        .getState()
+                        .startTour("campaignWizardReward", part)
+                );
+                await flush();
+                return view;
+            };
+            const stepIds = () => lastOptions().steps.map((step) => step.id);
+
+            it("explains the chosen reward type", async () => {
+                onboardingTourStore.setState({
+                    variants: { rewardModel: "tiered" },
+                });
+                await openReward();
+
+                expect(stepIds()).toEqual(
+                    expect.arrayContaining(["model", "tiers", "addTier"])
+                );
+                expect(stepIds()).not.toContain("split");
+            });
+
+            it("shows only the steps of one part", async () => {
+                onboardingTourStore.setState({
+                    variants: { rewardModel: "percentage" },
+                });
+                await openReward("percentage");
+
+                expect(
+                    lastOptions().steps.every(
+                        (step) => step.part === "percentage"
+                    )
+                ).toBe(true);
+                expect(stepIds()).toContain("cost");
+            });
+
+            it("counts the tour and the parts it showed as seen", async () => {
+                onboardingTourStore.setState({
+                    variants: { rewardModel: "fixed" },
+                });
+                await openReward();
+
+                expect(onboardingTourStore.getState().seenTours).toEqual([
+                    "campaignWizardReward",
+                    "campaignWizardReward:fixed",
+                ]);
+            });
+
+            it("updates the open tour when a choice adds steps", async () => {
+                await openReward();
+
+                act(() =>
+                    onboardingTourStore
+                        .getState()
+                        .setVariant("rewardModel", "percentage")
+                );
+
+                expect(startMock).toHaveBeenCalledTimes(1);
+                expect(stopTour).not.toHaveBeenCalled();
+                const updated = setSteps.mock.calls.at(-1)?.[0] ?? [];
+                expect(updated.map((step) => step.id)).toContain("cost");
+                expect(onboardingTourStore.getState().seenTours).toContain(
+                    "campaignWizardReward:percentage"
+                );
+            });
+
+            it("starts with the steps chosen while the tour was loading", async () => {
+                let finishLoading: (tour: TourHandle) => void = () => undefined;
+                startMock.mockImplementation(
+                    () =>
+                        new Promise((resolve) => {
+                            finishLoading = resolve;
+                        })
+                );
+                await openReward();
+
+                act(() =>
+                    onboardingTourStore
+                        .getState()
+                        .setVariant("rewardModel", "tiered")
+                );
+                await act(async () =>
+                    finishLoading({ stop: stopTour, setSteps })
+                );
+
+                const updated = setSteps.mock.calls.at(-1)?.[0] ?? [];
+                expect(updated.map((step) => step.id)).toContain("tiers");
+            });
+
+            it("closes a part whose choice was undone", async () => {
+                onboardingTourStore.setState({
+                    variants: { rewardModel: "tiered" },
+                });
+                await openReward("tiered");
+
+                act(() =>
+                    onboardingTourStore
+                        .getState()
+                        .setVariant("rewardModel", undefined)
+                );
+
+                expect(onboardingTourStore.getState().activeTour).toBeNull();
+            });
         });
 
         it("gives the tour translated labels", async () => {
@@ -225,7 +355,7 @@ describe("OnboardingTour", () => {
         });
 
         it("stops a tour that finished loading after it was closed", async () => {
-            let finishLoading: (stop: () => void) => void = () => undefined;
+            let finishLoading: (tour: TourHandle) => void = () => undefined;
             startMock.mockImplementation(
                 () =>
                     new Promise((resolve) => {
@@ -235,7 +365,7 @@ describe("OnboardingTour", () => {
             await open("welcome");
 
             act(() => onboardingTourStore.getState().closeTour("dismissed"));
-            await act(async () => finishLoading(stopTour));
+            await act(async () => finishLoading({ stop: stopTour, setSteps }));
 
             expect(stopTour).toHaveBeenCalledTimes(1);
         });
@@ -285,42 +415,138 @@ describe("OnboardingTour", () => {
     });
 
     describe("automatic start", () => {
-        const startsAfterDelay = () => {
+        const startsAfterDelay = async () => {
             render(<OnboardingTour />);
             act(() => {
                 vi.advanceTimersByTime(600);
             });
+            await flush();
             return onboardingTourStore.getState().activeTour === "welcome";
         };
 
-        it("starts for a new user who closed the announcement", () => {
-            expect(startsAfterDelay()).toBe(true);
+        it("starts for a new user who closed the announcement", async () => {
+            expect(await startsAfterDelay()).toBe(true);
         });
 
-        it("does not start again once it was finished or skipped", () => {
+        it("does not start again once it was finished or skipped", async () => {
             resetStores("dismissed");
-            expect(startsAfterDelay()).toBe(false);
+            expect(await startsAfterDelay()).toBe(false);
         });
 
-        it("waits for the announcement popup to be closed", () => {
+        it("waits for the announcement popup to be closed", async () => {
             welcomePopupStore.setState({ hasSeenWelcome: false });
-            expect(startsAfterDelay()).toBe(false);
+            expect(await startsAfterDelay()).toBe(false);
         });
 
-        it("does not start in demo mode", () => {
+        it("does not start in demo mode", async () => {
             demoModeMock.mockReturnValue(true);
-            expect(startsAfterDelay()).toBe(false);
+            expect(await startsAfterDelay()).toBe(false);
         });
 
-        it("does not start on a wizard page", () => {
+        it("does not start on a wizard page", async () => {
             bareShellMock.mockReturnValue(true);
             pathnameMock.mockReturnValue("/m/store-1/campaigns/draft/new");
-            expect(startsAfterDelay()).toBe(false);
+            expect(await startsAfterDelay()).toBe(false);
         });
 
-        it("does not start over the budget sheet", () => {
+        it("does not start over the budget sheet", async () => {
             pathnameMock.mockReturnValue("/m/store-1/merchant/funding");
-            expect(startsAfterDelay()).toBe(false);
+            expect(await startsAfterDelay()).toBe(false);
+        });
+    });
+
+    describe("page tours on a new browser", () => {
+        beforeEach(() => {
+            resetStores("completed", true);
+        });
+
+        const activeAfterDelay = async () => {
+            act(() => {
+                vi.advanceTimersByTime(600);
+            });
+            await flush();
+            const { activeTour, activePart } = onboardingTourStore.getState();
+            return { activeTour, activePart };
+        };
+
+        it("opens the page tour on a first visit", async () => {
+            pathnameMock.mockReturnValue("/m/store-1/members");
+            render(<OnboardingTour />);
+
+            expect((await activeAfterDelay()).activeTour).toBe("members");
+        });
+
+        it("opens a campaign wizard step's tour", async () => {
+            bareShellMock.mockReturnValue(true);
+            pathnameMock.mockReturnValue("/m/store-1/campaigns/draft/new");
+            render(<OnboardingTour />);
+
+            expect((await activeAfterDelay()).activeTour).toBe(
+                "campaignWizardBasics"
+            );
+        });
+
+        it("does not open a page tour that was already shown", async () => {
+            onboardingTourStore.setState({ seenTours: ["members"] });
+            pathnameMock.mockReturnValue("/m/store-1/members");
+            render(<OnboardingTour />);
+
+            expect((await activeAfterDelay()).activeTour).toBeNull();
+        });
+
+        it("keeps page tours on request on an existing user's browser", async () => {
+            onboardingTourStore.setState({ autoPageTours: false });
+            pathnameMock.mockReturnValue("/m/store-1/members");
+            render(<OnboardingTour />);
+
+            expect((await activeAfterDelay()).activeTour).toBeNull();
+        });
+
+        it("does not open page tours in demo mode", async () => {
+            demoModeMock.mockReturnValue(true);
+            pathnameMock.mockReturnValue("/m/store-1/members");
+            render(<OnboardingTour />);
+
+            expect((await activeAfterDelay()).activeTour).toBeNull();
+        });
+
+        it("opens only the new part when a choice is made the first time", async () => {
+            onboardingTourStore.setState({
+                seenTours: ["campaignWizardReward"],
+                variants: { rewardModel: "tiered" },
+            });
+            pathnameMock.mockReturnValue(
+                "/m/store-1/campaigns/draft/abc/reward"
+            );
+            render(<OnboardingTour />);
+
+            expect(await activeAfterDelay()).toEqual({
+                activeTour: "campaignWizardReward",
+                activePart: "tiered",
+            });
+        });
+
+        it("opens the welcome tour first, then the page tour once it is finished", async () => {
+            onboardingTourStore.setState({ welcomeStatus: "pending" });
+            render(<OnboardingTour />);
+            expect((await activeAfterDelay()).activeTour).toBe("welcome");
+
+            act(() => lastOptions().onEnd("completed"));
+
+            expect((await activeAfterDelay()).activeTour).toBe("stores");
+        });
+
+        it("waits for the next page when the welcome tour is skipped", async () => {
+            onboardingTourStore.setState({ welcomeStatus: "pending" });
+            const view = render(<OnboardingTour />);
+            expect((await activeAfterDelay()).activeTour).toBe("welcome");
+
+            act(() => lastOptions().onEnd("dismissed"));
+            expect((await activeAfterDelay()).activeTour).toBeNull();
+
+            pathnameMock.mockReturnValue("/m/store-1/members");
+            view.rerender(<OnboardingTour />);
+            expect((await activeAfterDelay()).activeTour).toBe("members");
         });
     });
 

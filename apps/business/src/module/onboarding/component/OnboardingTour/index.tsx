@@ -5,11 +5,16 @@ import { useIsDemoMode } from "@/module/common/atoms/demoMode";
 import { useIsBareShell } from "@/module/common/hook/useIsBareShell";
 import {
     startDriverTour,
+    type TourHandle,
     type TourLabels,
 } from "@/module/onboarding/driverTour";
 import {
     canAutoStartOn,
+    canAutoStartPageTour,
     canOpenFullTour,
+    nextUnseenTour,
+    resolveTourId,
+    tourKeys,
     useTours,
 } from "@/module/onboarding/tours";
 import { onboardingTourStore, type TourId } from "@/stores/onboardingTourStore";
@@ -17,39 +22,68 @@ import { welcomePopupStore } from "@/stores/welcomePopupStore";
 
 const AUTO_START_DELAY_MS = 500;
 
-/** Starts the welcome tour once, for a user who has not seen it yet. */
-function useAutoStartWelcomeTour() {
+type AutoTour = { tourId: TourId; part?: string };
+
+/** The tour to open by itself on this page: the welcome tour once, then what this page shows for the first time. */
+function useAutoTour(): AutoTour | null {
     const { pathname } = useLocation();
     const isDemoMode = useIsDemoMode();
     const isBare = useIsBareShell();
+    const tours = useTours();
     const welcomeStatus = onboardingTourStore((s) => s.welcomeStatus);
+    const autoPageTours = onboardingTourStore((s) => s.autoPageTours);
+    const pageToursOnHold = onboardingTourStore((s) => s.pageToursOnHold);
+    const seenTours = onboardingTourStore((s) => s.seenTours);
     const activeTour = onboardingTourStore((s) => s.activeTour);
-    const startTour = onboardingTourStore((s) => s.startTour);
     const hasSeenAnnouncement = welcomePopupStore((s) => s.hasSeenWelcome);
 
-    const canStart =
-        welcomeStatus === "pending" &&
-        !activeTour &&
-        hasSeenAnnouncement &&
-        !isDemoMode &&
-        !isBare &&
-        canAutoStartOn(pathname);
+    if (activeTour || isDemoMode || !hasSeenAnnouncement) return null;
+    if (welcomeStatus === "pending" && !isBare && canAutoStartOn(pathname)) {
+        return { tourId: "welcome" };
+    }
+    if (!autoPageTours || pageToursOnHold || !canAutoStartPageTour(pathname)) {
+        return null;
+    }
+    const tourId = resolveTourId(pathname);
+    if (!tourId) return null;
+    const unseen = nextUnseenTour(tourId, tours[tourId], seenTours);
+    return unseen ? { tourId, ...unseen } : null;
+}
+
+function useAutoStartTours() {
+    const { pathname } = useLocation();
+    const next = useAutoTour();
+    const startTour = onboardingTourStore((s) => s.startTour);
+    const releasePageTours = onboardingTourStore((s) => s.releasePageTours);
+    const tourId = next?.tourId;
+    const part = next?.part;
 
     useEffect(() => {
-        if (!canStart) return;
+        releasePageTours();
+    }, [pathname, releasePageTours]);
+
+    useEffect(() => {
+        if (!tourId) return;
         const timer = window.setTimeout(
-            () => startTour("welcome"),
+            () => startTour(tourId, part),
             AUTO_START_DELAY_MS
         );
         return () => window.clearTimeout(timer);
-    }, [canStart, startTour]);
+    }, [tourId, part, startTour]);
 }
 
 export function OnboardingTour() {
-    useAutoStartWelcomeTour();
+    useAutoStartTours();
     const activeTour = onboardingTourStore((s) => s.activeTour);
+    const activePart = onboardingTourStore((s) => s.activePart);
     if (!activeTour) return null;
-    return <TourRunner key={activeTour} tourId={activeTour} />;
+    return (
+        <TourRunner
+            key={`${activeTour}:${activePart ?? ""}`}
+            tourId={activeTour}
+            part={activePart}
+        />
+    );
 }
 
 function useTourLabels(): TourLabels {
@@ -69,16 +103,27 @@ function useTourLabels(): TourLabels {
     );
 }
 
-/** Runs one tour with driver.js and mirrors its step and outcome in the store. */
-function TourRunner({ tourId }: { tourId: TourId }) {
-    const steps = useTours()[tourId];
+/**
+ * Runs one tour with driver.js and mirrors its step and outcome in the store.
+ * A choice made on the page while the tour is open updates its steps in place.
+ */
+function TourRunner({ tourId, part }: { tourId: TourId; part: string | null }) {
+    const tourSteps = useTours()[tourId];
+    const steps = useMemo(
+        () =>
+            part ? tourSteps.filter((step) => step.part === part) : tourSteps,
+        [tourSteps, part]
+    );
     const labels = useTourLabels();
     const setStep = onboardingTourStore((s) => s.setStep);
     const closeTour = onboardingTourStore((s) => s.closeTour);
     const abortTour = onboardingTourStore((s) => s.abortTour);
     const startTour = onboardingTourStore((s) => s.startTour);
+    const markSeen = onboardingTourStore((s) => s.markSeen);
     const { pathname } = useLocation();
     const openedOnPath = useRef(pathname);
+    const stepsRef = useRef(steps);
+    const tourRef = useRef<TourHandle | null>(null);
 
     useEffect(() => {
         const previouslyFocused = document.activeElement;
@@ -97,14 +142,27 @@ function TourRunner({ tourId }: { tourId: TourId }) {
     }, [pathname, closeTour]);
 
     useEffect(() => {
+        stepsRef.current = steps;
+        // The choice this part explains was undone.
+        if (steps.length === 0) {
+            abortTour();
+            return;
+        }
+        if (!tourRef.current) return;
+        tourRef.current.setSteps(steps);
+        markSeen(tourKeys(tourId, steps));
+    }, [tourId, steps, abortTour, markSeen]);
+
+    useEffect(() => {
+        const initialSteps = stepsRef.current;
+        if (initialSteps.length === 0) return;
         const controller = new AbortController();
-        let stop: (() => void) | undefined;
         startDriverTour({
-            steps,
+            steps: initialSteps,
             labels,
             startIndex: Math.min(
                 onboardingTourStore.getState().stepIndex,
-                steps.length - 1
+                initialSteps.length - 1
             ),
             canSkip: tourId === "welcome",
             canOpenFullTour: canOpenFullTour(tourId),
@@ -113,18 +171,27 @@ function TourRunner({ tourId }: { tourId: TourId }) {
             onOpenFullTour: () => startTour("welcome"),
             signal: controller.signal,
         })
-            .then((stopTour) => {
-                if (controller.signal.aborted) stopTour();
-                else stop = stopTour;
+            .then((tour) => {
+                if (controller.signal.aborted) {
+                    tour.stop();
+                    return;
+                }
+                tourRef.current = tour;
+                // The steps may have changed while driver.js was loading.
+                if (stepsRef.current !== initialSteps) {
+                    tour.setSteps(stepsRef.current);
+                }
+                markSeen(tourKeys(tourId, stepsRef.current));
             })
             .catch(() => {
                 if (!controller.signal.aborted) abortTour();
             });
         return () => {
             controller.abort();
-            stop?.();
+            tourRef.current?.stop();
+            tourRef.current = null;
         };
-    }, [tourId, steps, labels, setStep, closeTour, abortTour, startTour]);
+    }, [tourId, labels, setStep, closeTour, abortTour, startTour, markSeen]);
 
     return null;
 }

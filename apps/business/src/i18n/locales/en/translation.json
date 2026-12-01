@@ -2940,12 +2940,6 @@
                 "body": "Start a new campaign here."
             }
         },
-        "campaignWizard": {
-            "steps": {
-                "title": "Step by step",
-                "body": "The list shows which step you are on. Each step is saved when you select “Continue”, so you can leave and come back later."
-            }
-        },
         "storeWizard": {
             "details": {
                 "title": "Add a store",
@@ -3026,10 +3020,90 @@
                 "body": "Add your company name, VAT number, address and invoice email. They appear on all your invoices. Once saved, your invoices and deposits are listed below this card, in two tabs. Select the download icon to get a PDF."
             }
         },
+        "campaignWizardBasics": {
+            "steps": {
+                "title": "Step by step",
+                "body": "The list shows which step you are on. Each step is saved when you select “Continue”, so you can leave and come back later."
+            },
+            "title": {
+                "title": "Campaign title",
+                "body": "Only you see this name. Pick one that helps you find the campaign in your list later, for example the season or the offer."
+            },
+            "store": {
+                "title": "Store",
+                "body": "The campaign runs on this store, and its rewards are paid from this store's budget."
+            },
+            "currency": {
+                "title": "Reward currency",
+                "body": "Ambassadors and referred customers are paid in this currency. Keep your store's default unless this campaign needs another one."
+            },
+            "saveDraft": {
+                "title": "Finish later",
+                "body": "“Save as draft” keeps your progress without publishing. The campaign then waits in the “Draft” tab of your campaign list."
+            }
+        },
+        "campaignWizardGoals": {
+            "goal": {
+                "title": "Choose a goal",
+                "body": "The goal is the action that earns a reward: an order for Sales, a visit for Traffic, a sign-up for Registration. It decides which steps and reward types come next."
+            },
+            "sales": {
+                "title": "Sales goal",
+                "body": "You will be able to choose which products count, then reward a fixed amount, a % of the order total, or an amount by order range."
+            },
+            "traffic": {
+                "title": "Traffic goal",
+                "body": "A visit through an ambassador's link earns a fixed reward. There is no Products step, because a visit has no order."
+            },
+            "registration": {
+                "title": "Registration goal",
+                "body": "A sign-up on your store earns a fixed reward. There is no Products step, because a sign-up has no order."
+            }
+        },
+        "campaignWizardTerritory": {
+            "countries": {
+                "title": "Countries",
+                "body": "Choose the countries your campaign targets. Tick a continent to select all its countries, or open it to pick them one by one. Choose at least one to continue."
+            },
+            "special": {
+                "title": "Special categories",
+                "body": "Campaigns about credit, jobs, housing, or social and political issues are not supported yet. Leave every category unticked."
+            }
+        },
         "campaignWizardBudget": {
             "amount": {
                 "title": "Campaign amount",
                 "body": "The “Budget amount” is the most this campaign can spend. Once it is reached, the campaign stops paying rewards. It is not a deposit: rewards are paid from the budget you added to your store."
+            },
+            "period": {
+                "title": "Budget period",
+                "body": "“Whole campaign” sets one total for the whole campaign. “Per day”, “Per week” and “Per month” set a limit that starts again at each new period."
+            },
+            "breakdown": {
+                "title": "Where the budget goes",
+                "body": "Frak keeps {{percent}}% of the budget as its commission, and the rest pays rewards. The bar shows both amounts as you type."
+            },
+            "schedule": {
+                "title": "Schedule",
+                "body": "Start as soon as you publish, or on a date you choose. Add an end date if the campaign must stop on its own."
+            }
+        },
+        "campaignWizardProducts": {
+            "scope": {
+                "title": "Products covered",
+                "body": "With “All products”, every order earns a reward. With “Selected products”, only orders that contain a matching product do."
+            },
+            "predicate": {
+                "title": "Which products",
+                "body": "Choose a product detail, such as its name, SKU or price, then how it must match. Each product in the order is checked on its own."
+            },
+            "values": {
+                "title": "Values to match",
+                "body": "Type values exactly as in your store: capital letters count. With “is one of”, add one value for each product."
+            },
+            "exclude": {
+                "title": "Excluding products",
+                "body": "Choose “is not one of” to leave products out. The reward is then calculated on the other products only, and it cannot be a fixed amount."
             }
         },
         "campaignWizardReward": {
@@ -3039,12 +3113,74 @@
             },
             "costPurchase": {
                 "title": "Cost of acquiring a paying customer"
+            },
+            "model": {
+                "title": "Reward type",
+                "body": "“Fixed amount” pays the same reward on every order. “% of the order total” follows the order. “Rewards by range” pays more on bigger orders.",
+                "bodyFixedOnly": "Your goal rewards an action without an order total, so the reward is a fixed amount. The other types are for the Sales goal."
+            },
+            "costPercentage": {
+                "title": "Cost as a % of the order",
+                "body": "Each rewarded order costs you this share of its total. Frak keeps {{percent}}% of that cost, and you split the rest between the ambassador and the referred customer."
+            },
+            "split": {
+                "title": "Split the reward",
+                "body": "“Rewards paid” is what is left after Frak's commission. Once you enter the cost, set what the ambassador and the referred customer each get: together they must equal it. “Use this split” fills in our suggestion."
+            },
+            "splitPercentage": {
+                "body": "“Rewards paid” is what is left after Frak's commission. Once you enter the cost, set each person's reward as a % of the order total: together they must equal it. “Use this split” fills in our suggestion."
+            },
+            "basis": {
+                "title": "Calculated on",
+                "body": "Calculate the reward on the whole order total, or only on the products you chose in the Products step."
+            },
+            "tiers": {
+                "title": "Order ranges",
+                "body": "Each range covers order totals from a start amount to an end amount, with its own cost per order and its own rewards. The last range has no end. Frak keeps {{percent}}% of each cost."
+            },
+            "addTier": {
+                "title": "Add a range",
+                "body": "Each range starts where the previous one ends. An order outside every range earns no reward."
+            },
+            "eligibility": {
+                "title": "Minimum order",
+                "body": "Orders below this total earn no reward. Enter 0 to reward any order."
+            },
+            "lockup": {
+                "title": "Payout delay",
+                "body": "Rewards are paid after this number of days, which protects you against refunds. Enter 0 to pay right after the order."
+            },
+            "qualify": {
+                "title": "Who qualifies",
+                "body": "Rewards only go to customers who came through an ambassador's link, and to that ambassador."
+            }
+        },
+        "campaignWizardReferralChain": {
+            "toggle": {
+                "title": "Multi-level referral",
+                "body": "Also reward the ambassadors who brought in your ambassador. It costs you nothing more: the ambassador reward is shared, not increased. This step is optional."
+            },
+            "share": {
+                "title": "Share for each level",
+                "body": "The direct ambassador keeps this share of the reward. The ambassador above gets the same share of what is left, and so on. Enter a value from {{min}} to {{max}}."
+            },
+            "levels": {
+                "title": "Maximum levels",
+                "body": "How many levels earn a reward, up to {{max}}. Leave it empty to use {{levels}}."
+            },
+            "preview": {
+                "title": "Preview",
+                "body": "See what each level gets for one reward. If fewer ambassadors are above, the last one gets what is left."
             }
         },
         "campaignWizardReview": {
             "publish": {
                 "title": "Before you publish",
                 "body": "Publishing does not charge you. You may be asked to confirm with 2-step verification first."
+            },
+            "summary": {
+                "title": "Check your campaign",
+                "body": "Each line sums up one step. To change something, go back with the arrow at the top left."
             }
         }
     },

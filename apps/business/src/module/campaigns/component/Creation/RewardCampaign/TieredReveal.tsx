@@ -217,7 +217,7 @@ export function TieredReveal({
                 CPA exists; applying it fills every tier's 80/20 split. */}
             {hasCpa && <RecoBar onApply={applyReco} />}
 
-            <Inline space="none">
+            <Inline space="none" data-tour="campaign-reward-add-tier">
                 <Button
                     type="button"
                     variant="primary"

@@ -37,6 +37,7 @@ export function FormMerchant({ merchantId }: { merchantId: string }) {
     if (merchants.length === 1 && selectedMerchant) {
         return (
             <WizardFieldCard
+                dataTour="campaign-store"
                 insetLabel
                 space="xs"
                 label={t("campaigns.create.basics.merchant.label")}
@@ -50,6 +51,7 @@ export function FormMerchant({ merchantId }: { merchantId: string }) {
 
     return (
         <WizardFieldCard
+            dataTour="campaign-store"
             insetLabel
             space="xs"
             label={t("campaigns.create.basics.merchant.label")}

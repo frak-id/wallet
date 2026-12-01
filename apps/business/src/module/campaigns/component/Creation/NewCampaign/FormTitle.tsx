@@ -13,7 +13,7 @@ export function FormTitle() {
     const { control } = useFormContext<CampaignDraft>();
 
     return (
-        <WizardFieldCard>
+        <WizardFieldCard dataTour="campaign-title">
             <FormField
                 control={control}
                 name="name"

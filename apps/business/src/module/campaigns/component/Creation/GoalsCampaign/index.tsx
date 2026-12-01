@@ -13,10 +13,11 @@ import {
 } from "@frak-labs/design-system/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import {
     applyGoalTrigger,
     type CampaignDraft,
@@ -63,6 +64,9 @@ export function GoalsCampaign() {
         mode: "onChange",
     });
 
+    const goal = useWatch({ control: form.control, name: "metadata.goal" });
+    useTourVariant("goal", GOALS.find((option) => option.id === goal)?.id);
+
     // The goal picks the trigger, and the trigger decides which later steps
     // and reward models exist — so it's resolved here, on save.
     const withTrigger = (values: CampaignDraft) =>
@@ -92,7 +96,7 @@ export function GoalsCampaign() {
             hasUnsavedChanges={form.formState.isDirty}
         >
             <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
-                <Card radius="m">
+                <Card radius="m" data-tour="campaign-goal">
                     <Stack space="m">
                         <InfoBanner>
                             {t("campaigns.create.goals.info")}

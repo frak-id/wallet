@@ -7,9 +7,13 @@ export type TourId =
     | "stores"
     | "campaignsOverview"
     | "campaignsList"
-    | "campaignWizard"
+    | "campaignWizardBasics"
+    | "campaignWizardGoals"
+    | "campaignWizardTerritory"
     | "campaignWizardBudget"
+    | "campaignWizardProducts"
     | "campaignWizardReward"
+    | "campaignWizardReferralChain"
     | "campaignWizardReview"
     | "storeWizard"
     | "members"
@@ -20,49 +24,113 @@ export type TourId =
     | "settings"
     | "billing";
 
+/** A whole tour (`"campaignWizardReward"`) or one optional part of it (`"campaignWizardReward:tiered"`). */
+export type TourKey = TourId | `${TourId}:${string}`;
+
+/** Choices made on the current page that add steps to its tour. */
+export type TourVariants = {
+    goal?: "sales" | "traffic" | "registration";
+    productsMode?: "all" | "specific";
+    rewardModel?: "fixed" | "percentage" | "tiered";
+    referralChain?: "enabled";
+};
+
 export type WelcomeTourStatus = "pending" | "completed" | "dismissed";
 
 type OnboardingTourState = {
     welcomeStatus: WelcomeTourStatus;
+    /** Page tours open by themselves the first time, on a browser that started with the welcome tour. */
+    autoPageTours: boolean;
+    seenTours: TourKey[];
+    /** No page tour opens by itself until the user leaves the page where they skipped the welcome tour. */
+    pageToursOnHold: boolean;
     activeTour: TourId | null;
+    /** When set, only the steps of this part of the active tour are shown. */
+    activePart: string | null;
     stepIndex: number;
-    startTour: (tourId: TourId) => void;
+    variants: TourVariants;
+    startTour: (tourId: TourId, part?: string) => void;
     setStep: (stepIndex: number) => void;
     closeTour: (outcome: "completed" | "dismissed") => void;
     /** Closes the tour without recording an outcome, e.g. when it could not load. */
     abortTour: () => void;
+    markSeen: (keys: TourKey[]) => void;
+    releasePageTours: () => void;
+    setVariant: <K extends keyof TourVariants>(
+        name: K,
+        value: TourVariants[K] | undefined
+    ) => void;
 };
 
+const isNewBrowser = !welcomePopupStore.getState().hasSeenWelcome;
+
 /**
- * Guided tour state. Only the outcome of the welcome tour is persisted
- * (browser storage), so it starts once and stays closed after a finish or a
- * skip. A browser that already dismissed the "new dashboard" popup belongs to
- * an existing user and starts as dismissed. Page tours only open on request.
+ * Guided tour state, persisted in browser storage: the welcome tour outcome,
+ * whether page tours open by themselves, and the tours already shown. A
+ * browser that already dismissed the "new dashboard" popup belongs to an
+ * existing user: its welcome tour starts as dismissed and page tours only
+ * open on request.
  */
 export const onboardingTourStore = create<OnboardingTourState>()(
     persist(
         (set, get) => ({
-            welcomeStatus: welcomePopupStore.getState().hasSeenWelcome
-                ? "dismissed"
-                : "pending",
+            welcomeStatus: isNewBrowser ? "pending" : "dismissed",
+            autoPageTours: isNewBrowser,
+            seenTours: [],
+            pageToursOnHold: false,
             activeTour: null,
+            activePart: null,
             stepIndex: 0,
-            startTour: (tourId) => set({ activeTour: tourId, stepIndex: 0 }),
+            variants: {},
+            startTour: (tourId, part) =>
+                set({
+                    activeTour: tourId,
+                    activePart: part ?? null,
+                    stepIndex: 0,
+                }),
             setStep: (stepIndex) => set({ stepIndex }),
-            abortTour: () => set({ activeTour: null, stepIndex: 0 }),
+            abortTour: () =>
+                set({ activeTour: null, activePart: null, stepIndex: 0 }),
             closeTour: (outcome) => {
-                const { activeTour, welcomeStatus } = get();
+                const { activeTour, welcomeStatus, pageToursOnHold } = get();
+                const isWelcome = activeTour === "welcome";
                 set({
                     activeTour: null,
+                    activePart: null,
                     stepIndex: 0,
-                    welcomeStatus:
-                        activeTour === "welcome" ? outcome : welcomeStatus,
+                    welcomeStatus: isWelcome ? outcome : welcomeStatus,
+                    pageToursOnHold:
+                        pageToursOnHold ||
+                        (isWelcome &&
+                            welcomeStatus === "pending" &&
+                            outcome === "dismissed"),
                 });
+            },
+            markSeen: (keys) => {
+                const { seenTours } = get();
+                const unseen = keys.filter((key) => !seenTours.includes(key));
+                if (unseen.length > 0)
+                    set({ seenTours: [...seenTours, ...unseen] });
+            },
+            releasePageTours: () => {
+                if (get().pageToursOnHold) set({ pageToursOnHold: false });
+            },
+            setVariant: (name, value) => {
+                const { variants } = get();
+                if (variants[name] === value) return;
+                set({ variants: { ...variants, [name]: value } });
             },
         }),
         {
             name: "business_onboardingTour_v1",
-            partialize: (state) => ({ welcomeStatus: state.welcomeStatus }),
+            partialize: (state) => ({
+                welcomeStatus: state.welcomeStatus,
+                autoPageTours: state.autoPageTours,
+                seenTours: state.seenTours,
+            }),
         }
     )
 );
+
+// Store the first-visit flags now: they are read from the popup, which the user is about to close.
+onboardingTourStore.setState({});

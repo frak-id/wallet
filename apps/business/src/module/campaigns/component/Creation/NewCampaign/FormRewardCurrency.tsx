@@ -59,6 +59,7 @@ export function FormRewardCurrency() {
 
     return (
         <WizardFieldCard
+            dataTour="campaign-currency"
             space="xs"
             label={t("campaigns.create.basics.currency.label")}
             description={t("campaigns.create.basics.currency.description")}

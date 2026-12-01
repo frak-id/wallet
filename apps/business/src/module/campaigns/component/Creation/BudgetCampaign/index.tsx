@@ -190,7 +190,7 @@ function BudgetBreakdown({
     const commission = Math.round(amount * FRAK_COMMISSION * 100) / 100;
 
     return (
-        <div className={styles.breakdown}>
+        <div className={styles.breakdown} data-tour="campaign-budget-breakdown">
             <DistributionBar
                 rewardsLabel={t("campaigns.create.budget.cap.rewards")}
                 commissionLabel={t("campaigns.create.budget.cap.commission")}
@@ -522,6 +522,7 @@ export function BudgetCampaign() {
             <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                 <Stack space="l">
                     <WizardFieldCard
+                        dataTour="campaign-budget-period"
                         space="xs"
                         label={t("campaigns.create.budget.period.label")}
                         description={t(
@@ -536,6 +537,7 @@ export function BudgetCampaign() {
                     </WizardFieldCard>
 
                     <WizardFieldCard
+                        dataTour="campaign-budget-schedule"
                         space="xs"
                         label={t("campaigns.create.budget.schedule.label")}
                         description={t(

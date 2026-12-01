@@ -203,51 +203,56 @@ export function CpaReveal({
         <Stack space="m">
             <RevealHeader />
 
-            <Controller
-                control={control}
-                name={cpaName}
-                render={({ field }) => (
-                    <StepperField
-                        field={{
-                            ...field,
-                            // Changing the Target CPA changes the pool. If
-                            // the split is still the untouched reco, keep it
-                            // in sync by recomputing it for the new CPA. If
-                            // the user edited the amounts, leave them — the
-                            // mismatch warning + Continue gating flag it.
-                            onChange: (next) => {
-                                field.onChange(next);
-                                const reco = recalcSplitOnCpaChange({
-                                    prevCpa: cpa,
-                                    nextCpa: num(next),
-                                    ambassador,
-                                    referee,
-                                });
-                                if (reco) {
-                                    setValue(ambName, reco.ambassador, {
-                                        shouldValidate: true,
+            <div data-tour="campaign-reward-cost">
+                <Controller
+                    control={control}
+                    name={cpaName}
+                    render={({ field }) => (
+                        <StepperField
+                            field={{
+                                ...field,
+                                // Changing the Target CPA changes the pool. If
+                                // the split is still the untouched reco, keep it
+                                // in sync by recomputing it for the new CPA. If
+                                // the user edited the amounts, leave them — the
+                                // mismatch warning + Continue gating flag it.
+                                onChange: (next) => {
+                                    field.onChange(next);
+                                    const reco = recalcSplitOnCpaChange({
+                                        prevCpa: cpa,
+                                        nextCpa: num(next),
+                                        ambassador,
+                                        referee,
                                     });
-                                    setValue(refName, reco.referee, {
-                                        shouldValidate: true,
-                                    });
-                                }
-                            },
-                        }}
-                        unit={unit}
-                        step={0.01}
-                        placeholder={cpaPlaceholder}
-                        label={cpaLabel}
-                        hint={t(
-                            isPurchase
-                                ? "campaigns.create.reward.cpa.hint"
-                                : "campaigns.create.reward.cpa.hintReward",
-                            { percent: FRAK_COMMISSION_PERCENT }
-                        )}
-                    />
-                )}
-            />
+                                    if (reco) {
+                                        setValue(ambName, reco.ambassador, {
+                                            shouldValidate: true,
+                                        });
+                                        setValue(refName, reco.referee, {
+                                            shouldValidate: true,
+                                        });
+                                    }
+                                },
+                            }}
+                            unit={unit}
+                            step={0.01}
+                            placeholder={cpaPlaceholder}
+                            label={cpaLabel}
+                            hint={t(
+                                isPurchase
+                                    ? "campaigns.create.reward.cpa.hint"
+                                    : "campaigns.create.reward.cpa.hintReward",
+                                { percent: FRAK_COMMISSION_PERCENT }
+                            )}
+                        />
+                    )}
+                />
+            </div>
 
-            <div className={styles.distributionGap}>
+            <div
+                className={styles.distributionGap}
+                data-tour="campaign-reward-split"
+            >
                 <DistributionBar
                     rewardsLabel={t(
                         "campaigns.create.reward.cpa.rewardsDistributed"

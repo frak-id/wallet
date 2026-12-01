@@ -22,6 +22,7 @@ import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { Button } from "@/module/common/component/Button";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
 import { Input } from "@/module/forms/Input";
+import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import {
     campaignStore,
     PRODUCT_SCOPE_FIELDS,
@@ -143,7 +144,7 @@ export function PredicateField({
     const operatorHint = predicateHintKey(field, operator);
 
     return (
-        <Stack space="xs">
+        <Stack space="xs" data-tour="campaign-products-predicate">
             <div className={styles.predicateRow}>
                 <FieldLabel
                     label={t("campaigns.create.products.fieldLabel")}
@@ -447,6 +448,10 @@ export function ProductsCampaign() {
         ...watched,
     } as ProductsFormValues;
     const isValid = isAdvanced || !isPurchase || isProductsFormValid(values);
+    useTourVariant(
+        "productsMode",
+        isPurchase && !isAdvanced ? values.mode : undefined
+    );
 
     // `useSaveCampaign` commits the draft to the store only once the request
     // succeeds, so a rejected save leaves the persisted draft as it was.
@@ -481,6 +486,7 @@ export function ProductsCampaign() {
                 <Stack space="l">
                     {!isPurchase ? (
                         <WizardFieldCard
+                            dataTour="campaign-products-scope"
                             space="xs"
                             label={t("campaigns.create.products.scope.label")}
                         >
@@ -490,6 +496,7 @@ export function ProductsCampaign() {
                         </WizardFieldCard>
                     ) : isAdvanced ? (
                         <WizardFieldCard
+                            dataTour="campaign-products-scope"
                             space="xs"
                             label={t("campaigns.create.products.scope.label")}
                         >
@@ -500,6 +507,7 @@ export function ProductsCampaign() {
                     ) : (
                         <>
                             <WizardFieldCard
+                                dataTour="campaign-products-scope"
                                 space="xs"
                                 label={t(
                                     "campaigns.create.products.scope.label"
@@ -529,15 +537,21 @@ export function ProductsCampaign() {
                                                 )
                                             }
                                         />
-                                        <ValuesField
-                                            control={form.control}
-                                            values={values.values}
-                                            setValues={(next) =>
-                                                form.setValue("values", next, {
-                                                    shouldDirty: true,
-                                                })
-                                            }
-                                        />
+                                        <div data-tour="campaign-products-values">
+                                            <ValuesField
+                                                control={form.control}
+                                                values={values.values}
+                                                setValues={(next) =>
+                                                    form.setValue(
+                                                        "values",
+                                                        next,
+                                                        {
+                                                            shouldDirty: true,
+                                                        }
+                                                    )
+                                                }
+                                            />
+                                        </div>
                                     </Stack>
                                 </WizardFieldCard>
                             )}
