@@ -45,8 +45,7 @@ async function openWizardFromCampaignList({
 }
 
 async function basics(studio: Studio) {
-    const { page, lang, t, type, pause, openHelp } = studio;
-    await openHelp();
+    const { page, lang, t, type, pause } = studio;
     await type(
         page.getByRole("textbox", { name: t(`${WIZARD}.basics.title.label`) }),
         TITLE[lang]
@@ -153,7 +152,7 @@ async function percentageReward(studio: Studio) {
         120
     );
     await pause(700);
-    await continueTo(studio, "referral-chain");
+    await continueTo(studio, "validation");
 }
 
 async function reviewAndPublish(studio: Studio) {
@@ -187,9 +186,6 @@ export const salesCampaign: Scenario = {
         await budget(studio);
         await allProducts(studio);
         await percentageReward(studio);
-        // Multi-level referral is optional: left as is.
-        await studio.pause(900);
-        await continueTo(studio, "validation");
         await reviewAndPublish(studio);
     },
 };

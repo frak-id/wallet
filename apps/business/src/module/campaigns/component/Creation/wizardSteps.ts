@@ -36,10 +36,7 @@ export const WIZARD_STEPS: WizardStepDef[] = [
         to: "/m/$merchantId/campaigns/draft/$campaignId/products",
     },
     { key: "reward", to: "/m/$merchantId/campaigns/draft/$campaignId/reward" },
-    {
-        key: "referralChain",
-        to: "/m/$merchantId/campaigns/draft/$campaignId/referral-chain",
-    },
+    // referralChain is hidden from merchants for now; its route still exists.
     {
         key: "validation",
         to: "/m/$merchantId/campaigns/draft/$campaignId/validation",

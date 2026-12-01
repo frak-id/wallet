@@ -126,7 +126,10 @@ const escapeRegExp = (text: string) =>
     text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const readingTime = (text: string) =>
-    Math.min(6000, Math.max(2400, 1200 + text.length * 25));
+    Math.min(5000, Math.max(2000, 800 + text.length * 20));
+
+// Scales every scenario pause; tour cards keep their own readingTime.
+const PACE = 0.5;
 
 // Mouse targets stay clear of the wizard's sticky header and footer, which a raw click would hit instead.
 const SAFE_TOP = 90;
@@ -139,7 +142,8 @@ function createStudio(
     t: Translate,
     markStart: () => void
 ): Studio {
-    const pause = (ms: number) => page.waitForTimeout(ms);
+    const wait = (ms: number) => page.waitForTimeout(ms);
+    const pause = (ms: number) => wait(ms * PACE);
     let cursor = { x: size.width * 0.7, y: size.height * 0.75 };
 
     const point = async (x: number, y: number) => {
@@ -160,7 +164,7 @@ function createStudio(
             await target.evaluate((el) =>
                 el.scrollIntoView({ block: "center", behavior: "smooth" })
             );
-            await pause(550);
+            await wait(550);
             box = await target.boundingBox();
         }
         if (!box) throw new Error(`${target} has no box to point at`);
@@ -194,7 +198,7 @@ function createStudio(
         for (let read = 0; read < 30; read++) {
             const [, current, total] =
                 (await progress.textContent())?.match(progressPattern) ?? [];
-            await pause(readingTime((await card.textContent()) ?? ""));
+            await wait(readingTime((await card.textContent()) ?? ""));
             await click(card.locator(".driver-popover-next-btn"));
             if (!current || current === total) break;
             await expect(progress).toHaveText(

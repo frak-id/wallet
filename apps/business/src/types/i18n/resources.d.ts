@@ -654,7 +654,6 @@ export default interface Resources {
           "minPurchase": "Minimum order total",
           "minPurchaseNone": "None",
           "multiLevel": "Multi-level referral",
-          "multiLevelOff": "Off",
           "multiLevelOn_one": "{{count}} level, {{percent}}% per level",
           "multiLevelOn_other": "{{count}} levels, {{percent}}% per level",
           "noEndDate": "No end date",
@@ -2375,7 +2374,7 @@ export default interface Resources {
       },
       "campaignWizardBudget": {
         "amount": {
-          "body": "The “Budget amount” is the most this campaign can spend. Once it is reached, the campaign stops paying rewards. It is not a deposit: rewards are paid from the budget you added to your store.",
+          "body": "The “Budget amount” is the most this campaign can spend. Once it is fully paid out, the campaign stops automatically.",
           "title": "Campaign amount"
         },
         "breakdown": {
