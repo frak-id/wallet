@@ -1,4 +1,4 @@
-// settings: the header's demo badge opens Settings, and choosing the other language re-renders the app in it.
+// settings: the header's demo badge (account menu below 768px) opens Settings, and choosing the other language re-renders the app in it.
 import { lang } from "./nav.mjs";
 
 const NAMES = {
@@ -10,7 +10,17 @@ export default async ({ page, step, expect }) => {
     const from = await lang(page);
     const to = from === "fr" ? "en" : "fr";
     const t = NAMES[from];
-    await page.getByRole("banner").getByRole("link", { name: t.badge }).click();
+    const banner = page.getByRole("banner");
+    await banner.waitFor();
+    const badge = banner.getByRole("link", { name: t.badge });
+    if (await badge.isVisible()) await badge.click();
+    else {
+        await banner.getByRole("button", { name: "E-Commerce Store" }).click();
+        await page
+            .getByRole("dialog")
+            .getByRole("link", { name: t.heading })
+            .click();
+    }
     await expect(page).toHaveURL(/\/settings$/);
     await expect(
         page.getByRole("heading", { name: t.heading, level: 1 })

@@ -16,7 +16,7 @@ usage() {
     cat <<'EOF'
 Usage:
   verify-business.sh doctor
-  verify-business.sh flow <flow.mjs> [--logged-out] [--locale en-US|fr-FR] [--width N] [--welcome] [--webkit] [--evidence DIR]
+  verify-business.sh flow <flow.mjs> [--logged-out] [--locale en-US|fr-FR] [--width N] [--welcome] [--webkit|--firefox] [--evidence DIR]
 
 flow  starts apps/business with vite dev on a free port, opens /demo (demo mode:
       seeded demo session, data from apps/business/src/mock/*.json), runs the
@@ -26,6 +26,7 @@ flow  starts apps/business with vite dev on a free port, opens /demo (demo mode:
       --welcome     keep the "new dashboard" announcement; it is dismissed by default.
       --webkit      run in Playwright's WebKit (Desktop Safari profile, screenshots
                     at 2x) instead of Chromium (Desktop Chrome profile).
+      --firefox     run in Playwright's Firefox (Desktop Firefox profile).
 Evidence goes to a NEW directory (default .pi/verify-evidence/<utc>-business-<label>);
 an existing directory is refused. verdict.txt is written last.
 EOF
@@ -68,15 +69,17 @@ doctor() {
     [ -f "$BUSINESS/package.json" ] && say ok "business app at $BUSINESS" || say FAIL "no apps/business under $REPO"
     command -v bun >/dev/null && say ok "bun $(bun --version)" || say FAIL "bun not on PATH"
     [ -x "$BUSINESS/node_modules/.bin/vite" ] && say ok "vite installed in apps/business" || say FAIL "apps/business/node_modules missing (bun install)"
-    local pw exe
+    local pw exe engine
     pw=$(cd "$PLAYWRIGHT_HOME" && node -p 'require("@playwright/test/package.json").version' 2>/dev/null || true)
     [ -n "$pw" ] && say ok "@playwright/test $pw (from apps/wallet)" || say FAIL "@playwright/test not installed in apps/wallet (bun install)"
     exe=$(cd "$PLAYWRIGHT_HOME" && node -p 'require("@playwright/test").chromium.executablePath()' 2>/dev/null || true)
     [ -n "$exe" ] && [ -e "$exe" ] && say ok "chromium for playwright $pw" \
         || say FAIL "chromium missing for playwright $pw: (cd apps/wallet && bunx playwright install chromium)"
-    exe=$(cd "$PLAYWRIGHT_HOME" && node -p 'require("@playwright/test").webkit.executablePath()' 2>/dev/null || true)
-    [ -n "$exe" ] && [ -e "$exe" ] && say ok "webkit for playwright $pw (--webkit)" \
-        || say warn "webkit missing for playwright $pw, only --webkit needs it: (cd apps/wallet && bunx playwright install webkit)"
+    for engine in webkit firefox; do
+        exe=$(cd "$PLAYWRIGHT_HOME" && node -p "require('@playwright/test').$engine.executablePath()" 2>/dev/null || true)
+        [ -n "$exe" ] && [ -e "$exe" ] && say ok "$engine for playwright $pw (--$engine)" \
+            || say warn "$engine missing for playwright $pw, only --$engine needs it: (cd apps/wallet && bunx playwright install $engine)"
+    done
     [ -f "$BUSINESS/src/routes/demo.tsx" ] && say ok "demo route present (src/routes/demo.tsx)" || say FAIL "apps/business/src/routes/demo.tsx missing: demo mode is gone, flows cannot log in"
     [ -f "$BUSINESS/src/mock/campaigns.json" ] && say ok "demo data present (src/mock/*.json)" || say FAIL "apps/business/src/mock/campaigns.json missing"
     return $ok
@@ -119,6 +122,7 @@ cmd_flow() {
         --width) width=$2; shift ;;
         --welcome) welcome=1 ;;
         --webkit) browser=webkit ;;
+        --firefox) browser=firefox ;;
         --evidence) evidence=$2; shift ;;
         *) die "unknown flow option: $1" ;;
         esac
