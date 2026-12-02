@@ -12,7 +12,11 @@ import {
     useRegisterAccount,
     useRequestPasswordReset,
 } from "@/module/auth/hooks/useEmailAuth";
-import { authErrorMessage } from "@/module/auth/utils/authError";
+import {
+    authErrorMessage,
+    authFailureKey,
+    isRejectedInput,
+} from "@/module/auth/utils/authError";
 import { Input } from "@/module/forms/Input";
 import {
     MIN_PASSWORD_LENGTH,
@@ -21,33 +25,47 @@ import {
 
 export function EmailPanel({ redirect }: { redirect?: string }) {
     const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+    const [showExistingAccountHint, setShowExistingAccountHint] =
+        useState(false);
+
+    const goTo = (next: typeof mode) => {
+        setShowExistingAccountHint(false);
+        setMode(next);
+    };
 
     if (mode === "register") {
         return (
             <RegisterForm
                 redirect={redirect}
-                onBackToLogin={() => setMode("login")}
+                onBackToLogin={() => goTo("login")}
+                onExistingAccount={() => {
+                    setShowExistingAccountHint(true);
+                    setMode("login");
+                }}
             />
         );
     }
     if (mode === "forgot") {
-        return <ForgotPasswordForm onBackToLogin={() => setMode("login")} />;
+        return <ForgotPasswordForm onBackToLogin={() => goTo("login")} />;
     }
     return (
         <LoginForm
             redirect={redirect}
-            onRegister={() => setMode("register")}
-            onForgotPassword={() => setMode("forgot")}
+            showExistingAccountHint={showExistingAccountHint}
+            onRegister={() => goTo("register")}
+            onForgotPassword={() => goTo("forgot")}
         />
     );
 }
 
 function LoginForm({
     redirect,
+    showExistingAccountHint,
     onRegister,
     onForgotPassword,
 }: {
     redirect?: string;
+    showExistingAccountHint: boolean;
     onRegister: () => void;
     onForgotPassword: () => void;
 }) {
@@ -75,6 +93,11 @@ function LoginForm({
 
     return (
         <Stack space="s">
+            {showExistingAccountHint && (
+                <Notice tone="info" role="status">
+                    {t("auth.login.email.existingAccountHint")}
+                </Notice>
+            )}
             <Input
                 variant="bare"
                 tone="muted"
@@ -97,7 +120,16 @@ function LoginForm({
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 error={Boolean(error)}
-                hint={error ? error.message : undefined}
+                hint={
+                    error
+                        ? t(
+                              authFailureKey(
+                                  error,
+                                  "auth.login.email.loginError"
+                              )
+                          )
+                        : undefined
+                }
             />
             <Button
                 variant="primary"
@@ -190,7 +222,16 @@ function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => void }) {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     error={Boolean(requestError)}
-                    hint={requestError ? requestError.message : undefined}
+                    hint={
+                        requestError
+                            ? t(
+                                  authFailureKey(
+                                      requestError,
+                                      "auth.login.email.resetRequestError"
+                                  )
+                              )
+                            : undefined
+                    }
                 />
                 <Button
                     variant="primary"
@@ -267,22 +308,30 @@ function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => void }) {
 function RegisterForm({
     redirect,
     onBackToLogin,
+    onExistingAccount,
 }: {
     redirect?: string;
     onBackToLogin: () => void;
+    onExistingAccount: () => void;
 }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const { mutate: register, isPending, error } = useRegisterAccount();
-    const { mutate: login, isPending: isLoggingIn } = usePasswordLogin();
+    const {
+        mutate: login,
+        isPending: isLoggingIn,
+        error: loginError,
+    } = usePasswordLogin();
+    // A refused login leaves this form, so only an outage reaches the hint.
+    const failure = error ?? loginError;
 
     // Register → immediately log in with the same credentials → land on the
     // 2FA step (the first email OTP doubles as the email ownership proof).
     // The register response is enumeration-safe (generic 200 either way), so
-    // an already-taken email simply fails the login with "Invalid
-    // credentials" — no dead-end "check your email" screen.
+    // an already-taken email simply fails the login, and we point to the login
+    // form — no dead-end "check your email" screen.
     const onSubmit = () => {
         register(
             { email, password },
@@ -296,7 +345,11 @@ function RegisterForm({
                                     to: "/login/2fa",
                                     search: redirect ? { redirect } : {},
                                 }),
-                            onError: onBackToLogin,
+                            onError: (loginFailure) => {
+                                if (isRejectedInput(loginFailure)) {
+                                    onExistingAccount();
+                                }
+                            },
                         }
                     ),
             }
@@ -325,11 +378,18 @@ function RegisterForm({
                 variant="bare"
                 tone="muted"
                 autoComplete="new-password"
-                label={t("auth.login.email.newPasswordPlaceholder")}
+                label={t("auth.login.email.createPasswordPlaceholder")}
                 hint={
-                    error ? error.message : t("auth.login.email.passwordHint")
+                    failure
+                        ? t(
+                              authFailureKey(
+                                  failure,
+                                  "auth.login.email.registerError"
+                              )
+                          )
+                        : t("auth.login.email.passwordHint")
                 }
-                error={Boolean(error)}
+                error={Boolean(failure)}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
             />

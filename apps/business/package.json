@@ -18,7 +18,8 @@
         "test": "vitest",
         "test:ui": "vitest --ui",
         "test:coverage": "vitest --coverage",
-        "i18n:types": "bun run i18next-resources-for-ts interface -i ./src/i18n/locales/en/ -o src/types/i18n/resources.d.ts"
+        "i18n:types": "bun run i18next-resources-for-ts interface -i ./src/i18n/locales/en/ -o src/types/i18n/resources.d.ts",
+        "videos": "bun scripts/tutorial-videos/index.ts"
     },
     "dependencies": {
         "@elysiajs/eden": "catalog:",
@@ -44,6 +45,7 @@
         "clsx": "catalog:",
         "countries-list": "^3.4.1",
         "date-fns": "^4.4.0",
+        "driver.js": "^1.14.0",
         "i18next": "catalog:",
         "i18next-browser-languagedetector": "catalog:",
         "lucide-react": "catalog:",
@@ -62,6 +64,7 @@
     },
     "devDependencies": {
         "@frak-labs/test-foundation": "workspace:*",
+        "@playwright/test": "^1.65.0",
         "@tanstack/query-async-storage-persister": "catalog:",
         "@tanstack/react-devtools": "^0.10.14",
         "@tanstack/react-query-devtools": "catalog:",

@@ -1,0 +1,181 @@
+import { describe, expect, it } from "vitest";
+import type { TourId } from "@/stores/onboardingTourStore";
+import {
+    canAutoStartOn,
+    canAutoStartPageTour,
+    canOpenFullTour,
+    nextUnseenTour,
+    resolveTourId,
+    type TourStep,
+    tourKeys,
+} from "./tours";
+
+describe("resolveTourId", () => {
+    it.each([
+        ["/dashboard", "stores"],
+        ["/m/store-1/dashboard", "stores"],
+        ["/m/store-1/merchant/funding", "stores"],
+        ["/m/store-1/campaigns", "campaignsOverview"],
+        ["/m/store-1/campaigns/", "campaignsOverview"],
+        ["/m/store-1/campaigns/list", "campaignsList"],
+        ["/m/store-1/campaigns/draft/new", "campaignWizardBasics"],
+        ["/m/store-1/campaigns/draft/abc", "campaignWizardBasics"],
+        ["/m/store-1/campaigns/draft/abc/goals", "campaignWizardGoals"],
+        ["/m/store-1/campaigns/draft/abc/territory", "campaignWizardTerritory"],
+        ["/m/store-1/campaigns/draft/abc/products", "campaignWizardProducts"],
+        [
+            "/m/store-1/campaigns/draft/abc/referral-chain",
+            "campaignWizardReferralChain",
+        ],
+        ["/m/store-1/campaigns/draft/abc/budget", "campaignWizardBudget"],
+        ["/m/store-1/campaigns/draft/abc/budget/", "campaignWizardBudget"],
+        ["/m/store-1/campaigns/draft/abc/reward", "campaignWizardReward"],
+        ["/m/store-1/campaigns/draft/abc/validation", "campaignWizardReview"],
+        ["/campaigns/draft/abc/validation", "campaignWizardReview"],
+        ["/merchant/new", "storeWizard"],
+        ["/m/store-1/members", "members"],
+        ["/m/store-1/push", "push"],
+        ["/m/store-1/push/create", "pushCreate"],
+        ["/m/store-1/merchant", "storeEdit"],
+        ["/m/store-1/merchant/team", "storeEdit"],
+        ["/m/store-1/merchant/customize", "storeEdit"],
+        ["/m/store-1/merchant/setup-status", "setupStatus"],
+        ["/settings", "settings"],
+        ["/settings/billing", "billing"],
+    ])("maps %s to the %s tour", (pathname, tourId) => {
+        expect(resolveTourId(pathname)).toBe(tourId);
+    });
+
+    it.each([
+        "/m/store-1/campaigns/affiliate-report",
+        "/m/store-1/campaigns/abc",
+    ])("has no tour on %s", (pathname) => {
+        expect(resolveTourId(pathname)).toBeNull();
+    });
+
+    it("has no tour on Frak staff pages", () => {
+        expect(resolveTourId("/internal")).toBeNull();
+        expect(resolveTourId("/internal/bank")).toBeNull();
+    });
+
+    it("falls back to the welcome tour on other pages", () => {
+        expect(resolveTourId("/something-else")).toBe("welcome");
+    });
+});
+
+describe("canOpenFullTour", () => {
+    it.each<TourId>([
+        "stores",
+        "campaignsOverview",
+        "campaignsList",
+        "members",
+        "push",
+        "setupStatus",
+        "settings",
+        "billing",
+    ])("is offered on the %s tour", (tourId) => {
+        expect(canOpenFullTour(tourId)).toBe(true);
+    });
+
+    it.each<TourId>([
+        "welcome",
+        "campaignWizardBasics",
+        "campaignWizardGoals",
+        "campaignWizardTerritory",
+        "campaignWizardBudget",
+        "campaignWizardProducts",
+        "campaignWizardReward",
+        "campaignWizardReferralChain",
+        "campaignWizardReview",
+        "storeWizard",
+        "storeEdit",
+        "pushCreate",
+    ])("is not offered on the %s tour", (tourId) => {
+        expect(canOpenFullTour(tourId)).toBe(false);
+    });
+});
+
+describe("canAutoStartOn", () => {
+    it("only allows pages without a sheet or a wizard", () => {
+        expect(canAutoStartOn("/m/store-1/dashboard")).toBe(true);
+        expect(canAutoStartOn("/m/store-1/campaigns")).toBe(true);
+        expect(canAutoStartOn("/m/store-1/members")).toBe(true);
+        expect(canAutoStartOn("/m/store-1/merchant/funding")).toBe(false);
+        expect(canAutoStartOn("/m/store-1/campaigns/draft/new")).toBe(false);
+        expect(canAutoStartOn("/settings")).toBe(false);
+        expect(canAutoStartOn("/internal")).toBe(false);
+    });
+});
+
+describe("canAutoStartPageTour", () => {
+    it.each([
+        "/m/store-1/dashboard",
+        "/m/store-1/campaigns/list",
+        "/m/store-1/campaigns/draft/new",
+        "/m/store-1/campaigns/draft/abc/reward",
+        "/m/store-1/members",
+        "/m/store-1/merchant/team",
+        "/merchant/new",
+        "/settings",
+    ])("allows %s", (pathname) => {
+        expect(canAutoStartPageTour(pathname)).toBe(true);
+    });
+
+    it.each([
+        "/m/store-1/merchant/funding",
+        "/merchant/store-1/funding",
+        "/m/store-1/campaigns/abc",
+        "/internal",
+        "/something-else",
+    ])("does not allow %s", (pathname) => {
+        expect(canAutoStartPageTour(pathname)).toBe(false);
+    });
+});
+
+const step = (id: string, part?: string): TourStep => ({
+    id,
+    title: id,
+    body: id,
+    part,
+});
+
+describe("tourKeys", () => {
+    it("names the tour and each of its parts once", () => {
+        const steps = [
+            step("model"),
+            step("cost", "fixed"),
+            step("split", "fixed"),
+            step("lockup"),
+        ];
+
+        expect(tourKeys("campaignWizardReward", steps)).toEqual([
+            "campaignWizardReward",
+            "campaignWizardReward:fixed",
+        ]);
+    });
+});
+
+describe("nextUnseenTour", () => {
+    const steps = [step("model"), step("cost", "fixed"), step("lockup")];
+
+    it("shows the whole tour the first time", () => {
+        expect(nextUnseenTour("campaignWizardReward", steps, [])).toEqual({});
+    });
+
+    it("shows a part the first time its choice is made", () => {
+        expect(
+            nextUnseenTour("campaignWizardReward", steps, [
+                "campaignWizardReward",
+            ])
+        ).toEqual({ part: "fixed" });
+    });
+
+    it("shows nothing once the tour and its parts were seen", () => {
+        expect(
+            nextUnseenTour("campaignWizardReward", steps, [
+                "campaignWizardReward",
+                "campaignWizardReward:fixed",
+            ])
+        ).toBeNull();
+    });
+});

@@ -13,10 +13,11 @@ import {
 } from "@frak-labs/design-system/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import {
     applyGoalTrigger,
     type CampaignDraft,
@@ -36,21 +37,18 @@ const GOALS = [
         icon: <CartIcon width={24} height={24} />,
         titleKey: "campaigns.create.goals.options.sales.title",
         descKey: "campaigns.create.goals.options.sales.description",
-        tagsKey: "campaigns.create.goals.options.sales.tags",
     },
     {
         id: "traffic",
         icon: <CommunityIcon width={24} height={24} />,
         titleKey: "campaigns.create.goals.options.traffic.title",
         descKey: "campaigns.create.goals.options.traffic.description",
-        tagsKey: "campaigns.create.goals.options.traffic.tags",
     },
     {
         id: "registration",
         icon: <BarChartIcon width={24} height={24} />,
         titleKey: "campaigns.create.goals.options.registration.title",
         descKey: "campaigns.create.goals.options.registration.description",
-        tagsKey: "campaigns.create.goals.options.registration.tags",
     },
 ] as const;
 
@@ -65,6 +63,9 @@ export function GoalsCampaign() {
         values: useMemo(() => ({ ...draft, merchantId }), [draft, merchantId]),
         mode: "onChange",
     });
+
+    const goal = useWatch({ control: form.control, name: "metadata.goal" });
+    useTourVariant("goal", GOALS.find((option) => option.id === goal)?.id);
 
     // The goal picks the trigger, and the trigger decides which later steps
     // and reward models exist — so it's resolved here, on save.
@@ -88,13 +89,14 @@ export function GoalsCampaign() {
             stepKey="goals"
             formId={FORM_ID}
             isValid={form.formState.isValid}
-            isPending={saveCampaign.isPending}
+            save={saveCampaign}
+            disabledReason={t("campaigns.create.goals.continueHint")}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(draft)}
             hasUnsavedChanges={form.formState.isDirty}
         >
             <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
-                <Card radius="m">
+                <Card radius="m" data-tour="campaign-goal">
                     <Stack space="m">
                         <InfoBanner>
                             {t("campaigns.create.goals.info")}
@@ -145,28 +147,12 @@ export function GoalsCampaign() {
                                                         >
                                                             {t(goal.titleKey)}
                                                         </Text>
-                                                        <span
-                                                            className={
-                                                                styles.textGroup
-                                                            }
+                                                        <Text
+                                                            variant="bodySmall"
+                                                            color="secondary"
                                                         >
-                                                            <Text
-                                                                variant="bodySmall"
-                                                                color="secondary"
-                                                            >
-                                                                {t(
-                                                                    goal.descKey
-                                                                )}
-                                                            </Text>
-                                                            <Text
-                                                                variant="bodySmall"
-                                                                color="tertiary"
-                                                            >
-                                                                {t(
-                                                                    goal.tagsKey
-                                                                )}
-                                                            </Text>
-                                                        </span>
+                                                            {t(goal.descKey)}
+                                                        </Text>
                                                     </span>
                                                 </label>
                                             ))}

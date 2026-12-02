@@ -7,6 +7,8 @@ import {
 } from "@frak-labs/design-system/components/Stepper";
 import { Text } from "@frak-labs/design-system/components/Text";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { PageTourButton } from "@/module/onboarding/component/PageTourButton";
 import * as styles from "./wizardLayout.css";
 
 type WizardLayoutProps = {
@@ -45,13 +47,21 @@ export function WizardLayout({
     footer,
     children,
 }: WizardLayoutProps) {
+    const { t } = useTranslation();
     return (
         <div className={styles.root}>
-            <aside className={styles.rail}>
+            <aside className={styles.rail} data-tour="wizard-steps">
                 <Stepper
                     steps={steps}
                     activeStep={activeStep}
                     onStepClick={onStepClick}
+                    stepLabel={({ number, title, status }) =>
+                        t("common.stepper.label", {
+                            number,
+                            title,
+                            status: t(`common.stepper.status.${status}`),
+                        })
+                    }
                 />
             </aside>
             <div className={styles.main}>
@@ -63,11 +73,10 @@ export function WizardLayout({
                         wrap={false}
                     >
                         <div>{headerLeading}</div>
-                        {headerActions && (
-                            <Inline space="s" alignY="center" wrap={false}>
-                                {headerActions}
-                            </Inline>
-                        )}
+                        <Inline space="s" alignY="center" wrap={false}>
+                            {headerActions}
+                            <PageTourButton />
+                        </Inline>
                     </Inline>
                     <Stack space="xs">
                         <Text as="h1" variant="heading1">

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCurrencyGlyph";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import { campaignStore, isPurchaseCampaign } from "@/stores/campaignStore";
 import { InfoBanner } from "../InfoBanner";
 import { WizardFieldCard } from "../WizardFieldCard";
@@ -22,6 +23,7 @@ import {
     isRewardFormValid,
     type RewardFormValues,
     requiresMatchedBasis,
+    rewardBlock,
     rewardFormToDraft,
     supportsMatchedBasis,
 } from "./utils";
@@ -52,19 +54,25 @@ export function RewardCampaign() {
     });
 
     const model = useWatch({ control: form.control, name: "model" });
+    useTourVariant("rewardModel", model || undefined);
 
     // A scoped campaign can pay on the matched items; a negated scope must.
     const isScoped = supportsMatchedBasis({ rule });
     const basisLocked = requiresMatchedBasis({ rule });
 
     const watched = useWatch({ control: form.control });
-    const isValid = isRewardFormValid(
-        {
-            ...DEFAULT_REWARD_FORM,
-            ...watched,
-        } as RewardFormValues,
-        { requiresMatchedBasis: basisLocked }
-    );
+    const currentValues = {
+        ...DEFAULT_REWARD_FORM,
+        ...watched,
+    } as RewardFormValues;
+    const blockOptions = { requiresMatchedBasis: basisLocked };
+    const isValid = isRewardFormValid(currentValues, blockOptions);
+    const block = rewardBlock(currentValues, blockOptions);
+    const disabledReason = block
+        ? t(block.key, {
+              amount: `${block.amount ?? 0}${model === "percentage" ? "%" : currencyGlyph}`,
+          })
+        : undefined;
 
     async function persist(values: RewardFormValues) {
         const { draft } = campaignStore.getState();
@@ -76,7 +84,7 @@ export function RewardCampaign() {
     async function onSubmit(values: RewardFormValues) {
         const saved = await persist(values);
         navigate({
-            to: "/m/$merchantId/campaigns/draft/$campaignId/referral-chain",
+            to: "/m/$merchantId/campaigns/draft/$campaignId/validation",
             params: { merchantId, campaignId: saved.id },
         });
     }
@@ -89,32 +97,18 @@ export function RewardCampaign() {
                 stepKey="reward"
                 formId={FORM_ID}
                 isValid={isValid}
-                isPending={saveCampaign.isPending}
+                save={saveCampaign}
+                saveErrorMessage={t("campaigns.create.reward.saveError")}
+                disabledReason={disabledReason}
                 onSaveDraft={handleSaveDraft}
                 onClose={() => form.reset(defaultValues)}
                 hasUnsavedChanges={form.formState.isDirty}
             >
                 <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                     <Stack space="l">
-                        {saveCampaign.isError && (
-                            <InfoBanner tone="error">
-                                {t("campaigns.create.reward.saveError")}
-                            </InfoBanner>
-                        )}
                         <WizardFieldCard
                             space="xs"
-                            label={t(
-                                "campaigns.create.reward.campaignType.label"
-                            )}
-                            description={t(
-                                "campaigns.create.reward.campaignType.description"
-                            )}
-                        >
-                            <CampaignTypeField control={form.control} />
-                        </WizardFieldCard>
-
-                        <WizardFieldCard
-                            space="xs"
+                            dataTour="campaign-reward-model"
                             label={t("campaigns.create.reward.model.label")}
                             description={t(
                                 "campaigns.create.reward.model.description"
@@ -130,6 +124,7 @@ export function RewardCampaign() {
 
                         {isScoped && model && model !== "fixed" && (
                             <WizardFieldCard
+                                dataTour="campaign-reward-basis"
                                 space="xs"
                                 label={t("campaigns.create.reward.basis.label")}
                                 description={t(
@@ -155,6 +150,7 @@ export function RewardCampaign() {
                             purchase; neither has a meaning off that trigger. */}
                         {isPurchase && model !== "tiered" && (
                             <WizardFieldCard
+                                dataTour="campaign-reward-eligibility"
                                 space="xs"
                                 label={t(
                                     "campaigns.create.reward.eligibility.label"
@@ -169,6 +165,7 @@ export function RewardCampaign() {
 
                         {isPurchase && (
                             <WizardFieldCard
+                                dataTour="campaign-reward-lockup"
                                 space="xs"
                                 label={t(
                                     "campaigns.create.reward.lockup.label"
@@ -180,6 +177,19 @@ export function RewardCampaign() {
                                 <LockupField control={form.control} />
                             </WizardFieldCard>
                         )}
+
+                        <WizardFieldCard
+                            dataTour="campaign-reward-qualify"
+                            space="xs"
+                            label={t(
+                                "campaigns.create.reward.campaignType.label"
+                            )}
+                            description={t(
+                                "campaigns.create.reward.campaignType.description"
+                            )}
+                        >
+                            <CampaignTypeField control={form.control} />
+                        </WizardFieldCard>
                     </Stack>
                 </form>
             </WizardStep>

@@ -183,13 +183,11 @@ export const headline = recipe({
 
 export const status = style({ minHeight: 40 });
 
-/** success800 rather than the design system's success text, which fails contrast on white. */
 export const tone = recipe({
     variants: {
         tone: {
             action: { color: primary[700] },
             locked: { color: grey700 },
-            done: { color: success[800] },
         },
     },
 });

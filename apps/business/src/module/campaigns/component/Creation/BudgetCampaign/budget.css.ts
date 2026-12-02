@@ -4,23 +4,23 @@ import { globalStyle, style } from "@vanilla-extract/css";
 
 /* ---- budget period ---- */
 
-/** Horizontal row of period radios. `&&` beats the DS RadioGroup column. */
+/** Period radios: 2×2 in the card, 1 column on phones (four in a row never fit in French). `&&` beats the DS RadioGroup column. */
 export const periodRow = style({
-    display: "flex",
     gap: alias.spacing.m,
     alignItems: "center",
-    flexWrap: "wrap",
     width: "100%",
     selectors: {
         "&&": {
-            flexDirection: "row",
+            display: "grid",
+            // 240px fits "Toute la campagne" with its radio and padding on one line.
+            gridTemplateColumns:
+                "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
         },
     },
 });
 
 export const periodOption = style({
     display: "flex",
-    flex: "1 1 auto",
     alignItems: "center",
     gap: alias.spacing.m,
     padding: alias.spacing.m,
@@ -55,32 +55,6 @@ export const capRight = style({
     alignItems: "center",
     gap: alias.spacing.m,
 });
-
-/** Double-chevron stepper: the glyph with two stacked, transparent hit zones. */
-export const stepper = style({
-    position: "relative",
-    width: "24px",
-    height: "24px",
-    flexShrink: 0,
-    color: vars.icon.secondary,
-});
-
-export const stepperIcon = style({
-    display: "block",
-    pointerEvents: "none",
-});
-
-const stepperZone = style({
-    all: "unset",
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: "50%",
-    cursor: "pointer",
-});
-
-export const stepperUp = style([stepperZone, { top: 0 }]);
-export const stepperDown = style([stepperZone, { bottom: 0 }]);
 
 /** Trailing currency glyph (€/£/$), tertiary colour, after the stepper. */
 export const capGlyph = style({

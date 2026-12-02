@@ -41,6 +41,53 @@ export const STAGE_MODULE_PATH = path.join(
     "extensions/checkout-post-purchase/src/frakStage.gen.ts"
 );
 
+export const APP_CONFIG_PATHS: Record<FrakStage, string> = {
+    prod: path.join(APP_ROOT, "shopify.app.production.toml"),
+    dev: path.join(APP_ROOT, "shopify.app.development.toml"),
+};
+
+type NetworkAccess = {
+    allowed_navigation_hosts?: string[];
+    allowed_sources?: string[];
+};
+
+/** Shopify's rule: `https://*.x.y` covers every subdomain of `x.y`, not `x.y` itself. */
+function sourceCovers(source: string, origin: string): boolean {
+    if (source === origin) return true;
+    const wildcard = /^https:\/\/\*(\.[^/:]+)$/.exec(source);
+    const url = new URL(origin);
+    return (
+        wildcard !== null &&
+        url.protocol === "https:" &&
+        url.port === "" &&
+        url.hostname.endsWith(wildcard[1])
+    );
+}
+
+/** The stage origins an app config's `[network_access]` leaves out. */
+export function undeclaredOrigins(
+    origins: StageOrigins,
+    configToml: string
+): string[] {
+    const { network_access: access } = Bun.TOML.parse(configToml) as {
+        network_access?: NetworkAccess;
+    };
+    const sources = access?.allowed_sources ?? [];
+    const hosts = new Set(access?.allowed_navigation_hosts);
+    const walletHost = new URL(origins.wallet).host;
+    return [
+        ...[origins.sdk, origins.wallet, origins.backend]
+            .filter(
+                (origin) =>
+                    !sources.some((source) => sourceCovers(source, origin))
+            )
+            .map((origin) => `allowed_sources: ${origin}`),
+        ...(hosts.has(walletHost)
+            ? []
+            : [`allowed_navigation_hosts: ${walletHost}`]),
+    ];
+}
+
 const REGION_BEGIN = "{% comment %} frak:stage:begin {% endcomment %}";
 const REGION_END = "{% comment %} frak:stage:end {% endcomment %}";
 

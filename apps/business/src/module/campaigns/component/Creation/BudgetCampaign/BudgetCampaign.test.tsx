@@ -10,11 +10,19 @@ vi.mock("@/module/campaigns/hook/useCampaignCurrencyGlyph", () => ({
     useCampaignCurrencyGlyph: () => "€",
 }));
 
-import { BudgetCapField, type BudgetFormValues } from "./index";
+import {
+    BudgetCapField,
+    type BudgetFormValues,
+    budgetContinueHintKey,
+} from "./index";
 
-function Harness() {
+function Harness({
+    period = "global",
+}: {
+    period?: BudgetFormValues["period"];
+}) {
     const form = useForm<BudgetFormValues>({
-        defaultValues: { period: "global", amount: 0 },
+        defaultValues: { period, amount: 0 },
         mode: "onChange",
     });
 
@@ -48,6 +56,17 @@ describe("BudgetCapField (WizardFieldCard label + hint delegated to DS InputNumb
         expect(
             screen.getByLabelText("campaigns.create.budget.cap.label")
         ).toHaveAccessibleDescription("campaigns.create.budget.cap.hint");
+    });
+
+    it("shows the per-period hint when the budget resets each day", () => {
+        render(<Harness period="daily" />);
+
+        expect(
+            screen.getByText("campaigns.create.budget.cap.hintDaily")
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText("campaigns.create.budget.cap.hint")
+        ).not.toBeInTheDocument();
     });
 
     it("renders exactly one label — the DS control's, not a second WizardFieldCard header", () => {
@@ -102,5 +121,25 @@ describe("BudgetCapField (WizardFieldCard label + hint delegated to DS InputNumb
         expect(
             await screen.findByText("campaigns.create.budget.cap.required")
         ).toBeInTheDocument();
+    });
+});
+
+describe("budgetContinueHintKey", () => {
+    it("asks for the amount first, even when the schedule is also missing", () => {
+        expect(budgetContinueHintKey({ amount: 0 })).toBe(
+            "campaigns.create.budget.continueHint.amount"
+        );
+    });
+
+    it("asks for the schedule once the amount is set", () => {
+        expect(budgetContinueHintKey({ amount: 500 })).toBe(
+            "campaigns.create.budget.continueHint.schedule"
+        );
+    });
+
+    it("points at the dates when amount and schedule are both set", () => {
+        expect(
+            budgetContinueHintKey({ amount: 500, scheduleMode: "range" })
+        ).toBe("campaigns.create.budget.continueHint.dates");
     });
 });

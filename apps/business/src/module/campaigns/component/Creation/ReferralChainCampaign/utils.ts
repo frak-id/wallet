@@ -25,6 +25,9 @@ export const DEFAULT_MAX_DEPTH = 5;
  * out-earn the direct referrer and the distribution model no longer holds. */
 export const MIN_DEPERDITION_PER_LEVEL = 50;
 
+/** Highest accepted decrease: at 100% deeper levels receive nothing. */
+export const MAX_DEPERDITION_PER_LEVEL = 99;
+
 export const DEFAULT_REFERRAL_CHAIN_FORM: ReferralChainFormValues = {
     enabled: false,
     deperditionPerLevel: DEFAULT_DEPERDITION_PER_LEVEL,
@@ -71,6 +74,24 @@ export function referralChainFormToDraft(
     return { ...draft, rule: setChaining(draft.rule, chaining) };
 }
 
+/** Empty is accepted (the backend then uses its default depth). */
+/** In [50, 100): decimals below 100 pass, since the backend takes any number. */
+export function isDecreaseValid(
+    decrease: number | string | undefined
+): boolean {
+    const value = Number(decrease);
+    return value >= MIN_DEPERDITION_PER_LEVEL && value < 100;
+}
+
+export function isMaxDepthValid(maxDepth: number | "" | undefined): boolean {
+    if (maxDepth === undefined) return false;
+    if (maxDepth === "") return true;
+    const depth = Number(maxDepth);
+    return (
+        Number.isInteger(depth) && depth >= 1 && depth <= MAX_REWARDED_LEVELS
+    );
+}
+
 /** Continue gating: OFF always valid; ON needs decrease in [50,100), a valid
  * max level, and a referrer reward. */
 export function isReferralChainFormValid(
@@ -78,13 +99,11 @@ export function isReferralChainFormValid(
     draft: CampaignDraft
 ): boolean {
     if (!values.enabled) return true;
-    const decrease = Number(values.deperditionPerLevel);
-    const decreaseOk = decrease >= MIN_DEPERDITION_PER_LEVEL && decrease < 100;
-    const depth = Number(values.maxDepth);
-    const depthOk =
-        values.maxDepth === "" ||
-        (Number.isInteger(depth) && depth >= 1 && depth <= MAX_REWARDED_LEVELS);
-    return decreaseOk && depthOk && hasReferrerReward(draft);
+    return (
+        isDecreaseValid(values.deperditionPerLevel) &&
+        isMaxDepthValid(values.maxDepth) &&
+        hasReferrerReward(draft)
+    );
 }
 
 export type ChainPreviewRow = {

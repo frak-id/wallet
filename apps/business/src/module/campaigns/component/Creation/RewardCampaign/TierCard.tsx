@@ -211,7 +211,12 @@ export function TierCard({
     const { t } = useTranslation();
     const glyph = useCurrencyGlyph();
     return (
-        <Stack space="m" padding="m" className={styles.tierCard}>
+        <Stack
+            space="m"
+            padding="m"
+            className={styles.tierCard}
+            data-tour={index === 0 ? "campaign-reward-tiers" : undefined}
+        >
             <Inline space="none" align="space-between" alignY="center">
                 <Text variant="body">
                     {t("campaigns.create.reward.tiered.tierLabel", {

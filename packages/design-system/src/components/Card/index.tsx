@@ -4,6 +4,8 @@ import { Box } from "../Box";
 import { Text } from "../Text";
 import { card, cardHeader } from "./card.css";
 
+export { card } from "./card.css";
+
 type TextProps = ComponentProps<typeof Text>;
 
 type CardProps = HTMLAttributes<HTMLDivElement> &
@@ -17,6 +19,7 @@ export function Card({
     radius,
     tone,
     selected,
+    interactive,
     children,
     className,
     color: _color,
@@ -24,7 +27,7 @@ export function Card({
 }: CardProps) {
     return (
         <Box
-            className={`${card({ variant, padding, radius, tone, selected })}${className ? ` ${className}` : ""}`}
+            className={`${card({ variant, padding, radius, tone, selected, interactive })}${className ? ` ${className}` : ""}`}
             {...rest}
         >
             {children}

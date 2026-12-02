@@ -17,7 +17,9 @@ export function BillingTab() {
     return (
         <>
             {isPlatformAdmin && <BillingAdminPanel />}
-            <BillingInfoCard />
+            <div data-tour="billing-info">
+                <BillingInfoCard />
+            </div>
             {hasInfo && <BillingTable />}
         </>
     );

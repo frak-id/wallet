@@ -6,6 +6,7 @@ import screenShareButton from "../../assets/share-button.png";
 import { Activated } from "../Activated";
 import { Instructions } from "../Instructions";
 import { ExternalLink } from "../ui/ExternalLink";
+import { NoProduct } from "../ui/NoProduct";
 
 type ButtonTabProps = {
     isThemeHasFrakButton: boolean;
@@ -35,7 +36,12 @@ export function ButtonTab({
                                 {t("appearance.shareButton.link")}
                             </ExternalLink>
                         ) : (
-                            t("appearance.shareButton.noProduct")
+                            <NoProduct
+                                text={t("appearance.shareButton.noProduct")}
+                                linkText={t(
+                                    "appearance.shareButton.noProductLink"
+                                )}
+                            />
                         )}
                     </s-box>
                 </>
@@ -65,7 +71,10 @@ function ButtonNotActivated() {
                     {t("appearance.shareButton.link")}
                 </ExternalLink>
             ) : (
-                t("appearance.shareButton.noProduct")
+                <NoProduct
+                    text={t("appearance.shareButton.noProduct")}
+                    linkText={t("appearance.shareButton.noProductLink")}
+                />
             )}
         </Instructions>
     );

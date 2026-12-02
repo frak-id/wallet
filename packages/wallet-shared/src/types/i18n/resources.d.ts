@@ -520,7 +520,7 @@ export default interface Resources {
         "gained_one": "{{count}} ticket since your last visit",
         "gained_other": "{{count}} tickets since your last visit",
         "label": "Frak Game",
-        "statusAllDone": "Every mission done",
+        "statusAllDone": "Boost your chances of winning",
         "statusDetails": "See the details",
         "statusJoin": "Join the game",
         "statusResult": "See the result",

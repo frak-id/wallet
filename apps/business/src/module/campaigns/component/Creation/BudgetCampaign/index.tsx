@@ -5,7 +5,6 @@ import {
 } from "@frak-labs/design-system/components/RadioGroup";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
-import { DoubleChevronIcon } from "@frak-labs/design-system/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { startOfDay } from "date-fns";
 import { useMemo } from "react";
@@ -31,6 +30,7 @@ import {
 } from "@/stores/campaignStore";
 import { DistributionBar } from "../DistributionBar";
 import { shouldShowError } from "../fieldError";
+import { NumberStepper } from "../RewardCampaign/StepperField";
 import { WizardFieldCard } from "../WizardFieldCard";
 import { WizardStep } from "../WizardStep";
 import * as styles from "./budget.css";
@@ -55,6 +55,13 @@ const PERIODS = [
     { value: "monthly", labelKey: "campaigns.create.budget.period.monthly" },
 ] as const satisfies ReadonlyArray<{ value: BudgetType; labelKey: string }>;
 
+const CAP_HINT_KEYS = {
+    global: "campaigns.create.budget.cap.hint",
+    daily: "campaigns.create.budget.cap.hintDaily",
+    weekly: "campaigns.create.budget.cap.hintWeekly",
+    monthly: "campaigns.create.budget.cap.hintMonthly",
+} as const satisfies Record<BudgetType, string>;
+
 const SCHEDULE_OPTIONS = [
     {
         value: "immediate",
@@ -76,6 +83,20 @@ const SCHEDULE_OPTIONS = [
     titleKey: string;
     descKey: string;
 }>;
+
+/** Names what keeps Continue disabled: the amount first, then the schedule, then its dates. */
+export function budgetContinueHintKey(values: {
+    amount?: number;
+    scheduleMode?: ScheduleMode;
+}) {
+    if (!((values.amount ?? 0) > 0)) {
+        return "campaigns.create.budget.continueHint.amount";
+    }
+    if (!values.scheduleMode) {
+        return "campaigns.create.budget.continueHint.schedule";
+    }
+    return "campaigns.create.budget.continueHint.dates";
+}
 
 function draftToBudgetValues(draft: CampaignDraft): BudgetFormValues {
     const budget = draft.budgetConfig[0];
@@ -169,7 +190,7 @@ function BudgetBreakdown({
     const commission = Math.round(amount * FRAK_COMMISSION * 100) / 100;
 
     return (
-        <div className={styles.breakdown}>
+        <div className={styles.breakdown} data-tour="campaign-budget-breakdown">
             <DistributionBar
                 rewardsLabel={t("campaigns.create.budget.cap.rewards")}
                 commissionLabel={t("campaigns.create.budget.cap.commission")}
@@ -181,45 +202,6 @@ function BudgetBreakdown({
     );
 }
 
-/**
- * Double-chevron stepper: a single glyph with two transparent hit zones
- * (top half increments, bottom half decrements). Clamped to >= 0.
- */
-function NumberStepper({
-    value,
-    onChange,
-    step = 1,
-}: {
-    value: number | string;
-    onChange: (next: number) => void;
-    step?: number;
-}) {
-    const current = typeof value === "number" ? value : Number(value) || 0;
-    return (
-        <span className={styles.stepper}>
-            <DoubleChevronIcon
-                width={24}
-                height={24}
-                className={styles.stepperIcon}
-            />
-            <button
-                type="button"
-                tabIndex={-1}
-                aria-label="increment"
-                className={styles.stepperUp}
-                onClick={() => onChange(current + step)}
-            />
-            <button
-                type="button"
-                tabIndex={-1}
-                aria-label="decrement"
-                className={styles.stepperDown}
-                onClick={() => onChange(Math.max(0, current - step))}
-            />
-        </span>
-    );
-}
-
 /** Exported for unit testing (see BudgetCampaign.test.tsx). */
 export function BudgetCapField({
     control,
@@ -228,6 +210,7 @@ export function BudgetCapField({
 }) {
     const { t } = useTranslation();
     const amount = useWatch({ control, name: "amount" });
+    const period = useWatch({ control, name: "period" });
     const currencyGlyph = useCampaignCurrencyGlyph();
 
     return (
@@ -251,7 +234,7 @@ export function BudgetCapField({
                                 error={showError}
                                 classNameWrapper={styles.capInputWrapper}
                                 label={t("campaigns.create.budget.cap.label")}
-                                hint={t("campaigns.create.budget.cap.hint")}
+                                hint={t(CAP_HINT_KEYS[period ?? "global"])}
                                 rightSection={
                                     <span className={styles.capRight}>
                                         <NumberStepper
@@ -520,12 +503,18 @@ export function BudgetCampaign() {
 
     const handleSaveDraft = form.handleSubmit(persist);
 
+    const [period, amount, scheduleMode] = useWatch({
+        control: form.control,
+        name: ["period", "amount", "scheduleMode"],
+    });
+
     return (
         <WizardStep
             stepKey="budget"
             formId={FORM_ID}
             isValid={form.formState.isValid}
-            isPending={saveCampaign.isPending}
+            save={saveCampaign}
+            disabledReason={t(budgetContinueHintKey({ amount, scheduleMode }))}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(defaultValues)}
             hasUnsavedChanges={form.formState.isDirty}
@@ -533,21 +522,28 @@ export function BudgetCampaign() {
             <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                 <Stack space="l">
                     <WizardFieldCard
+                        dataTour="campaign-budget-period"
                         space="xs"
                         label={t("campaigns.create.budget.period.label")}
+                        description={t(
+                            "campaigns.create.budget.period.description"
+                        )}
                     >
                         <BudgetPeriodField control={form.control} />
                     </WizardFieldCard>
 
-                    <WizardFieldCard>
+                    <WizardFieldCard dataTour="campaign-budget-amount">
                         <BudgetCapField control={form.control} />
                     </WizardFieldCard>
 
                     <WizardFieldCard
+                        dataTour="campaign-budget-schedule"
                         space="xs"
                         label={t("campaigns.create.budget.schedule.label")}
                         description={t(
-                            "campaigns.create.budget.schedule.description"
+                            period === "global"
+                                ? "campaigns.create.budget.schedule.description"
+                                : "campaigns.create.budget.schedule.descriptionRecurring"
                         )}
                     >
                         <ScheduleField control={form.control} />

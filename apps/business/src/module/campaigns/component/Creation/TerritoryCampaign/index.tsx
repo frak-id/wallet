@@ -4,7 +4,7 @@ import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { type Control, Controller, useForm } from "react-hook-form";
+import { type Control, Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
@@ -175,6 +175,11 @@ export function TerritoryCampaign() {
         mode: "onChange",
     });
 
+    const territories = useWatch({
+        control: form.control,
+        name: "metadata.territories",
+    });
+
     async function onSubmit(values: CampaignDraft) {
         const saved = await saveCampaign.mutateAsync({ ...values, merchantId });
         navigate({
@@ -192,7 +197,12 @@ export function TerritoryCampaign() {
             stepKey="territory"
             formId={FORM_ID}
             isValid={form.formState.isValid}
-            isPending={saveCampaign.isPending}
+            save={saveCampaign}
+            disabledReason={
+                territories?.length
+                    ? undefined
+                    : t("campaigns.create.territory.continueHint")
+            }
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(draft)}
             hasUnsavedChanges={form.formState.isDirty}
@@ -200,6 +210,7 @@ export function TerritoryCampaign() {
             <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                 <Stack space="l">
                     <WizardFieldCard
+                        dataTour="campaign-countries"
                         space="xs"
                         label={t("campaigns.create.territory.card.label")}
                         description={t(
@@ -210,6 +221,7 @@ export function TerritoryCampaign() {
                     </WizardFieldCard>
 
                     <WizardFieldCard
+                        dataTour="campaign-special-categories"
                         space="xs"
                         label={t("campaigns.create.territory.special.label")}
                         description={t(

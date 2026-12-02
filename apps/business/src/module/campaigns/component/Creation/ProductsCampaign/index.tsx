@@ -22,6 +22,7 @@ import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { Button } from "@/module/common/component/Button";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
 import { Input } from "@/module/forms/Input";
+import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import {
     campaignStore,
     PRODUCT_SCOPE_FIELDS,
@@ -107,6 +108,23 @@ export function ModeField({
     );
 }
 
+function predicateHintKey(
+    field: ProductScopeField,
+    operator: ProductScopeOperator
+) {
+    if (operator === "not_in" || operator === "neq") {
+        return "campaigns.create.products.hint.negated";
+    }
+    if (
+        field === "name" &&
+        operator !== "contains" &&
+        operator !== "starts_with"
+    ) {
+        return "campaigns.create.products.hint.partialName";
+    }
+    return undefined;
+}
+
 /**
  * Field + operator selects. Changing the field kind (text ↔ numeric) resets
  * the operator to that kind's first entry, so the pair is never incoherent —
@@ -121,79 +139,88 @@ export function PredicateField({
 }) {
     const { t } = useTranslation();
     const field = useWatch({ control, name: "field" });
+    const operator = useWatch({ control, name: "operator" });
     const operators = operatorsFor(field);
+    const operatorHint = predicateHintKey(field, operator);
 
     return (
-        <div className={styles.predicateRow}>
-            <FieldLabel
-                label={t("campaigns.create.products.fieldLabel")}
-                htmlFor="product-scope-field"
-                className={styles.select}
-            >
-                <Controller
-                    control={control}
-                    name="field"
-                    render={({ field: formField }) => (
-                        <Select
-                            value={formField.value}
-                            onValueChange={(value) => {
-                                // Items below are PRODUCT_SCOPE_FIELDS only.
-                                const next = value as ProductScopeField;
-                                formField.onChange(next);
-                                if (
-                                    isNumericField(next) !==
-                                    isNumericField(field)
-                                ) {
-                                    setOperator(operatorsFor(next)[0]);
-                                }
-                            }}
-                        >
-                            <SelectTrigger id="product-scope-field">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {PRODUCT_SCOPE_FIELDS.map((name) => (
-                                    <SelectItem key={name} value={name}>
-                                        {t(
-                                            `campaigns.create.products.field.${name}`
-                                        )}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    )}
-                />
-            </FieldLabel>
-            <FieldLabel
-                label={t("campaigns.create.products.operatorLabel")}
-                htmlFor="product-scope-operator"
-                className={styles.select}
-            >
-                <Controller
-                    control={control}
-                    name="operator"
-                    render={({ field: formField }) => (
-                        <Select
-                            value={formField.value}
-                            onValueChange={formField.onChange}
-                        >
-                            <SelectTrigger id="product-scope-operator">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {operators.map((operator) => (
-                                    <SelectItem key={operator} value={operator}>
-                                        {t(
-                                            `campaigns.create.products.operator.${operator}`
-                                        )}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    )}
-                />
-            </FieldLabel>
-        </div>
+        <Stack space="xs" data-tour="campaign-products-predicate">
+            <div className={styles.predicateRow}>
+                <FieldLabel
+                    label={t("campaigns.create.products.fieldLabel")}
+                    htmlFor="product-scope-field"
+                    className={styles.select}
+                >
+                    <Controller
+                        control={control}
+                        name="field"
+                        render={({ field: formField }) => (
+                            <Select
+                                value={formField.value}
+                                onValueChange={(value) => {
+                                    // Items below are PRODUCT_SCOPE_FIELDS only.
+                                    const next = value as ProductScopeField;
+                                    formField.onChange(next);
+                                    if (
+                                        isNumericField(next) !==
+                                        isNumericField(field)
+                                    ) {
+                                        setOperator(operatorsFor(next)[0]);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger id="product-scope-field">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {PRODUCT_SCOPE_FIELDS.map((name) => (
+                                        <SelectItem key={name} value={name}>
+                                            {t(
+                                                `campaigns.create.products.field.${name}`
+                                            )}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                </FieldLabel>
+                <FieldLabel
+                    label={t("campaigns.create.products.operatorLabel")}
+                    htmlFor="product-scope-operator"
+                    className={styles.select}
+                >
+                    <Controller
+                        control={control}
+                        name="operator"
+                        render={({ field: formField }) => (
+                            <Select
+                                value={formField.value}
+                                onValueChange={formField.onChange}
+                            >
+                                <SelectTrigger id="product-scope-operator">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {operators.map((item) => (
+                                        <SelectItem key={item} value={item}>
+                                            {t(
+                                                `campaigns.create.products.operator.${item}`
+                                            )}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                </FieldLabel>
+            </div>
+            {operatorHint && (
+                <Text variant="caption" color="tertiary">
+                    {t(operatorHint)}
+                </Text>
+            )}
+        </Stack>
     );
 }
 
@@ -213,6 +240,11 @@ export function ValuesField({
     const isList = isListOperator(operator);
     const inputType = isNumericField(field) ? "number" : "text";
     const placeholder = t(`campaigns.create.products.placeholder.${field}`);
+    const valuesHint = t(
+        isNumericField(field)
+            ? "campaigns.create.products.hint.numeric"
+            : "campaigns.create.products.hint.exactText"
+    );
 
     // Row identity, not row position: keyed by index, React reuses the removed
     // row's node for its successor and the caret lands on whatever shifted up.
@@ -265,6 +297,9 @@ export function ValuesField({
                             onBlur={formField.onBlur}
                             placeholder={placeholder}
                             label={t("campaigns.create.products.values.label")}
+                            hint={
+                                operator === "between" ? undefined : valuesHint
+                            }
                         />
                     )}
                 />
@@ -284,6 +319,7 @@ export function ValuesField({
                                 label={t(
                                     "campaigns.create.products.valueToLabel"
                                 )}
+                                hint={valuesHint}
                             />
                         )}
                     />
@@ -293,7 +329,10 @@ export function ValuesField({
     }
 
     return (
-        <FieldLabel label={t("campaigns.create.products.values.label")}>
+        <FieldLabel
+            label={t("campaigns.create.products.values.label")}
+            hint={valuesHint}
+        >
             <Stack space="s">
                 {values.map((_, index) => (
                     <div key={rowKeys[index]} className={styles.valueRow}>
@@ -409,6 +448,10 @@ export function ProductsCampaign() {
         ...watched,
     } as ProductsFormValues;
     const isValid = isAdvanced || !isPurchase || isProductsFormValid(values);
+    useTourVariant(
+        "productsMode",
+        isPurchase && !isAdvanced ? values.mode : undefined
+    );
 
     // `useSaveCampaign` commits the draft to the store only once the request
     // succeeds, so a rejected save leaves the persisted draft as it was.
@@ -431,23 +474,19 @@ export function ProductsCampaign() {
             stepKey="products"
             formId={FORM_ID}
             isValid={isValid}
-            isPending={saveCampaign.isPending}
+            save={saveCampaign}
+            // The backend rejects a negated scope whose rewards are not matched-basis.
+            saveErrorMessage={t("campaigns.create.products.saveError")}
+            disabledReason={t("campaigns.create.products.disabledReason")}
             onSaveDraft={form.handleSubmit(persist)}
             onClose={() => form.reset(defaultValues)}
             hasUnsavedChanges={form.formState.isDirty}
         >
             <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                 <Stack space="l">
-                    {/* The backend rejects a negated scope whose rewards
-                        aren't matched-basis; without this the failure is
-                        silent and Continue just stops. */}
-                    {saveCampaign.isError && (
-                        <InfoBanner tone="error">
-                            {t("campaigns.create.products.saveError")}
-                        </InfoBanner>
-                    )}
                     {!isPurchase ? (
                         <WizardFieldCard
+                            dataTour="campaign-products-scope"
                             space="xs"
                             label={t("campaigns.create.products.scope.label")}
                         >
@@ -457,6 +496,7 @@ export function ProductsCampaign() {
                         </WizardFieldCard>
                     ) : isAdvanced ? (
                         <WizardFieldCard
+                            dataTour="campaign-products-scope"
                             space="xs"
                             label={t("campaigns.create.products.scope.label")}
                         >
@@ -467,12 +507,10 @@ export function ProductsCampaign() {
                     ) : (
                         <>
                             <WizardFieldCard
+                                dataTour="campaign-products-scope"
                                 space="xs"
                                 label={t(
                                     "campaigns.create.products.scope.label"
-                                )}
-                                description={t(
-                                    "campaigns.create.products.scope.description"
                                 )}
                             >
                                 <ModeField control={form.control} />
@@ -499,15 +537,21 @@ export function ProductsCampaign() {
                                                 )
                                             }
                                         />
-                                        <ValuesField
-                                            control={form.control}
-                                            values={values.values}
-                                            setValues={(next) =>
-                                                form.setValue("values", next, {
-                                                    shouldDirty: true,
-                                                })
-                                            }
-                                        />
+                                        <div data-tour="campaign-products-values">
+                                            <ValuesField
+                                                control={form.control}
+                                                values={values.values}
+                                                setValues={(next) =>
+                                                    form.setValue(
+                                                        "values",
+                                                        next,
+                                                        {
+                                                            shouldDirty: true,
+                                                        }
+                                                    )
+                                                }
+                                            />
+                                        </div>
                                     </Stack>
                                 </WizardFieldCard>
                             )}

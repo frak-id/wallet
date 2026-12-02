@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { defaultNS, fallbackLng, interpolation, supportedLngs } from "./config";
+import {
+    defaultNS,
+    fallbackLng,
+    interpolation,
+    resolveLang,
+    supportedLngs,
+} from "./config";
+
+describe("resolveLang", () => {
+    it.each([
+        ["en", "en"],
+        ["en-US", "en"],
+        ["fr", "fr"],
+        ["de", "fr"],
+        [undefined, "fr"],
+    ])("%s → %s", (language, expected) => {
+        expect(resolveLang(language)).toBe(expected);
+    });
+});
 
 describe("i18n config", () => {
     describe("supportedLngs", () => {

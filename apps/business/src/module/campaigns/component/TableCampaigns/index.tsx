@@ -62,7 +62,7 @@ export function TableCampaigns() {
                     columnFilters={columnFilters}
                     setColumnFilters={setColumnFilters}
                 />
-                <Stack space="m">
+                <Stack space="m" data-tour="campaigns-table">
                     {selectedCampaigns.length > 0 && (
                         <CampaignsEditBar
                             merchantId={merchantId}
@@ -73,7 +73,11 @@ export function TableCampaigns() {
                         className={styles.campaignsTable}
                         data={data}
                         columns={columns}
-                        emptyMessage={t("common.table.empty")}
+                        emptyMessage={
+                            data.length === 0
+                                ? t("campaigns.empty.none")
+                                : t("campaigns.empty.filtered")
+                        }
                         emptyPlaceholder="–"
                         enableSorting={true}
                         enableFiltering={true}

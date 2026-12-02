@@ -1,5 +1,7 @@
+import { roundTo } from "@frak-labs/app-essentials";
 import { FieldError } from "@frak-labs/design-system/components/FieldError";
 import { Stack } from "@frak-labs/design-system/components/Stack";
+import { Text } from "@frak-labs/design-system/components/Text";
 import {
     type Control,
     Controller,
@@ -7,17 +9,20 @@ import {
     useWatch,
 } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { campaignStore, isPurchaseCampaign } from "@/stores/campaignStore";
 import { DistributionBar } from "../DistributionBar";
 import { useCurrencyGlyph } from "./currencyGlyph";
 import { RecoBar, RevealHeader, TriggeredRow } from "./RevealParts";
 import * as styles from "./reward.css";
 import { StepperField, type UnitKind } from "./StepperField";
 import {
+    FRAK_COMMISSION_PERCENT,
     type RewardFormValues,
     recalcCpaFromSplit,
     recalcSplitOnCpaChange,
     recommendedSplit,
     splitTargetCpa,
+    supportsMatchedBasis,
 } from "./utils";
 
 export function RecipientBox({
@@ -77,6 +82,40 @@ export function RecipientBox({
     );
 }
 
+const EXAMPLE_ORDER_TOTAL = 100;
+
+/** One concrete line: what the two people get for a sample order. */
+export function RewardExample({
+    unit,
+    ambassador,
+    referee,
+    glyph,
+}: {
+    unit: UnitKind;
+    ambassador: number;
+    referee: number;
+    glyph: string;
+}) {
+    const { t } = useTranslation();
+    const money = (value: number) => `${roundTo(value)}${glyph}`;
+    return (
+        <Text variant="caption" color="primary">
+            {unit === "percent"
+                ? t("campaigns.create.reward.cpa.examplePercentage", {
+                      total: money(EXAMPLE_ORDER_TOTAL),
+                      ambassador: money(
+                          (EXAMPLE_ORDER_TOTAL * ambassador) / 100
+                      ),
+                      referee: money((EXAMPLE_ORDER_TOTAL * referee) / 100),
+                  })
+                : t("campaigns.create.reward.cpa.exampleFixed", {
+                      ambassador: money(ambassador),
+                      referee: money(referee),
+                  })}
+        </Text>
+    );
+}
+
 // Cleared inputs become "" (not 0); coerce so the empty checks hold.
 const num = (v: number | string | undefined) => (typeof v === "number" ? v : 0);
 
@@ -118,6 +157,9 @@ export function CpaReveal({
     const cpa = num(useWatch({ control, name: cpaName }));
     const ambassador = num(useWatch({ control, name: ambName }));
     const referee = num(useWatch({ control, name: refName }));
+    const basis = useWatch({ control, name: "rewardBasis" });
+    const isPurchase = campaignStore((s) => isPurchaseCampaign(s.draft.rule));
+    const isScoped = campaignStore((s) => supportsMatchedBasis(s.draft));
     const { rewardsPool, frakCommission } = splitTargetCpa(cpa);
     const hasPool = rewardsPool > 0;
     const glyph = useCurrencyGlyph();
@@ -130,6 +172,15 @@ export function CpaReveal({
     const splitSum = ambassador + referee;
     const splitMismatch =
         hasPool && splitSum > 0 && Math.abs(splitSum - rewardsPool) >= 0.01;
+
+    // A percentage on matched items is not a share of the order total.
+    const showExample =
+        isPurchase &&
+        ambassador > 0 &&
+        referee > 0 &&
+        !(unit === "percent" && basis === "matchedItems");
+
+    const cpaTooHigh = unit === "percent" && cpa > 100;
 
     const poolPercent = (value: number) =>
         hasPool ? Math.round((value / rewardsPool) * 100) : 0;
@@ -152,46 +203,56 @@ export function CpaReveal({
         <Stack space="m">
             <RevealHeader />
 
-            <Controller
-                control={control}
-                name={cpaName}
-                render={({ field }) => (
-                    <StepperField
-                        field={{
-                            ...field,
-                            // Changing the Target CPA changes the pool. If
-                            // the split is still the untouched reco, keep it
-                            // in sync by recomputing it for the new CPA. If
-                            // the user edited the amounts, leave them — the
-                            // mismatch warning + Continue gating flag it.
-                            onChange: (next) => {
-                                field.onChange(next);
-                                const reco = recalcSplitOnCpaChange({
-                                    prevCpa: cpa,
-                                    nextCpa: num(next),
-                                    ambassador,
-                                    referee,
-                                });
-                                if (reco) {
-                                    setValue(ambName, reco.ambassador, {
-                                        shouldValidate: true,
+            <div data-tour="campaign-reward-cost">
+                <Controller
+                    control={control}
+                    name={cpaName}
+                    render={({ field }) => (
+                        <StepperField
+                            field={{
+                                ...field,
+                                // Changing the Target CPA changes the pool. If
+                                // the split is still the untouched reco, keep it
+                                // in sync by recomputing it for the new CPA. If
+                                // the user edited the amounts, leave them — the
+                                // mismatch warning + Continue gating flag it.
+                                onChange: (next) => {
+                                    field.onChange(next);
+                                    const reco = recalcSplitOnCpaChange({
+                                        prevCpa: cpa,
+                                        nextCpa: num(next),
+                                        ambassador,
+                                        referee,
                                     });
-                                    setValue(refName, reco.referee, {
-                                        shouldValidate: true,
-                                    });
-                                }
-                            },
-                        }}
-                        unit={unit}
-                        step={0.01}
-                        placeholder={cpaPlaceholder}
-                        label={cpaLabel}
-                        hint={t("campaigns.create.reward.cpa.hint")}
-                    />
-                )}
-            />
+                                    if (reco) {
+                                        setValue(ambName, reco.ambassador, {
+                                            shouldValidate: true,
+                                        });
+                                        setValue(refName, reco.referee, {
+                                            shouldValidate: true,
+                                        });
+                                    }
+                                },
+                            }}
+                            unit={unit}
+                            step={0.01}
+                            placeholder={cpaPlaceholder}
+                            label={cpaLabel}
+                            hint={t(
+                                isPurchase
+                                    ? "campaigns.create.reward.cpa.hint"
+                                    : "campaigns.create.reward.cpa.hintReward",
+                                { percent: FRAK_COMMISSION_PERCENT }
+                            )}
+                        />
+                    )}
+                />
+            </div>
 
-            <div className={styles.distributionGap}>
+            <div
+                className={styles.distributionGap}
+                data-tour="campaign-reward-split"
+            >
                 <DistributionBar
                     rewardsLabel={t(
                         "campaigns.create.reward.cpa.rewardsDistributed"
@@ -250,6 +311,27 @@ export function CpaReveal({
                 </div>
             )}
 
+            {showExample && (
+                <RewardExample
+                    unit={unit}
+                    ambassador={ambassador}
+                    referee={referee}
+                    glyph={glyph}
+                />
+            )}
+
+            {unit === "amount" && isPurchase && isScoped && hasPool && (
+                <Text variant="caption" color="tertiary">
+                    {t("campaigns.create.reward.fixed.perOrderHint")}
+                </Text>
+            )}
+
+            {cpaTooHigh && (
+                <FieldError>
+                    {t("campaigns.create.reward.percentage.tooHigh")}
+                </FieldError>
+            )}
+
             {splitMismatch && (
                 <FieldError>
                     {t("campaigns.create.reward.cpa.splitMismatch", {
@@ -271,6 +353,7 @@ export function FixedReveal({
     setValue: UseFormSetValue<RewardFormValues>;
 }) {
     const { t } = useTranslation();
+    const isPurchase = campaignStore((s) => isPurchaseCampaign(s.draft.rule));
     return (
         <CpaReveal
             control={control}
@@ -279,7 +362,11 @@ export function FixedReveal({
             cpaName="targetCpa"
             ambName="ambassadorAmount"
             refName="refereeAmount"
-            cpaLabel={t("campaigns.create.reward.fixed.cpaLabel")}
+            cpaLabel={t(
+                isPurchase
+                    ? "campaigns.create.reward.fixed.cpaLabel"
+                    : "campaigns.create.reward.fixed.cpaLabelReward"
+            )}
             cpaPlaceholder={t("campaigns.create.reward.fixed.cpaPlaceholder")}
             ambPlaceholder={t(
                 "campaigns.create.reward.recipient.ambassadorPlaceholder"
