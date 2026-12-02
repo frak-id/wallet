@@ -3196,6 +3196,10 @@
         "createSalesCampaign": {
             "title": "Créer une campagne de ventes",
             "description": "De la création au lancement, étape par étape."
+        },
+        "shopifySetup": {
+            "title": "Installer Frak sur Shopify",
+            "description": "De l'installation de l'application à la configuration terminée, en un peu plus de deux minutes."
         }
     }
 }

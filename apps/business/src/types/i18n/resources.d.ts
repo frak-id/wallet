@@ -3186,6 +3186,10 @@ export default interface Resources {
       },
       "cta": "Go to the dashboard",
       "intro": "Two short videos to get you started with your dashboard: the guided tour, then creating a campaign.",
+      "shopifySetup": {
+        "description": "From installing the app to the finished setup, in just over two minutes.",
+        "title": "Set up Frak on Shopify"
+      },
       "title": "Discover the Frak dashboard",
       "videoLabel": "Video: {{title}}",
       "watch": "Watch the video: {{title}}",
