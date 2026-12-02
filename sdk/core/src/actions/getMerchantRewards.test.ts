@@ -30,7 +30,7 @@ describe("getMerchantRewards", () => {
 
     beforeEach(() => {
         clearAllCache();
-        sessionStorage.clear();
+        localStorage.clear();
         fetchSpy = vi.fn().mockResolvedValue(rewardsResponse());
         vi.stubGlobal("fetch", fetchSpy);
         setEnvironment("prod");
@@ -66,8 +66,8 @@ describe("getMerchantRewards", () => {
         expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
 
-    it("makes no request when sessionStorage holds a fresh entry", async () => {
-        sessionStorage.setItem(
+    it("makes no request when localStorage holds a fresh entry", async () => {
+        localStorage.setItem(
             STORAGE_KEY,
             JSON.stringify({ rewards: REWARDS, fetchedAt: Date.now() - 1000 })
         );
@@ -78,8 +78,8 @@ describe("getMerchantRewards", () => {
         expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it("fetches again when the sessionStorage entry is older than 5 minutes", async () => {
-        sessionStorage.setItem(
+    it("fetches again when the localStorage entry is older than 5 minutes", async () => {
+        localStorage.setItem(
             STORAGE_KEY,
             JSON.stringify({ rewards: [], fetchedAt: Date.now() - 6 * 60_000 })
         );
@@ -90,20 +90,20 @@ describe("getMerchantRewards", () => {
         expect(fetchSpy).toHaveBeenCalledTimes(1);
     });
 
-    it("writes the fetched entry to sessionStorage", async () => {
+    it("writes the fetched entry to localStorage", async () => {
         await getMerchantRewards(MERCHANT_ID);
 
-        const stored = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "{}");
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
         expect(stored.rewards).toEqual(REWARDS);
         expect(stored.fetchedAt).toBeTypeOf("number");
     });
 
-    it("does not cache a failure, in memory or in sessionStorage", async () => {
+    it("does not cache a failure, in memory or in localStorage", async () => {
         vi.useFakeTimers();
         fetchSpy.mockResolvedValueOnce(rewardsResponse(undefined, false));
 
         await expect(getMerchantRewards(MERCHANT_ID)).rejects.toThrow();
-        expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+        expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
 
         // Past withCache's one-second back-off the next call retries.
         await vi.advanceTimersByTimeAsync(1_100);
@@ -117,7 +117,7 @@ describe("getMerchantRewards", () => {
         await expect(getMerchantRewards(MERCHANT_ID)).rejects.toThrow(
             "malformed"
         );
-        expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
+        expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     });
 
     it("keeps one entry per merchant", async () => {
