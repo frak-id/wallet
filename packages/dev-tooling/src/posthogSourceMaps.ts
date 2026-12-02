@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import posthogRollupPlugin from "@posthog/rollup-plugin";
 import type { Plugin } from "vite";
@@ -44,5 +46,43 @@ export function postHogSourceMaps({
         },
     });
     // The plugin is typed against rollup's `PluginContext`, vite 8 runs rolldown's.
-    return [{ ...(plugin as Plugin), apply: "build" }];
+    const vitePlugin = plugin as Plugin;
+    return [
+        {
+            ...vitePlugin,
+            apply: "build",
+            writeBundle: keepBuildingOnFailure(vitePlugin.writeBundle),
+        },
+    ];
+}
+
+/** A failed upload must never block a deploy: warn, and drop the hidden maps it would have deleted. */
+function keepBuildingOnFailure(
+    hook: Plugin["writeBundle"]
+): Plugin["writeBundle"] {
+    const upload = typeof hook === "function" ? hook : hook?.handler;
+    if (!upload) return hook;
+    return {
+        sequential: true,
+        async handler(options, bundle) {
+            try {
+                await upload.call(this, options, bundle);
+            } catch (error) {
+                console.warn(
+                    "[posthog] source map upload failed, the build goes on without it:",
+                    error
+                );
+                const dir =
+                    options.dir ?? (options.file && dirname(options.file));
+                if (!dir) return;
+                await Promise.allSettled(
+                    Object.entries(bundle)
+                        .filter(([, output]) => output.type === "chunk")
+                        .map(([fileName]) =>
+                            rm(resolve(dir, `${fileName}.map`), { force: true })
+                        )
+                );
+            }
+        },
+    };
 }

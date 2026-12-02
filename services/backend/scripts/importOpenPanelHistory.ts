@@ -1,21 +1,18 @@
 import { parseArgs } from "node:util";
-import { DEFAULT_POSTHOG_API_HOST, DEFAULT_POSTHOG_HOST } from "./postHogHosts";
+import {
+    POSTHOG_API_HOST,
+    POSTHOG_INGEST_HOST,
+} from "../../../packages/dev-tooling/src/posthog";
+import { CAMPAIGN_OVERVIEW_EVENTS } from "../src/infrastructure/integrations/posthog/endpoints/definitions";
 
 const USAGE = `Usage: bun scripts/importOpenPanelHistory.ts [--apply]
 Copies the OpenPanel history of the events the backend reads into PostHog, skipping
 events PostHog already has (same event + distinct id within 10 s). Dry-run unless --apply.
 Env: OPENPANEL_API_URL, OPENPANEL_CLIENT_ID, OPENPANEL_CLIENT_SECRET, [OPENPANEL_PROJECT_ID=wallet],
-     POSTHOG_PROJECT_ID, POSTHOG_PERSONAL_API_KEY (query:read, project:read), [POSTHOG_API_HOST=${DEFAULT_POSTHOG_API_HOST}],
-     with --apply: POSTHOG_TOKEN (must be POSTHOG_PROJECT_ID's token), [POSTHOG_HOST=${DEFAULT_POSTHOG_HOST}].`;
+     POSTHOG_PROJECT_ID, POSTHOG_PERSONAL_API_KEY (query:read, project:read), [POSTHOG_API_HOST=${POSTHOG_API_HOST}],
+     with --apply: POSTHOG_TOKEN (must be POSTHOG_PROJECT_ID's token), [POSTHOG_HOST=${POSTHOG_INGEST_HOST}].`;
 
-export const IMPORTED_EVENTS = [
-    "sharing_page_viewed",
-    "sharing_link_started",
-    "sharing_link_copied",
-    "sharing_link_shared",
-    "explorer_card_viewed",
-    "wallet_modal_opened",
-];
+export const IMPORTED_EVENTS = CAMPAIGN_OVERVIEW_EVENTS;
 
 const KEPT_PROPERTIES = [
     "merchant_id",
@@ -292,13 +289,13 @@ async function main(): Promise<void> {
         projectId: process.env.OPENPANEL_PROJECT_ID || "wallet",
     };
     const postHog: PostHogQueryConfig = {
-        apiHost: process.env.POSTHOG_API_HOST || DEFAULT_POSTHOG_API_HOST,
+        apiHost: process.env.POSTHOG_API_HOST || POSTHOG_API_HOST,
         projectId: requireEnv("POSTHOG_PROJECT_ID"),
         personalApiKey: requireEnv("POSTHOG_PERSONAL_API_KEY"),
     };
     const capture = values.apply
         ? {
-              host: process.env.POSTHOG_HOST || DEFAULT_POSTHOG_HOST,
+              host: process.env.POSTHOG_HOST || POSTHOG_INGEST_HOST,
               token: requireEnv("POSTHOG_TOKEN"),
           }
         : undefined;

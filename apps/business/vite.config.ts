@@ -19,6 +19,19 @@ import {
 } from "../../packages/dev-tooling/index.ts";
 import businessPackage from "./package.json" with { type: "json" };
 
+/** The embedded SDK reads `POSTHOG_*`: left undefined, so only the dashboard's own client sends. */
+function businessPostHogDefines(stage: string | undefined) {
+    const defines = postHogDefines(stage);
+    return {
+        "process.env.POSTHOG_HOST": "undefined",
+        "process.env.POSTHOG_TOKEN": "undefined",
+        "process.env.BUSINESS_POSTHOG_HOST":
+            defines["process.env.POSTHOG_HOST"] ?? "undefined",
+        "process.env.BUSINESS_POSTHOG_TOKEN":
+            defines["process.env.POSTHOG_TOKEN"] ?? "undefined",
+    };
+}
+
 const isSandbox = !!process.env.ATELIER_SANDBOX_ID;
 const isProd = process.env.NODE_ENV === "production";
 // Query-persister buster, exception `release` and source-map upload version.
@@ -233,7 +246,7 @@ export default defineConfig(async () => {
                 sandboxEnv.backendUrl ?? getSstResource("BACKEND_URL")
             ),
             "process.env.ERPC_URL": JSON.stringify(getSstResource("ERPC_URL")),
-            ...postHogDefines(getSstResource("STAGE")),
+            ...businessPostHogDefines(getSstResource("STAGE")),
             "process.env.DRPC_API_KEY": JSON.stringify(
                 getSstResource("DRPC_API_KEY")
             ),

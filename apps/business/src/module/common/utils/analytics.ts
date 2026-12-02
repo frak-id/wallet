@@ -19,8 +19,8 @@ let client: PostHogClient | undefined;
  * stage; returns the existing client when called again.
  */
 export function initBusinessAnalytics(): PostHogClient | undefined {
-    const host = process.env.POSTHOG_HOST;
-    const token = process.env.POSTHOG_TOKEN;
+    const host = process.env.BUSINESS_POSTHOG_HOST;
+    const token = process.env.BUSINESS_POSTHOG_TOKEN;
     if (client || typeof window === "undefined" || !host || !token) {
         return client;
     }

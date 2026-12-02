@@ -62,7 +62,7 @@ export function websiteFunnelDefinition(): FunnelStepDefinition<OverviewFunnelKi
         },
         {
             kind: "link_shared",
-            eventNames: ["sharing_link_shared", "sharing_link_copied"],
+            eventNames: SHARE_EVENT_NAMES,
             sources: WEBSITE_SHARING_SOURCES,
         },
     ];
@@ -89,7 +89,7 @@ export function walletFunnelDefinition(): FunnelStepDefinition<OverviewFunnelKin
         },
         {
             kind: "link_shared",
-            eventNames: ["sharing_link_shared", "sharing_link_copied"],
+            eventNames: SHARE_EVENT_NAMES,
             sources: WALLET_SHARING_SOURCES,
         },
     ];

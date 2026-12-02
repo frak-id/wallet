@@ -38,6 +38,16 @@ export type PostHogEndpointVariableValues<
     Definition extends PostHogEndpointDefinition,
 > = Record<Definition["variables"][number]["codeName"], string | number>;
 
+/** The events the campaign overview reads: the funnels may only name these, and the history import copies them. */
+export const CAMPAIGN_OVERVIEW_EVENTS = [
+    "sharing_page_viewed",
+    "sharing_link_started",
+    "sharing_link_copied",
+    "sharing_link_shared",
+    "explorer_card_viewed",
+    "wallet_modal_opened",
+] as const;
+
 /**
  * Every event the campaign overview reads, one call per merchant and window pair.
  * Windows are half-open `[from, to)` UTC `YYYY-MM-DD HH:MM:SS` strings, and the
@@ -59,7 +69,7 @@ FROM (
         countIf(timestamp >= toDateTime({variables.previous_from}, 'UTC') AND timestamp < toDateTime({variables.previous_to}, 'UTC')) AS previous_value
     FROM events
     WHERE properties.merchant_id = {variables.merchant_id}
-        AND event IN ('sharing_page_viewed', 'sharing_link_started', 'sharing_link_copied', 'sharing_link_shared', 'explorer_card_viewed', 'wallet_modal_opened')
+        AND event IN (${CAMPAIGN_OVERVIEW_EVENTS.map((event) => `'${event}'`).join(", ")})
         AND timestamp >= toDateTime({variables.previous_from}, 'UTC')
         AND timestamp < toDateTime({variables.current_to}, 'UTC')
     GROUP BY event, source, modal, device

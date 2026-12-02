@@ -115,10 +115,12 @@ describe("Analytics", () => {
             const { initAnalytics } = await load();
             initAnalytics("listener", {
                 hostAnonymousId: "sdk-anon",
-                hostSessionId: "sdk-session",
+                hostSessionId: "0190d6a4-2f5b-7c3e-9a1d-3b4c5d6e7f80",
             });
             expect(created[0].distinctId).toBe("sdk-anon");
-            expect(created[0].sessionId).toBe("sdk-session");
+            expect(created[0].sessionId).toBe(
+                "0190d6a4-2f5b-7c3e-9a1d-3b4c5d6e7f80"
+            );
         });
 
         it("reports unhandled rejections as $exception", async () => {

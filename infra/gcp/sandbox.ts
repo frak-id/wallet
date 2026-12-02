@@ -4,8 +4,12 @@ import { dbEnv } from "./dev";
 import { elysiaEnv } from "./secrets";
 import { walletEnv } from "./wallet";
 
+// The key can write error tracking, and `.env.sandbox` lands on sandbox machines.
+const { POSTHOG_PERSONAL_API_KEY: _personalApiKey, ...sandboxBackendEnv } =
+    elysiaEnv;
+
 const sandboxEnv = {
-    ...elysiaEnv,
+    ...sandboxBackendEnv,
     ...dbEnv,
     DOMAIN_NAME: "",
     INDEXER_URL: indexerUrl,

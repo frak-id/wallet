@@ -17,6 +17,7 @@ export {
     runPostHogEndpoint,
 } from "./client";
 export {
+    CAMPAIGN_OVERVIEW_EVENTS,
     campaignOverviewEndpoint,
     explorerCardViewsEndpoint,
     type PostHogDataFreshness,

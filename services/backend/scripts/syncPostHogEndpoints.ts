@@ -1,5 +1,9 @@
 import { parseArgs } from "node:util";
 import {
+    POSTHOG_API_HOST,
+    POSTHOG_PROJECTS,
+} from "../../../packages/dev-tooling/src/posthog";
+import {
     type PostHogEndpointDefinition,
     type PostHogEndpointVariable,
     postHogEndpointDefinitions,
@@ -10,11 +14,10 @@ import {
     type RemoteEndpoint,
     type WantedEndpoint,
 } from "./postHogEndpointDiff";
-import { DEFAULT_POSTHOG_API_HOST } from "./postHogHosts";
 
-const USAGE = `Usage: POSTHOG_PERSONAL_API_KEY=phx_… bun scripts/syncPostHogEndpoints.ts --project <id> [--host ${DEFAULT_POSTHOG_API_HOST}] [--apply]
+const USAGE = `Usage: POSTHOG_PERSONAL_API_KEY=phx_… bun scripts/syncPostHogEndpoints.ts --project <id> [--host ${POSTHOG_API_HOST}] [--apply]
 Upserts the SQL variables and endpoints of src/infrastructure/integrations/posthog/endpoints/definitions.ts
-into one PostHog project (prod 364280, dev 376252). Dry-run unless --apply.
+into one PostHog project (prod ${POSTHOG_PROJECTS.production.id}, dev ${POSTHOG_PROJECTS.dev.id}). Dry-run unless --apply.
 Key scopes: insight_variable:read/write, endpoint:read/write.`;
 
 type RemoteVariable = {
@@ -28,7 +31,7 @@ const { values } = parseArgs({
     args: process.argv.slice(2),
     options: {
         project: { type: "string" },
-        host: { type: "string", default: DEFAULT_POSTHOG_API_HOST },
+        host: { type: "string", default: POSTHOG_API_HOST },
         apply: { type: "boolean", default: false },
     },
 });

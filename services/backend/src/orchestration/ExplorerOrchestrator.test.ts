@@ -36,13 +36,22 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
         return new ExplorerOrchestrator({} as PricingRepository);
     }
 
+    // The cache sits behind a private method that queryMerchants awaits.
+    function viewsOf(orchestrator: ExplorerOrchestrator) {
+        return (
+            orchestrator as unknown as {
+                getViewsByMerchant(): Promise<Map<string, number>>;
+            }
+        ).getViewsByMerchant();
+    }
+
     it("caches a successful run for two hours", async () => {
         queryExplorerCardViews.mockResolvedValue(new Map([["m1", 3]]));
         const orchestrator = makeOrchestrator();
 
-        await orchestrator.getViewsByMerchant();
+        await viewsOf(orchestrator);
         await advance(119 * MINUTE_MS);
-        const views = await orchestrator.getViewsByMerchant();
+        const views = await viewsOf(orchestrator);
 
         expect(Object.fromEntries(views)).toEqual({ m1: 3 });
         expect(queryExplorerCardViews).toHaveBeenCalledTimes(1);
@@ -55,13 +64,13 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
             .mockResolvedValueOnce(new Map([["m1", 4]]));
         const orchestrator = makeOrchestrator();
 
-        await orchestrator.getViewsByMerchant();
+        await viewsOf(orchestrator);
         await advance(121 * MINUTE_MS);
-        const stale = await orchestrator.getViewsByMerchant();
+        const stale = await viewsOf(orchestrator);
         await advance(4 * MINUTE_MS);
-        const stillStale = await orchestrator.getViewsByMerchant();
+        const stillStale = await viewsOf(orchestrator);
         await advance(2 * MINUTE_MS);
-        const fresh = await orchestrator.getViewsByMerchant();
+        const fresh = await viewsOf(orchestrator);
 
         expect(Object.fromEntries(stale)).toEqual({ m1: 3 });
         expect(stillStale).toBe(stale);
@@ -75,9 +84,9 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
             .mockResolvedValueOnce(new Map([["m1", 1]]));
         const orchestrator = makeOrchestrator();
 
-        const empty = await orchestrator.getViewsByMerchant();
+        const empty = await viewsOf(orchestrator);
         await advance(6 * MINUTE_MS);
-        const views = await orchestrator.getViewsByMerchant();
+        const views = await viewsOf(orchestrator);
 
         expect(empty.size).toBe(0);
         expect(Object.fromEntries(views)).toEqual({ m1: 1 });
@@ -88,8 +97,8 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
         const orchestrator = makeOrchestrator();
 
         const [first, second] = await Promise.all([
-            orchestrator.getViewsByMerchant(),
-            orchestrator.getViewsByMerchant(),
+            viewsOf(orchestrator),
+            viewsOf(orchestrator),
         ]);
 
         expect(second).toBe(first);
@@ -100,9 +109,9 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
         queryExplorerCardViews.mockResolvedValue(new Map());
         const orchestrator = makeOrchestrator();
 
-        await orchestrator.getViewsByMerchant();
+        await viewsOf(orchestrator);
         await advance(30 * MINUTE_MS);
-        await orchestrator.getViewsByMerchant();
+        await viewsOf(orchestrator);
 
         expect(queryExplorerCardViews).toHaveBeenCalledTimes(1);
     });

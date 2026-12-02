@@ -48,7 +48,9 @@ the spec the implementation follows; "Order after merge" lists what is left.
   Source of truth: `packages/dev-tooling/src/posthog.ts`
   (`postHogProject(stage)`, `postHogDefines(stage)`).
 - **Business dashboard** reports to the same project with
-  `surface: "business"`: personless pageviews and exceptions.
+  `surface: "business"`: personless pageviews and exceptions. Its build
+  defines them as `BUSINESS_POSTHOG_*` and leaves the SDK's `POSTHOG_*`
+  undefined, so the SDK the dashboard embeds sends nothing.
 
 ## Capture client (`sdk/core/src/utils/analytics/postHogClient.ts`)
 

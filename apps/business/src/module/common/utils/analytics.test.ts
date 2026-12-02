@@ -33,17 +33,17 @@ describe("business analytics", () => {
     beforeEach(() => {
         created.length = 0;
         window.localStorage.clear();
-        vi.stubEnv("POSTHOG_HOST", "https://e.test");
-        vi.stubEnv("POSTHOG_TOKEN", "phc_test");
+        vi.stubEnv("BUSINESS_POSTHOG_HOST", "https://e.test");
+        vi.stubEnv("BUSINESS_POSTHOG_TOKEN", "phc_test");
     });
 
     afterEach(() => {
-        vi.stubEnv("POSTHOG_HOST", undefined);
-        vi.stubEnv("POSTHOG_TOKEN", undefined);
+        vi.stubEnv("BUSINESS_POSTHOG_HOST", undefined);
+        vi.stubEnv("BUSINESS_POSTHOG_TOKEN", undefined);
     });
 
     it("does nothing without a PostHog stage", async () => {
-        vi.stubEnv("POSTHOG_TOKEN", undefined);
+        vi.stubEnv("BUSINESS_POSTHOG_TOKEN", undefined);
         const { initBusinessAnalytics, captureBusinessPageview } = await load();
         expect(initBusinessAnalytics()).toBeUndefined();
         captureBusinessPageview();
@@ -113,7 +113,7 @@ describe("business analytics", () => {
     });
 
     it("drops a route boundary error without a client", async () => {
-        vi.stubEnv("POSTHOG_TOKEN", undefined);
+        vi.stubEnv("BUSINESS_POSTHOG_TOKEN", undefined);
         const { initBusinessAnalytics, captureRouteError } = await load();
         initBusinessAnalytics();
 

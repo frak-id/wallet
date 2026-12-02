@@ -63,9 +63,13 @@ export class ExplorerOrchestrator {
     private readonly viewsCache = new LRUCache<string, Map<string, number>>({
         max: 1,
         ttl: VIEWS_CACHE_TTL_MS,
+        fetchMethod: async (_key, stale, { options }) => {
+            const views = await queryExplorerCardViews();
+            if (views) return views;
+            options.ttl = VIEWS_FAILURE_CACHE_TTL_MS;
+            return stale ?? new Map<string, number>();
+        },
     });
-    private lastGoodViews: Map<string, number> | undefined;
-    private viewsInFlight: Promise<Map<string, number>> | undefined;
 
     async queryMerchants(
         params: ExplorerQueryParams
@@ -217,30 +221,11 @@ export class ExplorerOrchestrator {
      * `explorer_card_views` PostHog endpoint. A failed run serves the last
      * good map (else an empty one) for 5 minutes rather than breaking the explorer.
      */
-    async getViewsByMerchant(): Promise<Map<string, number>> {
-        const cached = this.viewsCache.get(VIEWS_CACHE_KEY);
-        if (cached) {
-            return cached;
-        }
-        // Concurrent cache misses share one PostHog run.
-        this.viewsInFlight ??= this.refreshViews().finally(() => {
-            this.viewsInFlight = undefined;
-        });
-        return this.viewsInFlight;
-    }
-
-    private async refreshViews(): Promise<Map<string, number>> {
-        const views = await queryExplorerCardViews();
-        if (!views) {
-            const fallback = this.lastGoodViews ?? new Map<string, number>();
-            this.viewsCache.set(VIEWS_CACHE_KEY, fallback, {
-                ttl: VIEWS_FAILURE_CACHE_TTL_MS,
-            });
-            return fallback;
-        }
-        this.lastGoodViews = views;
-        this.viewsCache.set(VIEWS_CACHE_KEY, views);
-        return views;
+    private async getViewsByMerchant(): Promise<Map<string, number>> {
+        return (
+            (await this.viewsCache.fetch(VIEWS_CACHE_KEY)) ??
+            new Map<string, number>()
+        );
     }
 
     /**

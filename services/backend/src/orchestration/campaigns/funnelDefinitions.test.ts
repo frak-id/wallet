@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+    CAMPAIGN_OVERVIEW_EVENTS,
     type CampaignOverviewEventRow,
-    campaignOverviewEndpoint,
 } from "../../infrastructure/integrations/posthog/endpoints";
 import {
     SHARE_EVENT_NAMES,
@@ -26,14 +26,14 @@ function shareRow(
 }
 
 describe("funnel definitions", () => {
-    it("only name events the campaign_overview_analytics SQL selects", () => {
+    it("only name events the campaign overview reads", () => {
         const eventNames = [
             ...websiteFunnelDefinition(),
             ...walletFunnelDefinition(),
         ].flatMap((step) => step.eventNames);
 
         for (const event of [...eventNames, ...SHARE_EVENT_NAMES]) {
-            expect(campaignOverviewEndpoint.query).toContain(`'${event}'`);
+            expect(CAMPAIGN_OVERVIEW_EVENTS).toContain(event);
         }
     });
 });

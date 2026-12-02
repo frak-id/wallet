@@ -14,6 +14,8 @@ async function load() {
     return { ...client, ...anonymousId };
 }
 
+const SDK_SESSION = "0190d6a4-2f5b-7c3e-9a1d-3b4c5d6e7f80";
+
 function event(properties: PostHogProperties): PostHogEvent {
     return {
         event: "test",
@@ -137,9 +139,20 @@ describe("analytics client", () => {
             expect(options.session.storageKey).toBe("frak_analytics_session");
             expect(created[0].sessionId).toBe("own-session");
 
-            rememberHostSessionId("sdk-session");
-            expect(created[0].sessionId).toBe("sdk-session");
+            rememberHostSessionId(SDK_SESSION);
+            expect(created[0].sessionId).toBe(SDK_SESSION);
         });
+
+        it.each([["not-a-uuid"], ["é"], [`${SDK_SESSION}\r\nx: y`]])(
+            "keeps its own session over a host session id %j that is not a UUID",
+            async (hostSessionId) => {
+                const { startAnalyticsClient, rememberHostSessionId } =
+                    await load();
+                startAnalyticsClient("listener");
+                rememberHostSessionId(hostSessionId);
+                expect(created[0].sessionId).toBe("own-session");
+            }
+        );
     });
 
     describe("beforeSend", () => {
