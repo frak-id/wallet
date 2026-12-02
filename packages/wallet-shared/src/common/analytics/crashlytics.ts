@@ -12,7 +12,6 @@ import { getInvoke } from "../tauri";
 const INVOKE_SET_USER_ID = "plugin:frak-firebase|set_user_id";
 const INVOKE_SET_KEY = "plugin:frak-firebase|set_key";
 const INVOKE_LOG = "plugin:frak-firebase|log";
-const INVOKE_RECORD_ERROR = "plugin:frak-firebase|record_error";
 const INVOKE_SET_COLLECTION_ENABLED =
     "plugin:frak-firebase|set_collection_enabled";
 const INVOKE_TEST_CRASH_NATIVE = "plugin:frak-firebase|test_crash_native";
@@ -72,19 +71,6 @@ export const crashlytics = !IS_TAURI
           /** Breadcrumb; the next report carries the most recent ~64 KB. */
           async log(message: string): Promise<void> {
               await safeInvoke(INVOKE_LOG, "log", { message });
-          },
-
-          /**
-           * Record a non-fatal error. `stack` rides along as a breadcrumb —
-           * Crashlytics groups on `name` + `message` only.
-           */
-          async recordError(err: unknown): Promise<void> {
-              const error = err instanceof Error ? err : new Error(String(err));
-              await safeInvoke(INVOKE_RECORD_ERROR, "recordError", {
-                  name: error.name || "Error",
-                  message: error.message || "",
-                  stack: error.stack,
-              });
           },
 
           /** Takes effect on the next app start (Firebase SDK behaviour). */

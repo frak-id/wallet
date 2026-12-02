@@ -79,7 +79,7 @@ export default $config({
 
         // The plain AWS stages deploy no application infra, but must still load
         // `infra/config.ts` for its side effect: it declares the `STAGE` / `BACKEND_URL` /
-        // `ERPC_URL` / `FRAK_WALLET_URL` / `OPEN_PANEL_API_URL` Linkables that the mobile
+        // `ERPC_URL` / `FRAK_WALLET_URL` Linkables that the mobile
         // release build reads via `getSstResource()` under `sst shell --stage prod`.
         // Without it the wallet silently falls back to its hardcoded dev backend.
         await import("./infra/config.ts");

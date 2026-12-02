@@ -6,6 +6,7 @@ import type {
 } from "@frak-labs/frame-connector";
 import {
     setHostAnonymousId,
+    setHostSessionId,
     trackEvent,
     updateGlobalProperties,
 } from "@frak-labs/wallet-shared/common/analytics";
@@ -157,6 +158,7 @@ function isValidResolvedConfigPayload(data: unknown): data is {
     sourceUrl: string;
     pendingMergeToken?: string;
     sdkAnonymousId?: string;
+    sdkSessionId?: string;
     sdkIdentity?: unknown;
     sdkConfig?: ResolvedSdkConfig;
 } {
@@ -337,6 +339,7 @@ async function handleResolvedConfig(
         sourceUrl: string;
         pendingMergeToken?: string;
         sdkAnonymousId?: string;
+        sdkSessionId?: string;
         sdkIdentity?: unknown;
         sdkConfig?: ResolvedSdkConfig;
     },
@@ -391,13 +394,15 @@ async function handleResolvedConfig(
         ...(mergeSourceProof && { mergeSourceProof }),
     });
 
-    // Stitch SDK ↔ listener funnels: the anonymous id both identifies the SDK
-    // events (`sdk_anonymous_id`) and keys the OpenPanel profile and device,
-    // so the two sides land on one profile. Normally already set from the
-    // iframe's `clientId` param; this covers a launch that carried none.
+    // Stitch SDK ↔ listener events: same anonymous id, same session. Normally
+    // already set from the iframe's `clientId` / `sessionId` params; this
+    // covers a launch that carried none.
     if (data.sdkAnonymousId) {
         updateGlobalProperties({ sdk_anonymous_id: data.sdkAnonymousId });
         setHostAnonymousId(data.sdkAnonymousId);
+    }
+    if (typeof data.sdkSessionId === "string") {
+        setHostSessionId(data.sdkSessionId);
     }
 
     store.setBackendConfig(data.merchantId, data.sdkConfig);

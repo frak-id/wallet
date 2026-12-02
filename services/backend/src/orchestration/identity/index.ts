@@ -8,6 +8,10 @@ export {
     type InstallCredentialResolution,
 } from "./InstallCredentialOrchestrator";
 export {
+    type PersonLinks,
+    PostHogPersonLinker,
+} from "./PostHogPersonLinker";
+export {
     RecoveryClaimOrchestrator,
     type RecoveryClaimParams,
     type RecoveryClaimResult,

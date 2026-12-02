@@ -36,6 +36,12 @@ import {
     interactionLogsTable,
 } from "../../domain/rewards/db/schema";
 import {
+    emptyPersonLinks,
+    type PersonLinks,
+    type PostHogPersonLinker,
+    planMergePersonLinks,
+} from "./PostHogPersonLinker";
+import {
     findUnreferredPurchases,
     requeueReferredPurchases,
 } from "./purchaseRequeue";
@@ -90,13 +96,16 @@ type MergeResult = {
     // Groups that the losers had previously absorbed — those ids are now
     // transitively owned by the anchor.
     previouslyMergedGroupIds: string[];
+    // Sent post-commit, like the cache clears (see `sendPersonLinks`).
+    personLinks: PersonLinks;
 };
 
 export class IdentityMergeService {
     constructor(
         private readonly referralLinkRepository: ReferralLinkRepository,
         private readonly identityRepository: IdentityRepository,
-        private readonly merchantRepository: MerchantRepository
+        private readonly merchantRepository: MerchantRepository,
+        private readonly postHogPersonLinker: PostHogPersonLinker
     ) {}
 
     /**
@@ -121,6 +130,11 @@ export class IdentityMergeService {
         for (const id of merchantIds) {
             this.merchantRepository.invalidateCachesById(id);
         }
+    }
+
+    /** Same outer-tx contract as `clearReferralChainCache`. */
+    public sendPersonLinks(personLinks: PersonLinks): void {
+        this.postHogPersonLinker.send(personLinks);
     }
 
     /**
@@ -161,6 +175,7 @@ export class IdentityMergeService {
         if (!tx) {
             this.referralLinkRepository.clearChainCache();
             this.invalidateMerchantCaches(result.affectedMerchantIds);
+            this.sendPersonLinks(result.personLinks);
         }
 
         return result;
@@ -188,26 +203,44 @@ export class IdentityMergeService {
             )
         );
 
-        // Resolve wallet identity nodes BEFORE the bulk node move so
-        // we still know which wallets came from which side. Feeds the
+        // Resolve wallet and fingerprint nodes BEFORE the bulk node move so
+        // we still know which came from which side. Wallets feed the
         // `push_tokens` migration, which is keyed by `wallet` and has
-        // no `identity_group_id` column.
-        const walletNodes = await trx
+        // no `identity_group_id` column; both feed the PostHog person links.
+        const linkedNodes = await trx
             .select({
                 groupId: identityNodesTable.groupId,
+                identityType: identityNodesTable.identityType,
                 identityValue: identityNodesTable.identityValue,
             })
             .from(identityNodesTable)
             .where(
                 and(
                     inArray(identityNodesTable.groupId, allGroupIds),
-                    eq(identityNodesTable.identityType, "wallet"),
+                    inArray(identityNodesTable.identityType, [
+                        "wallet",
+                        "anonymous_fingerprint",
+                    ]),
                     // Skip wallets already soft-unlinked by a prior
                     // merge — their push_tokens are already migrated and
                     // they're no longer the canonical destination.
                     isNull(identityNodesTable.unlinkedAt)
                 )
             );
+        const walletNodes = linkedNodes.filter(
+            (n) => n.identityType === "wallet"
+        );
+        const personLinks = planMergePersonLinks({
+            anchorGroupId,
+            groupIds: allGroupIds,
+            walletGroupIds: new Set(walletNodes.map((n) => n.groupId)),
+            fingerprints: linkedNodes
+                .filter((n) => n.identityType === "anonymous_fingerprint")
+                .map((n) => ({
+                    groupId: n.groupId,
+                    clientId: n.identityValue,
+                })),
+        });
         const unreferredPurchaseIds = await findUnreferredPurchases(
             trx,
             allGroupIds,
@@ -425,10 +458,12 @@ export class IdentityMergeService {
             deletedInstagramLinkCodes,
             mergedGroupIds: mergingGroupIds,
             previouslyMergedGroupIds,
+            personLinks,
         };
 
+        const { personLinks: _, ...counters } = result;
         log.info(
-            { anchorGroupId, mergingGroupIds, ...result },
+            { anchorGroupId, mergingGroupIds, ...counters },
             "Batch merged identity groups"
         );
 
@@ -1246,5 +1281,6 @@ function emptyMergeResult(): MergeResult {
         affectedMerchantIds: [],
         mergedGroupIds: [],
         previouslyMergedGroupIds: [],
+        personLinks: emptyPersonLinks(),
     };
 }

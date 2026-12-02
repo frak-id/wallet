@@ -8,12 +8,12 @@ type SendEmailParams = {
 };
 
 /**
- * Thin Resend REST adapter (no SDK), mirroring the OpenPanel `ky` client.
+ * Thin Resend REST adapter (no SDK) over `ky`.
  *
- * Unlike OpenPanel this never throws on missing config: the singleton is
- * constructed at module load and `RESEND_API_KEY` is populated post-merge, so a
- * throw here would crash the whole backend. A send with no key fails at call
- * time (Resend 401) instead, scoped to the verification request.
+ * Never throws on missing config: the singleton is constructed at module load
+ * and `RESEND_API_KEY` is populated post-merge, so a throw here would crash the
+ * whole backend. A send with no key fails at call time (Resend 401) instead,
+ * scoped to the verification request.
  */
 export class ResendClient {
     private readonly api: KyInstance;

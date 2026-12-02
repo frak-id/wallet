@@ -25,7 +25,7 @@ export type NotificationOptInOutcome =
 /**
  * Phases emitted by the wallet settings notification toggle. Used to debug
  * native opt-in flows on real devices, where local logs aren't available.
- * One event per phase keeps the OpenPanel timeline linear and easy to scrub.
+ * One event per phase keeps the PostHog timeline linear and easy to scrub.
  *
  * iOS deny→Settings→grant recovery happens transparently inside the FCM
  * adapter (lazy `fcm.register()` on next `getToken`), so no resubscribe

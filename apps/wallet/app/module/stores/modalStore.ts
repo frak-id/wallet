@@ -173,7 +173,7 @@ export const modalStore = create<ModalStore>()((set) => ({
 export const selectModal = (state: ModalStore) => state.modal;
 
 /**
- * Auto-tracking subscription — mirrors OpenPanel's page auto-tracking
+ * Auto-tracking subscription — mirrors the route `$pageview` auto-tracking
  * philosophy. Every modal transition through `ModalOutlet` produces a
  * `wallet_modal_opened` + `wallet_modal_closed` pair without requiring
  * any per-modal instrumentation.

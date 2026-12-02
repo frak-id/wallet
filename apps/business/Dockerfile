@@ -44,7 +44,6 @@ ARG STAGE
 ARG FRAK_WALLET_URL
 ARG BACKEND_URL
 ARG ERPC_URL
-ARG OPEN_PANEL_API_URL
 ARG COMMIT_HASH
 
 ENV NODE_ENV=$NODE_ENV \
@@ -52,15 +51,14 @@ ENV NODE_ENV=$NODE_ENV \
     FRAK_WALLET_URL=$FRAK_WALLET_URL \
     BACKEND_URL=$BACKEND_URL \
     ERPC_URL=$ERPC_URL \
-    OPEN_PANEL_API_URL=$OPEN_PANEL_API_URL \
     COMMIT_HASH=$COMMIT_HASH
 
 WORKDIR /app/apps/business
-RUN --mount=type=secret,id=OPEN_PANEL_BUSINESS_CLIENT_ID \
+RUN --mount=type=secret,id=POSTHOG_PERSONAL_API_KEY,required=false \
     --mount=type=secret,id=DRPC_API_KEY \
     --mount=type=secret,id=NEXUS_RPC_SECRET \
     --mount=type=secret,id=FUNDING_ON_RAMP_URL \
-    export OPEN_PANEL_BUSINESS_CLIENT_ID=$(cat /run/secrets/OPEN_PANEL_BUSINESS_CLIENT_ID) && \
+    export POSTHOG_PERSONAL_API_KEY=$(cat /run/secrets/POSTHOG_PERSONAL_API_KEY 2>/dev/null || true) && \
     export DRPC_API_KEY=$(cat /run/secrets/DRPC_API_KEY) && \
     export NEXUS_RPC_SECRET=$(cat /run/secrets/NEXUS_RPC_SECRET) && \
     export FUNDING_ON_RAMP_URL=$(cat /run/secrets/FUNDING_ON_RAMP_URL) && \

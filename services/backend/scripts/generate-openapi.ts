@@ -1,16 +1,10 @@
 import { toOpenAPISchema } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
+import { userApi } from "../src/api/user";
 import {
     CONDITION_GROUP_SCHEMA_ID,
     ConditionGroupSchema,
 } from "../src/domain/campaign/schemas";
-
-// Importing the route tree builds the domain contexts, and OpenPanel throws
-// without this. No request is ever issued, so any non-empty value works.
-process.env.OPEN_PANEL_API_URL ??= "https://openapi-generation.invalid";
-
-// Dynamic: the route tree must not be imported before OPEN_PANEL_API_URL is set.
-const { userApi } = await import("../src/api/user");
 
 const packageJson = (await Bun.file(
     new URL("../package.json", import.meta.url)

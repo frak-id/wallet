@@ -1,52 +1,12 @@
 import type { Address, Hex } from "viem";
-import {
-    afterEach,
-    beforeAll,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WebAuthNWallet } from "../../types/WebAuthN";
-import {
-    extractAuthError,
-    getPlatformInfo,
-    identifyAuthenticatedUser,
-    initAnalytics,
-    openPanel,
-    updateGlobalProperties,
-} from "./index";
 
-const { mockTrack, mockIdentify, mockSetGlobalProperties, mockInit } =
-    vi.hoisted(() => ({
-        mockTrack: vi.fn().mockResolvedValue(undefined),
-        mockIdentify: vi.fn().mockResolvedValue(undefined),
-        mockSetGlobalProperties: vi.fn(),
-        mockInit: vi.fn(),
-    }));
-
-type MockOpenPanelInstance = {
-    global: Record<string, unknown>;
-    identify: typeof mockIdentify;
-    init: typeof mockInit;
-    profileId: string | undefined;
-    setGlobalProperties: typeof mockSetGlobalProperties;
-    track: typeof mockTrack;
-};
-
-vi.mock("@openpanel/web", () => ({
-    OpenPanel: vi.fn(function (this: MockOpenPanelInstance) {
-        Object.assign(this, {
-            init: mockInit,
-            track: mockTrack,
-            identify: mockIdentify,
-            setGlobalProperties: mockSetGlobalProperties,
-            profileId: undefined,
-            global: {},
-        });
-    }),
-}));
+const fakePostHog = await vi.hoisted(
+    () => import("../../test/fakePostHogClient")
+);
+vi.mock("@frak-labs/core-sdk", fakePostHog.mockCoreSdk);
+const created = fakePostHog.createdClients;
 
 vi.mock("../lib/inApp", () => ({
     isInIframe: false,
@@ -71,138 +31,177 @@ vi.mock("@frak-labs/app-essentials/utils/platform", () => ({
     isStandalonePwa: () => platformMocks.isStandalonePwa(),
 }));
 
+async function load() {
+    vi.resetModules();
+    return import("./index");
+}
+
+const baseSession: WebAuthNWallet = {
+    type: "webauthn",
+    address: "0x1234567890123456789012345678901234567890" as Address,
+    publicKey: { x: "0xabc" as Hex, y: "0xdef" as Hex },
+    authenticatorId: "auth-id",
+};
+
 describe("Analytics", () => {
-    // Every assertion below goes through the instance; `apps-setup` stubs the
-    // env that builds it, so a missing one must fail here and not silently.
-    beforeAll(() => {
-        expect(openPanel).toBeDefined();
-    });
+    fakePostHog.usePostHogStage();
 
     beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
-    afterEach(() => {
+        window.localStorage.clear();
         vi.clearAllMocks();
     });
 
     describe("getPlatformInfo", () => {
-        beforeEach(() => {
-            platformMocks.isTauri.mockReturnValue(false);
-            platformMocks.isIOS.mockReturnValue(false);
-            platformMocks.isAndroid.mockReturnValue(false);
-        });
-
-        it("returns web platform when not in Tauri", () => {
+        it("returns web platform when not in Tauri", async () => {
+            const { getPlatformInfo } = await load();
             expect(getPlatformInfo()).toEqual({
                 isTauri: false,
                 platform: "web",
             });
         });
 
-        it("returns ios when in Tauri iOS", () => {
+        it("returns ios when in Tauri iOS", async () => {
             platformMocks.isTauri.mockReturnValue(true);
             platformMocks.isIOS.mockReturnValue(true);
+            const { getPlatformInfo } = await load();
             expect(getPlatformInfo()).toEqual({
                 isTauri: true,
                 platform: "ios",
             });
+            platformMocks.isTauri.mockReturnValue(false);
+            platformMocks.isIOS.mockReturnValue(false);
         });
 
-        it("returns android when in Tauri Android", () => {
+        it("returns android when in Tauri Android", async () => {
             platformMocks.isTauri.mockReturnValue(true);
             platformMocks.isAndroid.mockReturnValue(true);
+            const { getPlatformInfo } = await load();
             expect(getPlatformInfo()).toEqual({
                 isTauri: true,
                 platform: "android",
             });
+            platformMocks.isTauri.mockReturnValue(false);
+            platformMocks.isAndroid.mockReturnValue(false);
         });
 
-        it("returns unknown for desktop Tauri", () => {
+        it("returns unknown for desktop Tauri", async () => {
             platformMocks.isTauri.mockReturnValue(true);
+            const { getPlatformInfo } = await load();
             expect(getPlatformInfo()).toEqual({
                 isTauri: true,
                 platform: "unknown",
+            });
+            platformMocks.isTauri.mockReturnValue(false);
+        });
+    });
+
+    describe("initAnalytics", () => {
+        it("registers the baseline super properties", async () => {
+            const { initAnalytics } = await load();
+            initAnalytics("wallet");
+            expect(created).toHaveLength(1);
+            expect(created[0].register).toHaveBeenCalledWith({
+                surface: "wallet",
+                isIframe: false,
+                isPwa: false,
+                iframeReferrer: undefined,
+                app_version: process.env.APP_VERSION,
+                isTauri: false,
+                platform: "web",
+            });
+        });
+
+        it("keys a hosted surface on the host id and borrows the SDK session", async () => {
+            const { initAnalytics } = await load();
+            initAnalytics("listener", {
+                hostAnonymousId: "sdk-anon",
+                hostSessionId: "0190d6a4-2f5b-7c3e-9a1d-3b4c5d6e7f80",
+            });
+            expect(created[0].distinctId).toBe("sdk-anon");
+            expect(created[0].sessionId).toBe(
+                "0190d6a4-2f5b-7c3e-9a1d-3b4c5d6e7f80"
+            );
+        });
+
+        it("reports unhandled rejections as $exception", async () => {
+            vi.spyOn(console, "error").mockImplementation(() => {});
+            const { initAnalytics } = await load();
+            initAnalytics("wallet");
+            const rejection = new Event("unhandledrejection");
+            Object.assign(rejection, { reason: new Error("lost promise") });
+            window.dispatchEvent(rejection);
+
+            await vi.waitFor(() =>
+                expect(created[0].capture).toHaveBeenCalledWith(
+                    "$exception",
+                    expect.objectContaining({
+                        source: "unhandled_rejection",
+                        $exception_level: "error",
+                    })
+                )
+            );
+            const properties = created[0].capture.mock.calls.find(
+                ([name]) => name === "$exception"
+            )?.[1];
+            expect(properties.$exception_list[0]).toMatchObject({
+                value: "lost promise",
+                mechanism: { handled: false },
             });
         });
     });
 
     describe("updateGlobalProperties", () => {
-        it("forwards to setGlobalProperties, which merges", () => {
+        it("registers super properties on the client", async () => {
+            const { initAnalytics, updateGlobalProperties } = await load();
+            initAnalytics("wallet");
             updateGlobalProperties({ wallet: "0x1234" as Address });
-            expect(mockSetGlobalProperties).toHaveBeenCalledWith(
-                expect.objectContaining({ wallet: "0x1234" })
-            );
+            expect(created[0].register).toHaveBeenLastCalledWith({
+                wallet: "0x1234",
+            });
         });
     });
 
-    describe("initAnalytics", () => {
-        it("keys the wallet profile on the install id before any event", () => {
-            initAnalytics("wallet");
-            expect(openPanel?.profileId).toBe(
-                window.localStorage.getItem("frak_analytics_install_id")
-            );
-            expect(mockSetGlobalProperties).toHaveBeenCalledWith(
-                expect.objectContaining({ __deviceId: expect.any(String) })
-            );
+    describe("capturePageview", () => {
+        it("sends $pageview through the client", async () => {
+            const { initAnalytics, capturePageview } = await load();
+            initAnalytics("wallet_standalone");
+            capturePageview();
+            expect(created[0].capturePageview).toHaveBeenCalledTimes(1);
         });
+    });
 
-        it("adopts the host id on a hosted surface, in the init props too", () => {
-            initAnalytics("listener", { hostAnonymousId: "sdk-anon" });
-            expect(openPanel?.profileId).toBe("sdk-anon");
-            expect(mockSetGlobalProperties).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    surface: "listener",
-                    __deviceId: "sdk-anon",
-                })
-            );
+    describe("setInstallSource", () => {
+        it("sets the install source on the person", async () => {
+            const { initAnalytics, setInstallSource } = await load();
+            setInstallSource("install_referrer");
+            initAnalytics("wallet");
+            expect(created[0].setPersonProperties).toHaveBeenCalledWith({
+                install_source: "install_referrer",
+            });
         });
     });
 
     describe("identifyAuthenticatedUser", () => {
-        const baseSession: WebAuthNWallet = {
-            type: "webauthn",
-            address: "0x1234567890123456789012345678901234567890" as Address,
-            publicKey: { x: "0xabc" as Hex, y: "0xdef" as Hex },
-            authenticatorId: "auth-id",
-        };
-
-        it("sets the wallet property, identifies the anonymous profile and emits user_logged_in", () => {
+        it("sets the wallet property and emits user_logged_in", async () => {
+            const { initAnalytics, identifyAuthenticatedUser } = await load();
+            initAnalytics("wallet");
             identifyAuthenticatedUser(baseSession);
-            expect(mockSetGlobalProperties).toHaveBeenCalledWith(
-                expect.objectContaining({ wallet: baseSession.address })
+            expect(created[0].register).toHaveBeenCalledWith({
+                wallet: baseSession.address,
+            });
+            expect(created[0].capture).toHaveBeenCalledWith(
+                "user_logged_in",
+                undefined
             );
-            expect(mockIdentify).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    profileId: openPanel?.profileId,
-                    properties: expect.objectContaining({
-                        session_type: "webauthn",
-                    }),
-                })
-            );
-            expect(openPanel?.profileId).not.toBe(baseSession.address);
-            expect(mockTrack).toHaveBeenCalledWith("user_logged_in");
+            // The person is the SDK JWT's identity group, never the wallet.
+            expect(created[0].distinctId).not.toBe(baseSession.address);
         });
 
-        it("defaults session_type to webauthn when absent", () => {
-            const session = {
-                ...baseSession,
-                address: "0x2222222222222222222222222222222222222222",
-                type: undefined,
-            } as WebAuthNWallet;
-            identifyAuthenticatedUser(session);
-            expect(mockIdentify).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    properties: expect.objectContaining({
-                        session_type: "webauthn",
-                    }),
-                })
-            );
-        });
-
-        it("does NOT emit the domain _completed event", () => {
+        it("does NOT emit the domain _completed event", async () => {
+            const { initAnalytics, identifyAuthenticatedUser } = await load();
+            initAnalytics("wallet");
             identifyAuthenticatedUser(baseSession);
-            const tracked = mockTrack.mock.calls.map((c) => c[0]);
+            const tracked = created[0].capture.mock.calls.map((c) => c[0]);
             expect(tracked).toContain("user_logged_in");
             expect(tracked).not.toContain("login_completed");
             expect(tracked).not.toContain("register_completed");
@@ -210,15 +209,16 @@ describe("Analytics", () => {
     });
 
     describe("extractAuthError", () => {
-        it("pulls reason + error_type from a real Error", () => {
-            const err = new TypeError("boom");
-            expect(extractAuthError(err)).toEqual({
+        it("pulls reason + error_type from a real Error", async () => {
+            const { extractAuthError } = await load();
+            expect(extractAuthError(new TypeError("boom"))).toEqual({
                 reason: "boom",
                 error_type: "TypeError",
             });
         });
 
-        it("falls back to the name when the message is empty", () => {
+        it("falls back to the name when the message is empty", async () => {
+            const { extractAuthError } = await load();
             const err = new Error("");
             err.name = "CustomError";
             expect(extractAuthError(err)).toEqual({
@@ -227,14 +227,16 @@ describe("Analytics", () => {
             });
         });
 
-        it("accepts a string directly", () => {
+        it("accepts a string directly", async () => {
+            const { extractAuthError } = await load();
             expect(extractAuthError("plain string")).toEqual({
                 reason: "plain string",
                 error_type: undefined,
             });
         });
 
-        it("returns unknown for other shapes", () => {
+        it("returns unknown for other shapes", async () => {
+            const { extractAuthError } = await load();
             expect(extractAuthError({ nope: true })).toEqual({
                 reason: "unknown",
                 error_type: undefined,

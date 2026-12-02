@@ -61,27 +61,25 @@ ARG STAGE
 ARG BACKEND_URL
 ARG ERPC_URL
 ARG FRAK_WALLET_URL
-ARG OPEN_PANEL_API_URL
 
 ENV NODE_ENV=$NODE_ENV \
     STAGE=$STAGE \
     BACKEND_URL=$BACKEND_URL \
     ERPC_URL=$ERPC_URL \
-    FRAK_WALLET_URL=$FRAK_WALLET_URL \
-    OPEN_PANEL_API_URL=$OPEN_PANEL_API_URL
+    FRAK_WALLET_URL=$FRAK_WALLET_URL
 
 WORKDIR /app/apps/wallet
 RUN --mount=type=secret,id=DRPC_API_KEY \
     --mount=type=secret,id=PIMLICO_API_KEY \
     --mount=type=secret,id=NEXUS_RPC_SECRET \
     --mount=type=secret,id=VAPID_PUBLIC_KEY \
-    --mount=type=secret,id=OPEN_PANEL_WALLET_CLIENT_ID \
+    --mount=type=secret,id=POSTHOG_PERSONAL_API_KEY,required=false \
     --mount=type=secret,id=ANDROID_SHA256_FINGERPRINT \
     export DRPC_API_KEY=$(cat /run/secrets/DRPC_API_KEY) && \
     export PIMLICO_API_KEY=$(cat /run/secrets/PIMLICO_API_KEY) && \
     export NEXUS_RPC_SECRET=$(cat /run/secrets/NEXUS_RPC_SECRET) && \
     export VAPID_PUBLIC_KEY=$(cat /run/secrets/VAPID_PUBLIC_KEY) && \
-    export OPEN_PANEL_WALLET_CLIENT_ID=$(cat /run/secrets/OPEN_PANEL_WALLET_CLIENT_ID) && \
+    export POSTHOG_PERSONAL_API_KEY=$(cat /run/secrets/POSTHOG_PERSONAL_API_KEY 2>/dev/null || true) && \
     export ANDROID_SHA256_FINGERPRINT=$(cat /run/secrets/ANDROID_SHA256_FINGERPRINT) && \
     bun run build
 

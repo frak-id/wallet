@@ -1,4 +1,4 @@
-import type { OpenPanel } from "@openpanel/web";
+import type { SdkAnalytics } from "../utils/analytics/sdkAnalytics";
 import type { FrakWalletSdkConfig } from "./config";
 import type { IFrameTransport } from "./transport";
 
@@ -7,5 +7,6 @@ import type { IFrameTransport } from "./transport";
  */
 export type FrakClient = {
     config: FrakWalletSdkConfig;
-    openPanel?: OpenPanel;
+    /** Anonymous PostHog capture client of the page, absent when the build has no analytics. */
+    analytics?: SdkAnalytics;
 } & IFrameTransport;

@@ -1,97 +1,79 @@
+import { installGlobalErrorHandlers } from "@frak-labs/app-essentials/analytics";
+import type { PostHogProperties } from "@frak-labs/core-sdk";
 import type { Session } from "../../types/Session";
-import { rememberHostAnonymousId } from "./anonymousId";
-import { crashlytics } from "./crashlytics";
-import { setProfileProperties, startIdentity, syncWallet } from "./identity";
+import { rememberHostAnonymousId, rememberHostSessionId } from "./anonymousId";
 import {
-    getInitProperties,
+    capture,
     getPlatformInfo,
-    openPanel,
-    setAnalyticsSurface,
-} from "./openpanel";
+    startAnalyticsClient,
+    withAnalyticsClient,
+} from "./client";
+import { crashlytics } from "./crashlytics";
+import { startIdentity, syncWallet } from "./identity";
+import { recordError } from "./recordError";
 import type { AnalyticsGlobalProperties, AnalyticsSurface } from "./types";
 
-const SESSION_ID_STORAGE_KEY = "frak_analytics_session_id";
+let errorHandlersInstalled = false;
 
 export function updateGlobalProperties(
     properties: Partial<AnalyticsGlobalProperties>
 ) {
-    openPanel?.setGlobalProperties(properties);
+    withAnalyticsClient((client) => client.register(properties));
 }
 
 /**
- * Return (and lazily create) a per-tab analytics session id.
- * Persisted in `sessionStorage` so it survives in-tab navigations but resets
- * on new tabs / tab close, giving us a useful "session depth" KPI.
- */
-export function getOrCreateSessionId(): string {
-    if (typeof window === "undefined") return "";
-    try {
-        const stored = sessionStorage.getItem(SESSION_ID_STORAGE_KEY);
-        if (stored) return stored;
-        const id = crypto.randomUUID();
-        sessionStorage.setItem(SESSION_ID_STORAGE_KEY, id);
-        return id;
-    } catch {
-        return crypto.randomUUID();
-    }
-}
-
-/**
- * Initialise OpenPanel and merge the baseline global properties
- * (surface + platform + iframe flags + session / build).
- * `hostAnonymousId` is the id of the host that opened this surface, if any.
+ * Create the surface's PostHog client, register the baseline super properties,
+ * install the global error handlers and start following the session wallet.
+ * `hostAnonymousId` / `hostSessionId` come from the host that opened the surface.
  */
 export function initAnalytics(
     surface: AnalyticsSurface,
-    { hostAnonymousId }: { hostAnonymousId?: string | null } = {}
+    {
+        hostAnonymousId,
+        hostSessionId,
+    }: { hostAnonymousId?: string | null; hostSessionId?: string | null } = {}
 ) {
-    // Crashlytics keys mirror the most useful OpenPanel globals so crash
-    // reports can be filtered by platform / version / runtime context
-    // without round-tripping the OpenPanel dashboard. Run regardless of
-    // openPanel availability — listener may ship without an OpenPanel
-    // client id but we still want crash context.
-    setAnalyticsSurface(surface);
     rememberHostAnonymousId(hostAnonymousId);
-    const initProps = getInitProperties();
-    const platformInfo = getPlatformInfo();
-    void crashlytics?.setKey("platform", platformInfo.platform);
+    rememberHostSessionId(hostSessionId);
+    void crashlytics?.setKey("platform", getPlatformInfo().platform);
     void crashlytics?.setKey("surface", surface);
     if (process.env.APP_VERSION && crashlytics)
         void crashlytics.setKey("app_version", process.env.APP_VERSION);
 
-    openPanel?.init();
-    updateGlobalProperties({
-        ...initProps,
-        surface,
-        session_id: getOrCreateSessionId(),
-        app_version: process.env.APP_VERSION,
-    });
-    startIdentity(surface);
+    startAnalyticsClient(surface);
+    if (!errorHandlersInstalled) {
+        errorHandlersInstalled = true;
+        installGlobalErrorHandlers((error, source, context) =>
+            recordError(error, { source, context })
+        );
+    }
+    startIdentity();
 }
 
-/**
- * Attach the install attribution source to the user's profile. Called
- * pre-auth from `useInstallReferrer` / `useResolveInstallCode`; the value
- * lands on the anonymous profile, so it is there before login.
- */
+/** Borrow the SDK's session when it arrives after boot (`resolved-config`). */
+export function setHostSessionId(id?: string | null) {
+    rememberHostSessionId(id);
+}
+
+/** Send `$pageview` for the current URL (wallet routes, standalone boot). */
+export function capturePageview(properties?: PostHogProperties) {
+    withAnalyticsClient((client) => client.capturePageview(properties));
+}
+
+/** Set on the person, buffered by the client until the user is identified. */
 export function setInstallSource(source: string) {
-    // Surface install attribution as a crash-report key so we can split
-    // crash rates per acquisition channel.
     void crashlytics?.setKey("install_source", source);
-    setProfileProperties({ install_source: source });
+    withAnalyticsClient((client) =>
+        client.setPersonProperties({ install_source: source })
+    );
 }
 
 /**
- * Attach the authenticated wallet to the stable anonymous profile and emit
- * `user_logged_in`. The wallet is a property, never the profile id.
- *
- * Does NOT emit the domain `${event}_completed` event — callers emit that
- * via `trackEvent("register_completed", { flow_id })` so the flow_id is
- * attached explicitly.
+ * Identify the authenticated wallet's identity group and emit `user_logged_in`.
+ * Callers emit the domain `${event}_completed` themselves, with their `flow_id`.
  */
 export function identifyAuthenticatedUser(session: Omit<Session, "token">) {
     // No-op when `sessionStore` already carries this wallet, which is the usual case.
     syncWallet(session);
-    updateGlobalProperties({ session_id: getOrCreateSessionId() });
-    openPanel?.track("user_logged_in");
+    capture("user_logged_in");
 }

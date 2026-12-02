@@ -7,15 +7,26 @@ const mocks = vi.hoisted(() => ({
     onResponseHolder: {
         current: undefined as ((response: Response) => void) | undefined,
     },
+    headersHolder: {
+        current: undefined as
+            | ((path: string, options: RequestInit) => Headers)
+            | undefined,
+    },
+    analytics:
+        vi.fn<() => { sessionId: string; distinctId: string } | undefined>(),
 }));
 
 vi.mock("@elysiajs/eden", () => ({
     treaty: vi.fn(
         (
             _url: string,
-            config?: { onResponse?: (response: Response) => void }
+            config?: {
+                onResponse?: (response: Response) => void;
+                headers?: (path: string, options: RequestInit) => Headers;
+            }
         ) => {
             mocks.onResponseHolder.current = config?.onResponse;
+            mocks.headersHolder.current = config?.headers;
             return {
                 user: {
                     wallet: {
@@ -26,6 +37,10 @@ vi.mock("@elysiajs/eden", () => ({
             };
         }
     ),
+}));
+
+vi.mock("../analytics/client", () => ({
+    getAnalyticsClient: mocks.analytics,
 }));
 
 vi.mock("../auth/authRecovery", () => ({
@@ -67,6 +82,35 @@ describe("backendClient", () => {
         const { treaty } = await import("@elysiajs/eden");
         await import("./backendClient");
         expect(treaty).toHaveBeenCalled();
+    });
+});
+
+describe("backendClient PostHog tracing header", () => {
+    async function headersFor() {
+        await import("./backendClient");
+        const build = mocks.headersHolder.current;
+        if (!build) throw new Error("headers hook was not registered");
+        return build("/user/wallet/balance", {});
+    }
+
+    it("sends the analytics session but not the distinct id", async () => {
+        mocks.analytics.mockReturnValue({
+            sessionId: "session-1",
+            distinctId: "person-1",
+        });
+
+        const headers = await headersFor();
+
+        expect(headers.get("x-posthog-session-id")).toBe("session-1");
+        expect(headers.has("x-posthog-distinct-id")).toBe(false);
+    });
+
+    it("sends nothing without an analytics client", async () => {
+        mocks.analytics.mockReturnValue(undefined);
+
+        const headers = await headersFor();
+
+        expect(headers.has("x-posthog-session-id")).toBe(false);
     });
 });
 

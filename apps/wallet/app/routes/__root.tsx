@@ -63,7 +63,7 @@ function RootComponent() {
 /**
  * Error boundary component
  *
- * Reports the error to OpenPanel and surfaces a styled fallback via
+ * Reports the error to PostHog and surfaces a styled fallback via
  * `FullScreenGate` so the failure mode looks like an intentional state
  * rather than a broken page. The full stack trace stays accessible via
  * `console.error` (React + TanStack Router both log it).

@@ -12,7 +12,6 @@ import { useRouterState } from "@tanstack/react-router";
 import { lazy, type PropsWithChildren, Suspense, useEffect } from "react";
 import { frakWalletSdkConfig } from "@/config/frakWallet";
 import { TwoFactorModal } from "@/module/auth/component/TwoFactorModal";
-import { openPanel } from "../utils/openPanel";
 import { queryClient } from "./queryClient";
 
 // Lazy + DEV-gated. A static import defeats the render-site guard: the
@@ -85,11 +84,6 @@ function RoutePageAttribute() {
 }
 
 export function RootProvider({ children }: PropsWithChildren) {
-    useEffect(() => {
-        if (!openPanel) return;
-        openPanel.init();
-    }, []);
-
     return (
         <PersistQueryClientProvider
             client={queryClient}

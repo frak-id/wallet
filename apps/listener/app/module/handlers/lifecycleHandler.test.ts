@@ -10,6 +10,7 @@ vi.mock("@frak-labs/wallet-shared/common/analytics", () => ({
     trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
     updateGlobalProperties: vi.fn(),
     setHostAnonymousId: vi.fn(),
+    setHostSessionId: vi.fn(),
 }));
 
 vi.mock("@frak-labs/wallet-shared/common/api/backendClient", () => ({
@@ -62,6 +63,11 @@ vi.mock("@/module/stores/resolvingContextStore", () => ({
     },
 }));
 
+import {
+    setHostAnonymousId,
+    setHostSessionId,
+    updateGlobalProperties,
+} from "@frak-labs/wallet-shared/common/analytics";
 import { clientLifecycleHandler } from "./lifecycleHandler";
 
 const CONTEXT = {
@@ -468,5 +474,45 @@ describe("clientLifecycleHandler — merge redemption retry", () => {
             source: "inapp_redirect",
             error_type: "unknown",
         });
+    });
+});
+
+describe("clientLifecycleHandler — analytics hand-over", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    test("adopts the SDK anonymous id and session from resolved-config", async () => {
+        await clientLifecycleHandler(
+            {
+                clientLifecycle: "resolved-config",
+                data: baseData({
+                    sdkAnonymousId: "sdk-anon-id",
+                    sdkSessionId: "sdk-session-id",
+                }),
+            },
+            CONTEXT
+        );
+
+        expect(setHostAnonymousId).toHaveBeenCalledWith("sdk-anon-id");
+        expect(updateGlobalProperties).toHaveBeenCalledWith({
+            sdk_anonymous_id: "sdk-anon-id",
+        });
+        expect(setHostSessionId).toHaveBeenCalledWith("sdk-session-id");
+    });
+
+    test("ignores a missing or malformed sdkSessionId", async () => {
+        for (const sdkSessionId of [undefined, 42]) {
+            await clientLifecycleHandler(
+                {
+                    clientLifecycle: "resolved-config",
+                    data: baseData({ sdkSessionId }),
+                },
+                CONTEXT
+            );
+        }
+
+        expect(setHostSessionId).not.toHaveBeenCalled();
+        expect(setHostAnonymousId).not.toHaveBeenCalled();
     });
 });

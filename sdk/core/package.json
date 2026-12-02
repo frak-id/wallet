@@ -144,8 +144,7 @@
   "dependencies": {
     "@frak-labs/frame-connector": "workspace:*",
     "@noble/curves": "catalog:",
-    "@noble/hashes": "^2.4.0",
-    "@openpanel/web": "catalog:"
+    "@noble/hashes": "^2.4.0"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",

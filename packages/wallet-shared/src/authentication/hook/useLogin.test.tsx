@@ -42,21 +42,17 @@ vi.mock("../../common/analytics", async (importOriginal) => {
     };
 });
 
-// `startFlow` (used internally by `useLogin`) calls the module-level
-// `trackEvent`, which calls `openPanel.track` directly — mocking the barrel's
-// `trackEvent` export above does NOT intercept that internal call. Mock the
-// underlying `openpanel` module instead, mirroring `startFlow.test.ts`.
-const { mockOpenPanelTrack } = vi.hoisted(() => ({
-    mockOpenPanelTrack: vi.fn(),
+// `startFlow` captures through the internal `client` module, which the barrel
+// mock above does not reach; mirrors `startFlow.test.ts`.
+const { mockCapture } = vi.hoisted(() => ({
+    mockCapture: vi.fn(),
 }));
-vi.mock("../../common/analytics/openpanel", async (importOriginal) => {
+vi.mock("../../common/analytics/client", async (importOriginal) => {
     const original =
-        await importOriginal<
-            typeof import("../../common/analytics/openpanel")
-        >();
+        await importOriginal<typeof import("../../common/analytics/client")>();
     return {
         ...original,
-        openPanel: { track: mockOpenPanelTrack },
+        capture: mockCapture,
     };
 });
 
@@ -766,11 +762,11 @@ describe("useLogin", () => {
             expect(result.current.isSuccess).toBe(true);
         });
 
-        expect(mockOpenPanelTrack).toHaveBeenCalledWith(
+        expect(mockCapture).toHaveBeenCalledWith(
             "auth_login_started",
             expect.objectContaining({ trigger: "manual" })
         );
-        expect(mockOpenPanelTrack).toHaveBeenCalledWith(
+        expect(mockCapture).toHaveBeenCalledWith(
             "auth_login_succeeded",
             expect.objectContaining({ trigger: "manual" })
         );
@@ -829,11 +825,11 @@ describe("useLogin", () => {
             expect(result.current.isSuccess).toBe(true);
         });
 
-        expect(mockOpenPanelTrack).toHaveBeenCalledWith(
+        expect(mockCapture).toHaveBeenCalledWith(
             "auth_login_started",
             expect.objectContaining({ trigger: "auto" })
         );
-        expect(mockOpenPanelTrack).toHaveBeenCalledWith(
+        expect(mockCapture).toHaveBeenCalledWith(
             "auth_login_succeeded",
             expect.objectContaining({ trigger: "auto" })
         );
@@ -860,7 +856,7 @@ describe("useLogin", () => {
             expect(result.current.isError).toBe(true);
         });
 
-        expect(mockOpenPanelTrack).toHaveBeenCalledWith(
+        expect(mockCapture).toHaveBeenCalledWith(
             "auth_login_failed",
             expect.objectContaining({
                 trigger: "auto",
@@ -888,11 +884,11 @@ describe("useLogin", () => {
             expect(result.current.isError).toBe(true);
         });
 
-        expect(mockOpenPanelTrack).toHaveBeenCalledWith(
+        expect(mockCapture).toHaveBeenCalledWith(
             "auth_login_failed",
             expect.objectContaining({ trigger: "manual" })
         );
-        const failedCall = mockOpenPanelTrack.mock.calls.find(
+        const failedCall = mockCapture.mock.calls.find(
             ([event]) => event === "auth_login_failed"
         );
         expect(failedCall?.[1]).not.toHaveProperty("silent_fallthrough", true);
@@ -919,7 +915,7 @@ describe("useLogin", () => {
             expect(result.current.isError).toBe(true);
         });
 
-        const failedCall = mockOpenPanelTrack.mock.calls.find(
+        const failedCall = mockCapture.mock.calls.find(
             ([event]) => event === "auth_login_failed"
         );
         expect(failedCall?.[1]).not.toHaveProperty("silent_fallthrough", true);

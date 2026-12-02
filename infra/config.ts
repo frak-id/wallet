@@ -59,7 +59,6 @@ export const businessUrl = getStaticVariable({
     dev: "https://business-dev.frak.id",
     local: "http://localhost:3001",
 });
-export const openPanelApiUrl = "https://op-api.gcp.frak.id";
 
 export const sqldUrl =
     "http://sqld-production-service.db-production.svc.cluster.local:8080";
@@ -115,13 +114,10 @@ export const firebaseAndroidConfigBase64 = new sst.Secret(
     "FIREBASE_ANDROID_CONFIG_BASE64"
 );
 
-// Open panel secrets
-export const openPanelWalletClientId = new sst.Secret(
-    "OPEN_PANEL_WALLET_CLIENT_ID"
-);
-export const openPanelSdkClientId = new sst.Secret("OPEN_PANEL_SDK_CLIENT_ID");
-export const openPanelBusinessClientId = new sst.Secret(
-    "OPEN_PANEL_BUSINESS_CLIENT_ID"
+// PostHog personal API key: image builds (source maps) and the backend (Endpoints) only, never a frontend pod or dev command; empty = off.
+export const postHogPersonalApiKey = new sst.Secret(
+    "POSTHOG_PERSONAL_API_KEY",
+    ""
 );
 
 // Monerium secrets
@@ -150,7 +146,4 @@ new sst.Linkable("ERPC_URL", {
 });
 new sst.Linkable("FRAK_WALLET_URL", {
     properties: { value: walletUrl },
-});
-new sst.Linkable("OPEN_PANEL_API_URL", {
-    properties: { value: openPanelApiUrl },
 });

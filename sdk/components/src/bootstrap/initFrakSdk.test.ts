@@ -7,7 +7,7 @@ import * as sharingPageUtils from "../actions/sharingPage";
 import * as clientReadyUtils from "./clientReady";
 import { initFrakSdk } from "./initFrakSdk";
 
-const openPanelTrack = vi.hoisted(() => vi.fn());
+const analyticsCapture = vi.hoisted(() => vi.fn());
 
 // Mock dependencies — pass through withCache/clearAllCache so the real cache works
 vi.mock("@frak-labs/core-sdk", async () => {
@@ -18,7 +18,7 @@ vi.mock("@frak-labs/core-sdk", async () => {
         ...actual,
         setupClient: vi.fn(),
         trackEvent: vi.fn(),
-        createSdkOpenPanel: vi.fn(() => ({ track: openPanelTrack })),
+        getSdkAnalytics: vi.fn(() => ({ capture: analyticsCapture })),
     };
 });
 
@@ -77,11 +77,11 @@ describe("initFrakSdk", () => {
         });
 
         const initFailedCalls = () =>
-            openPanelTrack.mock.calls.filter(
+            analyticsCapture.mock.calls.filter(
                 ([event]) => event === "sdk_init_failed"
             );
 
-        it("reaches OpenPanel when the config is missing", async () => {
+        it("captures through the page analytics client when the config is missing", async () => {
             window.FrakSetup.config = undefined;
             Object.defineProperty(window, "location", {
                 value: { href: "https://shop.test/", hostname: "shop.test" },
@@ -98,7 +98,7 @@ describe("initFrakSdk", () => {
             });
         });
 
-        it("reaches OpenPanel when no client could be created", async () => {
+        it("captures through the page analytics client when no client could be created", async () => {
             vi.mocked(coreSdkIndex.setupClient).mockResolvedValue(undefined);
 
             await initFrakSdk();

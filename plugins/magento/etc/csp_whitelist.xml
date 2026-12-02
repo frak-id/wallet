@@ -27,7 +27,7 @@
             <values>
                 <value id="fraklabs-backend" type="host">https://backend.frak.id</value>
                 <value id="fraklabs-backend-dev" type="host">https://backend.gcp-dev.frak.id</value>
-                <value id="fraklabs-openpanel" type="host">https://op-api.gcp.frak.id</value>
+                <value id="fraklabs-posthog" type="host">https://e.frak.id</value>
             </values>
         </policy>
 

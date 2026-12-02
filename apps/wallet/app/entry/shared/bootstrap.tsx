@@ -1,5 +1,6 @@
 import { isRunningLocally } from "@frak-labs/app-essentials/utils/env";
 import {
+    capturePageview,
     initAnalytics,
     recordError,
 } from "@frak-labs/wallet-shared/common/analytics";
@@ -54,23 +55,6 @@ const queryClient = new QueryClient({
         },
     },
 });
-
-/** Report module-eval, render and async failures the same way the SPA does. */
-function wireErrorReporting() {
-    window.addEventListener("error", (event) => {
-        recordError(event.error ?? event.message, {
-            source: "window_error",
-            context: {
-                filename: event.filename,
-                lineno: event.lineno,
-                colno: event.colno,
-            },
-        });
-    });
-    window.addEventListener("unhandledrejection", (event) => {
-        recordError(event.reason, { source: "unhandled_rejection" });
-    });
-}
 
 /**
  * i18next with only the three key trees these pages read (see
@@ -140,9 +124,9 @@ export async function bootstrapStandalonePage(
     { deviceId }: { deviceId?: string } = {}
 ): Promise<void> {
     setupBigIntSerialization();
-    // Opened by a host that already owns the anonymous id.
+    // Opened by a host that already owns the anonymous id; also wires the global error handlers.
     initAnalytics("wallet_standalone", { hostAnonymousId: deviceId });
-    wireErrorReporting();
+    capturePageview();
 
     await initI18n();
 

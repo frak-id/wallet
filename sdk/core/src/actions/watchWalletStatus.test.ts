@@ -67,8 +67,8 @@ describe("watchWalletStatus", () => {
             const mockClient = {
                 config: { metadata: { name: "Test" } },
                 request: vi.fn().mockResolvedValue(mockStatus),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
@@ -90,8 +90,8 @@ describe("watchWalletStatus", () => {
             const mockClient = {
                 config: { metadata: { name: "Test" } },
                 request: vi.fn().mockResolvedValue(mockStatus),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
@@ -111,8 +111,8 @@ describe("watchWalletStatus", () => {
             const mockClient = {
                 config: { metadata: { name: "Test" } },
                 request: vi.fn().mockResolvedValue(mockStatus),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
@@ -123,7 +123,7 @@ describe("watchWalletStatus", () => {
             );
         });
 
-        it("should update OpenPanel global properties", async () => {
+        it("should register the wallet as an analytics super property", async () => {
             const mockStatus: WalletStatusReturnType = {
                 key: "connected",
                 wallet: "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd" as Address,
@@ -132,21 +132,19 @@ describe("watchWalletStatus", () => {
             const mockClient = {
                 config: { metadata: { name: "Test" } },
                 request: vi.fn().mockResolvedValue(mockStatus),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
             await watchWalletStatus(mockClient);
 
-            expect(
-                mockClient.openPanel?.setGlobalProperties
-            ).toHaveBeenCalledWith({
+            expect(mockClient.analytics?.register).toHaveBeenCalledWith({
                 wallet: "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd",
             });
         });
 
-        it("should set wallet to null when not connected", async () => {
+        it("should unregister the wallet when not connected", async () => {
             const mockStatus: WalletStatusReturnType = {
                 key: "not-connected",
             };
@@ -154,21 +152,19 @@ describe("watchWalletStatus", () => {
             const mockClient = {
                 config: { metadata: { name: "Test" } },
                 request: vi.fn().mockResolvedValue(mockStatus),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
             await watchWalletStatus(mockClient);
 
-            expect(
-                mockClient.openPanel?.setGlobalProperties
-            ).toHaveBeenCalledWith({
-                wallet: null,
+            expect(mockClient.analytics?.register).toHaveBeenCalledWith({
+                wallet: undefined,
             });
         });
 
-        it("should work without openPanel", async () => {
+        it("should work without analytics", async () => {
             const mockStatus: WalletStatusReturnType = {
                 key: "connected",
                 wallet: "0x1234567890123456789012345678901234567890" as Address,
@@ -199,8 +195,8 @@ describe("watchWalletStatus", () => {
                     // Simulate status update
                     setTimeout(() => callback(mockStatus), 0);
                 }),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
@@ -224,8 +220,8 @@ describe("watchWalletStatus", () => {
                 listenerRequest: vi.fn((_params, callback) => {
                     setTimeout(() => callback(mockStatus), 0);
                 }),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
@@ -254,8 +250,8 @@ describe("watchWalletStatus", () => {
                         callback(secondStatus);
                     }, 0);
                 }),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
@@ -287,8 +283,8 @@ describe("watchWalletStatus", () => {
                         callback(secondStatus);
                     }, 0);
                 }),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
@@ -325,8 +321,8 @@ describe("watchWalletStatus", () => {
                         callback(disconnectedStatus);
                     }, 0);
                 }),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
@@ -341,7 +337,7 @@ describe("watchWalletStatus", () => {
             );
         });
 
-        it("should update OpenPanel properties with each status", async () => {
+        it("should register the wallet of each status", async () => {
             const firstStatus: WalletStatusReturnType = {
                 key: "connected",
                 wallet: "0x1111111111111111111111111111111111111111" as Address,
@@ -361,21 +357,17 @@ describe("watchWalletStatus", () => {
                         callback(secondStatus);
                     }, 0);
                 }),
-                openPanel: {
-                    setGlobalProperties: vi.fn(),
+                analytics: {
+                    register: vi.fn(),
                 },
             } as unknown as FrakClient;
 
             await watchWalletStatus(mockClient, mockCallback);
 
-            expect(
-                mockClient.openPanel?.setGlobalProperties
-            ).toHaveBeenCalledWith({
+            expect(mockClient.analytics?.register).toHaveBeenCalledWith({
                 wallet: "0x1111111111111111111111111111111111111111",
             });
-            expect(
-                mockClient.openPanel?.setGlobalProperties
-            ).toHaveBeenCalledWith({
+            expect(mockClient.analytics?.register).toHaveBeenCalledWith({
                 wallet: "0x2222222222222222222222222222222222222222",
             });
         });

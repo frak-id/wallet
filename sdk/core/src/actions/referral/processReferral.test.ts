@@ -44,8 +44,8 @@ describe("processReferral", () => {
         mockAddress = "0x1234567890123456789012345678901234567890" as Address;
 
         mockClient = {
-            openPanel: {
-                track: vi.fn(),
+            analytics: {
+                capture: vi.fn(),
             },
             config: {
                 metadata: {

@@ -15,7 +15,11 @@ import {
     onwarn,
     preconnectOrigins,
 } from "../../packages/dev-tooling/index.ts";
-import { getDefineProps, readDefine } from "./vite.defines.ts";
+import {
+    getDefineProps,
+    readDefine,
+    walletSourceMaps,
+} from "./vite.defines.ts";
 
 /**
  * Standalone build for `/sharing` and `/install` — the same `SharingView` /
@@ -146,6 +150,7 @@ export default defineConfig(async (): Promise<UserConfig> => {
                     in: "standalone-radix-collection",
                 },
             }),
+            ...walletSourceMaps(),
         ],
         build: {
             outDir: "dist",
@@ -195,20 +200,6 @@ export default defineConfig(async (): Promise<UserConfig> => {
                         minShareCount: 2,
                         minSize: 4096,
                         groups: [
-                            // MUST outrank `standalone-vendor`: OpenPanel
-                            // reaches its rrweb session-replay recorder
-                            // (~525 KB of source) through a runtime-gated
-                            // `await import()`, which no bundler can
-                            // dead-code-eliminate. Without this group the
-                            // catch-all below swallows it into the eager
-                            // vendor chunk and every share sheet downloads a
-                            // recorder the wallet never enables.
-                            {
-                                name: "openpanel-replay",
-                                test: /[\\/]node_modules[\\/](?:rrweb|rrdom|rrweb-snapshot|@rrweb|@openpanel[\\/]web[\\/]dist[\\/]replay-)/,
-                                priority: 20,
-                                minShareCount: 1,
-                            },
                             // `minShareCount: 2` on purpose: only vendor code
                             // BOTH pages need is hoisted. Vendor code one page
                             // needs (sonner's toaster and the Radix accordion

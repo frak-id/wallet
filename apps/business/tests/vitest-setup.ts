@@ -28,6 +28,6 @@ import "@frak-labs/test-foundation/react-setup";
 // Don't mock TanStack Query globally - tests will create their own QueryClient
 // and mock only the API calls they need. This allows proper query state management.
 
-// Note: OpenPanel, crypto.randomUUID, window.matchMedia, IntersectionObserver,
+// Note: crypto.randomUUID, window.matchMedia, IntersectionObserver,
 // ResizeObserver, and document.cookie mocks are now handled by shared-setup.ts
 // and apps-setup.ts

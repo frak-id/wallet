@@ -12,25 +12,32 @@ export const SDK_RENEW_BEFORE_MS = 2 * 60 * 60 * 1000;
 /** 7 days — prompt wallet re-auth before the 30-day token expires */
 export const WALLET_REAUTH_BEFORE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/**
- * Decode a JWT payload without verifying the signature.
- * Returns null if the token is malformed or missing the `exp` claim.
- * JWT exp is a NumericDate (seconds since epoch); we return milliseconds.
- */
-export function getTokenExpMs(token: string): number | null {
+/** Decode a JWT payload without verifying the signature; null when malformed. */
+export function decodeTokenPayload(
+    token: string
+): Record<string, unknown> | null {
     try {
         const parts = token.split(".");
         if (parts.length < 2) return null;
         // base64url → base64 → decode
         const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-        const json = atob(b64);
-        const payload = JSON.parse(json) as Record<string, unknown>;
-        const exp = payload.exp;
-        if (typeof exp !== "number") return null;
-        return exp * 1000; // seconds → milliseconds
+        const payload: unknown = JSON.parse(atob(b64));
+        return typeof payload === "object" && payload !== null
+            ? (payload as Record<string, unknown>)
+            : null;
     } catch {
         return null;
     }
+}
+
+/**
+ * JWT exp is a NumericDate (seconds since epoch); we return milliseconds.
+ * Returns null if the token is malformed or missing the `exp` claim.
+ */
+export function getTokenExpMs(token: string): number | null {
+    const exp = decodeTokenPayload(token)?.exp;
+    if (typeof exp !== "number") return null;
+    return exp * 1000; // seconds → milliseconds
 }
 
 /**
