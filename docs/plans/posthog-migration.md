@@ -35,8 +35,12 @@ the spec the implementation follows; "Order after merge" lists what is left.
   synced by a script.
 - **History**: `services/backend/scripts/importOpenPanelHistory.ts` can
   import the ≈10k events the backend reads (since 2024) so merchant
-  dashboards and explorer popularity keep their history. It is dry-run by
-  default and has not been run; running it is a separate decision.
+  dashboards and explorer popularity keep their history. Imported events are
+  personless, keyed as OpenPanel keyed them (the wallet once known, else the
+  device) and keep their `wallet` property, which is what "ambassadors"
+  counts, so a window spanning the cutover does not count a sharer twice. It
+  is dry-run by default and has not been run; running it is a separate
+  decision.
 - **Projects**: `Wallet` (364280) for production stages (`prod`, or
   containing `production`, as `isProd` in `infra/utils.ts`), `Wallet (dev)`
   (376252) for every other stage, nothing without a stage (the SDK's own
@@ -83,7 +87,10 @@ Wire format and rules:
 - Flush every 2 s or at 20 events; on `visibilitychange` → hidden and on
   `pagehide`, flush once: the first body under 60 KB (bytes) with
   `keepalive: true` (the in-flight keepalive cap is 64 KB), the rest without
-  it, no retry. `$pageleave` never triggers a non-keepalive flush.
+  it, no retry; a single event over 60 KB goes without it too.
+  `$pageleave` never triggers a non-keepalive flush. A failed request (network
+  error, 429, 5xx) is retried once after 3 s outside unload; a 4xx is not.
+- A `bigint` property is sent as its decimal string.
 - `uuid` is a UUIDv7 per event; `timestamp` is the client ISO time.
 - Every URL in an event (any scheme, any property, nested ones such as
   `$exception_list` values included) keeps only `utm_*` params, no fragment, no
@@ -95,17 +102,19 @@ Wire format and rules:
   empty, `web` or `js` `$lib`.
 - Session: UUIDv7, rotated after 30 min idle or 24 h, kept in
   `sessionStorage` (`{ id, startedAt, lastActivityAt }`), in memory if storage
-  throws or a write fails. Only sending an event counts as activity: reading
+  throws or a write fails. A stored state without finite timestamps is
+  replaced, since it could never expire. Only sending an event counts as activity: reading
   `sessionId` (backend tracing headers, SDK re-pushes) does not.
 - `identify(id, props)`: switches `distinctId`, persists `id` under
   `identityStorageKey`, then follows the link record (see Identity). Never
   sends anything when `personless`.
 - `reset()`: forgets the identified id (storage included) and returns to
   `anonymousId()`.
-- Every public method swallows its own errors: analytics never throws into
-  a caller.
-- Also exported (with `@ignore`): `uuidv7()` and `getStoredId(storageKey)`,
-  the localStorage get-or-create id used by business and wallet-shared.
+- Every public method and getter swallows its own errors: analytics never
+  throws into a caller (`distinctId` / `sessionId` answer `""` then).
+- Also exported (with `@ignore`): `getStoredId(storageKey)`, the localStorage
+  get-or-create id used by business and wallet-shared. `uuidv7()` stays
+  internal to the package.
 
 ## Identity
 
@@ -142,13 +151,23 @@ Wire format and rules:
 - **Known limit**: after `reset()` the anonymous id (install id, SDK
   `clientId`, host `deviceId`) is unchanged and stays merged into the first
   person it identified as, so later anonymous events of that browser still
-  land on that person. A second user is never merged into it.
+  land on that person. A second user is never merged into it, but while that
+  second user is logged in, the SDK's personless merchant-page events (keyed
+  on the same `clientId`) still resolve to the first person; they carry the
+  second user's `wallet` property.
+- An `identify()` to another id resets first, which rotates the session: a
+  renewed token carrying the anchor group after a wallet merge starts a new
+  wallet session.
 - **Group merges are mirrored.** After `IdentityMergeService` commits a
   merge in which a group holds a wallet, `PostHogPersonLinker` sends
   `$merge_dangerously` (anchor ← each merged wallet group) and
-  `$create_alias` (anchor ← each `clientId` of a wallet-less group in the merge).
-  The wallet merge flow, which owns its transaction, sends them after its
-  commit. Devices still holding a token for the absorbed group identify as
+  `$create_alias` (anchor ← each `clientId` of a wallet-less group in the merge),
+  preceded by one `$identify` of each aliasing anchor. PostHog refuses to
+  alias an already-identified person into another, but an anchor with no
+  person yet would simply join the `clientId`'s person, which may be another
+  user who identified on that browser; the `$identify` gives the anchor its
+  own identified person first. The wallet merge flow, which owns its
+  transaction, sends them after its commit. Devices still holding a token for the absorbed group identify as
   it until renewal, which lands on the merged person.
 - **The one fingerprint link outside a merge is not mirrored**: the native
   SDK install handoff (`InstallCredentialOrchestrator`) adds its `clientId`
@@ -173,7 +192,9 @@ Wire format and rules:
   `ErrorPropertiesBuilder` (coercers: DOMException, PromiseRejectionEvent,
   ErrorEvent, Error, Event, Object, String, Primitive; default stack
   parser), sets `$exception_level`, and captures `$exception` on the same
-  client. Errors raised while building are swallowed (no loop).
+  client. Errors raised while building are swallowed (no loop). The business
+  router reports what a route error boundary catches (`defaultOnCatch`,
+  `source: "error_boundary"`), since TanStack never rethrows it.
 - `recordError(err, { source, context })` keeps its signature: console in
   dev, then `captureException` with `source`, `http_status`, `error_code`,
   `release` (`APP_VERSION`) and the context. `app_error` is gone. Crashlytics
@@ -181,25 +202,32 @@ Wire format and rules:
 - Global `error` / `unhandledrejection` handlers are installed by
   `initAnalytics` for every surface (wallet, standalone, listener, business);
   the two hand-written ones in `apps/wallet` go. They drop `ResizeObserver
-  loop*` and `Script error.`, report one message per `filename:lineno` per
-  10 s, and stop at 20 per page load.
+  loop*` and `Script error.`, report one `message` at one `filename:lineno`
+  per 10 s (a rejection keys on its message, else its type and top-level
+  shape), and stop at 20 per page load.
 - SDK on merchant pages: no exception capture (it would collect the
   merchant's errors). `sdk_init_failed` / `sdk_iframe_handshake_failed` stay.
 - Source maps: `@posthog/rollup-plugin` (`packages/dev-tooling/src/posthogSourceMaps.ts`)
   injects chunk ids, uploads hidden maps and deletes them, only when
-  `POSTHOG_PERSONAL_API_KEY` is set at build time (env or `sst shell`) and the
+  `POSTHOG_PERSONAL_API_KEY` is set at build time (BuildKit secret or
+  `sst shell`; never a frontend pod's env or an `sst dev` command) and the
   stage maps to a project. Releases `frak-wallet` / `frak-listener` /
-  `frak-business`. The `@posthog/cli` binary is downloaded on the first
+  `frak-business`, versioned `COMMIT_HASH` or else the package version, the
+  same value each app reports as `APP_VERSION` / `release`. The wallet and
+  listener images get no `COMMIT_HASH`: it would rebuild and roll them out on
+  every deploy. The `@posthog/cli` binary is downloaded on the first
   upload, so key-less builds never fetch it.
 - Backend: `captureException` for 5xx (global plugin), `distinctId` =
   `identityGroupId` when the route resolves one, `$session_id` from `x-posthog-session-id`.
   Errors are sanitised first (Drizzle query params, viem RPC URLs, any
-  `token`/`key`/`secret` URL value) and capped at 10 per route and error
+  `token`/`key`/`secret`/`password`/`jwt`/`sso`/`code`/`signature` URL value;
+  a thrown non-Error keeps only its type) and capped at 10 per route and error
   name per minute. Merchant webhook errors answered `200 ko:` carry
   `responded_status: 200`.
-- Tracing headers: the wallet-shared backend client sends
-  `x-posthog-session-id` and `x-posthog-distinct-id`; backend CORS allows
-  them.
+- Tracing header: the wallet-shared backend client sends
+  `x-posthog-session-id`; backend CORS reflects it. No distinct-id header:
+  the person comes from the route's `identityGroupId`, which a client cannot
+  spoof.
 
 ## Events
 
@@ -227,9 +255,13 @@ Wire format and rules:
   `ExplorerOrchestrator` card views) read PostHog Endpoints; response
   schemas are unchanged. Device split uses `$device_type`, which PostHog's
   "User Agent Populator" transformation derives from `$raw_user_agent`
-  (enabled in 364280); "ambassadors" is `uniq(person_id)`. Per-attempt
-  timeout 8 s (explorer 5 s); an explorer failure keeps the last good map
-  and retries after 5 min.
+  (enabled in 364280); "ambassadors" counts distinct wallets, else persons
+  for anonymous sharers, as OpenPanel's `uniq(profile_id)` did, so imported
+  history and live events count the same people. The row is sorted first so
+  the 10k-row `LIMIT` can never drop it. Per-attempt timeout 8 s (explorer
+  5 s), one retry on 429/503 whose `Retry-After` wait is capped at that
+  timeout; an explorer failure keeps the last good map and retries after
+  5 min, and concurrent cache misses share one run.
 - Scripts (all dry-run unless `--apply`): endpoint sync, OpenPanel history
   import.
 
@@ -237,8 +269,13 @@ Wire format and rules:
 
 1. Create a PostHog personal API key (scopes: endpoint read/write, insight
    variable read/write, error tracking write, project read), set it as the
-   `POSTHOG_PERSONAL_API_KEY` SST secret per stage, and run the endpoint sync
-   for 364280 (the variables and both endpoints already exist in 376252).
+   `POSTHOG_PERSONAL_API_KEY` SST secret on `dev`, `prod`, `gcp-staging` and
+   `gcp-production` before the first deploy (BuildKit secrets are not part of
+   the layer cache key, so a build cached without it will not upload maps
+   later), and run the endpoint sync for 364280 and again for 376252 (the
+   campaign overview query changed). One key serves the image builds and the
+   backend: a backend env dump would leak a key that can write error
+   tracking, accepted to keep a single secret.
    Check that 376252 has the User Agent Populator and bot filter
    transformations 364280 has.
 2. Deploy backend, then apps, then release the SDK (changeset).

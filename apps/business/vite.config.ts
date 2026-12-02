@@ -21,6 +21,8 @@ import businessPackage from "./package.json" with { type: "json" };
 
 const isSandbox = !!process.env.ATELIER_SANDBOX_ID;
 const isProd = process.env.NODE_ENV === "production";
+// Query-persister buster, exception `release` and source-map upload version.
+const appVersion = process.env.COMMIT_HASH || businessPackage.version;
 
 // Warn-only gzip reference for the eager boot JS closure (login screen).
 const EAGER_JS_BUDGET_GZIP = 255 * 1024;
@@ -210,8 +212,7 @@ export default defineConfig(async () => {
             ...postHogSourceMaps({
                 stage: getSstResource("STAGE"),
                 releaseName: "frak-business",
-                releaseVersion:
-                    process.env.COMMIT_HASH || businessPackage.version,
+                releaseVersion: appVersion,
             }),
         ],
         resolve: {
@@ -242,9 +243,7 @@ export default defineConfig(async () => {
             "process.env.FUNDING_ON_RAMP_URL": JSON.stringify(
                 getSstResource("FUNDING_ON_RAMP_URL")
             ),
-            "process.env.APP_VERSION": JSON.stringify(
-                process.env.COMMIT_HASH ?? ""
-            ),
+            "process.env.APP_VERSION": JSON.stringify(appVersion),
             // Not placing mongo or session encryption key, that's only server side normally
         },
         build: {

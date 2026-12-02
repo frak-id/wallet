@@ -51,7 +51,9 @@ export async function captureException(
             $exception_list,
             $exception_level: level,
         });
-    } catch {}
+    } catch {
+        // Reporting an error must never raise another one.
+    }
 }
 
 export type GlobalErrorSource = "window_error" | "unhandled_rejection";
@@ -71,6 +73,20 @@ export function isGlobalErrorSource(
 function messageOf(error: unknown): string {
     if (error instanceof Error) return error.message;
     return typeof error === "string" ? error : "";
+}
+
+/** Dedupe key of a rejection reason with no message: its type and top-level shape. */
+function shapeOf(reason: unknown): string {
+    if (reason === null || typeof reason !== "object") return String(reason);
+    const name = Object.getPrototypeOf(reason)?.constructor?.name ?? "Object";
+    const fields = Object.entries(reason)
+        .slice(0, 8)
+        .map(([key, value]) =>
+            value !== null && typeof value === "object"
+                ? key
+                : `${key}=${String(value).slice(0, 40)}`
+        );
+    return `${name}{${fields.join(",")}}`;
 }
 
 /**
@@ -110,7 +126,8 @@ export function installGlobalErrorHandlers(
         });
     };
     const onRejection = (event: PromiseRejectionEvent) => {
-        if (!shouldReport(messageOf(event.reason), "")) return;
+        const reason = messageOf(event.reason) || shapeOf(event.reason);
+        if (!shouldReport(reason, "")) return;
         capture(event.reason ?? event, "unhandled_rejection");
     };
     window.addEventListener("error", onError);

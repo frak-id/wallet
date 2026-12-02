@@ -48,7 +48,7 @@ if (!$dev) {
             FRAK_WALLET_URL: businessEnv.FRAK_WALLET_URL,
             BACKEND_URL: businessEnv.BACKEND_URL,
             ERPC_URL: businessEnv.ERPC_URL,
-            // Query-persister cache buster; empty locally disables busting.
+            // Query-persister buster and PostHog release; empty falls back to the package version.
             COMMIT_HASH: process.env.COMMIT_HASH ?? "",
         },
         // Secrets passed via BuildKit (not stored in layers)

@@ -84,6 +84,8 @@ const LAZY_CHUNK_ALTERNATION = LAZY_CHUNK_NAMES.join("|");
 const EAGER_JS_BUDGET_GZIP = 29 * 1024;
 
 const isProd = process.env.STAGE?.includes("prod") ?? false;
+// Exception `release` and source-map upload version must match.
+const appVersion = process.env.COMMIT_HASH || listenerPackage.version;
 const isSandbox = !!process.env.ATELIER_SANDBOX_ID;
 
 // Mobile deep-link scheme — must match the wallet variant the listener pairs with:
@@ -398,7 +400,7 @@ export default defineConfig(async () => {
             __IS_TAURI__: "false",
             __IS_IOS__: "false",
             __IS_ANDROID__: "false",
-            "process.env.APP_VERSION": "undefined",
+            "process.env.APP_VERSION": JSON.stringify(appVersion),
         },
         plugins: [
             preact({ reactAliasesEnabled: false }),
@@ -429,8 +431,7 @@ export default defineConfig(async () => {
             ...postHogSourceMaps({
                 stage: getSstResource("STAGE"),
                 releaseName: "frak-listener",
-                releaseVersion:
-                    process.env.COMMIT_HASH || listenerPackage.version,
+                releaseVersion: appVersion,
             }),
         ],
         server: {

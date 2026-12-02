@@ -135,6 +135,24 @@ describe("installGlobalErrorHandlers", () => {
         vi.useRealTimers();
     });
 
+    const dispatchRejection = (reason: unknown) => {
+        const event = new Event("unhandledrejection");
+        Object.assign(event, { reason });
+        window.dispatchEvent(event);
+    };
+
+    it("tells apart rejections that carry no message by their shape", () => {
+        const capture = vi.fn();
+        uninstall = installGlobalErrorHandlers(capture);
+        dispatchRejection({ status: 500, value: { message: "a" } });
+        dispatchRejection({ status: 401, value: { message: "b" } });
+        dispatchRejection({ status: 500, value: { message: "c" } });
+        dispatchRejection(undefined);
+        dispatchRejection(new Map());
+
+        expect(capture).toHaveBeenCalledTimes(4);
+    });
+
     it("stops after 20 reports per page load", () => {
         const capture = vi.fn();
         uninstall = installGlobalErrorHandlers(capture);

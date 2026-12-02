@@ -118,7 +118,9 @@ export function rewriteEvent(event: PostHogEvent): PostHogEvent {
             properties.$referrer = referrer;
             properties.$referring_domain = new URL(referrer).host;
         }
-    } catch {}
+    } catch {
+        // An unparsable URL ships the event unrewritten rather than dropping it.
+    }
     return event;
 }
 

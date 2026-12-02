@@ -88,6 +88,39 @@ describe("business analytics", () => {
         expect(created[0].capturePageview).toHaveBeenCalledTimes(1);
     });
 
+    it("reports a route boundary error as a handled $exception", async () => {
+        const { initBusinessAnalytics, captureRouteError } = await load();
+        initBusinessAnalytics();
+
+        captureRouteError(new Error("loader exploded"));
+
+        await vi.waitFor(() =>
+            expect(created[0].capture).toHaveBeenCalledWith(
+                "$exception",
+                expect.objectContaining({
+                    source: "error_boundary",
+                    $exception_list: [
+                        expect.objectContaining({
+                            value: "loader exploded",
+                            mechanism: expect.objectContaining({
+                                handled: true,
+                            }),
+                        }),
+                    ],
+                })
+            )
+        );
+    });
+
+    it("drops a route boundary error without a client", async () => {
+        vi.stubEnv("POSTHOG_TOKEN", undefined);
+        const { initBusinessAnalytics, captureRouteError } = await load();
+        initBusinessAnalytics();
+
+        expect(() => captureRouteError(new Error("x"))).not.toThrow();
+        expect(created).toHaveLength(0);
+    });
+
     it("reports unhandled rejections as $exception", async () => {
         const { initBusinessAnalytics } = await load();
         initBusinessAnalytics();

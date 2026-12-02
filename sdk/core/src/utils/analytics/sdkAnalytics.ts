@@ -5,7 +5,10 @@ import {
     uuidv7,
 } from "./postHogClient";
 
-/** What an SDK client exposes of the page's analytics client. */
+/**
+ * What an SDK client exposes of the page's analytics client.
+ * @ignore
+ */
 export type SdkAnalytics = Pick<
     PostHogClient,
     "capture" | "register" | "flush" | "distinctId" | "sessionId"

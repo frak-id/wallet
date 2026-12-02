@@ -52,3 +52,14 @@ export function initBusinessAnalytics(): PostHogClient | undefined {
 export function captureBusinessPageview(): void {
     client?.capturePageview();
 }
+
+/** A route error boundary swallows what it renders, so the global handlers never see it. */
+export function captureRouteError(error: unknown): void {
+    if (!client) return;
+    void captureException(
+        client,
+        error,
+        { source: "error_boundary", release: process.env.APP_VERSION },
+        { handled: true }
+    );
+}

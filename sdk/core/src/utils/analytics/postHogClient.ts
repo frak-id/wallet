@@ -137,6 +137,8 @@ const URL_IN_TEXT = /\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>`]+/gi;
 
 /** Any URL anywhere in the properties (`contextUrl`, a share `link`, an error message) is cleaned too. */
 function scrubUrls(value: unknown, depth = 0): unknown {
+    // JSON.stringify throws on a bigint, which would drop the whole batch.
+    if (typeof value === "bigint") return value.toString();
     if (typeof value === "string") {
         return value.includes("://")
             ? value.replace(URL_IN_TEXT, (url) => cleanUrl(url))
@@ -183,13 +185,20 @@ function pageProperties(): PostHogProperties {
     };
 }
 
+/** A state without finite timestamps would never expire. */
 function parseSession(raw: string | null): SessionState | undefined {
     if (!raw) return;
     try {
-        return JSON.parse(raw) as SessionState;
-    } catch {
-        return;
-    }
+        const parsed: Partial<SessionState> | null = JSON.parse(raw);
+        if (
+            typeof parsed?.id === "string" &&
+            Number.isFinite(parsed.startedAt) &&
+            Number.isFinite(parsed.lastActivityAt)
+        ) {
+            return parsed as SessionState;
+        }
+    } catch {}
+    return;
 }
 
 /** `peek` reads (rotating an expired session), `touch` also records activity. */
@@ -241,22 +250,23 @@ function createSessionReader(option: PostHogClientOptions["session"]): {
     };
 }
 
-function chunkBySize(events: PostHogEvent[], limit: number): PostHogEvent[][] {
+type Chunk = { events: PostHogEvent[]; size: number };
+
+/** A single event over `limit` still gets its own chunk, which `size` reveals. */
+function chunkBySize(events: PostHogEvent[], limit: number): Chunk[] {
     const encoder = new TextEncoder();
-    const chunks: PostHogEvent[][] = [];
-    let current: PostHogEvent[] = [];
-    let size = 0;
+    const chunks: Chunk[] = [];
+    let current: Chunk = { events: [], size: 0 };
     for (const event of events) {
         const eventSize = encoder.encode(JSON.stringify(event)).length;
-        if (current.length > 0 && size + eventSize > limit) {
+        if (current.events.length > 0 && current.size + eventSize > limit) {
             chunks.push(current);
-            current = [];
-            size = 0;
+            current = { events: [], size: 0 };
         }
-        current.push(event);
-        size += eventSize;
+        current.events.push(event);
+        current.size += eventSize;
     }
-    if (current.length > 0) chunks.push(current);
+    if (current.events.length > 0) chunks.push(current);
     return chunks;
 }
 
@@ -393,7 +403,9 @@ export function createPostHogClient(
             // Only the first chunk fits the keepalive budget; the rest is best effort.
             const chunks = chunkBySize(events, KEEPALIVE_BODY_LIMIT);
             chunks.forEach((chunk, index) => {
-                send(chunk, index === 0, false);
+                const keepalive =
+                    index === 0 && chunk.size <= KEEPALIVE_BODY_LIMIT;
+                send(chunk.events, keepalive, false);
             });
         } catch {}
     };
@@ -481,10 +493,12 @@ export function createPostHogClient(
         capture,
         capturePageview: (properties) => capture("$pageview", properties),
         register(properties) {
-            for (const [key, value] of Object.entries(properties)) {
-                if (value === undefined) delete superProperties[key];
-                else superProperties[key] = value;
-            }
+            try {
+                for (const [key, value] of Object.entries(properties)) {
+                    if (value === undefined) delete superProperties[key];
+                    else superProperties[key] = value;
+                }
+            } catch {}
         },
         identify(id, personProperties) {
             try {
@@ -537,10 +551,18 @@ export function createPostHogClient(
             window.removeEventListener("pageshow", onPageshow);
         },
         get distinctId() {
-            return distinctId();
+            try {
+                return distinctId();
+            } catch {
+                return "";
+            }
         },
         get sessionId() {
-            return sessions.peek();
+            try {
+                return sessions.peek();
+            } catch {
+                return "";
+            }
         },
         get isIdentified() {
             return identifiedId !== undefined;

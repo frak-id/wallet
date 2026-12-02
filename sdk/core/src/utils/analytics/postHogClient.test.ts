@@ -505,6 +505,113 @@ describe("createPostHogClient", () => {
         expect(events()[0]?.properties.$referrer).toBe("tauri://localhost/sso");
     });
 
+    const hidePage = (state: DocumentVisibilityState = "hidden") => {
+        vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+        document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    it("flushes with keepalive when the page is hidden", () => {
+        make().capture("a");
+        hidePage();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0]?.[1].keepalive).toBe(true);
+    });
+
+    it("does not flush when the page becomes visible", () => {
+        make().capture("a");
+        hidePage("visible");
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("sends one $pageleave per shown page, again after a bfcache restore", () => {
+        make({ pageleave: true });
+        window.dispatchEvent(new Event("pagehide"));
+        window.dispatchEvent(new Event("pagehide"));
+        window.dispatchEvent(new Event("pageshow"));
+        window.dispatchEvent(new Event("pagehide"));
+        expect(
+            events().filter((event) => event.event === "$pageleave")
+        ).toHaveLength(2);
+    });
+
+    it("detaches its page listeners on close", () => {
+        make({ pageleave: true }).close();
+        window.dispatchEvent(new Event("pagehide"));
+        hidePage();
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("retries once after a network failure", async () => {
+        fetchMock.mockRejectedValue(new TypeError("offline"));
+        make().capture("a");
+        await vi.advanceTimersByTimeAsync(2_000);
+        await vi.advanceTimersByTimeAsync(3_000);
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not retry a batch PostHog rejected", async () => {
+        fetchMock.mockResolvedValue(new Response("", { status: 400 }));
+        make().capture("a");
+        await vi.advanceTimersByTimeAsync(2_000);
+        await vi.advanceTimersByTimeAsync(6_000);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("rotates an active session after 24 hours", () => {
+        const client = make();
+        const first = client.sessionId;
+        for (let i = 0; i < 49; i++) {
+            vi.advanceTimersByTime(29 * 60 * 1000);
+            client.capture("a");
+        }
+        expect(client.sessionId).toBe(first);
+        vi.advanceTimersByTime(29 * 60 * 1000);
+        client.capture("a");
+        expect(client.sessionId).not.toBe(first);
+    });
+
+    it.each([
+        [JSON.stringify({ id: "stale" })],
+        [JSON.stringify({ id: "stale", startedAt: "0", lastActivityAt: 0 })],
+        ["null"],
+    ])("replaces a stored session it cannot expire: %s", (raw) => {
+        window.sessionStorage.setItem("test_session", raw);
+        const client = make();
+        expect(client.sessionId).toMatch(UUID_V7);
+    });
+
+    it("sends an event over the keepalive budget without keepalive", () => {
+        make().capture("a", { big: "x".repeat(70_000) });
+        window.dispatchEvent(new Event("pagehide"));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0]?.[1].keepalive).toBe(false);
+    });
+
+    it("serialises a bigint instead of losing the batch", () => {
+        const client = make();
+        client.capture("a", { amount: 10n ** 20n, nested: { fee: 1n } });
+        client.capture("b");
+        vi.advanceTimersByTime(2_000);
+        expect(events().map((event) => event.event)).toEqual(["a", "b"]);
+        expect(events()[0]?.properties).toMatchObject({
+            amount: "100000000000000000000",
+            nested: { fee: "1" },
+        });
+    });
+
+    it("answers empty ids when the host callbacks throw", () => {
+        const boom = () => {
+            throw new Error("boom");
+        };
+        const client = make({
+            anonymousId: boom,
+            session: { storageKey: "test_session", get: boom },
+        });
+        expect(client.distinctId).toBe("");
+        expect(client.sessionId).toBe("");
+    });
+
     it("never throws into the caller", () => {
         const client = make({
             anonymousId: () => {
