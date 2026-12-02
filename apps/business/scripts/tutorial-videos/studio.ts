@@ -1,5 +1,4 @@
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { renameSync } from "node:fs";
 import {
     type Browser,
     type BrowserContext,
@@ -7,13 +6,16 @@ import {
     type Locator,
     type Page,
 } from "@playwright/test";
-
-export type Size = { width: number; height: number };
-export type Lang = "fr" | "en";
-export type Translate = (
-    key: string,
-    vars?: Record<string, string | number>
-) => string;
+import {
+    createMouse,
+    installCursor,
+    type Lang,
+    readingTime,
+    type Size,
+    saveFailureArtifacts,
+    type Translate,
+    translatedPattern,
+} from "./common";
 
 export type Studio = {
     page: Page;
@@ -48,52 +50,7 @@ export type Scenario = {
 
 export type Take = { video: string; trimStartSec: number };
 
-const OVERLAY_CSS = `
-.tsqd-parent-container, button[aria-label="Open TanStack Devtools"] { display: none !important; }
-#__tutorial-cursor { position: fixed; z-index: 2147483647; pointer-events: none; width: 22px; height: 22px;
-    margin: -11px 0 0 -11px; border-radius: 50%; background: rgba(20, 20, 20, .35); border: 2px solid #fff;
-    box-shadow: 0 1px 6px rgba(0, 0, 0, .35); transition: transform .12s; left: -40px; top: -40px; }
-#__tutorial-cursor.down { transform: scale(.7); background: rgba(0, 80, 255, .55); }
-.__tutorial-click { position: fixed; z-index: 2147483646; pointer-events: none; width: 44px; height: 44px;
-    margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid rgba(0, 80, 255, .7);
-    animation: __tutorial-click .5s ease-out forwards; }
-@keyframes __tutorial-click { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }`;
-
-// Headless video has no cursor, so the page draws one that follows the mouse events Playwright sends.
-function installOverlay(css: string) {
-    addEventListener("DOMContentLoaded", () => {
-        const style = document.createElement("style");
-        style.textContent = css;
-        document.head.append(style);
-        const cursor = document.createElement("div");
-        cursor.id = "__tutorial-cursor";
-        document.body.append(cursor);
-        const follow = (e: MouseEvent) => {
-            cursor.style.left = `${e.clientX}px`;
-            cursor.style.top = `${e.clientY}px`;
-        };
-        addEventListener("mousemove", follow, true);
-        // The press lasts ~2 video frames, so a ring that outlives it shows where the click landed.
-        addEventListener(
-            "mousedown",
-            (e: MouseEvent) => {
-                cursor.classList.add("down");
-                const ring = document.createElement("div");
-                ring.className = "__tutorial-click";
-                ring.style.left = `${e.clientX}px`;
-                ring.style.top = `${e.clientY}px`;
-                ring.addEventListener("animationend", () => ring.remove());
-                document.body.append(ring);
-            },
-            true
-        );
-        addEventListener(
-            "mouseup",
-            () => cursor.classList.remove("down"),
-            true
-        );
-    });
-}
+const HIDE_DEVTOOLS_CSS = `.tsqd-parent-container, button[aria-label="Open TanStack Devtools"] { display: none !important; }`;
 
 function dismissAnnouncement() {
     localStorage.setItem(
@@ -102,38 +59,8 @@ function dismissAnnouncement() {
     );
 }
 
-export function loadTranslations(appDir: string, lang: string): Translate {
-    const file = join(appDir, "src/i18n/locales", lang, "translation.json");
-    const dictionary: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return (key, vars = {}) => {
-        let node = dictionary;
-        for (const part of key.split(".")) {
-            node =
-                node && typeof node === "object"
-                    ? (node as Record<string, unknown>)[part]
-                    : undefined;
-        }
-        if (typeof node !== "string") {
-            throw new Error(`No "${key}" in ${file}`);
-        }
-        return node.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, name: string) =>
-            name in vars ? `${vars[name]}` : match
-        );
-    };
-}
-
-const escapeRegExp = (text: string) =>
-    text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-const readingTime = (text: string) =>
-    Math.min(5000, Math.max(2000, 800 + text.length * 20));
-
-// Scales every scenario pause; tour cards keep their own readingTime.
-const PACE = 0.5;
-
 // Mouse targets stay clear of the wizard's sticky header and footer, which a raw click would hit instead.
-const SAFE_TOP = 90;
-const SAFE_BOTTOM_MARGIN = 130;
+const SAFE_AREA = { safeTop: 90, safeBottom: 130 };
 
 function createStudio(
     page: Page,
@@ -142,62 +69,25 @@ function createStudio(
     t: Translate,
     markStart: () => void
 ): Studio {
-    const wait = (ms: number) => page.waitForTimeout(ms);
-    const pause = (ms: number) => wait(ms * PACE);
-    let cursor = { x: size.width * 0.7, y: size.height * 0.75 };
-
-    const point = async (x: number, y: number) => {
-        const distance = Math.hypot(x - cursor.x, y - cursor.y);
-        const steps = Math.round(Math.min(35, Math.max(10, distance / 30)));
-        await page.mouse.move(x, y, { steps });
-        cursor = { x, y };
-    };
-
-    const moveTo = async (target: Locator) => {
-        await target.waitFor();
-        let box = await target.boundingBox();
-        if (
-            !box ||
-            box.y < SAFE_TOP ||
-            box.y + box.height > size.height - SAFE_BOTTOM_MARGIN
-        ) {
-            await target.evaluate((el) =>
-                el.scrollIntoView({ block: "center", behavior: "smooth" })
-            );
-            await wait(550);
-            box = await target.boundingBox();
-        }
-        if (!box) throw new Error(`${target} has no box to point at`);
-        await point(box.x + box.width / 2, box.y + box.height / 2);
-        await pause(150);
-    };
-
-    const click = async (target: Locator) => {
-        await moveTo(target);
-        await page.mouse.down();
-        await pause(80);
-        await page.mouse.up();
-    };
-
-    const type = async (target: Locator, text: string, delayMs = 45) => {
-        await click(target);
-        await target.fill("");
-        await target.pressSequentially(text, { delay: delayMs });
-    };
+    const { pause, wait, point, moveTo, click, type, park } = createMouse(
+        page,
+        size,
+        SAFE_AREA
+    );
 
     const card = page.locator(".driver-popover");
     const progress = card.locator(".driver-popover-progress-text");
-    const progressPattern = new RegExp(
-        `^${escapeRegExp(t("onboarding.progress", { current: "\u0001", total: "\u0002" }))}$`
-            .replace("\u0001", "(\\d+)")
-            .replace("\u0002", "(\\d+)")
-    );
+    const progressPattern = translatedPattern(t, "onboarding.progress", {
+        current: undefined,
+        total: undefined,
+    });
 
     const readTour = async () => {
         await expect(card).toBeVisible();
         for (let read = 0; read < 30; read++) {
-            const [, current, total] =
-                (await progress.textContent())?.match(progressPattern) ?? [];
+            const { current, total } =
+                (await progress.textContent())?.match(progressPattern)
+                    ?.groups ?? {};
             await wait(readingTime((await card.textContent()) ?? ""));
             await click(card.locator(".driver-popover-next-btn"));
             if (!current || current === total) break;
@@ -230,7 +120,7 @@ function createStudio(
             .getByRole("heading", { level: 1, includeHidden: true })
             .waitFor();
         markStart();
-        await page.mouse.move(cursor.x, cursor.y);
+        await park();
     };
 
     return {
@@ -296,9 +186,9 @@ export async function record({
         '"',
         '\\"'
     );
-    await context.addInitScript(
-        installOverlay,
-        `${OVERLAY_CSS}\na[title="${demoBadgeTitle}"] { display: none !important; }`
+    await installCursor(
+        context,
+        `${HIDE_DEVTOOLS_CSS}\na[title="${demoBadgeTitle}"] { display: none !important; }`
     );
 
     const page = await context.newPage();
@@ -313,12 +203,7 @@ export async function record({
         await scenario.run(studio);
     } catch (error) {
         failure = error;
-        await page.screenshot({ path: `${outBase}.fail.png` }).catch(() => {});
-        const aria = await page
-            .locator("body")
-            .ariaSnapshot()
-            .catch(() => "");
-        writeFileSync(`${outBase}.fail.aria.yml`, aria);
+        await saveFailureArtifacts(page, outBase);
     }
     await context.close();
     const video = await page.video()?.path();

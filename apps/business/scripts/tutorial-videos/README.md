@@ -22,10 +22,34 @@ Add a file in `scenarios/` that exports a `Scenario`, then register it in `scena
 - `t("i18n.key")` returns the app's own text for the recorded language. Find elements by role and that text (`page.getByRole("button", { name: t("campaigns.create.actions.publish") })`), never by a hard-coded label. The scenario then works in both languages, and if a key gets renamed the run fails instead of silently clicking the wrong thing.
 - `click`, `type`, `moveTo` and `point` glide a cursor that the page draws (headless video has no cursor of its own) and scroll the target into view first. `type` shows each character as it is typed.
 - `openHelp()` opens the page's "Help" tour and reads every card. `readTour()` reads a tour that is already open. How long each card stays on screen depends on how much text it has.
-- `pause(ms)` gives the viewer time to read. `expect` is Playwright's.
+- `pause(ms)` gives the viewer time to look; `PACE` (in `common.ts`) scales it, in both recorders. Waits a recording needs to be correct (scroll settle, a page that is still drawing) use `wait`, which `PACE` leaves alone. `expect` is Playwright's.
 
 ## Limits
 
 - Demo mode never saves anything. A save or a publish shows its success state, but nothing reaches the backend.
 - Some parts of the dashboard load from the backend and stay empty in demo mode: active sessions, billing documents, and domain checks in the store wizard.
 - Demo mode never starts the welcome tour by itself. `welcome-tour` starts it through the store, the same way the auto-start does for a new merchant. That only works on `vite dev`, which serves `/src/*` modules.
+
+## Shopify setup video
+
+`videos:shopify` records the Frak app's setup on a **real Shopify dev store**: Shopify's install consent screen, the setup guide, then the two "Finish your setup" cards. It is a separate command because it needs a Shopify login and a visible Chrome window, not the demo-mode dashboard.
+
+```bash
+bun run videos:shopify --login                  # once: log in to Shopify by hand
+bun run videos:shopify --list                   # segments
+bun run videos:shopify --store frak-dev-13 --locale en
+bun run videos:shopify --store frak-dev-13 --locale en --from step5 --reset
+```
+
+- **Login.** Shopify's login loops in a browser Playwright launched. `--login` opens plain Chrome on `~/.cache/frak-tutorial-videos/shopify-chrome` (outside the repo: it holds a session). Log in, close Chrome completely, then record. Only one Chrome can use that profile.
+- **A visible window.** Headless Chrome gets Cloudflare's "Verify you are human" on `admin.shopify.com`, so takes open a real window. Leave it alone until the run ends.
+- **Language.** `--locale` picks the app's copy (`apps/shopify/app/i18n/locales`) and must match the Shopify admin's language. The preflight reads `<html lang>` and fails when they differ. The recorder never changes the staff account; switch it in Shopify yourself.
+- **Shopify's own text** (Install, Save, App embeds…) lives in `shopify/admin.ts`. English was read in the admin. French entries lack `frVerified` until compared with a French admin; a `fr` run prints which ones. A missing entry throws, nothing is guessed.
+- **One clean take per store.** The consent screen only shows before install, and step 1 registers the store with the Frak backend, which has no delete endpoint. A store is pristine once. Re-recording step 1 or the install needs a new store.
+- **Segments.** `install`, `step1` … `step7`. Each is cut to its own clip in `out/shopify-setup.<lang>.clips/` and `out/shopify-setup.<lang>.mp4` joins the latest clip of each. A failed run keeps the clips that passed and leaves `.fail.png`, `.fail.aria.yml` and `.fail.webm`. Fix the cause and rerun with `--from <segment>`; `--to <segment>` stops early. One run uses one mouse for all its segments, and each clip's `<id>.json` keeps where the cursor ended: a run started with `--from <id>` begins its cursor there, so clips from separate runs join without the cursor jumping. Record neighbouring segments in one run when you can, since a separate run reloads the page.
+- **`--app prod|dev`** picks the Shopify app: prod is `Frak`, dev is `FrakDev`. Default `prod`.
+- **Redoing a segment.** `--reset` first undoes the store changes of the segments it is about to record (step 5: switches the Frak Listener embed off and saves). Steps 2 to 4 have no recorder reset: in the app, open Settings, turn off order tracking, disconnect order tracking from Shopify and Frak, then rerun without `--reset`. Steps 6 and 7 are undone by hand in the theme editor (remove the block, Save).
+- **Step 5 ends the guide.** Once the Listener is on, the app swaps the guide for the dashboard. Steps 6 and 7 are the "Finish your setup" cards, so the video ends on the dashboard with only the ambassador card left.
+- **Block copy follows the store, not the admin.** The share button and banner render in the store's default language. A `fr` take needs a store whose default language is French; a French admin on an English store still shows "Share and earn!".
+
+The public `/guide/shopify` page plays `src/module/tutorial/assets/shopify-setup.<lang>.mp4`. To refresh it, copy `out/shopify-setup.<lang>.mp4` there.
