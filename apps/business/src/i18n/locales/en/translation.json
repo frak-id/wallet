@@ -3196,6 +3196,10 @@
         "createSalesCampaign": {
             "title": "Create a sales campaign",
             "description": "From creation to launch, step by step."
+        },
+        "shopifySetup": {
+            "title": "Set up Frak on Shopify",
+            "description": "From installing the app to the finished setup, in just over two minutes."
         }
     }
 }

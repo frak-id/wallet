@@ -20,6 +20,7 @@ import { Route as RestrictedDashboardRouteImport } from './routes/_restricted/da
 import { Route as RestrictedInternalRouteImport } from './routes/_restricted/internal'
 import { Route as RestrictedMembersRouteImport } from './routes/_restricted/members'
 import { Route as RestrictedSettingsRouteImport } from './routes/_restricted/settings'
+import { Route as GuideShopifyRouteImport } from './routes/guide_.shopify'
 import { Route as LoginIndexRouteImport } from './routes/login/index'
 import { Route as Login2faRouteImport } from './routes/login/2fa'
 import { Route as LoginShopifyRouteImport } from './routes/login/shopify'
@@ -124,6 +125,11 @@ const RestrictedSettingsRoute = RestrictedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => RestrictedRoute,
+} as any)
+const GuideShopifyRoute = GuideShopifyRouteImport.update({
+  id: '/guide_/shopify',
+  path: '/guide/shopify',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LoginIndexRoute = LoginIndexRouteImport.update({
   id: '/',
@@ -426,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/internal': typeof RestrictedInternalRouteWithChildren
   '/members': typeof RestrictedMembersRoute
   '/settings': typeof RestrictedSettingsRouteWithChildren
+  '/guide/shopify': typeof GuideShopifyRoute
   '/login/2fa': typeof Login2faRoute
   '/login/shopify': typeof LoginShopifyRoute
   '/login/': typeof LoginIndexRoute
@@ -485,6 +492,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/dashboard': typeof RestrictedDashboardRoute
   '/members': typeof RestrictedMembersRoute
+  '/guide/shopify': typeof GuideShopifyRoute
   '/login/2fa': typeof Login2faRoute
   '/login/shopify': typeof LoginShopifyRoute
   '/login': typeof LoginIndexRoute
@@ -548,6 +556,7 @@ export interface FileRoutesById {
   '/_restricted/internal': typeof RestrictedInternalRouteWithChildren
   '/_restricted/members': typeof RestrictedMembersRoute
   '/_restricted/settings': typeof RestrictedSettingsRouteWithChildren
+  '/guide_/shopify': typeof GuideShopifyRoute
   '/login/2fa': typeof Login2faRoute
   '/login/shopify': typeof LoginShopifyRoute
   '/login/': typeof LoginIndexRoute
@@ -612,6 +621,7 @@ export interface FileRouteTypes {
     | '/internal'
     | '/members'
     | '/settings'
+    | '/guide/shopify'
     | '/login/2fa'
     | '/login/shopify'
     | '/login/'
@@ -671,6 +681,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/dashboard'
     | '/members'
+    | '/guide/shopify'
     | '/login/2fa'
     | '/login/shopify'
     | '/login'
@@ -733,6 +744,7 @@ export interface FileRouteTypes {
     | '/_restricted/internal'
     | '/_restricted/members'
     | '/_restricted/settings'
+    | '/guide_/shopify'
     | '/login/2fa'
     | '/login/shopify'
     | '/login/'
@@ -793,6 +805,7 @@ export interface RootRouteChildren {
   InviteRoute: typeof InviteRoute
   LoginRoute: typeof LoginRouteWithChildren
   VerifyEmailRoute: typeof VerifyEmailRoute
+  GuideShopifyRoute: typeof GuideShopifyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -873,6 +886,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof RestrictedSettingsRouteImport
       parentRoute: typeof RestrictedRoute
+    }
+    '/guide_/shopify': {
+      id: '/guide_/shopify'
+      path: '/guide/shopify'
+      fullPath: '/guide/shopify'
+      preLoaderRoute: typeof GuideShopifyRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/login/': {
       id: '/login/'
@@ -1424,6 +1444,7 @@ const rootRouteChildren: RootRouteChildren = {
   InviteRoute: InviteRoute,
   LoginRoute: LoginRouteWithChildren,
   VerifyEmailRoute: VerifyEmailRoute,
+  GuideShopifyRoute: GuideShopifyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

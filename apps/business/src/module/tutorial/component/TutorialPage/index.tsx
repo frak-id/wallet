@@ -12,8 +12,9 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { resolveLang } from "@/i18n/config";
 import { LinkButton } from "@/module/common/component/LinkButton";
-import logo from "@/module/login/component/Login/logo-frak.svg";
+import * as layout from "../../tutorial.css";
 import { tutorials } from "../../tutorials";
+import { TutorialHeader } from "../TutorialHeader";
 import * as styles from "./tutorialPage.css";
 
 type Tutorial = { id: string; src: string; title: string; description: string };
@@ -90,25 +91,12 @@ export function TutorialPage() {
     const opener = useRef<HTMLButtonElement>(null);
 
     return (
-        <main className={styles.page}>
-            <Stack space="xxl" align="center" className={styles.content}>
-                <Stack space="m" align="center">
-                    <a href="https://frak.id" target="_blank" rel="noreferrer">
-                        <img
-                            src={logo}
-                            alt={t("auth.login.frakLabsLogoAlt")}
-                            width={105}
-                            height={40}
-                            className={styles.logo}
-                        />
-                    </a>
-                    <Text as="h1" variant="heading1" color="primary">
-                        {t("tutorial.title")}
-                    </Text>
-                    <Text as="p" color="secondary">
-                        {t("tutorial.intro")}
-                    </Text>
-                </Stack>
+        <main className={layout.page}>
+            <Stack space="xxl" align="center" className={layout.content}>
+                <TutorialHeader
+                    title={t("tutorial.title")}
+                    intro={t("tutorial.intro")}
+                />
                 <Tiles
                     columns={{ mobile: 1, tablet: 2 }}
                     space="l"
@@ -154,7 +142,7 @@ export function TutorialPage() {
                                 aria-label={t("tutorial.videoLabel", {
                                     title: selected.title,
                                 })}
-                                className={styles.video}
+                                className={layout.video}
                             />
                         </Stack>
                     </DialogContent>
