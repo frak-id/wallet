@@ -28,11 +28,13 @@ export async function setupClient({
 }): Promise<FrakClient | undefined> {
     const preparedConfig = prepareConfig(config);
 
+    // Before scoping: a scoped store tells the reward components the backend URL is final.
+    setEnvironment(preparedConfig.env);
+
     // Return visits paint the merchant's cached settings now, not after the iframe loads.
     const lang = loadCachedConfig(preparedConfig);
 
-    // Warms `resolve`'s cache before the iframe loads; it reads the backend URL as it starts, so the env comes first.
-    setEnvironment(preparedConfig.env);
+    // Warms `resolve`'s cache before the iframe loads.
     if (!sdkConfigStore.isCacheFresh) {
         void sdkConfigStore.resolve(preparedConfig.domain, lang);
     }

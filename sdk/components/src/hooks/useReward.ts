@@ -1,4 +1,8 @@
-import type { InteractionTypeKey, ProductDetails } from "@frak-labs/core-sdk";
+import {
+    type InteractionTypeKey,
+    type ProductDetails,
+    sdkConfigStore,
+} from "@frak-labs/core-sdk";
 import { getMerchantRewards } from "@frak-labs/core-sdk/actions";
 import {
     type RewardAudience,
@@ -10,7 +14,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
  * Hook to fetch and format the best reward for a given interaction type.
  *
  * Calls `getMerchantRewards`, which needs no client, so the amount shows as
- * soon as the component renders. Picks the highest-value reward across all
+ * soon as the SDK is set up. Picks the highest-value reward across all
  * matching live campaigns for the requested `audience` side, and returns it as
  * a formatted string.
  *
@@ -31,10 +35,22 @@ export function useReward(
 ) {
     const [reward, setReward] = useState<string | undefined>(undefined);
     const [hasReward, setHasReward] = useState(false);
+    const [isSetUp, setIsSetUp] = useState(isSdkSetUp);
+
+    // A component can mount before setup; fetching then would hit the default backend without the merchant id.
+    useLayoutEffect(() => {
+        if (isSetUp) return;
+        const check = () => {
+            if (isSdkSetUp()) setIsSetUp(true);
+        };
+        check();
+        window.addEventListener("frak:config", check);
+        return () => window.removeEventListener("frak:config", check);
+    }, [isSetUp]);
 
     // Layout effect: a cached reward then lands before paint, so the button's first frame shows it.
     useLayoutEffect(() => {
-        if (!shouldUseReward) return;
+        if (!shouldUseReward || !isSetUp) return;
 
         getMerchantRewards()
             .then((rewards) => {
@@ -53,7 +69,12 @@ export function useReward(
             .catch(() => {
                 // Silently swallow — reward text is non-critical
             });
-    }, [shouldUseReward, targetInteraction, audience, products]);
+    }, [shouldUseReward, isSetUp, targetInteraction, audience, products]);
 
     return { reward, hasReward };
+}
+
+/** A second copy of the SDK loaded after setup skips its own, so an existing client counts too. */
+function isSdkSetUp(): boolean {
+    return sdkConfigStore.isScoped || !!window.FrakSetup?.client;
 }

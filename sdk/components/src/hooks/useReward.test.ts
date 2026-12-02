@@ -1,8 +1,8 @@
-import type { InteractionTypeKey } from "@frak-labs/core-sdk";
+import { type InteractionTypeKey, sdkConfigStore } from "@frak-labs/core-sdk";
 import { getMerchantRewards } from "@frak-labs/core-sdk/actions";
-import { renderHook, waitFor } from "@testing-library/preact";
+import { act, renderHook, waitFor } from "@testing-library/preact";
 import { h, render } from "preact";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useReward } from "./useReward";
 
 // Tests share `getMerchantRewards` mock state and window.FrakSetup;
@@ -10,6 +10,11 @@ import { useReward } from "./useReward";
 describe("useReward", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        sdkConfigStore.setCacheScope("shop.example.com");
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     it("should return undefined reward initially", () => {
@@ -45,6 +50,59 @@ describe("useReward", () => {
             expect(result.current.reward).toContain("10");
         });
         expect(getMerchantRewards).toHaveBeenCalledOnce();
+    });
+
+    it("should wait for the SDK setup before fetching", async () => {
+        const scoped = vi
+            .spyOn(sdkConfigStore, "isScoped", "get")
+            .mockReturnValue(false);
+        window.FrakSetup.client = undefined;
+        vi.mocked(getMerchantRewards).mockResolvedValue([
+            {
+                campaignId: "c1",
+                name: "Campaign 1",
+                conditions: [],
+                interactionTypeKey: "purchase",
+                referrer: {
+                    payoutType: "fixed",
+                    amount: {
+                        amount: 10,
+                        eurAmount: 10,
+                        usdAmount: 11,
+                        gbpAmount: 9,
+                    },
+                },
+            },
+        ]);
+
+        const { result } = renderHook(() => useReward(true, undefined));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(getMerchantRewards).not.toHaveBeenCalled();
+
+        scoped.mockReturnValue(true);
+        act(() => {
+            window.dispatchEvent(
+                new CustomEvent("frak:config", {
+                    detail: { isResolved: false, merchantId: "" },
+                })
+            );
+        });
+
+        await waitFor(() => {
+            expect(result.current.reward).toContain("10");
+        });
+        expect(getMerchantRewards).toHaveBeenCalledOnce();
+    });
+
+    it("should fetch when another SDK copy already set up the client", async () => {
+        vi.spyOn(sdkConfigStore, "isScoped", "get").mockReturnValue(false);
+        window.FrakSetup.client = {};
+
+        renderHook(() => useReward(true, undefined));
+
+        await waitFor(() => {
+            expect(getMerchantRewards).toHaveBeenCalledOnce();
+        });
     });
 
     it("should show a cached reward before the next frame", async () => {
