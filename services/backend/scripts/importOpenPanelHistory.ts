@@ -154,6 +154,8 @@ export async function fetchPostHogTimestamps(
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
+                // The default serves a cached result for up to an hour: a re-run would miss what the last one sent.
+                refresh: "force_blocking",
                 query: {
                     kind: "HogQLQuery",
                     query: `SELECT event, distinct_id, toUnixTimestamp(timestamp)
@@ -197,23 +199,37 @@ function dedupeKey(event: string, distinctId: string): string {
     return `${event}|${distinctId.toLowerCase()}`;
 }
 
-/** Consumes the matched PostHog timestamp, so one PostHog event dedupes one OpenPanel event. */
+/**
+ * Consumes the closest PostHog timestamp, so one PostHog event dedupes one OpenPanel event.
+ * The id this import sends under goes first: a burst on one device must not take another event's copy.
+ */
 export function isAlreadyInPostHog(
     event: OpenPanelEvent,
     seen: Map<string, number[]>
 ): boolean {
     const at = Date.parse(event.createdAt);
-    for (const distinctId of [event.deviceId, event.profileId]) {
+    const ids = [event.profileId || event.deviceId, event.deviceId];
+    for (const distinctId of new Set(ids)) {
         if (!distinctId) continue;
         const timestamps = seen.get(dedupeKey(event.name, distinctId)) ?? [];
-        const match = timestamps.findIndex(
-            (t) => Math.abs(t - at) <= DEDUPE_WINDOW_MS
-        );
+        const match = closestWithinWindow(timestamps, at);
         if (match === -1) continue;
         timestamps.splice(match, 1);
         return true;
     }
     return false;
+}
+
+function closestWithinWindow(timestamps: number[], at: number): number {
+    let best = -1;
+    for (const [index, t] of timestamps.entries()) {
+        const distance = Math.abs(t - at);
+        if (distance > DEDUPE_WINDOW_MS) continue;
+        if (best === -1 || distance < Math.abs((timestamps[best] ?? 0) - at)) {
+            best = index;
+        }
+    }
+    return best;
 }
 
 export function toPostHogEvent(event: OpenPanelEvent): PostHogBatchEvent {

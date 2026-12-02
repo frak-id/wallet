@@ -167,6 +167,39 @@ describe("isAlreadyInPostHog", () => {
             false
         );
     });
+
+    it("pairs each event of a burst with its closest copy", () => {
+        const seen = new Map([
+            ["sharing_link_shared|device-1", [AT, AT + 8_000, AT + 16_000]],
+        ]);
+        const at = (offset: number) =>
+            openPanelEvent({ createdAt: new Date(AT + offset).toISOString() });
+
+        expect(
+            [8_000, 16_000, 0].map((offset) =>
+                isAlreadyInPostHog(at(offset), seen)
+            )
+        ).toEqual([true, true, true]);
+    });
+
+    it("looks under the id it imports with before the device id", () => {
+        const seen = new Map([
+            ["sharing_link_shared|0xabc", [AT]],
+            ["sharing_link_shared|device-1", [AT + 2_000]],
+        ]);
+
+        expect(
+            isAlreadyInPostHog(openPanelEvent({ profileId: "0xABC" }), seen)
+        ).toBe(true);
+        expect(
+            isAlreadyInPostHog(
+                openPanelEvent({
+                    createdAt: new Date(AT + 2_000).toISOString(),
+                }),
+                seen
+            )
+        ).toBe(true);
+    });
 });
 
 describe("fetchPostHogTimestamps", () => {
@@ -187,7 +220,8 @@ describe("fetchPostHogTimestamps", () => {
         ]);
         const [url, init] = fetchMock.mock.calls[0] ?? [];
         expect(url).toBe("https://eu.posthog.test/api/projects/376252/query/");
-        const { query } = JSON.parse(String(init?.body));
+        const { query, refresh } = JSON.parse(String(init?.body));
+        expect(refresh).toBe("force_blocking");
         expect(query.query).toContain(
             `event IN (${IMPORTED_EVENTS.map((name) => `'${name}'`).join(", ")})`
         );
