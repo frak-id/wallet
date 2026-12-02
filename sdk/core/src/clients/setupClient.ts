@@ -1,8 +1,9 @@
+import { fetchRewardsEntry } from "../actions/getMerchantRewards";
 import { createIFrameFrakClient } from "../clients";
 import { setEnvironment } from "../config/environment";
 import { loadCachedConfig } from "../config/loadCachedConfig";
 import { sdkConfigStore } from "../config/sdkConfigStore";
-import type { FrakClient, FrakWalletSdkConfig } from "../types";
+import type { FrakClient, FrakWalletSdkConfig, Language } from "../types";
 import { createIframe, getSupportedCurrency } from "../utils";
 
 /**
@@ -35,6 +36,7 @@ export async function setupClient({
     if (!sdkConfigStore.isCacheFresh) {
         void sdkConfigStore.resolve(preparedConfig.domain, lang);
     }
+    prefetchRewards(preparedConfig.domain, lang);
 
     const iframe = await createIframe({
         config: preparedConfig,
@@ -59,6 +61,17 @@ export async function setupClient({
     await client.waitForSetup;
 
     return client;
+}
+
+/** Start the rewards request now, so the reward components find it done or in flight. Best effort. */
+function prefetchRewards(domain?: string, lang?: Language): void {
+    const known = sdkConfigStore.getMerchantId();
+    const merchantId = known
+        ? Promise.resolve(known)
+        : sdkConfigStore.resolve(domain, lang).then((c) => c?.merchantId);
+    merchantId
+        .then((id) => (id ? fetchRewardsEntry(id) : undefined))
+        .catch(() => {});
 }
 
 /** Normalise the config currency to one the wallet supports. */

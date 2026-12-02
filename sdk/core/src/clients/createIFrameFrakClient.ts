@@ -6,6 +6,7 @@ import {
     RpcErrorCodes,
 } from "@frak-labs/frame-connector";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { fetchRewardsEntry } from "../actions/getMerchantRewards";
 import { getClientIdAsync } from "../config/clientId";
 import { setEnvironment } from "../config/environment";
 import { loadCachedConfig } from "../config/loadCachedConfig";
@@ -535,6 +536,20 @@ async function postConnectionSetup({
         } else {
             await applyFresh();
         }
+    }
+
+    // Seed the listener's rewards cache; best effort, and never on the setup path.
+    const merchantId = sdkConfigStore.getMerchantId();
+    if (merchantId) {
+        fetchRewardsEntry(merchantId)
+            .then((entry) => {
+                if (!iframe.isConnected) return;
+                rpcClient.sendLifecycle({
+                    clientLifecycle: "merchant-rewards",
+                    data: { merchantId, ...entry },
+                });
+            })
+            .catch(() => {});
     }
 
     async function pushCss() {

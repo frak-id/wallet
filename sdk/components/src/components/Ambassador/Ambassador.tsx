@@ -355,10 +355,10 @@ function AmbassadorPage({
     );
 
     // The page recruits every visitor, so the headline amount is always the referrer side.
-    const { reward } = useReward(isClientReady, undefined, "referrer");
+    const { reward } = useReward(shouldRender, undefined, "referrer");
     // One referee gate for every friend-benefit surface; closed while pending or on failure.
     const { reward: refereeReward, hasReward: hasRefereeReward } = useReward(
-        isClientReady,
+        shouldRender,
         undefined,
         "referee"
     );

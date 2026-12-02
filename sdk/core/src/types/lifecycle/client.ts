@@ -1,5 +1,6 @@
 import type { I18nConfig } from "../config";
 import type { ResolvedSdkConfig } from "../resolvedConfig";
+import type { MerchantReward } from "../rpc/merchantInformation";
 
 /**
  * Event related to the iframe lifecycle
@@ -12,7 +13,18 @@ export type ClientLifecycleEvent =
     | HearbeatEvent
     | SsoRedirectCompleteEvent
     | DeepLinkFailedEvent
-    | ResolvedConfigEvent;
+    | ResolvedConfigEvent
+    | MerchantRewardsEvent;
+
+type MerchantRewardsEvent = {
+    clientLifecycle: "merchant-rewards";
+    /** Rewards the page already fetched, so the listener skips its own request. */
+    data: {
+        merchantId: string;
+        rewards: MerchantReward[];
+        fetchedAt: number;
+    };
+};
 
 type CustomCssEvent = {
     clientLifecycle: "modal-css";

@@ -1,4 +1,4 @@
-import type { FrakLifecycleEvent } from "@frak-labs/core-sdk";
+import type { FrakLifecycleEvent, MerchantReward } from "@frak-labs/core-sdk";
 import { decompressJsonFromB64 } from "@frak-labs/core-sdk";
 import type {
     LifecycleHandler,
@@ -11,6 +11,7 @@ import {
     updateGlobalProperties,
 } from "@frak-labs/wallet-shared/common/analytics";
 import { authenticatedBackendApi } from "@frak-labs/wallet-shared/common/api/backendClient";
+import { estimatedRewardsQueryOptions } from "@frak-labs/wallet-shared/common/hook/useEstimatedReward";
 import { emitLifecycleEvent } from "@frak-labs/wallet-shared/common/utils/lifecycleEvents";
 import type { SdkSession, Session } from "@frak-labs/wallet-shared/types";
 import {
@@ -24,6 +25,7 @@ import {
 import type { ResolvedSdkConfig } from "@/module/stores/types";
 import { restoreBackupData } from "@/module/utils/backup";
 import { extractDomain } from "@/module/utils/extractDomain";
+import { ensureHydrated, queryClient } from "@/queryClient";
 import { processSsoCompletion } from "./ssoHandler";
 
 /**
@@ -75,6 +77,11 @@ export const clientLifecycleHandler: LifecycleHandler<
 
         case "resolved-config": {
             await handleResolvedConfig(data, context);
+            return;
+        }
+
+        case "merchant-rewards": {
+            await seedEstimatedRewards(data);
             return;
         }
 
@@ -440,6 +447,35 @@ function applyBackendCss(sdkConfig: ResolvedSdkConfig): void {
     style.id = BACKEND_CSS_STYLE_ID;
     style.textContent = sdkConfig.css;
     document.head.appendChild(style);
+}
+
+/**
+ * Seed the rewards query with what the page already fetched, so mounting the
+ * sharing UI does not request them again. Never replaces newer data.
+ */
+async function seedEstimatedRewards(data: {
+    merchantId: string;
+    rewards: MerchantReward[];
+    fetchedAt: number;
+}): Promise<void> {
+    if (
+        !data ||
+        typeof data.merchantId !== "string" ||
+        !data.merchantId ||
+        !Array.isArray(data.rewards) ||
+        typeof data.fetchedAt !== "number"
+    ) {
+        console.warn("[Frak] Invalid merchant-rewards payload, ignoring");
+        return;
+    }
+
+    await ensureHydrated();
+    const { queryKey } = estimatedRewardsQueryOptions(data.merchantId);
+    const current = queryClient.getQueryState(queryKey);
+    // A future timestamp from the page would keep the seed fresh forever.
+    const updatedAt = Math.min(data.fetchedAt, Date.now());
+    if (current && current.dataUpdatedAt >= updatedAt) return;
+    queryClient.setQueryData(queryKey, data.rewards, { updatedAt });
 }
 
 async function handleSsoRedirectComplete(data: {

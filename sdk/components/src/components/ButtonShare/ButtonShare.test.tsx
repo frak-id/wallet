@@ -140,6 +140,47 @@ describe("ButtonShare", () => {
         expect(button).toHaveTextContent("Earn up to !");
     });
 
+    it("should request the reward before the client is ready", () => {
+        vi.mocked(useClientReadyHook.useClientReady).mockReturnValue({
+            shouldRender: true,
+            isHidden: false,
+            isClientReady: false,
+        });
+        vi.mocked(useRewardHook.useReward).mockReturnValue({
+            reward: "10 eur",
+            hasReward: true,
+        });
+
+        render(<ButtonShare text="Earn up to {REWARD}!" />);
+
+        expect(screen.getByRole("button")).toHaveTextContent(
+            "Earn up to 10 eur!"
+        );
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined
+        );
+    });
+
+    it("should not request the reward before the SDK config is known", () => {
+        vi.mocked(useClientReadyHook.useClientReady).mockReturnValue({
+            shouldRender: false,
+            isHidden: false,
+            isClientReady: false,
+        });
+
+        render(<ButtonShare text="Earn up to {REWARD}!" />);
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            false,
+            undefined,
+            undefined,
+            undefined
+        );
+    });
+
     it("should not fetch reward when text has no {REWARD} placeholder", () => {
         render(<ButtonShare text="Share and earn!" />);
         const button = screen.getByRole("button");

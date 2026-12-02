@@ -331,6 +331,23 @@ describe("sdkConfigStore", () => {
             expect(global.fetch).toHaveBeenCalled();
         });
 
+        it("should resolve with the domain and language of the cache scope, to join setup's request", async () => {
+            window.__frakSdkConfig = { isResolved: false, merchantId: "" };
+            sdkConfigStore.setCacheScope("scoped.example.com", "fr");
+            global.fetch = vi.fn().mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({ merchantId: "scoped-1" }),
+            });
+
+            await sdkConfigStore.resolveMerchantId();
+
+            expect(global.fetch).toHaveBeenCalledExactlyOnceWith(
+                expect.stringContaining(
+                    "/user/merchant/resolve?domain=scoped.example.com&lang=fr"
+                )
+            );
+        });
+
         it("should return undefined when fetch fails", async () => {
             global.fetch = vi
                 .fn()
@@ -344,6 +361,24 @@ describe("sdkConfigStore", () => {
             const result = await sdkConfigStore.resolveMerchantId();
 
             expect(result).toBeUndefined();
+        });
+    });
+
+    describe("sdkConfigStore.resolve without arguments", () => {
+        it("joins the request made with the cache scope's domain and language", async () => {
+            sdkConfigStore.setCacheScope("joined.example.com", "fr");
+            global.fetch = vi.fn().mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({ merchantId: "joined-1" }),
+            });
+
+            const [setup, bare] = await Promise.all([
+                sdkConfigStore.resolve("joined.example.com", "fr"),
+                sdkConfigStore.resolve(),
+            ]);
+
+            expect(bare).toBe(setup);
+            expect(global.fetch).toHaveBeenCalledOnce();
         });
     });
 
