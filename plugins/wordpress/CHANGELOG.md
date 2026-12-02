@@ -11,6 +11,8 @@ version on dispatch.
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-02
+
 ### Changed
 
 - **The wallet and the backend are warmed from `<head>`.** The storefront opens both connections while the page parses. On a first visit this saves about 20 ms on the wallet iframe in Firefox and Safari, and on the SDK's merchant lookup in Chrome and Firefox.
@@ -239,7 +241,9 @@ version on dispatch.
 
 - Initial release of the Frak WordPress plugin.
 
-[Unreleased]: https://github.com/frak-id/wallet/compare/wordpress-1.2.1...HEAD
+[Unreleased]: https://github.com/frak-id/wallet/compare/wordpress-1.2.2...HEAD
+
+[1.2.2]: https://github.com/frak-id/wallet/compare/wordpress-1.2.1...wordpress-1.2.2
 
 [1.2.1]: https://github.com/frak-id/wallet/compare/wordpress-1.2.0...wordpress-1.2.1
 

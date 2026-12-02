@@ -11,6 +11,8 @@ version on dispatch.
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-02
+
 ### Changed
 
 - **The wallet and the backend are warmed from `<head>`.** The storefront opens both connections while the page parses. On a first visit this saves about 20 ms on the wallet iframe in Firefox and Safari, and on the SDK's merchant lookup in Chrome and Firefox.
@@ -284,7 +286,9 @@ Release as 1.1.0 or later: `upgrade/install-1.1.0.php` only runs when the new ve
 - New `views/templates/hook/post-purchase.tpl` Smarty partial: theme-overridable wrapper for the post-purchase markup. Override path: `themes/<theme>/modules/frakintegration/views/templates/hook/post-purchase.tpl`.
 - New `FrakOrderResolver` class: single-pass extraction of customer/order/token context plus product line items from a resolved `Order`, fail-soft on missing images / deleted products. Sibling of the WordPress `Frak_WooCommerce::get_post_purchase_data()` helper.
 
-[Unreleased]: https://github.com/frak-id/wallet/compare/prestashop-1.1.2...HEAD
+[Unreleased]: https://github.com/frak-id/wallet/compare/prestashop-1.1.3...HEAD
+
+[1.1.3]: https://github.com/frak-id/wallet/compare/prestashop-1.1.2...prestashop-1.1.3
 
 [1.1.2]: https://github.com/frak-id/wallet/compare/prestashop-1.1.1...prestashop-1.1.2
 
