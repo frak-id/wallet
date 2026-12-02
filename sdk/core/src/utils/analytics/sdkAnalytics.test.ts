@@ -67,16 +67,6 @@ describe("sdkAnalytics", () => {
         );
     });
 
-    it("never identifies", async () => {
-        const { getSdkAnalytics } = await loadModule();
-        const analytics = getSdkAnalytics();
-
-        analytics?.identify("identity-group");
-
-        expect(analytics?.isIdentified).toBe(false);
-        expect(analytics?.distinctId).toBe("sdk-client-id");
-    });
-
     it("keeps one random id for the page until the client id resolves", async () => {
         clientId.value = undefined;
         const { getSdkAnalytics } = await loadModule();

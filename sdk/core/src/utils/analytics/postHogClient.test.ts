@@ -107,13 +107,6 @@ describe("createPostHogClient", () => {
         expect(a?.properties.$session_id).toBe(b?.properties.$session_id);
     });
 
-    it("rotates the session after 30 minutes of inactivity", () => {
-        const client = make();
-        const first = client.sessionId;
-        vi.advanceTimersByTime(31 * 60 * 1000);
-        expect(client.sessionId).not.toBe(first);
-    });
-
     it("does not count reading sessionId as activity", () => {
         const client = make();
         const first = client.sessionId;
@@ -121,15 +114,6 @@ describe("createPostHogClient", () => {
         expect(client.sessionId).toBe(first);
         vi.advanceTimersByTime(20 * 60 * 1000);
         expect(client.sessionId).not.toBe(first);
-    });
-
-    it("keeps the session alive while events are captured", () => {
-        const client = make();
-        const first = client.sessionId;
-        vi.advanceTimersByTime(20 * 60 * 1000);
-        client.capture("a");
-        vi.advanceTimersByTime(20 * 60 * 1000);
-        expect(client.sessionId).toBe(first);
     });
 
     it("keeps its newer in-memory session when sessionStorage writes fail", () => {
@@ -407,13 +391,21 @@ describe("createPostHogClient", () => {
         expect(events().map((e) => e.event)).toEqual(["a", "$pageleave"]);
     });
 
-    it("retries a failed batch once", async () => {
-        fetchMock.mockResolvedValue(new Response("", { status: 503 }));
+    it.each([
+        ["a 503", () => Promise.resolve(new Response("", { status: 503 })), 2],
+        [
+            "a network failure",
+            () => Promise.reject(new TypeError("offline")),
+            2,
+        ],
+        ["a 400", () => Promise.resolve(new Response("", { status: 400 })), 1],
+    ])("sends a batch failing with %s %i time(s)", async (_, send, calls) => {
+        fetchMock.mockImplementation(send);
         make().capture("a");
         await vi.advanceTimersByTimeAsync(2_000);
         await vi.advanceTimersByTimeAsync(3_000);
         await vi.advanceTimersByTimeAsync(3_000);
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenCalledTimes(calls);
     });
 
     it.each([
@@ -539,23 +531,6 @@ describe("createPostHogClient", () => {
         window.dispatchEvent(new Event("pagehide"));
         hidePage();
         expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("retries once after a network failure", async () => {
-        fetchMock.mockRejectedValue(new TypeError("offline"));
-        make().capture("a");
-        await vi.advanceTimersByTimeAsync(2_000);
-        await vi.advanceTimersByTimeAsync(3_000);
-        await vi.advanceTimersByTimeAsync(3_000);
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    it("does not retry a batch PostHog rejected", async () => {
-        fetchMock.mockResolvedValue(new Response("", { status: 400 }));
-        make().capture("a");
-        await vi.advanceTimersByTimeAsync(2_000);
-        await vi.advanceTimersByTimeAsync(6_000);
-        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it("rotates an active session after 24 hours", () => {

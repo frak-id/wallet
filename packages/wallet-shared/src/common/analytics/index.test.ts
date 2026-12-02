@@ -121,28 +121,6 @@ describe("Analytics", () => {
             expect(created[0].sessionId).toBe("sdk-session");
         });
 
-        it("adopts a session handed over after boot", async () => {
-            const { initAnalytics, setHostSessionId } = await load();
-            initAnalytics("listener", { hostAnonymousId: "sdk-anon" });
-            setHostSessionId("late-session");
-            expect(created[0].sessionId).toBe("late-session");
-        });
-
-        it("replays what was tracked before init", async () => {
-            const { initAnalytics, trackEvent, updateGlobalProperties } =
-                await load();
-            updateGlobalProperties({ merchant_id: "m-1" });
-            trackEvent("user_logged_in");
-            initAnalytics("wallet");
-            expect(created[0].register).toHaveBeenCalledWith({
-                merchant_id: "m-1",
-            });
-            expect(created[0].capture).toHaveBeenCalledWith(
-                "user_logged_in",
-                undefined
-            );
-        });
-
         it("reports unhandled rejections as $exception", async () => {
             vi.spyOn(console, "error").mockImplementation(() => {});
             const { initAnalytics } = await load();

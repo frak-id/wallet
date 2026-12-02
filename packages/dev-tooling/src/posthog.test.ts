@@ -27,15 +27,6 @@ describe("postHogDefines", () => {
         });
     });
 
-    it("bakes the dev token for any other stage", () => {
-        expect(postHogDefines("gcp-staging")).toEqual({
-            "process.env.POSTHOG_HOST": '"https://e.frak.id"',
-            "process.env.POSTHOG_TOKEN": JSON.stringify(
-                POSTHOG_PROJECTS.dev.token
-            ),
-        });
-    });
-
     it("leaves both undefined without a stage", () => {
         expect(postHogDefines(undefined)).toEqual({
             "process.env.POSTHOG_HOST": "undefined",

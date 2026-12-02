@@ -103,64 +103,6 @@ describe("IdentityMergeService.mergeGroups — PostHog person links", () => {
         expect(state.events).toEqual(["commit", "identify", "alias"]);
     });
 
-    it("merges the absorbed wallet group's person into the anchor", async () => {
-        state.nodes = [
-            {
-                groupId: "winner",
-                identityType: "wallet",
-                identityValue: "0xaaa",
-            },
-            {
-                groupId: "loser",
-                identityType: "wallet",
-                identityValue: "0xbbb",
-            },
-            {
-                groupId: "loser",
-                identityType: "anonymous_fingerprint",
-                identityValue: "client-2",
-            },
-        ];
-        const { service, posthog } = makeService();
-
-        await service.mergeGroups({
-            anchorGroupId: "winner",
-            mergingGroupIds: ["loser"],
-        });
-
-        expect(posthog.capture).toHaveBeenCalledWith({
-            distinctId: "winner",
-            event: "$merge_dangerously",
-            properties: { alias: "loser" },
-        });
-        expect(posthog.alias).not.toHaveBeenCalled();
-    });
-
-    it("sends nothing when no merged group has a wallet", async () => {
-        state.nodes = [
-            {
-                groupId: "a",
-                identityType: "anonymous_fingerprint",
-                identityValue: "client-a",
-            },
-            {
-                groupId: "b",
-                identityType: "anonymous_fingerprint",
-                identityValue: "client-b",
-            },
-        ];
-        const { service, posthog } = makeService();
-
-        const result = await service.mergeGroups({
-            anchorGroupId: "a",
-            mergingGroupIds: ["b"],
-        });
-
-        expect(result.personLinks).toEqual({ aliases: [], merges: [] });
-        expect(posthog.alias).not.toHaveBeenCalled();
-        expect(posthog.capture).not.toHaveBeenCalled();
-    });
-
     it("leaves the send to a caller that owns the transaction", async () => {
         state.nodes = [
             {

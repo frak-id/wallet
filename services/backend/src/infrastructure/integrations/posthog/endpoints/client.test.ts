@@ -64,23 +64,6 @@ describe("runPostHogEndpoint", () => {
         });
     });
 
-    it("returns null without calling PostHog when the key is missing", async () => {
-        vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "");
-
-        expect(await runPostHogEndpoint(explorerCardViewsEndpoint, {})).toBe(
-            null
-        );
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("returns null on an HTTP error", async () => {
-        fetchMock.mockResolvedValue(jsonResponse({ detail: "boom" }, 500));
-
-        expect(await runPostHogEndpoint(explorerCardViewsEndpoint, {})).toBe(
-            null
-        );
-    });
-
     it("retries a 429 once, then returns null", async () => {
         fetchMock.mockImplementation(async () =>
             jsonResponse({ detail: "Too many concurrent requests" }, 429)
@@ -113,23 +96,6 @@ describe("runPostHogEndpoint", () => {
         expect(Date.now() - startedAt).toBeLessThan(2_000);
     });
 
-    it("returns null when the body has no rows", async () => {
-        fetchMock.mockResolvedValue(jsonResponse({ detail: "ok" }));
-
-        expect(await runPostHogEndpoint(explorerCardViewsEndpoint, {})).toBe(
-            null
-        );
-    });
-
-    it("returns null without calling PostHog when the API host is missing", async () => {
-        vi.stubEnv("POSTHOG_API_HOST", "");
-
-        expect(await runPostHogEndpoint(explorerCardViewsEndpoint, {})).toBe(
-            null
-        );
-        expect(fetchMock).not.toHaveBeenCalled();
-    });
-
     it("gives up an attempt after its timeout", async () => {
         fetchMock.mockImplementation(() => new Promise(() => undefined));
 
@@ -144,6 +110,8 @@ describe("runPostHogEndpoint", () => {
     });
 
     it.each([
+        ["config", () => vi.stubEnv("POSTHOG_PERSONAL_API_KEY", "")],
+        ["config", () => vi.stubEnv("POSTHOG_API_HOST", "")],
         ["config", () => vi.stubEnv("POSTHOG_PROJECT_ID", "")],
         ["http", () => fetchMock.mockResolvedValue(jsonResponse({}, 500))],
         [
@@ -151,14 +119,17 @@ describe("runPostHogEndpoint", () => {
             () => fetchMock.mockResolvedValue(jsonResponse({ detail: "ok" })),
         ],
     ] as const)(
-        "counts a %s failure for the endpoint",
+        "returns null and counts a %s failure for the endpoint",
         async (kind, arrange) => {
             const failure = vi.spyOn(infraMetrics, "posthogEndpointFailure");
             arrange();
 
-            await runPostHogEndpoint(explorerCardViewsEndpoint, {});
+            expect(
+                await runPostHogEndpoint(explorerCardViewsEndpoint, {})
+            ).toBe(null);
 
             expect(failure).toHaveBeenCalledWith("explorer_card_views", kind);
+            if (kind === "config") expect(fetchMock).not.toHaveBeenCalled();
             failure.mockRestore();
         }
     );

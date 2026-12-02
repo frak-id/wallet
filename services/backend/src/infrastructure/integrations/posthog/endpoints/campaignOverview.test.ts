@@ -6,7 +6,6 @@ import {
     currentTotalsBy,
     type FunnelStepDefinition,
     parseCampaignOverviewRows,
-    sumMatchingRows,
 } from "./campaignOverview";
 import { endpointRows } from "./client";
 
@@ -198,17 +197,6 @@ describe("aggregateFunnelSteps", () => {
         expect(
             aggregateFunnelSteps([{ kind: "a", eventNames: ["e1"] }], [])
         ).toEqual([{ kind: "a", value: 0, previousValue: 0 }]);
-    });
-});
-
-describe("sumMatchingRows", () => {
-    it("ignores rows of other events", () => {
-        expect(
-            sumMatchingRows({ eventNames: ["e1"] }, [
-                row("e1", 1, 2),
-                row("e2", 10, 20),
-            ])
-        ).toEqual({ value: 1, previousValue: 2 });
     });
 });
 

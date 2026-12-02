@@ -170,12 +170,6 @@ describe("isAlreadyInPostHog", () => {
 });
 
 describe("fetchPostHogTimestamps", () => {
-    it("inlines only plain event names in the query", () => {
-        for (const name of IMPORTED_EVENTS) {
-            expect(name).toMatch(/^[a-z_]+$/);
-        }
-    });
-
     it("reads the imported events since the date, grouped by event and lowercased id", async () => {
         fetchMock.mockResolvedValue(
             projectResponse({

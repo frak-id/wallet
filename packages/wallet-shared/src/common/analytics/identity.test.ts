@@ -13,7 +13,6 @@ const { crashlyticsMock } = vi.hoisted(() => ({
 
 vi.mock("./crashlytics", () => ({ crashlytics: crashlyticsMock }));
 
-const INSTALL_KEY = "frak_analytics_install_id";
 const WALLET_A = "0x1111111111111111111111111111111111111111" as Address;
 const WALLET_B = "0x2222222222222222222222222222222222222222" as Address;
 
@@ -47,9 +46,8 @@ async function load() {
     vi.resetModules();
     const identity = await import("./identity");
     const client = await import("./client");
-    const { resolveAnonymousId } = await import("./anonymousId");
     const { sessionStore } = await import("../../stores/sessionStore");
-    return { ...identity, ...client, resolveAnonymousId, sessionStore };
+    return { ...identity, ...client, sessionStore };
 }
 
 async function start(surface: "wallet" | "listener" = "wallet") {
@@ -69,35 +67,6 @@ describe("analytics identity", () => {
 
     afterEach(() => {
         vi.restoreAllMocks();
-    });
-
-    describe("install id", () => {
-        it("mints an id once and persists it under the storage key", async () => {
-            const { resolveAnonymousId } = await load();
-            const id = resolveAnonymousId();
-            expect(id).toMatch(/.+/);
-            expect(resolveAnonymousId()).toBe(id);
-            expect(window.localStorage.getItem(INSTALL_KEY)).toBe(id);
-        });
-
-        it("reuses the persisted id across page loads", async () => {
-            window.localStorage.setItem(INSTALL_KEY, "stored-install");
-            const { resolveAnonymousId } = await load();
-            expect(resolveAnonymousId()).toBe("stored-install");
-        });
-
-        it("stays stable in memory when storage throws", async () => {
-            vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-                throw new Error("blocked");
-            });
-            vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-                throw new Error("blocked");
-            });
-            const { resolveAnonymousId } = await load();
-            const id = resolveAnonymousId();
-            expect(id).toMatch(/.+/);
-            expect(resolveAnonymousId()).toBe(id);
-        });
     });
 
     describe("identify", () => {

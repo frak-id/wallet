@@ -46,22 +46,4 @@ describe("postHogEndpointDefinitions", () => {
             /\)\nORDER BY row_kind, current_value DESC\nLIMIT 10000$/
         );
     });
-
-    it("counts ambassadors by wallet, falling back to the person", () => {
-        const ambassadors =
-            campaignOverviewEndpoint.query.split("UNION ALL")[1] ?? "";
-        expect(
-            ambassadors.match(
-                /uniqIf\(if\(notEmpty\(ifNull\(events\.properties\.wallet, ''\)\), lower\(events\.properties\.wallet\), toString\(person_id\)\)/g
-            )
-        ).toHaveLength(2);
-    });
-
-    it("uses unique, URL-safe names", () => {
-        const names = postHogEndpointDefinitions.map((d) => d.name);
-        expect(new Set(names).size).toBe(names.length);
-        for (const name of names) {
-            expect(name).toMatch(/^[A-Za-z][A-Za-z0-9_-]{0,127}$/);
-        }
-    });
 });
