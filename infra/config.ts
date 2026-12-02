@@ -114,7 +114,7 @@ export const firebaseAndroidConfigBase64 = new sst.Secret(
     "FIREBASE_ANDROID_CONFIG_BASE64"
 );
 
-// PostHog personal API key: source map upload at build time, Endpoints read at runtime; empty = off.
+// PostHog personal API key: image builds (source maps) and the backend (Endpoints) only, never a frontend pod or dev command; empty = off.
 export const postHogPersonalApiKey = new sst.Secret(
     "POSTHOG_PERSONAL_API_KEY",
     ""

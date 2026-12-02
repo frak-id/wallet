@@ -3,7 +3,7 @@ import { BaseError } from "viem";
 
 // eRPC and provider URLs carry their credential as a query parameter.
 const SECRET_QUERY_PARAM =
-    /([?&](?:[a-z\d-]*[_-])?(?:token|apikey|api_key|key|secret)=)[^&\s"']+/gi;
+    /([?&](?:[a-z\d-]*[_-])?(?:token|apikey|api_key|key|secret|password|jwt|sso|code|signature)=)[^&\s"']+/gi;
 const DRIZZLE_PARAMS_SEPARATOR = "\nparams:";
 const MAX_CAUSE_DEPTH = 5;
 
@@ -36,6 +36,18 @@ function rebuild(
     return clean;
 }
 
+/** A thrown non-Error (status object, response body) can hold anything: only its type is kept. */
+function nonError(value: unknown): Error {
+    const kind =
+        typeof value === "object" && value !== null
+            ? (Object.getPrototypeOf(value)?.constructor?.name ?? "Object")
+            : String(value === null ? "null" : typeof value);
+    const clean = new Error(`Non-Error thrown: ${kind}`);
+    clean.name = "NonError";
+    clean.stack = `NonError: ${clean.message}`;
+    return clean;
+}
+
 /**
  * Copy of `error` safe to send to PostHog: drizzle query params (emails,
  * wallets, proofs) and viem request details (RPC URLs, bodies) are dropped,
@@ -43,7 +55,7 @@ function rebuild(
  */
 export function sanitizeException(error: unknown, depth = 0): unknown {
     if (typeof error === "string") return redactSecrets(error);
-    if (!(error instanceof Error)) return error;
+    if (!(error instanceof Error)) return nonError(error);
     if (error instanceof DrizzleQueryError) {
         if (error.cause !== undefined && depth < MAX_CAUSE_DEPTH) {
             return sanitizeException(error.cause, depth + 1);

@@ -161,10 +161,9 @@ export async function fetchPostHogTimestamps(
                     kind: "HogQLQuery",
                     query: `SELECT event, distinct_id, toUnixTimestamp(timestamp)
 FROM events
-WHERE has({event_names}, event) AND timestamp >= toDateTime({since}, 'UTC')
+WHERE event IN (${IMPORTED_EVENTS.map((name) => `'${name}'`).join(", ")}) AND timestamp >= toDateTime({since}, 'UTC')
 LIMIT 50000`,
                     values: {
-                        event_names: IMPORTED_EVENTS,
                         since: since
                             .toISOString()
                             .slice(0, 19)

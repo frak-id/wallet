@@ -87,8 +87,35 @@ describe("sanitizeException", () => {
     });
 });
 
+describe("sanitizeException on a non-Error", () => {
+    it.each([
+        [{ code: 500, body: { email: "a@b.test" } }, "Object"],
+        [new Map([["jwt", "secret"]]), "Map"],
+        [42, "number"],
+        [null, "null"],
+        [undefined, "undefined"],
+    ])("reports only the type of %o", (thrown, kind) => {
+        const clean = asError(sanitizeException(thrown));
+
+        expect(clean.name).toBe("NonError");
+        expect(clean.message).toBe(`Non-Error thrown: ${kind}`);
+        expect(JSON.stringify(clean)).not.toContain("a@b.test");
+    });
+
+    it("replaces a non-Error cause", () => {
+        const error = new Error("outer", { cause: { secret: "s" } });
+
+        const clean = asError(sanitizeException(error));
+
+        expect(asError(clean.cause).message).toBe("Non-Error thrown: Object");
+    });
+});
+
 describe("redactSecrets", () => {
     it.each([
+        ["?sso=eyJ.x.y&lang=fr", "?sso=[redacted]&lang=fr"],
+        ["&code=abc", "&code=[redacted]"],
+        ["?zipcode=75001", "?zipcode=75001"],
         ["?token=abc", "?token=[redacted]"],
         ["&api_key=abc&x=1", "&api_key=[redacted]&x=1"],
         ['"?KEY=abc"', '"?KEY=[redacted]"'],

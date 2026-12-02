@@ -46,7 +46,7 @@ export type PostHogEndpointVariableValues<
 export const campaignOverviewEndpoint = {
     name: "campaign_overview_analytics",
     description:
-        "Merchant campaign overview: per (event, source, modal, device) counts of the sharing/explorer events in the current and previous windows, plus one `ambassadors` row with the distinct persons who shared or copied a link. Read by the backend CampaignOverviewOrchestrator.",
+        "Merchant campaign overview: per (event, source, modal, device) counts of the sharing/explorer events in the current and previous windows, plus one `ambassadors` row (first, so the LIMIT never drops it) with the distinct wallets (persons when anonymous) who shared or copied a link. Read by the backend CampaignOverviewOrchestrator.",
     query: `SELECT row_kind, event, source, modal, device, current_value, previous_value
 FROM (
     SELECT
@@ -70,14 +70,15 @@ FROM (
         '' AS source,
         '' AS modal,
         '' AS device,
-        uniqIf(person_id, timestamp >= toDateTime({variables.current_from}, 'UTC') AND timestamp < toDateTime({variables.current_to}, 'UTC')) AS current_value,
-        uniqIf(person_id, timestamp >= toDateTime({variables.previous_from}, 'UTC') AND timestamp < toDateTime({variables.previous_to}, 'UTC')) AS previous_value
+        uniqIf(if(notEmpty(ifNull(events.properties.wallet, '')), lower(events.properties.wallet), toString(person_id)), timestamp >= toDateTime({variables.current_from}, 'UTC') AND timestamp < toDateTime({variables.current_to}, 'UTC')) AS current_value,
+        uniqIf(if(notEmpty(ifNull(events.properties.wallet, '')), lower(events.properties.wallet), toString(person_id)), timestamp >= toDateTime({variables.previous_from}, 'UTC') AND timestamp < toDateTime({variables.previous_to}, 'UTC')) AS previous_value
     FROM events
     WHERE events.properties.merchant_id = {variables.merchant_id}
         AND events.event IN ('sharing_link_shared', 'sharing_link_copied')
         AND events.timestamp >= toDateTime({variables.previous_from}, 'UTC')
         AND events.timestamp < toDateTime({variables.current_to}, 'UTC')
 )
+ORDER BY row_kind, current_value DESC
 LIMIT 10000`,
     variables: [
         { codeName: "merchant_id", type: "String", defaultValue: "" },

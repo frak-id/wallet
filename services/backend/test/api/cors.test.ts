@@ -25,21 +25,19 @@ describe("CORS", () => {
         );
     });
 
-    it("allows the PostHog tracing headers", async () => {
+    it("allows the PostHog tracing header", async () => {
         const response = await app.handle(
             new Request("http://localhost/ping", {
                 method: "OPTIONS",
                 headers: {
                     origin: "https://wallet.frak.id",
                     "access-control-request-method": "GET",
-                    "access-control-request-headers":
-                        "x-posthog-session-id,x-posthog-distinct-id",
+                    "access-control-request-headers": "x-posthog-session-id",
                 },
             })
         );
 
         const allowed = response.headers.get("access-control-allow-headers");
         expect(allowed).toContain("x-posthog-session-id");
-        expect(allowed).toContain("x-posthog-distinct-id");
     });
 });

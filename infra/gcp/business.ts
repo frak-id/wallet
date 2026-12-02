@@ -27,7 +27,6 @@ export const businessEnv = {
     DRPC_API_KEY: drpcApiKey.value,
     NEXUS_RPC_SECRET: nexusRpcSecret.value,
     FUNDING_ON_RAMP_URL: onRampUrl.value,
-    POSTHOG_PERSONAL_API_KEY: postHogPersonalApiKey.value,
 };
 
 let businessImage = $output("");
@@ -59,7 +58,7 @@ if (!$dev) {
                 NEXUS_RPC_SECRET: businessEnv.NEXUS_RPC_SECRET,
                 FUNDING_ON_RAMP_URL: businessEnv.FUNDING_ON_RAMP_URL,
             },
-            businessEnv.POSTHOG_PERSONAL_API_KEY
+            postHogPersonalApiKey.value
         ),
         platforms: ["linux/amd64"],
         push: true,

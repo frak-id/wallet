@@ -54,6 +54,7 @@ function makeService() {
     const posthog = {
         alias: vi.fn(() => state.events.push("alias")),
         capture: vi.fn(() => state.events.push("capture")),
+        identify: vi.fn(() => state.events.push("identify")),
     };
     const identityRepository = {
         reconcileGroupEmails: vi.fn(),
@@ -99,7 +100,7 @@ describe("IdentityMergeService.mergeGroups — PostHog person links", () => {
             alias: "client-1",
         });
         expect(posthog.capture).not.toHaveBeenCalled();
-        expect(state.events).toEqual(["commit", "alias"]);
+        expect(state.events).toEqual(["commit", "identify", "alias"]);
     });
 
     it("merges the absorbed wallet group's person into the anchor", async () => {

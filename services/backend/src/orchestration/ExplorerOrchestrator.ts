@@ -65,6 +65,7 @@ export class ExplorerOrchestrator {
         ttl: VIEWS_CACHE_TTL_MS,
     });
     private lastGoodViews: Map<string, number> | undefined;
+    private viewsInFlight: Promise<Map<string, number>> | undefined;
 
     async queryMerchants(
         params: ExplorerQueryParams
@@ -221,7 +222,14 @@ export class ExplorerOrchestrator {
         if (cached) {
             return cached;
         }
+        // Concurrent cache misses share one PostHog run.
+        this.viewsInFlight ??= this.refreshViews().finally(() => {
+            this.viewsInFlight = undefined;
+        });
+        return this.viewsInFlight;
+    }
 
+    private async refreshViews(): Promise<Map<string, number>> {
         const views = await queryExplorerCardViews();
         if (!views) {
             const fallback = this.lastGoodViews ?? new Map<string, number>();

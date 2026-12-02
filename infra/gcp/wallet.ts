@@ -41,7 +41,6 @@ export const walletEnv = {
     NEXUS_RPC_SECRET: nexusRpcSecret.value,
     VAPID_PUBLIC_KEY: vapidPublicKey.value,
     FRAK_WALLET_URL: walletUrl,
-    POSTHOG_PERSONAL_API_KEY: postHogPersonalApiKey.value,
     ANDROID_SHA256_FINGERPRINT: androidSha256Fingerprint.value,
 };
 
@@ -78,7 +77,7 @@ if (!$dev) {
                 ANDROID_SHA256_FINGERPRINT:
                     walletEnv.ANDROID_SHA256_FINGERPRINT,
             },
-            walletEnv.POSTHOG_PERSONAL_API_KEY
+            postHogPersonalApiKey.value
         ),
         platforms: ["linux/amd64"],
         push: true,
@@ -110,7 +109,7 @@ if (!$dev) {
                 ANDROID_SHA256_FINGERPRINT:
                     walletEnv.ANDROID_SHA256_FINGERPRINT,
             },
-            walletEnv.POSTHOG_PERSONAL_API_KEY
+            postHogPersonalApiKey.value
         ),
         platforms: ["linux/amd64"],
         push: true,

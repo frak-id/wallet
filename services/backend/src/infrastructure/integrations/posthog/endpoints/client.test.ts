@@ -92,6 +92,27 @@ describe("runPostHogEndpoint", () => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
+    it("caps a Retry-After wait at the attempt timeout", async () => {
+        fetchMock.mockImplementation(
+            async () =>
+                new Response("{}", {
+                    status: 429,
+                    headers: { "retry-after": "120" },
+                })
+        );
+        const startedAt = Date.now();
+
+        expect(
+            await runPostHogEndpoint(
+                explorerCardViewsEndpoint,
+                {},
+                { attemptTimeoutMs: 50 }
+            )
+        ).toBe(null);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(Date.now() - startedAt).toBeLessThan(2_000);
+    });
+
     it("returns null when the body has no rows", async () => {
         fetchMock.mockResolvedValue(jsonResponse({ detail: "ok" }));
 

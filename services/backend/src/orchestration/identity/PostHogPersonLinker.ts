@@ -11,7 +11,7 @@ export type PersonLinks = {
     merges: { anchorGroupId: string; mergedGroupId: string }[];
 };
 
-export type PostHogPersonSink = Pick<PostHog, "alias" | "capture">;
+export type PostHogPersonSink = Pick<PostHog, "alias" | "capture" | "identify">;
 
 export function emptyPersonLinks(): PersonLinks {
     return { aliases: [], merges: [] };
@@ -57,6 +57,12 @@ export class PostHogPersonLinker {
                     event: "$merge_dangerously",
                     properties: { alias: mergedGroupId },
                 });
+            }
+            // An anchor without a person would join the clientId's person, even one another user identified on that browser.
+            for (const groupId of new Set(
+                links.aliases.map((a) => a.groupId)
+            )) {
+                posthog.identify({ distinctId: groupId });
             }
             for (const { groupId, clientId } of links.aliases) {
                 posthog.alias({ distinctId: groupId, alias: clientId });

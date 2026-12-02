@@ -83,6 +83,19 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
         expect(Object.fromEntries(views)).toEqual({ m1: 1 });
     });
 
+    it("shares one PostHog run between concurrent cache misses", async () => {
+        queryExplorerCardViews.mockResolvedValue(new Map([["m1", 3]]));
+        const orchestrator = makeOrchestrator();
+
+        const [first, second] = await Promise.all([
+            orchestrator.getViewsByMerchant(),
+            orchestrator.getViewsByMerchant(),
+        ]);
+
+        expect(second).toBe(first);
+        expect(queryExplorerCardViews).toHaveBeenCalledTimes(1);
+    });
+
     it("caches a successful empty result like any other", async () => {
         queryExplorerCardViews.mockResolvedValue(new Map());
         const orchestrator = makeOrchestrator();

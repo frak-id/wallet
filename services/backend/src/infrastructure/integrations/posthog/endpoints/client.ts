@@ -59,6 +59,8 @@ export async function runPostHogEndpoint<
         return null;
     }
 
+    const attemptTimeoutMs =
+        options.attemptTimeoutMs ?? DEFAULT_ATTEMPT_TIMEOUT_MS;
     try {
         const body = await ky
             .post(
@@ -68,13 +70,14 @@ export async function runPostHogEndpoint<
                         Authorization: `Bearer ${config.personalApiKey}`,
                     },
                     json: { variables },
-                    timeout:
-                        options.attemptTimeoutMs ?? DEFAULT_ATTEMPT_TIMEOUT_MS,
+                    timeout: attemptTimeoutMs,
                     retry: {
                         limit: 1,
                         methods: ["post"],
                         statusCodes: [429, 503],
                         backoffLimit: 5_000,
+                        // ky waits a server's Retry-After uncapped by default.
+                        maxRetryAfter: attemptTimeoutMs,
                     },
                 }
             )
@@ -94,7 +97,7 @@ export async function runPostHogEndpoint<
             error instanceof SyntaxError ? "shape" : "http"
         );
         log.error(
-            { error, endpoint: definition.name },
+            { err: error, endpoint: definition.name },
             "PostHog endpoint run failed"
         );
         return null;

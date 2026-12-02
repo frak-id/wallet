@@ -9,8 +9,15 @@ vi.mock("@backend-infrastructure", () => ({
 }));
 
 function makeLinker() {
-    const posthog = { alias: vi.fn(), capture: vi.fn() };
-    return { linker: new PostHogPersonLinker(posthog), posthog };
+    const events: string[] = [];
+    const posthog = {
+        alias: vi.fn((m: { alias: string }) => events.push(`alias:${m.alias}`)),
+        capture: vi.fn((m: { event: string }) => events.push(m.event)),
+        identify: vi.fn((m: { distinctId: string }) =>
+            events.push(`identify:${m.distinctId}`)
+        ),
+    };
+    return { linker: new PostHogPersonLinker(posthog), posthog, events };
 }
 
 describe("planMergePersonLinks", () => {
@@ -104,6 +111,36 @@ describe("PostHogPersonLinker.send", () => {
             distinctId: "a",
             alias: "fp-1",
         });
+    });
+
+    it("identifies each aliasing anchor once, before its aliases", () => {
+        const { linker, events } = makeLinker();
+
+        linker.send({
+            aliases: [
+                { groupId: "a", clientId: "fp-1" },
+                { groupId: "a", clientId: "fp-2" },
+            ],
+            merges: [{ anchorGroupId: "a", mergedGroupId: "b" }],
+        });
+
+        expect(events).toEqual([
+            "$merge_dangerously",
+            "identify:a",
+            "alias:fp-1",
+            "alias:fp-2",
+        ]);
+    });
+
+    it("identifies nothing when there is nothing to alias", () => {
+        const { linker, posthog } = makeLinker();
+
+        linker.send({
+            aliases: [],
+            merges: [{ anchorGroupId: "a", mergedGroupId: "b" }],
+        });
+
+        expect(posthog.identify).not.toHaveBeenCalled();
     });
 
     it("swallows a client failure", () => {
