@@ -3186,9 +3186,21 @@ export default interface Resources {
       },
       "cta": "Go to the dashboard",
       "intro": "Two short videos to get you started with your dashboard: the guided tour, then creating a campaign.",
+      "shopifyBanner": {
+        "description": "At the top of your home page.",
+        "title": "Add the referral banner"
+      },
       "shopifySetup": {
-        "description": "From installing the app to the finished setup, in just over two minutes.",
+        "description": "From installing the app to switching Frak on in your theme, in one minute.",
         "title": "Set up Frak on Shopify"
+      },
+      "shopifyShareButton": {
+        "description": "Under the buy button, on your product pages.",
+        "title": "Add the share button"
+      },
+      "shopifyTheme": {
+        "intro": "Two short videos: the share button on your product pages, then the referral banner on your home page.",
+        "title": "Add Frak to your theme"
       },
       "title": "Discover the Frak dashboard",
       "videoLabel": "Video: {{title}}",

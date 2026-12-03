@@ -3199,7 +3199,19 @@
         },
         "shopifySetup": {
             "title": "Set up Frak on Shopify",
-            "description": "From installing the app to the finished setup, in just over two minutes."
+            "description": "From installing the app to switching Frak on in your theme, in one minute."
+        },
+        "shopifyTheme": {
+            "title": "Add Frak to your theme",
+            "intro": "Two short videos: the share button on your product pages, then the referral banner on your home page."
+        },
+        "shopifyShareButton": {
+            "title": "Add the share button",
+            "description": "Under the buy button, on your product pages."
+        },
+        "shopifyBanner": {
+            "title": "Add the referral banner",
+            "description": "At the top of your home page."
         }
     }
 }

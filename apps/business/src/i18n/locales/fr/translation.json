@@ -3199,7 +3199,19 @@
         },
         "shopifySetup": {
             "title": "Installer Frak sur Shopify",
-            "description": "De l'installation de l'application à la configuration terminée, en un peu plus de deux minutes."
+            "description": "De l'installation de l'application à l'activation de Frak dans votre thème, en une minute."
+        },
+        "shopifyTheme": {
+            "title": "Ajoutez Frak à votre thème",
+            "intro": "Deux courtes vidéos : le bouton de partage sur vos pages produit, puis la bannière de parrainage sur votre page d'accueil."
+        },
+        "shopifyShareButton": {
+            "title": "Ajouter le bouton de partage",
+            "description": "Sous le bouton d'achat, sur vos pages produit."
+        },
+        "shopifyBanner": {
+            "title": "Ajouter la bannière de parrainage",
+            "description": "En haut de votre page d'accueil."
         }
     }
 }

@@ -152,8 +152,6 @@ function finishStep(
             s.markStart();
             const done = finishCard(s, `optionalSetup.${card}.title`, s.t);
             await s.expect(done).toBeVisible();
-            await s.moveTo(done.getByRole("heading"));
-            await s.read(s.t(`optionalSetup.${card}.description`));
             await editTheme(
                 s,
                 done.getByRole("button", {

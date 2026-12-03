@@ -13,6 +13,8 @@ export const content = style({
     marginInline: "auto",
 });
 
+export const section = style({ width: "100%" });
+
 export const video = style({
     display: "block",
     width: "100%",
@@ -21,3 +23,17 @@ export const video = style({
     borderRadius: alias.cornerRadius.l,
     background: "#0a0a0a",
 });
+
+// Same black as the recorded Shopify admin frame, so the bezel merges with it and hides whatever corners each scene has.
+export const bezel = style({
+    width: "100%",
+    padding: alias.spacing.xs,
+    borderRadius: alias.cornerRadius.l,
+    background: "#0a0a0a",
+});
+
+// Bezel radius minus its padding, so both curves stay concentric.
+export const bezelVideo = style([
+    video,
+    { borderRadius: alias.cornerRadius.s },
+]);
