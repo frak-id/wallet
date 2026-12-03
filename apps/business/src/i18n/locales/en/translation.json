@@ -3212,6 +3212,18 @@
         "shopifyBanner": {
             "title": "Add the referral banner",
             "description": "At the top of your home page."
+        },
+        "shopifyMore": {
+            "title": "Go further",
+            "intro": "Two more videos: a page that turns your customers into ambassadors, then your logo and your store's listing in the Frak app."
+        },
+        "shopifyAmbassador": {
+            "title": "Publish your ambassador page",
+            "description": "A page on your store that explains your referral program."
+        },
+        "shopifyAppearance": {
+            "title": "Add your logo and your store to the Frak app",
+            "description": "Your logo on the sharing page, your store in the Frak app."
         }
     }
 }

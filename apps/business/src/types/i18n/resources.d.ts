@@ -3186,9 +3186,21 @@ export default interface Resources {
       },
       "cta": "Go to the dashboard",
       "intro": "Two short videos to get you started with your dashboard: the guided tour, then creating a campaign.",
+      "shopifyAmbassador": {
+        "description": "A page on your store that explains your referral program.",
+        "title": "Publish your ambassador page"
+      },
+      "shopifyAppearance": {
+        "description": "Your logo on the sharing page, your store in the Frak app.",
+        "title": "Add your logo and your store to the Frak app"
+      },
       "shopifyBanner": {
         "description": "At the top of your home page.",
         "title": "Add the referral banner"
+      },
+      "shopifyMore": {
+        "intro": "Two more videos: a page that turns your customers into ambassadors, then your logo and your store's listing in the Frak app.",
+        "title": "Go further"
       },
       "shopifySetup": {
         "description": "From installing the app to your reward budget and your first campaign, in under three minutes.",

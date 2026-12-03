@@ -3212,6 +3212,18 @@
         "shopifyBanner": {
             "title": "Ajouter la bannière de parrainage",
             "description": "En haut de votre page d'accueil."
+        },
+        "shopifyMore": {
+            "title": "Aller plus loin",
+            "intro": "Deux vidéos de plus : une page qui fait de vos clients des ambassadeurs, puis votre logo et la fiche de votre boutique dans l'app Frak."
+        },
+        "shopifyAmbassador": {
+            "title": "Publier votre page ambassadeur",
+            "description": "Une page sur votre boutique qui présente votre programme de parrainage."
+        },
+        "shopifyAppearance": {
+            "title": "Ajouter votre logo et votre boutique dans l'app Frak",
+            "description": "Votre logo sur la page de partage, votre boutique dans l'app Frak."
         }
     }
 }
