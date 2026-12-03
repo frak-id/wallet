@@ -326,6 +326,29 @@ describe("setupClient", () => {
             );
         });
 
+        test("publishes the environment before the scoped config", async () => {
+            const { setupClient } = await import("./setupClient");
+            const { createIframe } = await import("../utils");
+            const { getBackendUrl } = await import("../config/environment");
+            vi.mocked(createIframe).mockResolvedValue(undefined);
+            const backends: string[] = [];
+            const onConfig = () => backends.push(getBackendUrl());
+            window.addEventListener("frak:config", onConfig);
+
+            await setupClient({
+                config: {
+                    ...config,
+                    env: {
+                        wallet: "https://wallet.scope-order.test",
+                        backend: "https://backend.scope-order.test",
+                    },
+                },
+            });
+            window.removeEventListener("frak:config", onConfig);
+
+            expect(backends[0]).toBe("https://backend.scope-order.test");
+        });
+
         test("leaves the config unresolved when the store has no cache", async () => {
             const { setupClient } = await import("./setupClient");
             const { createIframe } = await import("../utils");

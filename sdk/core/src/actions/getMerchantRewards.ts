@@ -12,7 +12,7 @@ const STORAGE_PREFIX = "frak-rewards:";
 
 function readStored(merchantId: string): RewardsEntry | undefined {
     try {
-        const raw = sessionStorage.getItem(STORAGE_PREFIX + merchantId);
+        const raw = localStorage.getItem(STORAGE_PREFIX + merchantId);
         const entry: RewardsEntry | null = raw ? JSON.parse(raw) : null;
         if (
             entry &&
@@ -43,7 +43,7 @@ async function fetchEntry(merchantId: string): Promise<RewardsEntry> {
 
     const entry = { rewards: data.rewards, fetchedAt: Date.now() };
     try {
-        sessionStorage.setItem(
+        localStorage.setItem(
             STORAGE_PREFIX + merchantId,
             JSON.stringify(entry)
         );
@@ -53,7 +53,7 @@ async function fetchEntry(merchantId: string): Promise<RewardsEntry> {
 
 /**
  * The merchant's rewards with the time they were fetched. Memory and
- * sessionStorage cached for 5 minutes, in-flight calls shared; a failure is never cached.
+ * localStorage cached for 5 minutes, in-flight calls shared; a failure is never cached.
  * @ignore
  */
 export function fetchRewardsEntry(merchantId: string): Promise<RewardsEntry> {
@@ -67,7 +67,8 @@ export function fetchRewardsEntry(merchantId: string): Promise<RewardsEntry> {
  * Fetch the merchant's estimated rewards straight from the backend, without the wallet iframe.
  *
  * Needs no client, so it works as soon as the page loads. Cached for 5 minutes
- * in memory and in `sessionStorage`; the SDK starts it as soon as it is set up.
+ * in memory and in `localStorage`, so a new session within that window needs no request;
+ * the SDK starts it as soon as it is set up.
  *
  * @param merchantId - The merchant to read. Defaults to the one resolved for the current domain.
  * @returns The merchant's reward offers, one per live campaign

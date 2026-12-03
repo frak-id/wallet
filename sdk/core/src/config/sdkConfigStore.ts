@@ -150,6 +150,7 @@ export const sdkConfigStore: {
     getConfig: () => SdkResolvedConfig;
     get isResolved(): boolean;
     get isCacheFresh(): boolean;
+    get isScoped(): boolean;
     setCacheScope(domain: string, lang?: Language): void;
     setConfig(config: SdkResolvedConfig): void;
     reset(): void;
@@ -169,6 +170,11 @@ export const sdkConfigStore: {
 
     get isCacheFresh(): boolean {
         return isCacheFresh();
+    },
+
+    /** True once setup has scoped the store to the page, so its environment and cached merchant id are known. */
+    get isScoped(): boolean {
+        return cacheState.domain !== undefined;
     },
 
     setCacheScope(domain: string, lang?: Language): void {
