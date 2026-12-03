@@ -12,6 +12,12 @@ export {
     extractShopDomain,
     verifyShopifySessionToken,
 } from "./external/shopifyJwt";
+// PostHog (server capture, error tracking)
+export {
+    getPostHog,
+    postHogErrorCapture,
+    shutdownPostHog,
+} from "./integrations/posthog";
 // Repositories
 export {
     AdminWalletsRepository,
@@ -44,7 +50,7 @@ export {
     createRateLimitStore,
     rateLimitMiddleware,
 } from "./rateLimit/rateLimiter";
-// Telemetry (Prometheus metrics, OpenPanel product events)
+// Telemetry (Prometheus metrics, PostHog product events)
 export {
     businessMetrics,
     cronMetrics,

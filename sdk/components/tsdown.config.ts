@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import nodePolyfills from "@rolldown/plugin-node-polyfills";
 import {
     compile,
@@ -230,11 +229,6 @@ const preactCompatAlias: Record<string, string> = {
     "preact/jsx-runtime": preactJsxRuntime,
 };
 
-// Aliased in the CDN bundle only — see `../core/src/stubs/rrweb.ts`.
-const rrwebStub = fileURLToPath(
-    new URL("../core/src/stubs/rrweb.ts", import.meta.url)
-);
-
 // The shim (`src/components.ts`) pins the CDN loader to this exact version,
 // so jsDelivr serves it `immutable` instead of the 7-day floating-tag TTL.
 const packageJson = JSON.parse(
@@ -284,7 +278,7 @@ export default defineConfig([
         dts: false,
         outDir: "./cdn",
         deps: { alwaysBundle: [/.*/] },
-        alias: { ...preactCompatAlias, rrweb: rrwebStub },
+        alias: preactCompatAlias,
         // NOTE: no `treeshake.moduleSideEffects` override here — the package
         // manifest's `sideEffects` allowlist is the single authority, and a
         // blanket override would mask a manifest that misses a component

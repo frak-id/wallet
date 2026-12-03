@@ -5,6 +5,10 @@ vi.mock("../../config/clientId", () => ({
     initClientId: vi.fn(() => Promise.resolve("mock-client-id-for-test")),
 }));
 
+vi.mock("../analytics/sdkAnalytics", () => ({
+    getSdkAnalytics: vi.fn(() => undefined),
+}));
+
 import {
     afterEach,
     beforeEach,
@@ -15,6 +19,8 @@ import {
 import { initClientId } from "../../config/clientId";
 import { setEnvironment } from "../../config/environment";
 import type { FrakWalletSdkConfig } from "../../types";
+import type { PostHogClient } from "../analytics/postHogClient";
+import { getSdkAnalytics } from "../analytics/sdkAnalytics";
 import { getIframeBootObservation } from "./iframeBoot";
 import {
     changeIframeVisibility,
@@ -88,6 +94,18 @@ describe("iframeHelper", () => {
 
             expect(mockIframe.src).toBe(
                 "https://wallet.frak.id/listener?clientId=mock-client-id-for-test"
+            );
+        });
+
+        it("should hand the SDK analytics session to the listener", async () => {
+            vi.mocked(getSdkAnalytics).mockReturnValueOnce({
+                sessionId: "sdk-session-id",
+            } as PostHogClient);
+
+            await createIframe({});
+
+            expect(mockIframe.src).toBe(
+                "https://wallet.frak.id/listener?clientId=mock-client-id-for-test&sessionId=sdk-session-id"
             );
         });
 

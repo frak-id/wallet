@@ -125,6 +125,7 @@ vi.mock("@frak-labs/core-sdk/actions", async () => {
         getMerchantInformation: vi.fn().mockResolvedValue({
             rewards: [],
         }),
+        getMerchantRewards: vi.fn().mockResolvedValue([]),
         getRewardSummary: vi.fn().mockResolvedValue(null),
         modalBuilder: vi.fn(),
         openSso: vi.fn(),

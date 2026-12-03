@@ -22,14 +22,9 @@ import {
 import { interactionTypes } from "../../domain/rewards/schemas";
 import {
     aggregateFunnelSteps,
-    buildFunnelSeries,
-    type OpenPanelChartFilter,
-    openPanelExportClient,
-    serieCount,
-    seriePreviousCount,
-    seriePreviousSum,
-    serieSum,
-} from "../../infrastructure/integrations/openpanel";
+    queryCampaignOverviewAnalytics,
+    sumMatchingRows,
+} from "../../infrastructure/integrations/posthog/endpoints";
 import { db } from "../../infrastructure/persistence/postgres";
 import type { PricingRepository } from "../../infrastructure/pricing/PricingRepository";
 import type {
@@ -40,8 +35,6 @@ import type {
     OverviewKpis,
     OverviewSeries,
     OverviewSharing,
-    OverviewSharingDeviceBucket,
-    OverviewSharingPlatformBucket,
     OverviewStatusBreakdown,
     OverviewSummaryResponse,
     OverviewTopCampaign,
@@ -53,9 +46,9 @@ import {
     toIsoString,
 } from "./assembly";
 import {
-    DEVICE_KIND_MAP,
-    WALLET_SHARING_SOURCES,
-    WEBSITE_SHARING_SOURCES,
+    SHARE_EVENT_NAMES,
+    sharingDeviceBuckets,
+    sharingPlatformBuckets,
     walletFunnelDefinition,
     websiteFunnelDefinition,
 } from "./funnelDefinitions";
@@ -63,22 +56,6 @@ import { distinctPurchases } from "./queries";
 import { buildRewardsExpression, getTokenPrices } from "./rewards";
 
 const TOP_CAMPAIGNS_LIMIT = 10;
-
-// Current event schema (merchant_id, source, sharing_link_*) only exists
-// from the Sept-2025 analytics refactor on, so flooring OpenPanel queries
-// here is lossless. Critical: a lifetime window resolves `from` to 1970, and
-// OpenPanel `/export/charts` zero-fills one bucket per interval across the
-// whole span — 1970→now is ~20k daily buckets/series and times out the
-// export client. Keep this clamp. Postgres uses the true (unclamped) window.
-const OPENPANEL_EVENT_EPOCH = new Date("2025-09-01T00:00:00.000Z");
-
-function clampOpenPanelRange(range: DateRange): DateRange {
-    const floorMs = OPENPANEL_EVENT_EPOCH.getTime();
-    if (range.from.getTime() >= floorMs) return range;
-    // A fully pre-epoch range yields from > to → OpenPanel returns zero,
-    // which is correct (no events exist there).
-    return { from: new Date(floorMs), to: range.to };
-}
 
 type AssetKpiRow = {
     ambassadorsCurrent: string;
@@ -120,11 +97,11 @@ type SeriesRow = {
  *    breakdown and bucketed revenue series for the current+previous
  *    window pair.
  *  - `GET /business/merchant/:merchantId/campaigns/overview/analytics` —
- *    `getAnalytics` reads OpenPanel funnels + sharing breakdowns + a
+ *    `getAnalytics` reads PostHog funnels + sharing breakdowns + a
  *    small PG `interaction_logs` tail for the conversion funnel ending.
  *
  * Frontend renders the summary first (immediate), then swaps in the
- * accurate OpenPanel KPIs and funnels when analytics resolves. Both
+ * accurate PostHog KPIs and funnels when analytics resolves. Both
  * routes share the same window contract and live on the same FE page
  * which is why they share a class.
  */
@@ -426,7 +403,7 @@ export class CampaignOverviewOrchestrator {
     }
 
     // -------------------------------------------------------------------
-    //  Public — analytics (OpenPanel + PG tail)
+    //  Public — analytics (PostHog + PG tail)
     // -------------------------------------------------------------------
 
     async getAnalytics(
@@ -434,191 +411,43 @@ export class CampaignOverviewOrchestrator {
         window: OverviewWindowQuery
     ): Promise<OverviewAnalyticsResponse> {
         const resolved = resolveWindow(window);
-        const withPrevious = resolved.hasComparison;
-        const openPanelRange = clampOpenPanelRange(resolved.current);
 
-        const [
-            websiteSteps,
-            walletSteps,
-            accurateKpis,
-            platform,
-            device,
-            tail,
-        ] = await Promise.all([
-            this.runFunnel(
+        const [analytics, tail] = await Promise.all([
+            queryCampaignOverviewAnalytics({
                 merchantId,
-                websiteFunnelDefinition(),
-                openPanelRange,
-                withPrevious
-            ),
-            this.runFunnel(
-                merchantId,
-                walletFunnelDefinition(),
-                openPanelRange,
-                withPrevious
-            ),
-            this.getAccurateKpis(merchantId, openPanelRange, withPrevious),
-            this.getSharingPlatform(merchantId, openPanelRange),
-            this.getSharingDevice(merchantId, openPanelRange),
+                current: resolved.current,
+                previous: resolved.hasComparison
+                    ? resolved.previous
+                    : undefined,
+            }),
             this.getBackendFunnelTail(merchantId, resolved),
         ]);
+        const events = analytics.events;
 
         const funnels: OverviewFunnels = {
-            website: [...websiteSteps, ...tail],
-            wallet: [...walletSteps, ...tail],
+            website: [
+                ...aggregateFunnelSteps(websiteFunnelDefinition(), events),
+                ...tail,
+            ],
+            wallet: [
+                ...aggregateFunnelSteps(walletFunnelDefinition(), events),
+                ...tail,
+            ],
         };
-        const sharing: OverviewSharing = { platform, device };
+        const sharing: OverviewSharing = {
+            platform: sharingPlatformBuckets(events),
+            device: sharingDeviceBuckets(events),
+        };
+        const shares = sumMatchingRows(
+            { eventNames: SHARE_EVENT_NAMES },
+            events
+        );
+        const accurateKpis: OverviewAccurateKpis = {
+            shares: { current: shares.value, previous: shares.previousValue },
+            ambassadors: analytics.ambassadors,
+        };
 
         return { funnels, sharing, accurateKpis };
-    }
-
-    /** Scope every OpenPanel chart request to a single merchant. */
-    private merchantFilter(merchantId: string): OpenPanelChartFilter {
-        return {
-            name: "properties.merchant_id",
-            operator: "is",
-            value: [merchantId],
-        };
-    }
-
-    private async runFunnel(
-        merchantId: string,
-        definitions: ReturnType<typeof websiteFunnelDefinition>,
-        range: DateRange,
-        withPrevious: boolean
-    ): Promise<OverviewFunnelStep[]> {
-        const merchantFilter = this.merchantFilter(merchantId);
-        const response = await openPanelExportClient.getChart({
-            series: buildFunnelSeries(definitions, [merchantFilter]),
-            startDate: range.from.toISOString(),
-            endDate: range.to.toISOString(),
-            range: "custom",
-            interval: "month",
-            previous: withPrevious,
-        });
-        return aggregateFunnelSteps(definitions, response.series);
-    }
-
-    /**
-     * Accurate `shares` + `ambassadors` from one OpenPanel series spanning
-     * both share events. `metrics.sum` (default event segment) is the total
-     * share count; `metrics.count` is `uniq(profile_id)` over the whole
-     * range — a true distinct-ambassador count that de-duplicates profiles
-     * across both buckets and events, unlike a per-bucket user-segment sum.
-     * `previous.*` feeds the FE delta chips.
-     */
-    private async getAccurateKpis(
-        merchantId: string,
-        range: DateRange,
-        withPrevious: boolean
-    ): Promise<OverviewAccurateKpis> {
-        const response = await openPanelExportClient.getChart({
-            series: [
-                {
-                    name: "*",
-                    filters: [
-                        this.merchantFilter(merchantId),
-                        {
-                            name: "name",
-                            operator: "is",
-                            value: [
-                                "sharing_link_shared",
-                                "sharing_link_copied",
-                            ],
-                        },
-                    ],
-                },
-            ],
-            startDate: range.from.toISOString(),
-            endDate: range.to.toISOString(),
-            range: "custom",
-            interval: "month",
-            previous: withPrevious,
-        });
-        const serie = response.series[0];
-        return {
-            shares: {
-                current: serieSum(serie),
-                previous: seriePreviousSum(serie),
-            },
-            ambassadors: {
-                current: serieCount(serie),
-                previous: seriePreviousCount(serie),
-            },
-        };
-    }
-
-    private async getSharingPlatform(
-        merchantId: string,
-        range: DateRange
-    ): Promise<OverviewSharingPlatformBucket[]> {
-        const totals = await this.getSharingBreakdown(
-            merchantId,
-            range,
-            "properties.source"
-        );
-
-        let walletApp = 0;
-        let merchantSite = 0;
-        for (const [source, value] of totals) {
-            if (WALLET_SHARING_SOURCES.includes(source)) {
-                walletApp += value;
-            } else if (WEBSITE_SHARING_SOURCES.includes(source)) {
-                merchantSite += value;
-            }
-        }
-
-        return [
-            { kind: "merchant_site", value: merchantSite },
-            { kind: "wallet_app", value: walletApp },
-        ];
-    }
-
-    private async getSharingDevice(
-        merchantId: string,
-        range: DateRange
-    ): Promise<OverviewSharingDeviceBucket[]> {
-        const totals = await this.getSharingBreakdown(
-            merchantId,
-            range,
-            "device"
-        );
-
-        const byKind = new Map<OverviewSharingDeviceBucket["kind"], number>();
-        for (const [source, value] of totals) {
-            const kind = DEVICE_KIND_MAP[source] ?? "other";
-            byKind.set(kind, (byKind.get(kind) ?? 0) + value);
-        }
-
-        return Array.from(byKind, ([kind, value]) => ({ kind, value })).sort(
-            (a, b) => b.value - a.value
-        );
-    }
-
-    private async getSharingBreakdown(
-        merchantId: string,
-        range: DateRange,
-        breakdown: string
-    ): Promise<Map<string, number>> {
-        const merchantFilter = this.merchantFilter(merchantId);
-        const response = await openPanelExportClient.getChart({
-            series: [
-                { name: "sharing_link_shared", filters: [merchantFilter] },
-                { name: "sharing_link_copied", filters: [merchantFilter] },
-            ],
-            startDate: range.from.toISOString(),
-            endDate: range.to.toISOString(),
-            range: "custom",
-            interval: "month",
-            breakdowns: [{ name: breakdown }],
-        });
-
-        const totals = new Map<string, number>();
-        for (const serie of response.series) {
-            const value = serie.event.breakdowns?.[breakdown] ?? "unknown";
-            totals.set(value, (totals.get(value) ?? 0) + serieSum(serie));
-        }
-        return totals;
     }
 
     private async getBackendFunnelTail(

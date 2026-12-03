@@ -5,7 +5,9 @@ import {
     httpMetrics,
     log,
     metricsContentType,
+    postHogErrorCapture,
     renderMetrics,
+    shutdownPostHog,
 } from "@backend-infrastructure";
 // Sub-path, NOT the barrel: see the note in macro/authError.ts.
 import { corsPlugin } from "@backend-infrastructure/macro/cors";
@@ -43,6 +45,7 @@ const app = new Elysia({
 })
     .use(noContentPatch)
     .use(httpMetrics)
+    .use(postHogErrorCapture)
     .onStart(async () => {
         OrchestrationContext.orchestrators.notification.registerListeners();
         CronRegistry.start();
@@ -187,7 +190,11 @@ function handleShutdown(signal: string) {
         return;
     }
 
-    app.server?.stop(false);
+    // PostHog drains after in-flight requests (they may still capture), but
+    // keep-alive connections can outlive the forced exit below, hence the cap.
+    void Promise.race([app.server?.stop(false), Bun.sleep(8_000)]).finally(() =>
+        shutdownPostHog(5_000)
+    );
     setTimeout(() => {
         log.warn("Shutdown timeout exceeded, forcing exit");
         process.exit(1);

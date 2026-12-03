@@ -1,46 +1,40 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { create, post } = vi.hoisted(() => {
-    const post = vi.fn();
-    return { post, create: vi.fn(() => ({ post })) };
+const { capture, getPostHog } = vi.hoisted(() => {
+    const capture = vi.fn();
+    return {
+        capture,
+        getPostHog: vi.fn<() => { capture: typeof capture } | null>(),
+    };
 });
 
-vi.mock("ky", () => ({ default: { create } }));
+vi.mock("../integrations/posthog/client", () => ({ getPostHog }));
 
 vi.mock("@backend-infrastructure/external/logger", () => ({
     log: { warn: vi.fn() },
 }));
 
-async function freshProductEvents() {
+async function freshProductEvents(client: { capture: typeof capture } | null) {
+    getPostHog.mockReturnValue(client);
     vi.resetModules();
     return (await import("./productEvents")).productEvents;
 }
 
 describe("productEvents.track", () => {
     afterEach(() => {
-        vi.unstubAllEnvs();
-        create.mockClear();
-        post.mockReset();
+        capture.mockReset();
     });
 
-    it("sends nothing without a write client", async () => {
-        vi.stubEnv("OPEN_PANEL_API_URL", "https://op.test/");
-        vi.stubEnv("OPEN_PANEL_TRACK_CLIENT_ID", "");
-        vi.stubEnv("OPEN_PANEL_TRACK_CLIENT_SECRET", "");
-        const productEvents = await freshProductEvents();
+    it("sends nothing without a PostHog client", async () => {
+        const productEvents = await freshProductEvents(null);
 
         productEvents.track("instagram_follow_verified", "group-1", {});
 
-        expect(create).not.toHaveBeenCalled();
-        expect(post).not.toHaveBeenCalled();
+        expect(capture).not.toHaveBeenCalled();
     });
 
-    it("posts a track event on the identity group's profile", async () => {
-        vi.stubEnv("OPEN_PANEL_API_URL", "https://op.test/");
-        vi.stubEnv("OPEN_PANEL_TRACK_CLIENT_ID", "client-id");
-        vi.stubEnv("OPEN_PANEL_TRACK_CLIENT_SECRET", "client-secret");
-        post.mockResolvedValue({});
-        const productEvents = await freshProductEvents();
+    it("captures on the identity group's person", async () => {
+        const productEvents = await freshProductEvents({ capture });
 
         productEvents.track("game_joined", "group-1", {
             game_id: "game-1",
@@ -48,42 +42,48 @@ describe("productEvents.track", () => {
             newcomer: true,
         });
 
-        expect(create).toHaveBeenCalledWith(
-            expect.objectContaining({
-                prefix: "https://op.test",
-                headers: {
-                    "openpanel-client-id": "client-id",
-                    "openpanel-client-secret": "client-secret",
-                },
-            })
-        );
-        expect(post).toHaveBeenCalledWith("track", {
-            json: {
-                type: "track",
-                payload: {
-                    name: "game_joined",
-                    profileId: "group-1",
-                    properties: {
-                        game_id: "game-1",
-                        source: "game_code",
-                        newcomer: true,
-                        identity_group_id: "group-1",
-                        source_surface: "backend",
-                    },
-                },
+        expect(capture).toHaveBeenCalledWith({
+            distinctId: "group-1",
+            event: "game_joined",
+            properties: {
+                game_id: "game-1",
+                source: "game_code",
+                newcomer: true,
+                identity_group_id: "group-1",
+                source_surface: "backend",
             },
         });
     });
 
+    it("sends a personless backend event without a group", async () => {
+        const productEvents = await freshProductEvents({ capture });
+
+        productEvents.track("game_draw_run", null, {
+            game_id: "game-1",
+            candidates: 3,
+        });
+
+        expect(capture).toHaveBeenCalledWith({
+            distinctId: "backend",
+            event: "game_draw_run",
+            properties: {
+                game_id: "game-1",
+                candidates: 3,
+                source_surface: "backend",
+            },
+            options: { process_person_profile: false },
+        });
+    });
+
     it("swallows a failed send", async () => {
-        vi.stubEnv("OPEN_PANEL_API_URL", "https://op.test/");
-        vi.stubEnv("OPEN_PANEL_TRACK_CLIENT_ID", "client-id");
-        vi.stubEnv("OPEN_PANEL_TRACK_CLIENT_SECRET", "client-secret");
-        post.mockRejectedValue(new Error("down"));
-        const productEvents = await freshProductEvents();
+        const productEvents = await freshProductEvents({ capture });
+        capture.mockImplementation(() => {
+            throw new Error("down");
+        });
 
         expect(() =>
             productEvents.track("instagram_follow_verified", "group-1", {})
         ).not.toThrow();
+        expect(capture).toHaveBeenCalled();
     });
 });

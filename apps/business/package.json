@@ -19,7 +19,8 @@
         "test:ui": "vitest --ui",
         "test:coverage": "vitest --coverage",
         "i18n:types": "bun run i18next-resources-for-ts interface -i ./src/i18n/locales/en/ -o src/types/i18n/resources.d.ts",
-        "videos": "bun scripts/tutorial-videos/index.ts"
+        "videos": "bun scripts/tutorial-videos/index.ts",
+        "videos:shopify": "bun scripts/tutorial-videos/shopify/index.ts"
     },
     "dependencies": {
         "@elysiajs/eden": "catalog:",
@@ -32,7 +33,6 @@
         "@frak-labs/react-sdk": "workspace:*",
         "@frak-labs/ui-preview": "workspace:*",
         "@lucasmogari/react-pagination": "^2.1.0",
-        "@openpanel/web": "catalog:",
         "@radix-ui/react-collapsible": "^1.2.1",
         "@radix-ui/react-label": "^2.1.17",
         "@radix-ui/react-separator": "^1.2.0",

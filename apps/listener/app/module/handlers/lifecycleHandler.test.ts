@@ -1,3 +1,4 @@
+import type { MerchantReward } from "@frak-labs/core-sdk";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const mockMergeExecutePost = vi.fn();
@@ -10,6 +11,7 @@ vi.mock("@frak-labs/wallet-shared/common/analytics", () => ({
     trackEvent: (...args: unknown[]) => mockTrackEvent(...args),
     updateGlobalProperties: vi.fn(),
     setHostAnonymousId: vi.fn(),
+    setHostSessionId: vi.fn(),
 }));
 
 vi.mock("@frak-labs/wallet-shared/common/api/backendClient", () => ({
@@ -62,6 +64,22 @@ vi.mock("@/module/stores/resolvingContextStore", () => ({
     },
 }));
 
+const mockEnsureHydrated = vi.fn();
+vi.mock("@/queryClient", async () => {
+    const { QueryClient } = await import("@tanstack/query-core");
+    return {
+        queryClient: new QueryClient(),
+        ensureHydrated: () => mockEnsureHydrated(),
+    };
+});
+
+import {
+    setHostAnonymousId,
+    setHostSessionId,
+    updateGlobalProperties,
+} from "@frak-labs/wallet-shared/common/analytics";
+import { estimatedRewardsQueryOptions } from "@frak-labs/wallet-shared/common/hook/useEstimatedReward";
+import { queryClient } from "@/queryClient";
 import { clientLifecycleHandler } from "./lifecycleHandler";
 
 const CONTEXT = {
@@ -468,5 +486,144 @@ describe("clientLifecycleHandler — merge redemption retry", () => {
             source: "inapp_redirect",
             error_type: "unknown",
         });
+    });
+});
+
+describe("clientLifecycleHandler — analytics hand-over", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    test("adopts the SDK anonymous id and session from resolved-config", async () => {
+        await clientLifecycleHandler(
+            {
+                clientLifecycle: "resolved-config",
+                data: baseData({
+                    sdkAnonymousId: "sdk-anon-id",
+                    sdkSessionId: "sdk-session-id",
+                }),
+            },
+            CONTEXT
+        );
+
+        expect(setHostAnonymousId).toHaveBeenCalledWith("sdk-anon-id");
+        expect(updateGlobalProperties).toHaveBeenCalledWith({
+            sdk_anonymous_id: "sdk-anon-id",
+        });
+        expect(setHostSessionId).toHaveBeenCalledWith("sdk-session-id");
+    });
+
+    test("ignores a missing or malformed sdkSessionId", async () => {
+        for (const sdkSessionId of [undefined, 42]) {
+            await clientLifecycleHandler(
+                {
+                    clientLifecycle: "resolved-config",
+                    data: baseData({ sdkSessionId }),
+                },
+                CONTEXT
+            );
+        }
+
+        expect(setHostSessionId).not.toHaveBeenCalled();
+        expect(setHostAnonymousId).not.toHaveBeenCalled();
+    });
+});
+
+describe("clientLifecycleHandler — merchant-rewards", () => {
+    const REWARDS = [
+        { campaignId: "c1", name: "Campaign 1" },
+    ] as unknown as MerchantReward[];
+    const queryKey = estimatedRewardsQueryOptions("merchant-1").queryKey;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        queryClient.clear();
+        mockEnsureHydrated.mockResolvedValue(undefined);
+    });
+
+    function send(data: unknown) {
+        return clientLifecycleHandler(
+            {
+                clientLifecycle: "merchant-rewards",
+                data,
+            } as Parameters<typeof clientLifecycleHandler>[0],
+            CONTEXT
+        );
+    }
+
+    test("seeds the estimated-rewards query for the event's merchant, as fetched when the page said", async () => {
+        await send({
+            merchantId: "merchant-1",
+            rewards: REWARDS,
+            fetchedAt: 1_700_000_000_000,
+        });
+
+        expect(queryClient.getQueryData(queryKey)).toEqual(REWARDS);
+        expect(queryClient.getQueryState(queryKey)?.dataUpdatedAt).toBe(
+            1_700_000_000_000
+        );
+    });
+
+    test("never dates the seed in the future", async () => {
+        const before = Date.now();
+        await send({
+            merchantId: "merchant-1",
+            rewards: REWARDS,
+            fetchedAt: before + 24 * 60 * 60 * 1000,
+        });
+
+        const updatedAt = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
+        expect(updatedAt).toBeGreaterThanOrEqual(before);
+        expect(updatedAt).toBeLessThanOrEqual(Date.now());
+    });
+
+    test("waits for the persisted cache to be restored before seeding", async () => {
+        let release: () => void = () => {};
+        mockEnsureHydrated.mockReturnValue(
+            new Promise<void>((resolve) => {
+                release = resolve;
+            })
+        );
+
+        const pending = send({
+            merchantId: "merchant-1",
+            rewards: REWARDS,
+            fetchedAt: 10,
+        });
+        await Promise.resolve();
+        expect(queryClient.getQueryData(queryKey)).toBeUndefined();
+
+        release();
+        await pending;
+        expect(queryClient.getQueryData(queryKey)).toEqual(REWARDS);
+    });
+
+    test("does not replace data the listener fetched more recently", async () => {
+        const newer = [{ campaignId: "newer" }] as unknown as MerchantReward[];
+        queryClient.setQueryData(queryKey, newer, { updatedAt: 2_000 });
+
+        await send({
+            merchantId: "merchant-1",
+            rewards: REWARDS,
+            fetchedAt: 1_000,
+        });
+
+        expect(queryClient.getQueryData(queryKey)).toEqual(newer);
+    });
+
+    test.each([
+        ["no merchant id", { rewards: REWARDS, fetchedAt: 1 }],
+        [
+            "rewards that are not a list",
+            { merchantId: "merchant-1", rewards: "x", fetchedAt: 1 },
+        ],
+        ["no timestamp", { merchantId: "merchant-1", rewards: REWARDS }],
+    ])("ignores a payload with %s", async (_name, data) => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        await send(data);
+
+        expect(queryClient.getQueryData(queryKey)).toBeUndefined();
+        warn.mockRestore();
     });
 });

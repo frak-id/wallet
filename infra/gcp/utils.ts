@@ -176,3 +176,13 @@ export function cachedImage(
         ],
     });
 }
+
+/** Adds the PostHog key to a BuildKit secrets map only when set: buildx rejects an empty `--secret` value. */
+export function withPostHogKey(
+    secrets: Record<string, Input<string>>,
+    key: Input<string>
+): Output<Record<string, string>> {
+    return $output({ secrets, key }).apply(({ secrets, key }) =>
+        key ? { ...secrets, POSTHOG_PERSONAL_API_KEY: key } : secrets
+    );
+}

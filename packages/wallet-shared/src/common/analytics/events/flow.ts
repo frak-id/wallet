@@ -4,7 +4,7 @@
  *   - `auth_login_succeeded` on `flow.end("succeeded", …)`
  *   - `auth_login_failed` / `_abandoned` likewise.
  *
- * Domain-prefixed names make OpenPanel dashboards filter naturally
+ * Domain-prefixed names make PostHog dashboards filter naturally
  * (one event name per flow outcome, no cross-flow contamination).
  *
  * `cancelled` is intentionally not part of this union: in practice every

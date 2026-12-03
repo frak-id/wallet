@@ -13,11 +13,29 @@ import {
     inlineFontFaces,
     lightningCssConfig,
     onwarn,
+    postHogDefines,
+    postHogSourceMaps,
     reactVendorChunkGroup,
 } from "../../packages/dev-tooling/index.ts";
+import businessPackage from "./package.json" with { type: "json" };
+
+/** The embedded SDK reads `POSTHOG_*`: left undefined, so only the dashboard's own client sends. */
+function businessPostHogDefines(stage: string | undefined) {
+    const defines = postHogDefines(stage);
+    return {
+        "process.env.POSTHOG_HOST": "undefined",
+        "process.env.POSTHOG_TOKEN": "undefined",
+        "process.env.BUSINESS_POSTHOG_HOST":
+            defines["process.env.POSTHOG_HOST"] ?? "undefined",
+        "process.env.BUSINESS_POSTHOG_TOKEN":
+            defines["process.env.POSTHOG_TOKEN"] ?? "undefined",
+    };
+}
 
 const isSandbox = !!process.env.ATELIER_SANDBOX_ID;
 const isProd = process.env.NODE_ENV === "production";
+// Query-persister buster, exception `release` and source-map upload version.
+const appVersion = process.env.COMMIT_HASH || businessPackage.version;
 
 // Warn-only gzip reference for the eager boot JS closure (login screen).
 const EAGER_JS_BUDGET_GZIP = 255 * 1024;
@@ -115,6 +133,24 @@ function buildChunkGroups() {
             minShareCount: 2,
             minSize: 0,
         },
+        // The logo shared by the login screen and the guides, on its own so
+        // the login screen does not fetch the guides' chunk and its Radix code.
+        {
+            name: "logo",
+            test: /[\\/]logo-frak\.svg$/,
+            priority: 25,
+            minShareCount: 1,
+        },
+        // The public video guides. Above `common-lazy` and the feature groups,
+        // so the components they share with the dashboard (Tiles, Tabs, Dialog,
+        // LinkButton) land here instead of pulling `feature-internal` and
+        // `common-lazy`, with viem and the country list, into a video page.
+        {
+            name: "feature-guide",
+            test: /[\\/]src[\\/](?:module[\\/]tutorial[\\/]|routes[\\/]guide(?:\.|_))/,
+            priority: 24,
+            minShareCount: 1,
+        },
         // Shared LAZY app machinery used by 2+ features. Sits above the
         // feature groups so a shared module isn't swept into whichever feature
         // matches its importer first. `forms` must NOT sit in `feature-login`:
@@ -204,6 +240,11 @@ export default defineConfig(async () => {
                     in: "radix-collection",
                 },
             }),
+            ...postHogSourceMaps({
+                stage: getSstResource("STAGE"),
+                releaseName: "frak-business",
+                releaseVersion: appVersion,
+            }),
         ],
         resolve: {
             tsconfigPaths: true,
@@ -223,12 +264,7 @@ export default defineConfig(async () => {
                 sandboxEnv.backendUrl ?? getSstResource("BACKEND_URL")
             ),
             "process.env.ERPC_URL": JSON.stringify(getSstResource("ERPC_URL")),
-            "process.env.OPEN_PANEL_API_URL": JSON.stringify(
-                getSstResource("OPEN_PANEL_API_URL")
-            ),
-            "process.env.OPEN_PANEL_BUSINESS_CLIENT_ID": JSON.stringify(
-                getSstResource("OPEN_PANEL_BUSINESS_CLIENT_ID")
-            ),
+            ...businessPostHogDefines(getSstResource("STAGE")),
             "process.env.DRPC_API_KEY": JSON.stringify(
                 getSstResource("DRPC_API_KEY")
             ),
@@ -238,9 +274,7 @@ export default defineConfig(async () => {
             "process.env.FUNDING_ON_RAMP_URL": JSON.stringify(
                 getSstResource("FUNDING_ON_RAMP_URL")
             ),
-            "process.env.APP_VERSION": JSON.stringify(
-                process.env.COMMIT_HASH ?? ""
-            ),
+            "process.env.APP_VERSION": JSON.stringify(appVersion),
             // Not placing mongo or session encryption key, that's only server side normally
         },
         build: {

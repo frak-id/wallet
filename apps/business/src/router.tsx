@@ -1,6 +1,7 @@
 import { createRouter } from "@tanstack/react-router";
 import { NotFound } from "@/module/common/component/NotFound";
 import { PendingLoader } from "@/module/common/component/PendingLoader";
+import { captureRouteError } from "@/module/common/utils/analytics";
 
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
@@ -16,6 +17,7 @@ export const getRouter = () => {
         defaultPendingMinMs: 500,
         defaultPendingComponent: PendingLoader,
         defaultNotFoundComponent: NotFound,
+        defaultOnCatch: captureRouteError,
     });
 
     return router;

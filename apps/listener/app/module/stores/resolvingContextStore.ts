@@ -12,6 +12,8 @@ const iframeParams =
         ? new URLSearchParams(window.location.search)
         : undefined;
 const iframeClientId = iframeParams?.get("clientId") ?? undefined;
+// The SDK's analytics session on the partner page, borrowed by the listener's events.
+const iframeSessionId = iframeParams?.get("sessionId") ?? undefined;
 
 // Set clientId in store immediately at module load — before any async work.
 // This ensures the x-frak-client-id header is available for the earliest API calls.
@@ -25,7 +27,7 @@ if (iframeClientId) {
     });
 }
 
-export { iframeClientId };
+export { iframeClientId, iframeSessionId };
 
 export const resolvingContextStore = createStore<ResolvingContextStore>()(
     (set) => ({

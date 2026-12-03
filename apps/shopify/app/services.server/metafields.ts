@@ -61,7 +61,8 @@ const FRAK_I18N_SINGLETON_HANDLE = "default";
 const FRAK_I18N_DEFINITION_NAME = "Frak texts";
 const FRAK_I18N_DEFINITION_DESCRIPTION =
     "Per-language texts for the Frak banner, share button and thank-you card. Use Translate & Adapt for other languages.";
-const FRAK_I18N_FR_LOCALE = "fr";
+const FRAK_I18N_LANGS = ["en", "fr"] as const;
+type FrakI18nLang = (typeof FRAK_I18N_LANGS)[number];
 
 export type FrakI18nFieldDefinition = {
     key: string;
@@ -69,11 +70,10 @@ export type FrakI18nFieldDefinition = {
     description: string;
     type: "single_line_text_field" | "multi_line_text_field";
     /**
-     * Seed values written on first install. `en` becomes the entry's
-     * field value (source locale); `fr` is registered via
-     * `translationsRegister`. Skipped when undefined.
+     * Seed values. The entry's field values are in the shop's default
+     * language; the other languages are registered via `translationsRegister`.
      */
-    defaults: { en?: string; fr?: string };
+    defaults: Partial<Record<FrakI18nLang, string>>;
 };
 
 export const FRAK_I18N_FIELDS: FrakI18nFieldDefinition[] = [
@@ -746,16 +746,20 @@ async function upsertFrakI18nEntry(
     return result?.metaobject?.id ?? null;
 }
 
-type FrakI18nFieldTranslationState = {
+export type FrakI18nFieldTranslationState = {
+    /** Language of the entry's field values, i.e. the shop's default language. */
+    sourceLang: string;
+    valueByKey: Map<string, string>;
     digestByKey: Map<string, string>;
-    keysWithFr: Set<string>;
+    translatedKeys: Record<FrakI18nLang, Set<string>>;
 };
 
+type TranslationRow = { key: string; value?: string };
+
 /**
- * Fetch translatable digests + existing FR translations for the singleton
- * entry. Unlike metafields (one translatable "value" key), metaobjects
- * expose one translatable entry PER field — so the digest map is keyed
- * by our field keys directly.
+ * Fetch the field values, their digests and language, and the existing
+ * translations for every bundled language. Metaobjects expose one
+ * translatable entry PER field, keyed by our field keys.
  */
 async function readFrakI18nFieldTranslationState(
     context: AuthenticatedContext,
@@ -763,46 +767,126 @@ async function readFrakI18nFieldTranslationState(
 ): Promise<FrakI18nFieldTranslationState | null> {
     const data = await runGraphQL<{
         translatableResourcesByIds?: {
-            nodes?: Array<{
-                translatableContent?: Array<{ key: string; digest?: string }>;
-                translations?: Array<{ key: string; value?: string }>;
-            }>;
+            nodes?: Array<
+                {
+                    translatableContent?: Array<{
+                        key: string;
+                        digest?: string;
+                        locale?: string;
+                        value?: string;
+                    }>;
+                } & Partial<Record<FrakI18nLang, TranslationRow[]>>
+            >;
         };
     }>(
         context.admin.graphql,
         "translation state read",
         `#graphql
-        query ReadFrakI18nFieldTranslationState(
-            $resourceIds: [ID!]!
-            $locale: String!
-        ) {
+        query ReadFrakI18nFieldTranslationState($resourceIds: [ID!]!) {
             translatableResourcesByIds(first: 1, resourceIds: $resourceIds) {
                 nodes {
-                    translatableContent { key digest }
-                    translations(locale: $locale) { key value }
+                    translatableContent { key digest locale value }
+                    en: translations(locale: "en") { key value }
+                    fr: translations(locale: "fr") { key value }
                 }
             }
         }`,
-        { resourceIds: [entryId], locale: FRAK_I18N_FR_LOCALE }
+        { resourceIds: [entryId] }
     );
     if (!data) return null;
     const node = data.translatableResourcesByIds?.nodes?.[0];
+    const content = node?.translatableContent ?? [];
+    const valueByKey = new Map<string, string>();
     const digestByKey = new Map<string, string>();
-    const keysWithFr = new Set<string>();
-    for (const c of node?.translatableContent ?? []) {
+    for (const c of content) {
+        if (typeof c.value === "string") valueByKey.set(c.key, c.value);
         if (typeof c.digest === "string") digestByKey.set(c.key, c.digest);
     }
-    for (const t of node?.translations ?? []) {
-        if (typeof t.value === "string" && t.value.length > 0)
-            keysWithFr.add(t.key);
+    const translated = (rows: TranslationRow[] | undefined) =>
+        new Set((rows ?? []).filter((t) => t.value?.length).map((t) => t.key));
+    return {
+        sourceLang: (content[0]?.locale ?? "").split("-")[0].toLowerCase(),
+        valueByKey,
+        digestByKey,
+        translatedKeys: { en: translated(node?.en), fr: translated(node?.fr) },
+    };
+}
+
+function isFrakI18nLang(lang: string): lang is FrakI18nLang {
+    return (FRAK_I18N_LANGS as readonly string[]).includes(lang);
+}
+
+/**
+ * Field values still holding the English seed on a shop whose default
+ * language we bundle another seed for. Merchant edits never match a seed.
+ */
+export function frakI18nSeedsToRelocalize(
+    state: FrakI18nFieldTranslationState
+): Array<{ key: string; value: string }> {
+    const lang = state.sourceLang;
+    if (lang === "en" || !isFrakI18nLang(lang)) return [];
+    return FRAK_I18N_FIELDS.flatMap((f) => {
+        const seed = f.defaults[lang];
+        const english = f.defaults.en;
+        if (!seed || !english || state.valueByKey.get(f.key) !== english)
+            return [];
+        return [{ key: f.key, value: seed }];
+    });
+}
+
+/** Bundled seeds for `lang` on fields that have no translation in it yet. */
+export function missingFrakI18nTranslations(
+    state: FrakI18nFieldTranslationState,
+    lang: FrakI18nLang
+): Array<{ key: string; value: string; digest: string }> {
+    if (lang === state.sourceLang) return [];
+    return FRAK_I18N_FIELDS.flatMap((f) => {
+        const value = f.defaults[lang];
+        const digest = state.digestByKey.get(f.key);
+        if (!value || !digest || state.translatedKeys[lang].has(f.key))
+            return [];
+        return [{ key: f.key, value, digest }];
+    });
+}
+
+async function updateFrakI18nEntryFields(
+    context: AuthenticatedContext,
+    entryId: string,
+    fields: Array<{ key: string; value: string }>
+): Promise<boolean> {
+    const data = await runGraphQL<{
+        metaobjectUpdate?: {
+            userErrors?: Array<{ message: string; code?: string }>;
+        };
+    }>(
+        context.admin.graphql,
+        "entry relocalize",
+        `#graphql
+        mutation RelocalizeFrakI18nEntry(
+            $id: ID!
+            $metaobject: MetaobjectUpdateInput!
+        ) {
+            metaobjectUpdate(id: $id, metaobject: $metaobject) {
+                metaobject { id }
+                userErrors { field message code }
+            }
+        }`,
+        { id: entryId, metaobject: { fields } }
+    );
+    if (!data) return false;
+    const errors = data.metaobjectUpdate?.userErrors ?? [];
+    if (errors.length > 0) {
+        log.error({ errors }, "frakI18n entry relocalize rejected");
+        return false;
     }
-    return { digestByKey, keysWithFr };
+    return true;
 }
 
 // Exported for unit testing.
-export async function registerFrakI18nFrTranslations(
+export async function registerFrakI18nTranslations(
     context: AuthenticatedContext,
     entryId: string,
+    locale: FrakI18nLang,
     translations: Array<{ key: string; value: string; digest: string }>
 ): Promise<boolean> {
     if (translations.length === 0) return true;
@@ -812,9 +896,9 @@ export async function registerFrakI18nFrTranslations(
         };
     }>(
         context.admin.graphql,
-        "fr register",
+        `${locale} register`,
         `#graphql
-        mutation RegisterFrakI18nFrTranslations(
+        mutation RegisterFrakI18nTranslations(
             $resourceId: ID!
             $translations: [TranslationInput!]!
         ) {
@@ -828,7 +912,7 @@ export async function registerFrakI18nFrTranslations(
         {
             resourceId: entryId,
             translations: translations.map((t) => ({
-                locale: FRAK_I18N_FR_LOCALE,
+                locale,
                 key: t.key,
                 value: t.value,
                 translatableContentDigest: t.digest,
@@ -838,7 +922,7 @@ export async function registerFrakI18nFrTranslations(
     if (!data) return false;
     const errors = data.translationsRegister?.userErrors ?? [];
     if (errors.length > 0) {
-        // Shops without the French locale enabled reject every FR translation
+        // Shops without that locale enabled reject every translation
         // with INVALID_LOCALE_FOR_SHOP. Treat that as a cacheable no-op
         // success: it lets us skip the `read_locales`-scoped shopLocales
         // precheck entirely, and avoids re-running the sync on every load.
@@ -848,7 +932,7 @@ export async function registerFrakI18nFrTranslations(
         if (onlyInvalidLocale) {
             return true;
         }
-        log.error({ errors }, "frakI18n fr translations rejected");
+        log.error({ errors, locale }, "frakI18n translations rejected");
         return false;
     }
     return true;
@@ -856,10 +940,9 @@ export async function registerFrakI18nFrTranslations(
 
 /**
  * Idempotent: ensure the `frak_i18n` metaobject definition exists, create
- * the singleton entry with bundled EN seeds when missing, then register
- * the bundled FR translations for any field that doesn't already have one.
- * Merchant EN edits are preserved (the entry is only seeded on first
- * create); FR overrides are preserved via the `keysWithFr` check.
+ * the singleton entry when missing, put its values in the shop's default
+ * language, then register the other bundled languages as translations.
+ * Merchant edits and existing translations are never overwritten.
  *
  * Cached per shop for 30 minutes — but only on full success, so partial
  * failures stay retryable on the next loader call.
@@ -880,31 +963,43 @@ export async function ensureFrakI18nMetaobject(
     const entryId = state.entryId ?? (await upsertFrakI18nEntry(context));
     if (!entryId) return;
 
-    const frOk = await syncFrakI18nFrTranslations(context, entryId);
-    if (frOk) i18nMetaobjectSyncedShops.set(cacheKey, true);
+    const synced = await syncFrakI18nLanguages(context, entryId);
+    if (synced) i18nMetaobjectSyncedShops.set(cacheKey, true);
 }
 
 /**
- * Seed the bundled FR translations for any field that doesn't already have
- * one. Shops without the French locale enabled reject the register with
- * INVALID_LOCALE_FOR_SHOP, which `registerFrakI18nFrTranslations` swallows as
- * a cacheable no-op success — so we don't need the `read_locales` scope to
- * precheck the shop's enabled locales.
+ * The entry is created with English seeds before the shop's default language
+ * is known (the translatable content tells us, without `read_locales`).
  */
-async function syncFrakI18nFrTranslations(
+async function syncFrakI18nLanguages(
     context: AuthenticatedContext,
     entryId: string
 ): Promise<boolean> {
-    const state = await readFrakI18nFieldTranslationState(context, entryId);
+    let state = await readFrakI18nFieldTranslationState(context, entryId);
     if (!state) return false;
-    const missing = FRAK_I18N_FIELDS.flatMap((f) => {
-        if (!f.defaults.fr) return [];
-        if (state.keysWithFr.has(f.key)) return [];
-        const digest = state.digestByKey.get(f.key);
-        if (!digest) return [];
-        return [{ key: f.key, value: f.defaults.fr, digest }];
-    });
-    return registerFrakI18nFrTranslations(context, entryId, missing);
+    const relocalized = frakI18nSeedsToRelocalize(state);
+    if (relocalized.length > 0) {
+        const updated = await updateFrakI18nEntryFields(
+            context,
+            entryId,
+            relocalized
+        );
+        if (!updated) return false;
+        // New values mean new digests for the translations below.
+        state = await readFrakI18nFieldTranslationState(context, entryId);
+        if (!state) return false;
+    }
+    for (const lang of FRAK_I18N_LANGS) {
+        const missing = missingFrakI18nTranslations(state, lang);
+        const registered = await registerFrakI18nTranslations(
+            context,
+            entryId,
+            lang,
+            missing
+        );
+        if (!registered) return false;
+    }
+    return true;
 }
 
 /**

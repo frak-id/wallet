@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PricingRepository } from "../infrastructure/pricing/PricingRepository";
+import { ExplorerOrchestrator } from "./ExplorerOrchestrator";
+
+const { queryExplorerCardViews } = vi.hoisted(() => ({
+    queryExplorerCardViews: vi.fn<() => Promise<Map<string, number> | null>>(),
+}));
+
+vi.mock("../infrastructure/integrations/posthog/endpoints", () => ({
+    queryExplorerCardViews,
+}));
+vi.mock("../infrastructure/persistence/postgres", () => ({ db: {} }));
+
+const MINUTE_MS = 60_000;
+
+describe("ExplorerOrchestrator.getViewsByMerchant", () => {
+    let now = 0;
+
+    beforeEach(() => {
+        now = 1_000_000;
+        vi.spyOn(performance, "now").mockImplementation(() => now);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        queryExplorerCardViews.mockReset();
+    });
+
+    // lru-cache memoises `performance.now()` until its own 1 ms timer fires.
+    async function advance(ms: number) {
+        now += ms;
+        await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+
+    function makeOrchestrator() {
+        return new ExplorerOrchestrator({} as PricingRepository);
+    }
+
+    // The cache sits behind a private method that queryMerchants awaits.
+    function viewsOf(orchestrator: ExplorerOrchestrator) {
+        return (
+            orchestrator as unknown as {
+                getViewsByMerchant(): Promise<Map<string, number>>;
+            }
+        ).getViewsByMerchant();
+    }
+
+    it("caches a successful run for two hours", async () => {
+        queryExplorerCardViews.mockResolvedValue(new Map([["m1", 3]]));
+        const orchestrator = makeOrchestrator();
+
+        await viewsOf(orchestrator);
+        await advance(119 * MINUTE_MS);
+        const views = await viewsOf(orchestrator);
+
+        expect(Object.fromEntries(views)).toEqual({ m1: 3 });
+        expect(queryExplorerCardViews).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the last good map on failure and retries after 5 minutes", async () => {
+        queryExplorerCardViews
+            .mockResolvedValueOnce(new Map([["m1", 3]]))
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(new Map([["m1", 4]]));
+        const orchestrator = makeOrchestrator();
+
+        await viewsOf(orchestrator);
+        await advance(121 * MINUTE_MS);
+        const stale = await viewsOf(orchestrator);
+        await advance(4 * MINUTE_MS);
+        const stillStale = await viewsOf(orchestrator);
+        await advance(2 * MINUTE_MS);
+        const fresh = await viewsOf(orchestrator);
+
+        expect(Object.fromEntries(stale)).toEqual({ m1: 3 });
+        expect(stillStale).toBe(stale);
+        expect(Object.fromEntries(fresh)).toEqual({ m1: 4 });
+        expect(queryExplorerCardViews).toHaveBeenCalledTimes(3);
+    });
+
+    it("caches an empty map for 5 minutes when the first run fails", async () => {
+        queryExplorerCardViews
+            .mockResolvedValueOnce(null)
+            .mockResolvedValueOnce(new Map([["m1", 1]]));
+        const orchestrator = makeOrchestrator();
+
+        const empty = await viewsOf(orchestrator);
+        await advance(6 * MINUTE_MS);
+        const views = await viewsOf(orchestrator);
+
+        expect(empty.size).toBe(0);
+        expect(Object.fromEntries(views)).toEqual({ m1: 1 });
+    });
+
+    it("shares one PostHog run between concurrent cache misses", async () => {
+        queryExplorerCardViews.mockResolvedValue(new Map([["m1", 3]]));
+        const orchestrator = makeOrchestrator();
+
+        const [first, second] = await Promise.all([
+            viewsOf(orchestrator),
+            viewsOf(orchestrator),
+        ]);
+
+        expect(second).toBe(first);
+        expect(queryExplorerCardViews).toHaveBeenCalledTimes(1);
+    });
+
+    it("caches a successful empty result like any other", async () => {
+        queryExplorerCardViews.mockResolvedValue(new Map());
+        const orchestrator = makeOrchestrator();
+
+        await viewsOf(orchestrator);
+        await advance(30 * MINUTE_MS);
+        await viewsOf(orchestrator);
+
+        expect(queryExplorerCardViews).toHaveBeenCalledTimes(1);
+    });
+});

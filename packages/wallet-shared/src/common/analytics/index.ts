@@ -1,10 +1,10 @@
+export { getPlatformInfo } from "./client";
 export { crashlytics } from "./crashlytics";
 export type {
     AppErrorSource,
     AuthEventMap,
     DeepLinkEventMap,
     DeepLinkSource,
-    DiagnosticsEventMap,
     EventMap,
     ExplorerEventMap,
     FlowEndExtras,
@@ -49,14 +49,14 @@ export type {
     WalletModalEventMap,
 } from "./events";
 export {
-    getOrCreateSessionId,
+    capturePageview,
     identifyAuthenticatedUser,
     initAnalytics,
+    setHostSessionId,
     setInstallSource,
     updateGlobalProperties,
 } from "./globalProps";
 export { setHostAnonymousId } from "./identity";
-export { getPlatformInfo, openPanel } from "./openpanel";
 export type { RecordErrorOptions } from "./recordError";
 export { recordError } from "./recordError";
 export type { Flow } from "./startFlow";

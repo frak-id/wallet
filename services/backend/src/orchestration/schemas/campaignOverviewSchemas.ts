@@ -118,7 +118,7 @@ export type OverviewSummaryResponse = Static<
  * Stable identifier for each funnel step. Frontend looks up the
  * user-facing label via `t("campaignsOverview.funnel.<kind>")` so the
  * dashboard can i18n step names. The backend owns step composition
- * (which OpenPanel events feed which step); the FE owns presentation.
+ * (which PostHog events feed which step); the FE owns presentation.
  */
 export const OverviewFunnelKindSchema = t.Union([
     t.Literal("share_cta_seen"),
@@ -154,7 +154,7 @@ export type OverviewSharingPlatformKind = Static<
 >;
 
 /**
- * Device class as reported by OpenPanel (`device` autoprop). `other` is
+ * Device class from PostHog's `$device_type`. `other` is
  * the catch-all for any value the backend can't classify into the
  * canonical three.
  */
@@ -191,12 +191,12 @@ export const OverviewSharingSchema = t.Object({
 export type OverviewSharing = Static<typeof OverviewSharingSchema>;
 
 /**
- * Real-time KPIs derived from OpenPanel events. The summary endpoint
+ * Real-time KPIs derived from PostHog events. The summary endpoint
  * returns Postgres-backed approximations on `kpis` (cheap, immediate);
  * the analytics endpoint exposes the same metrics computed from
  * `sharing_link_shared` + `sharing_link_copied` events here. Frontend
  * displays the Postgres values first, then swaps to these when the
- * slower OpenPanel call resolves.
+ * slower PostHog call resolves.
  */
 const OverviewAccurateKpisSchema = t.Object({
     ambassadors: NumericKpiSchema,

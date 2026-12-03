@@ -12,6 +12,7 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@posthog/core": "catalog:",
     "viem": "catalog:"
   },
   "devDependencies": {
@@ -26,6 +27,11 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./analytics": {
+      "types": "./src/analytics/index.ts",
+      "import": "./src/analytics/index.ts",
+      "default": "./src/analytics/index.ts"
     },
     "./blockchain": {
       "types": "./src/blockchain/index.ts",

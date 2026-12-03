@@ -1,4 +1,9 @@
 import {
+    POSTHOG_API_HOST,
+    POSTHOG_INGEST_HOST,
+    postHogProject,
+} from "../../packages/dev-tooling/src/posthog.ts";
+import {
     androidSha256Fingerprint,
     businessUrl,
     drpcApiKey,
@@ -10,6 +15,7 @@ import {
     nexusRpcSecret,
     pimlicoApiKey,
     platformAdminWallets,
+    postHogPersonalApiKey,
     productSetupCodeSalt,
     resendApiKey,
     rustfsCdnBaseUrl,
@@ -171,21 +177,12 @@ export const elysiaEnv = {
     RUSTFS_SECRET_KEY: rustfsSecretKey,
     RUSTFS_CDN_BASE_URL: rustfsCdnBaseUrl,
 
-    // OpenPanel client
-    OPEN_PANEL_API_URL: "https://op-api.gcp.frak.id/",
-    OPEN_PANEL_WALLET_PROJECT_ID: isProd ? "wallet" : "wallet-dev",
-    OPEN_PANEL_BACKEND_CLIENT_ID: new sst.Secret("OPEN_PANEL_BACKEND_CLIENT_ID")
-        .value,
-    OPEN_PANEL_BACKEND_CLIENT_SECRET: new sst.Secret(
-        "OPEN_PANEL_BACKEND_CLIENT_SECRET"
-    ).value,
-    // Write client of the wallet project for server-side product events; empty = events off.
-    OPEN_PANEL_TRACK_CLIENT_ID: new sst.Secret("OPEN_PANEL_TRACK_CLIENT_ID", "")
-        .value,
-    OPEN_PANEL_TRACK_CLIENT_SECRET: new sst.Secret(
-        "OPEN_PANEL_TRACK_CLIENT_SECRET",
-        ""
-    ).value,
+    // PostHog (EU cloud): capture goes through the managed proxy, Endpoints through the API host.
+    POSTHOG_HOST: POSTHOG_INGEST_HOST,
+    POSTHOG_TOKEN: postHogProject($app.stage)?.token ?? "",
+    POSTHOG_API_HOST: POSTHOG_API_HOST,
+    POSTHOG_PROJECT_ID: String(postHogProject($app.stage)?.id ?? ""),
+    POSTHOG_PERSONAL_API_KEY: postHogPersonalApiKey.value,
 
     // Mobile app version floor (hard-update gate). `0.0.0` = disabled.
     // Bump when shipping a breaking change that requires a forced upgrade.

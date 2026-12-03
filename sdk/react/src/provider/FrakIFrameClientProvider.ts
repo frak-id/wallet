@@ -5,6 +5,7 @@ import {
     type FrakClient,
     type FrakWalletSdkConfig,
     getClientIdAsync,
+    getSdkAnalytics,
 } from "@frak-labs/core-sdk";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -80,6 +81,7 @@ export function FrakIFrameClientProvider({
             const clientId = await getClientIdAsync().catch(() => undefined);
             return buildListenerUrl({
                 clientId,
+                sessionId: getSdkAnalytics()?.sessionId,
                 preload: config.preload ?? ["sharing"],
             });
         },

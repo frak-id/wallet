@@ -29,7 +29,7 @@ const mobileWalletDeepLink = `${DEEP_LINK_SCHEME}wallet`;
  * Transaction step modal — routes to desktop (direct WebAuthn) or mobile (distant-webauthn via deep link) flow.
  *
  * Analytics: wraps the whole interaction in a `listener_transaction` flow so
- * the `flow_id` stitches `viewed → submitted → succeeded/failed` in OpenPanel.
+ * the `flow_id` stitches `viewed → submitted → succeeded/failed` in PostHog.
  */
 export function TransactionModalStep({
     params,

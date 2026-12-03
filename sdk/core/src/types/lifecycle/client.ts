@@ -1,5 +1,6 @@
 import type { I18nConfig } from "../config";
 import type { ResolvedSdkConfig } from "../resolvedConfig";
+import type { MerchantReward } from "../rpc/merchantInformation";
 
 /**
  * Event related to the iframe lifecycle
@@ -12,7 +13,18 @@ export type ClientLifecycleEvent =
     | HearbeatEvent
     | SsoRedirectCompleteEvent
     | DeepLinkFailedEvent
-    | ResolvedConfigEvent;
+    | ResolvedConfigEvent
+    | MerchantRewardsEvent;
+
+type MerchantRewardsEvent = {
+    clientLifecycle: "merchant-rewards";
+    /** Rewards the page already fetched, so the listener skips its own request. */
+    data: {
+        merchantId: string;
+        rewards: MerchantReward[];
+        fetchedAt: number;
+    };
+};
 
 type CustomCssEvent = {
     clientLifecycle: "modal-css";
@@ -61,11 +73,12 @@ type ResolvedConfigEvent = {
         pendingMergeToken?: string;
         /**
          * Persistent per-origin anonymous id generated on the partner site
-         * (SDK-side localStorage). Propagated here so the listener can
-         * set it as an OpenPanel global property and stitch SDK events
-         * with listener events in the same funnel.
+         * (SDK-side localStorage). The listener uses it as its anonymous
+         * PostHog `distinct_id`, so SDK and listener events share one funnel.
          */
         sdkAnonymousId?: string;
+        /** The SDK's merchant-page PostHog session, reused by the listener as `$session_id`. */
+        sdkSessionId?: string;
         /**
          * Proof of possession for `sdkAnonymousId`, produced on the
          * merchant origin. Opaque to the listener — forwarded verbatim to

@@ -93,7 +93,7 @@ const componentCss = `
  * ```
  *
  * @see {@link @frak-labs/core-sdk!actions.displaySharingPage | `displaySharingPage()`} for more info about the sharing page
- * @see {@link @frak-labs/core-sdk!actions.getMerchantInformation | `getMerchantInformation()`} for more info about the estimated reward fetching
+ * @see {@link @frak-labs/core-sdk!actions.getMerchantRewards | `getMerchantRewards()`} for more info about the estimated reward fetching
  */
 export function ButtonWallet({
     placement: placementId,
@@ -112,7 +112,7 @@ export function ButtonWallet({
     const shouldUseReward = rawUseReward === true;
     const { shouldRender, isHidden, isClientReady } = useClientReady();
     const { reward } = useReward(
-        shouldUseReward && isClientReady,
+        shouldUseReward && shouldRender,
         resolvedTargetInteraction
     );
 

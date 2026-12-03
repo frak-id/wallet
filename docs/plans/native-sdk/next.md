@@ -140,6 +140,6 @@ Not scheduled, listed so they are not rediscovered as new ideas.
 | `frakAction=share` mapping an inbound URL or push payload to a sheet | — |
 | XCFramework / binary iOS distribution | forces A3/D7 — iOS's source-level freeze becomes a real ABI freeze |
 | React Native | both native SDKs stable first, separate release train, never in parallel |
-| Telemetry on native funnels | there is no first-party event equivalent to web's ~10 OpenPanel events, so init failures and funnel drop-off are invisible |
+| Telemetry on native funnels | there is no first-party event equivalent to web's ~10 PostHog events, so init failures and funnel drop-off are invisible |
 | ATT posture for iOS | a legal call on whether reward-linking is Apple's "shared identity across companies" |
 | Cross-surface attribution | share-from-native → open-in-browser has never been validated end to end |

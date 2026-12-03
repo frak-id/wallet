@@ -161,8 +161,7 @@ describe("ButtonWallet", () => {
 
     it("should not display reward when useReward is false", () => {
         // When useReward is false, shouldUseReward is still true (checks !== undefined)
-        // But the hook is called with shouldUseReward && isClientReady
-        // So we need to ensure the mock returns undefined reward
+        // Ensure the mock returns an undefined reward
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: undefined,
             hasReward: false,
@@ -187,6 +186,18 @@ describe("ButtonWallet", () => {
         expect(button).toBeDisabled();
     });
 
+    it("should request the reward before the client is ready", () => {
+        vi.mocked(useClientReadyHook.useClientReady).mockReturnValue({
+            shouldRender: true,
+            isHidden: false,
+            isClientReady: false,
+        });
+
+        render(<ButtonWallet useReward />);
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(true, undefined);
+    });
+
     it("should pass targetInteraction to useReward hook", () => {
         vi.mocked(useClientReadyHook.useClientReady).mockReturnValue({
             shouldRender: true,
@@ -200,7 +211,6 @@ describe("ButtonWallet", () => {
             />
         );
 
-        // shouldUseReward is true (useReward !== undefined), and isClientReady is true
         expect(useRewardHook.useReward).toHaveBeenCalledWith(
             true,
             "custom.customerMeeting"

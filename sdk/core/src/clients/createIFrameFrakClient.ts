@@ -6,7 +6,7 @@ import {
     RpcErrorCodes,
 } from "@frak-labs/frame-connector";
 import { sha256 } from "@noble/hashes/sha2.js";
-import type { OpenPanel } from "@openpanel/web";
+import { fetchRewardsEntry } from "../actions/getMerchantRewards";
 import { getClientIdAsync } from "../config/clientId";
 import { setEnvironment } from "../config/environment";
 import { loadCachedConfig } from "../config/loadCachedConfig";
@@ -18,7 +18,8 @@ import type { FrakClient } from "../types/client";
 import type { FrakWalletSdkConfig } from "../types/config";
 import type { SdkResolvedConfig } from "../types/resolvedConfig";
 import type { IFrameRpcSchema } from "../types/rpc";
-import { createSdkOpenPanel } from "../utils/analytics/openPanel";
+import type { PostHogClient } from "../utils/analytics/postHogClient";
+import { acquireSdkAnalytics } from "../utils/analytics/sdkAnalytics";
 import { clearAllCache } from "../utils/cache";
 import { IFRAME_REPLACED_EVENT } from "../utils/iframe/iframeHelper";
 import {
@@ -72,10 +73,9 @@ export async function createIFrameFrakClient({
         ? undefined
         : sdkConfigStore.resolve(config.domain, detectedLang);
 
-    // Resolved once, here, rather than inside OpenPanel's `filter` callback
-    // below (a sync predicate that can't await). Awaited after `configPromise`
-    // is kicked off, so derivation overlaps the merchant-config fetch instead
-    // of delaying it. Analytics must never block client creation, hence the catch.
+    // Awaited after `configPromise` is kicked off, so derivation overlaps the
+    // merchant-config fetch instead of delaying it. Analytics must never block
+    // client creation, hence the catch.
     const resolvedClientId = await getClientIdAsync().catch(() => undefined);
 
     const lifecycleManager = createIFrameLifecycleManager({
@@ -149,9 +149,12 @@ export async function createIFrameFrakClient({
     // not exist yet at that point.
     let destroyed = false;
 
+    const { analytics, release: releaseAnalytics } = acquireSdkAnalytics();
+
     const destroy = async (options?: { detachOnly?: boolean }) => {
         destroyed = true;
         stopHeartbeat();
+        releaseAnalytics();
         stopFreshnessRepush?.();
         rpcClient.cleanup();
         if (options?.detachOnly) return;
@@ -166,14 +169,13 @@ export async function createIFrameFrakClient({
         { once: true }
     );
 
-    const openPanel = createSdkOpenPanel(resolvedClientId);
     let track: TrackLifecycle | undefined;
-    if (openPanel) {
-        openPanel.track("sdk_initialized", {
+    if (analytics) {
+        analytics.capture("sdk_initialized", {
             sdk_version: process.env.SDK_VERSION,
         });
 
-        track = (event, properties) => openPanel.track(event, properties);
+        track = (event, properties) => analytics.capture(event, properties);
         trackHandshake({
             track,
             isConnected: lifecycleManager.isConnected,
@@ -190,7 +192,7 @@ export async function createIFrameFrakClient({
         lifecycleManager,
         configPromise,
         contextSent,
-        openPanel,
+        analytics,
         track,
         clientId: resolvedClientId,
     })
@@ -213,7 +215,7 @@ export async function createIFrameFrakClient({
         request: rpcClient.request,
         listenerRequest: rpcClient.listen,
         destroy,
-        openPanel,
+        analytics,
     };
 }
 
@@ -268,20 +270,6 @@ function buildResolvedSdkConfig(resolved: SdkResolvedConfig) {
     return resolved.attribution
         ? { attribution: resolved.attribution }
         : undefined;
-}
-
-/** Extracted from `sendLifecycleConfig` to keep its cognitive complexity in budget. */
-function updateOpenPanelMerchantProps(
-    openPanel: OpenPanel | undefined,
-    resolved: SdkResolvedConfig
-): void {
-    if (!openPanel) return;
-    const current = openPanel.global ?? {};
-    openPanel.setGlobalProperties({
-        ...current,
-        merchant_id: resolved.merchantId,
-        domain: resolved.domain ?? "",
-    });
 }
 
 async function hashMergeToken(token: string): Promise<Uint8Array | undefined> {
@@ -378,7 +366,7 @@ async function postConnectionSetup({
     lifecycleManager,
     configPromise,
     contextSent,
-    openPanel,
+    analytics,
     track,
     clientId,
 }: {
@@ -389,7 +377,7 @@ async function postConnectionSetup({
     lifecycleManager: IframeLifecycleManager;
     configPromise: Promise<MerchantConfigResult> | undefined;
     contextSent: Deferred<void>;
-    openPanel: OpenPanel | undefined;
+    analytics: PostHogClient | undefined;
     track: TrackLifecycle | undefined;
     /** Resolved once by the caller — see `createIFrameFrakClient`. */
     clientId: string | undefined;
@@ -456,11 +444,10 @@ async function postConnectionSetup({
         );
     };
 
-    // Send the resolved-config lifecycle event to the iframe.
-    // This is where we also update SDK-side OpenPanel global props with
-    // `merchantId` + `domain` (first time they are known) so every
-    // subsequent SDK event is merchant-attributed. We pass
-    // `sdkAnonymousId` through so the listener can join SDK funnels.
+    // Send the resolved-config lifecycle event to the iframe, and register
+    // `merchant_id` + `domain` as soon as they are known so every later SDK
+    // event is merchant-attributed. `sdkAnonymousId` and `sdkSessionId` let
+    // the listener join the SDK's person and session.
     let mergeTokenConsumed = false;
     // Sends are chained onto this so postMessage order always matches call
     // order: `buildSdkIdentity`'s signing duration varies, so the two
@@ -481,8 +468,12 @@ async function postConnectionSetup({
         // a cold read here could only ever yield `undefined`.
         const sdkAnonymousId = clientId;
         const sourceUrl = window.location.href;
+        const sdkSessionId = analytics?.sessionId;
 
-        updateOpenPanelMerchantProps(openPanel, resolved);
+        analytics?.register({
+            merchant_id: resolved.merchantId,
+            domain: resolved.domain ?? "",
+        });
 
         sendChain = sendChain
             .then(async () => {
@@ -494,6 +485,7 @@ async function postConnectionSetup({
                         allowedDomains: resolved.allowedDomains ?? [],
                         sourceUrl,
                         ...(sdkAnonymousId && { sdkAnonymousId }),
+                        ...(sdkSessionId && { sdkSessionId }),
                         ...(token && { pendingMergeToken: token }),
                         ...(sdkConfig && { sdkConfig }),
                         ...(sdkAnonymousId && {
@@ -544,6 +536,20 @@ async function postConnectionSetup({
         } else {
             await applyFresh();
         }
+    }
+
+    // Seed the listener's rewards cache; best effort, and never on the setup path.
+    const merchantId = sdkConfigStore.getMerchantId();
+    if (merchantId) {
+        fetchRewardsEntry(merchantId)
+            .then((entry) => {
+                if (!iframe.isConnected) return;
+                rpcClient.sendLifecycle({
+                    clientLifecycle: "merchant-rewards",
+                    data: { merchantId, ...entry },
+                });
+            })
+            .catch(() => {});
     }
 
     async function pushCss() {

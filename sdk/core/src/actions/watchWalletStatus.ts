@@ -64,9 +64,7 @@ function walletStatusSideEffect(
         return;
     }
 
-    client.openPanel?.setGlobalProperties({
-        wallet: status.wallet ?? null,
-    });
+    client.analytics?.register({ wallet: status.wallet });
 
     if (status.interactionToken) {
         window.sessionStorage.setItem(

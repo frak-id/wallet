@@ -22,7 +22,9 @@ const CACHE_TTL = 30_000; // 30 seconds
 const DEFAULT_CACHE_KEY = "frak-config-cache";
 const MERCHANT_ID_KEY = "frak-merchant-id";
 
-const cacheState = { key: DEFAULT_CACHE_KEY };
+const cacheState: { key: string; domain?: string; lang?: Language } = {
+    key: DEFAULT_CACHE_KEY,
+};
 
 const isBrowser = typeof window !== "undefined";
 
@@ -148,7 +150,8 @@ export const sdkConfigStore: {
     getConfig: () => SdkResolvedConfig;
     get isResolved(): boolean;
     get isCacheFresh(): boolean;
-    setCacheScope(domain: string, lang?: string): void;
+    get isScoped(): boolean;
+    setCacheScope(domain: string, lang?: Language): void;
     setConfig(config: SdkResolvedConfig): void;
     reset(): void;
     clearCache(): void;
@@ -169,12 +172,19 @@ export const sdkConfigStore: {
         return isCacheFresh();
     },
 
-    setCacheScope(domain: string, lang?: string): void {
+    /** True once setup has scoped the store to the page, so its environment and cached merchant id are known. */
+    get isScoped(): boolean {
+        return cacheState.domain !== undefined;
+    },
+
+    setCacheScope(domain: string, lang?: Language): void {
         const key = `${DEFAULT_CACHE_KEY}:${domain}:${lang ?? ""}`;
         // Keeping the parsed entry makes a repeat `reset()` publish the same
         // object, so subscribers skip the render.
         if (key === cacheState.key) return;
         cacheState.key = key;
+        cacheState.domain = domain;
+        cacheState.lang = lang;
         memoryEntry = null;
     },
 
@@ -211,16 +221,21 @@ export const sdkConfigStore: {
         domain?: string,
         lang?: Language
     ): Promise<MerchantConfigResponse | undefined> {
-        const targetDomain = getTargetDomain(domain);
+        // No args: the page's own scope, so this joins `setupClient`'s request.
+        const scoped = domain === undefined && lang === undefined;
+        const targetDomain = getTargetDomain(
+            scoped ? cacheState.domain : domain
+        );
+        const targetLang = scoped ? cacheState.lang : lang;
         if (!targetDomain) {
             return Promise.resolve(undefined);
         }
 
-        const cacheKey = `sdkConfig:${targetDomain}:${lang ?? ""}`;
+        const cacheKey = `sdkConfig:${targetDomain}:${targetLang ?? ""}`;
 
         return withCache(
             async () => {
-                const result = await fetchFromBackend(targetDomain, lang);
+                const result = await fetchFromBackend(targetDomain, targetLang);
                 // Throw on failure so withCache doesn't cache undefined
                 if (!result) {
                     throw new Error("Config resolution returned empty");

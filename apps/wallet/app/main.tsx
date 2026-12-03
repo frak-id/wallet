@@ -10,7 +10,10 @@ import {
     setupBigIntSerialization,
     supportedLngs,
 } from "@frak-labs/wallet-shared";
-import { initAnalytics } from "@frak-labs/wallet-shared/common/analytics";
+import {
+    capturePageview,
+    initAnalytics,
+} from "@frak-labs/wallet-shared/common/analytics";
 import {
     common as frCommon,
     customized as frCustomized,
@@ -41,9 +44,7 @@ setEnvironment({
     backend: process.env.BACKEND_URL ?? "https://backend.frak.id",
 });
 
-// Initialise analytics (OpenPanel + crashlytics globals) once at bootstrap.
-// Side-effect was previously triggered by importing the analytics module;
-// the explicit call keeps tree-shaking honest now that the side-effect is gone.
+// Before anything else can throw: it also installs the global error handlers.
 initAnalytics("wallet");
 
 // Lazy-load the English bundle on demand. French is bundled (it's our
@@ -60,26 +61,6 @@ i18next.on("languageChanged", async (lng) => {
         i18next.addResourceBundle("en", "common", common);
     }
 });
-
-// Wire global JS error reporting BEFORE anything else can throw — this
-// catches errors emitted during module evaluation, the i18next init, or
-// async work kicked off below. `recordError` no-ops when OpenPanel is not
-// configured, so it's safe everywhere.
-if (typeof window !== "undefined") {
-    window.addEventListener("error", (event) => {
-        recordError(event.error ?? event.message, {
-            source: "window_error",
-            context: {
-                filename: event.filename,
-                lineno: event.lineno,
-                colno: event.colno,
-            },
-        });
-    });
-    window.addEventListener("unhandledrejection", (event) => {
-        recordError(event.reason, { source: "unhandled_rejection" });
-    });
-}
 
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
@@ -112,7 +93,8 @@ const router = createRouter({
 installViewTransitionOptOut(router);
 
 // Subscribe to navigation events to manage root element attributes
-router.subscribe("onResolved", ({ toLocation }) => {
+router.subscribe("onResolved", ({ toLocation, pathChanged }) => {
+    if (pathChanged) capturePageview();
     const rootElement = document.querySelector(":root") as HTMLElement;
     if (!rootElement) return;
 

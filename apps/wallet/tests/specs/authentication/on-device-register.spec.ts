@@ -11,7 +11,7 @@ test("should register new wallet with biometrics successfully", async ({
     let analyticsRequestsCount = 0;
     await analyticsApi.interceptAnalyticsRoute((route) => {
         analyticsRequestsCount++;
-        route.continue();
+        route.fulfill({ status: 200, body: '{"status":"Ok"}' });
     });
 
     // Navigate to registration page
@@ -31,7 +31,9 @@ test("should register new wallet with biometrics successfully", async ({
     expect(credentials).toHaveLength(1);
 
     // Ensure that we have at least one analytics request
-    expect(analyticsRequestsCount).toBeGreaterThan(0);
+    await expect
+        .poll(() => analyticsRequestsCount, { timeout: 5_000 })
+        .toBeGreaterThan(0);
 });
 
 test("should register a wallet without providing an email", async ({

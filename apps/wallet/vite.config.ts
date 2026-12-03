@@ -20,7 +20,11 @@ import {
     stripAbiInternalType,
 } from "../../packages/dev-tooling/index.ts";
 import { routerGenerationOptions } from "./router.options.ts";
-import { getDefineProps, readDefine } from "./vite.defines.ts";
+import {
+    getDefineProps,
+    readDefine,
+    walletSourceMaps,
+} from "./vite.defines.ts";
 
 const isProd = process.env.STAGE?.includes("prod") ?? false;
 const isTauri = !!process.env.TAURI_CLI_RUNNING;
@@ -421,6 +425,7 @@ export default defineConfig(
                         in: "radix-collection",
                     },
                 }),
+                ...walletSourceMaps(),
             ],
             resolve: {
                 tsconfigPaths: true,

@@ -24,10 +24,7 @@ import {
     merchantsTable,
 } from "../domain/merchant/db/schema";
 import { interactionLogsTable } from "../domain/rewards/db/schema";
-import {
-    openPanelExportClient,
-    serieSum,
-} from "../infrastructure/integrations/openpanel";
+import { queryExplorerCardViews } from "../infrastructure/integrations/posthog/endpoints";
 import { db } from "../infrastructure/persistence/postgres";
 import type {
     PricingRepository,
@@ -46,15 +43,11 @@ type ExplorerQueryParams = {
 // Popularity window: interactions in the trailing 30 days.
 const POPULARITY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
-// Views live in their own long-lived cache: one OpenPanel breakdown serves
-// every merchant/page, and the export API is slow, so we hold it for 2 hours.
+// Views refresh at most every 2 hours: the PostHog endpoint is materialized every 6.
 const VIEWS_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
+// A failed run is retried sooner, serving the last good map meanwhile.
+const VIEWS_FAILURE_CACHE_TTL_MS = 5 * 60 * 1000;
 const VIEWS_CACHE_KEY = "all";
-// OpenPanel has no "all-time" range, so we span from a fixed floor (before the
-// wallet explorer shipped) to now — effectively every recorded card view.
-const VIEWS_SINCE_ISO = "2024-01-01T00:00:00.000Z";
-// The event carries `properties.merchant_id`, matching `merchants.id`.
-const VIEWS_BREAKDOWN = "properties.merchant_id";
 
 export class ExplorerOrchestrator {
     constructor(private readonly pricingRepository: PricingRepository) {}
@@ -65,11 +58,17 @@ export class ExplorerOrchestrator {
     });
 
     // Total explorer-card views per merchant, keyed by a single global key
-    // (one breakdown query covers every merchant). Kept separate from the
-    // per-page query cache so its slow OpenPanel refresh runs at most 2-hourly.
+    // (one endpoint run covers every merchant). Kept separate from the
+    // per-page query cache so the PostHog call runs at most 2-hourly.
     private readonly viewsCache = new LRUCache<string, Map<string, number>>({
         max: 1,
         ttl: VIEWS_CACHE_TTL_MS,
+        fetchMethod: async (_key, stale, { options }) => {
+            const views = await queryExplorerCardViews();
+            if (views) return views;
+            options.ttl = VIEWS_FAILURE_CACHE_TTL_MS;
+            return stale ?? new Map<string, number>();
+        },
     });
 
     async queryMerchants(
@@ -218,42 +217,15 @@ export class ExplorerOrchestrator {
     }
 
     /**
-     * Total `explorer_card_viewed` impressions per merchant id, from OpenPanel.
-     *
-     * One breakdown query (on `properties.merchant_id`) covers every merchant,
-     * and the export API is slow, so the whole map is cached for 2 hours (see
-     * `viewsCache`). A failed/empty OpenPanel response degrades to an empty map
-     * (all merchants report 0 views) rather than breaking the explorer.
+     * Total `explorer_card_viewed` impressions per merchant id, from the
+     * `explorer_card_views` PostHog endpoint. A failed run serves the last
+     * good map (else an empty one) for 5 minutes rather than breaking the explorer.
      */
     private async getViewsByMerchant(): Promise<Map<string, number>> {
-        const cached = this.viewsCache.get(VIEWS_CACHE_KEY);
-        if (cached) {
-            return cached;
-        }
-
-        const response = await openPanelExportClient.getChart({
-            series: [{ name: "explorer_card_viewed" }],
-            startDate: VIEWS_SINCE_ISO,
-            endDate: new Date().toISOString(),
-            range: "custom",
-            interval: "month",
-            breakdowns: [{ name: VIEWS_BREAKDOWN }],
-        });
-
-        // One serie per (event × merchant_id) tuple; `serieSum` totals its
-        // buckets. Multiple series can share a merchant id, so accumulate.
-        const views = new Map<string, number>();
-        for (const serie of response.series) {
-            const merchantId = serie.event.breakdowns?.[VIEWS_BREAKDOWN];
-            if (!merchantId) continue;
-            views.set(
-                merchantId,
-                (views.get(merchantId) ?? 0) + serieSum(serie)
-            );
-        }
-
-        this.viewsCache.set(VIEWS_CACHE_KEY, views);
-        return views;
+        return (
+            (await this.viewsCache.fetch(VIEWS_CACHE_KEY)) ??
+            new Map<string, number>()
+        );
     }
 
     /**

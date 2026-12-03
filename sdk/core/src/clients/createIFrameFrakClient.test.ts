@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { FrakWalletSdkConfig } from "../types/config";
 
-const openPanelTrack = vi.hoisted(() => vi.fn());
-vi.mock("@openpanel/web", () => ({
-    OpenPanel: class {
-        track = openPanelTrack;
-        init = vi.fn();
-        setGlobalProperties = vi.fn();
-        global = {};
-    },
+const analytics = vi.hoisted(() => ({
+    capture: vi.fn(),
+    register: vi.fn(),
+    sessionId: "sdk-session-id",
+}));
+const releaseAnalytics = vi.hoisted(() => vi.fn());
+vi.mock("../utils/analytics/sdkAnalytics", () => ({
+    acquireSdkAnalytics: vi.fn(() => ({
+        analytics,
+        release: releaseAnalytics,
+    })),
+    getSdkAnalytics: vi.fn(() => analytics),
 }));
 
 vi.mock("../config/clientId", () => ({
@@ -57,8 +61,12 @@ let currentConfig: {
 let resolveFreshConfig: (value: unknown) => void;
 let hasCachedConfig = true;
 
+const fetchRewardsEntry = vi.hoisted(() => vi.fn());
+vi.mock("../actions/getMerchantRewards", () => ({ fetchRewardsEntry }));
+
 vi.mock("../config/sdkConfigStore", () => ({
     sdkConfigStore: {
+        getMerchantId: vi.fn(() => currentConfig.merchantId || undefined),
         setCacheScope: vi.fn(),
         reset: vi.fn(),
         clearCache: vi.fn(),
@@ -90,6 +98,11 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
         vi.clearAllMocks();
         localStorage.clear();
         hasCachedConfig = true;
+        fetchRewardsEntry.mockReset();
+        fetchRewardsEntry.mockResolvedValue({
+            rewards: [],
+            fetchedAt: 1_000,
+        });
 
         // Real hashing by default; only the unhashable-binding case overrides it.
         const { sha256: realSha256 } = await vi.importActual<
@@ -143,6 +156,12 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
             .filter((event) => event.clientLifecycle === "resolved-config");
     }
 
+    function merchantRewardsCalls() {
+        return sendLifecycle.mock.calls
+            .map(([event]) => event)
+            .filter((event) => event.clientLifecycle === "merchant-rewards");
+    }
+
     function makeIframe(): HTMLIFrameElement {
         const iframe = document.createElement("iframe");
         document.body.appendChild(iframe);
@@ -161,9 +180,8 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
         );
 
         // Not awaited: the client is still being built while we drive the
-        // config resolution below. `createIFrameFrakClient` is now async (it
-        // resolves the anonymous id before wiring OpenPanel), so give it a
-        // turn to reach `sdkConfigStore.resolve()` and populate
+        // config resolution below. `createIFrameFrakClient` is async (it
+        // resolves the anonymous id first), so give it a turn to reach `sdkConfigStore.resolve()` and populate
         // `resolveFreshConfig`.
         void createIFrameFrakClient({
             config: baseConfig(),
@@ -194,6 +212,117 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
         const [firstCall, secondCall] = resolvedConfigCalls();
         expect(firstCall.data.merchantId).toBe("cached-merchant");
         expect(secondCall.data.merchantId).toBe("fresh-merchant");
+    });
+
+    test("hands the SDK analytics session and client id to the listener on every resolved-config", async () => {
+        const { createIFrameFrakClient } = await import(
+            "./createIFrameFrakClient"
+        );
+
+        const client = await createIFrameFrakClient({
+            config: baseConfig(),
+            iframe: makeIframe(),
+        });
+        resolveFreshConfig({
+            merchantId: "fresh-merchant",
+            domain: "fresh.example.com",
+            allowedDomains: [],
+        });
+        await client.waitForSetup;
+
+        await vi.waitFor(() => expect(resolvedConfigCalls()).toHaveLength(2), {
+            timeout: 1000,
+        });
+        await client.destroy();
+        for (const call of resolvedConfigCalls()) {
+            expect(call.data.sdkSessionId).toBe("sdk-session-id");
+            expect(call.data.sdkAnonymousId).toBe("anon-client-id");
+        }
+        expect(analytics.register).toHaveBeenLastCalledWith({
+            merchant_id: "fresh-merchant",
+            domain: "fresh.example.com",
+        });
+    });
+
+    test("captures sdk_initialized and releases the page analytics client on destroy", async () => {
+        const { createIFrameFrakClient } = await import(
+            "./createIFrameFrakClient"
+        );
+
+        const client = await createIFrameFrakClient({
+            config: baseConfig(),
+            iframe: makeIframe(),
+        });
+
+        expect(client.analytics).toBe(analytics);
+        expect(analytics.capture).toHaveBeenCalledWith("sdk_initialized", {
+            sdk_version: process.env.SDK_VERSION,
+        });
+        expect(releaseAnalytics).not.toHaveBeenCalled();
+
+        await client.waitForSetup;
+        await client.destroy({ detachOnly: true });
+        await client.destroy();
+        expect(releaseAnalytics).toHaveBeenCalled();
+    });
+
+    test("seeds the listener with the page's rewards once they are fetched", async () => {
+        const entry = {
+            rewards: [{ campaignId: "c1" }],
+            fetchedAt: 4_242,
+        };
+        fetchRewardsEntry.mockResolvedValue(entry);
+        const { createIFrameFrakClient } = await import(
+            "./createIFrameFrakClient"
+        );
+
+        void createIFrameFrakClient({
+            config: baseConfig(),
+            iframe: makeIframe(),
+        });
+
+        await vi.waitFor(() => expect(merchantRewardsCalls()).toHaveLength(1));
+        expect(fetchRewardsEntry).toHaveBeenCalledWith("cached-merchant");
+        expect(merchantRewardsCalls()[0]).toEqual({
+            clientLifecycle: "merchant-rewards",
+            data: { merchantId: "cached-merchant", ...entry },
+        });
+    });
+
+    test("sends no rewards when the page's fetch fails, and setup still completes", async () => {
+        fetchRewardsEntry.mockRejectedValue(new Error("backend down"));
+        const { createIFrameFrakClient } = await import(
+            "./createIFrameFrakClient"
+        );
+
+        await createIFrameFrakClient({
+            config: baseConfig(),
+            iframe: makeIframe(),
+        });
+        await vi.waitFor(() => expect(fetchRewardsEntry).toHaveBeenCalled());
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(merchantRewardsCalls()).toHaveLength(0);
+    });
+
+    test("does not hold setup while the rewards are in flight", async () => {
+        fetchRewardsEntry.mockReturnValue(new Promise(() => {}));
+        const { createIFrameFrakClient } = await import(
+            "./createIFrameFrakClient"
+        );
+
+        const client = await createIFrameFrakClient({
+            config: baseConfig(),
+            iframe: makeIframe(),
+        });
+        await vi.waitFor(() => expect(resolveFreshConfig).toBeDefined());
+        resolveFreshConfig({
+            merchantId: "cached-merchant",
+            domain: "cached.example.com",
+            allowedDomains: [],
+        });
+
+        await expect(client.waitForSetup).resolves.toBeUndefined();
     });
 
     test("holds RPC requests until the first resolved-config is actually posted", async () => {
@@ -467,6 +596,14 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
     });
 
     test("removes the freshness listener when destroy wins the race against setup", async () => {
+        // The handshake tracker owns its own `visibilitychange` listener.
+        const { acquireSdkAnalytics } = await import(
+            "../utils/analytics/sdkAnalytics"
+        );
+        vi.mocked(acquireSdkAnalytics).mockReturnValueOnce({
+            analytics: undefined,
+            release: releaseAnalytics,
+        });
         const addSpy = vi.spyOn(document, "addEventListener");
         const removeSpy = vi.spyOn(document, "removeEventListener");
 
@@ -747,8 +884,6 @@ describe("createIFrameFrakClient - asset push failures", () => {
     beforeEach(async () => {
         vi.clearAllMocks();
         localStorage.clear();
-        vi.stubEnv("OPEN_PANEL_API_URL", "https://op.example.com");
-        vi.stubEnv("OPEN_PANEL_SDK_CLIENT_ID", "op-client-id");
 
         currentConfig = {
             isResolved: true,
@@ -771,7 +906,6 @@ describe("createIFrameFrakClient - asset push failures", () => {
     });
 
     afterEach(() => {
-        vi.unstubAllEnvs();
         vi.restoreAllMocks();
     });
 
@@ -791,7 +925,7 @@ describe("createIFrameFrakClient - asset push failures", () => {
     }
 
     function handshakeFailures() {
-        return openPanelTrack.mock.calls
+        return analytics.capture.mock.calls
             .filter(([event]) => event === "sdk_iframe_handshake_failed")
             .map(([, properties]) => properties);
     }

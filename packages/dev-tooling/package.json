@@ -22,6 +22,8 @@
     "@typescript/native": "catalog:"
   },
   "dependencies": {
+    "@posthog/cli": "catalog:",
+    "@posthog/rollup-plugin": "catalog:",
     "es-check": "9.6.4"
   }
 }

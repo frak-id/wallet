@@ -7,6 +7,7 @@ export {
     type InstallCredentialCallSite,
     type InstallCredentialOutcome,
     infraMetrics,
+    type PostHogEndpointFailureKind,
 } from "./infraMetrics";
 export { type ProductEventMap, productEvents } from "./productEvents";
 export {

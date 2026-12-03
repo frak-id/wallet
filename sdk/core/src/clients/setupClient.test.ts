@@ -326,6 +326,29 @@ describe("setupClient", () => {
             );
         });
 
+        test("publishes the environment before the scoped config", async () => {
+            const { setupClient } = await import("./setupClient");
+            const { createIframe } = await import("../utils");
+            const { getBackendUrl } = await import("../config/environment");
+            vi.mocked(createIframe).mockResolvedValue(undefined);
+            const backends: string[] = [];
+            const onConfig = () => backends.push(getBackendUrl());
+            window.addEventListener("frak:config", onConfig);
+
+            await setupClient({
+                config: {
+                    ...config,
+                    env: {
+                        wallet: "https://wallet.scope-order.test",
+                        backend: "https://backend.scope-order.test",
+                    },
+                },
+            });
+            window.removeEventListener("frak:config", onConfig);
+
+            expect(backends[0]).toBe("https://backend.scope-order.test");
+        });
+
         test("leaves the config unresolved when the store has no cache", async () => {
             const { setupClient } = await import("./setupClient");
             const { createIframe } = await import("../utils");
@@ -357,15 +380,25 @@ describe("setupClient", () => {
             waitForConnection: Promise.resolve(true),
         };
         let fetchMock: ReturnType<typeof vi.fn>;
+        const urls = (path: string) =>
+            fetchMock.mock.calls
+                .map(([url]) => String(url))
+                .filter((url) => url.includes(path));
 
         beforeEach(async () => {
             const { sdkConfigStore } = await import("../config/sdkConfigStore");
+            const { clearAllCache } = await import("../utils/cache");
             sdkConfigStore.clearCache();
+            clearAllCache();
             localStorage.clear();
+            sessionStorage.clear();
             window.__frakSdkConfig = undefined;
-            fetchMock = vi.fn(async () => ({
+            fetchMock = vi.fn(async (url: string) => ({
                 ok: true,
-                json: async () => merchantResponse,
+                json: async () =>
+                    url.includes("estimated-rewards")
+                        ? { rewards: [] }
+                        : merchantResponse,
             }));
             vi.stubGlobal("fetch", fetchMock);
         });
@@ -389,9 +422,9 @@ describe("setupClient", () => {
             const setup = setupClient({ config });
 
             await vi.waitFor(() => expect(createIframe).toHaveBeenCalled());
-            expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
-                "https://backend.fra436.test/user/merchant/resolve?domain=shop.example.com&lang=en"
-            );
+            expect(urls("/resolve")).toEqual([
+                "https://backend.fra436.test/user/merchant/resolve?domain=shop.example.com&lang=en",
+            ]);
             expect(createIFrameFrakClient).not.toHaveBeenCalled();
 
             const iframe = document.createElement("iframe");
@@ -402,7 +435,43 @@ describe("setupClient", () => {
             await expect(
                 sdkConfigStore.resolve("shop.example.com", "en")
             ).resolves.toEqual(merchantResponse);
-            expect(fetchMock).toHaveBeenCalledOnce();
+            expect(urls("/resolve")).toHaveLength(1);
+        });
+
+        test("starts the rewards request as soon as the merchant is resolved, before the iframe loads", async () => {
+            const { setupClient } = await import("./setupClient");
+            const { createIframe } = await import("../utils");
+            vi.mocked(createIframe).mockReturnValue(new Promise(() => {}));
+
+            void setupClient({ config });
+
+            await vi.waitFor(() =>
+                expect(urls("/estimated-rewards")).toEqual([
+                    "https://backend.fra436.test/user/merchant/estimated-rewards?merchantId=merchant-fetched",
+                ])
+            );
+            expect(urls("/resolve")).toHaveLength(1);
+        });
+
+        test("does not break setup when the rewards request fails", async () => {
+            const { setupClient } = await import("./setupClient");
+            const { createIframe } = await import("../utils");
+            const { createIFrameFrakClient } = await import(
+                "./createIFrameFrakClient"
+            );
+            fetchMock.mockImplementation(async (url: string) =>
+                url.includes("estimated-rewards")
+                    ? { ok: false, status: 500, json: async () => ({}) }
+                    : { ok: true, json: async () => merchantResponse }
+            );
+            vi.mocked(createIframe).mockResolvedValue(
+                document.createElement("iframe")
+            );
+            vi.mocked(createIFrameFrakClient).mockReturnValue(
+                mockClient as any
+            );
+
+            await expect(setupClient({ config })).resolves.toBe(mockClient);
         });
 
         test("fetches early with the page's <html lang> when metadata.lang is unset", async () => {
@@ -428,12 +497,12 @@ describe("setupClient", () => {
                 document.documentElement.lang = previousLang;
             }
 
-            expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
-                "https://backend.fra436.test/user/merchant/resolve?domain=shop.example.com&lang=fr"
-            );
+            expect(urls("/resolve")).toEqual([
+                "https://backend.fra436.test/user/merchant/resolve?domain=shop.example.com&lang=fr",
+            ]);
         });
 
-        test("starts no fetch when the cache is fresh", async () => {
+        test("starts no config fetch when the cache is fresh, and prefetches the rewards of its merchant", async () => {
             const { setupClient } = await import("./setupClient");
             const { createIframe } = await import("../utils");
             const { createIFrameFrakClient } = await import(
@@ -455,7 +524,10 @@ describe("setupClient", () => {
 
             await setupClient({ config });
 
-            expect(fetchMock).not.toHaveBeenCalled();
+            expect(urls("/resolve")).toEqual([]);
+            expect(urls("/estimated-rewards")).toEqual([
+                "https://backend.fra436.test/user/merchant/estimated-rewards?merchantId=merchant-cached",
+            ]);
         });
     });
 

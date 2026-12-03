@@ -73,7 +73,6 @@
     "@frak-labs/backend-elysia": "workspace:*",
     "@frak-labs/core-sdk": "workspace:*",
     "@frak-labs/design-system": "workspace:*",
-    "@openpanel/web": "catalog:",
     "@tanstack/markdown": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tauri-apps/api": "catalog:",

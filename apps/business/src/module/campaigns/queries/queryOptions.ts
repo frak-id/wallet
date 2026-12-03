@@ -93,7 +93,7 @@ export const overviewSummaryQueryOptions = ({
     });
 
 /**
- * Funnels + sharing breakdown — sourced from OpenPanel via
+ * Funnels + sharing breakdown — sourced from PostHog via
  * `GET /business/merchant/:merchantId/campaigns/overview/analytics`.
  * Lives behind its own Suspense boundary so the slower analytics call
  * doesn't block the KPI/summary cards from painting.
