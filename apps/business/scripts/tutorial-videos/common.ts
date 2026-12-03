@@ -118,9 +118,18 @@ function installCursorOverlay(css: string) {
             style.textContent = css;
             document.head.append(style);
         }
+        // A manual popover joins the top layer, above any z-index and the page's own popovers
+        // (Frak's wallet iframe is one); the inline styles undo the popover and theme defaults.
+        const overlay = { display: "block", inset: "auto", padding: "0" };
+        const lift = (el: HTMLElement) => {
+            el.popover = "manual";
+            document.documentElement.append(el);
+            el.showPopover();
+        };
         const cursor = document.createElement("div");
         cursor.id = KEY;
         Object.assign(cursor.style, {
+            ...overlay,
             position: "fixed",
             zIndex: "2147483647",
             pointerEvents: "none",
@@ -135,9 +144,23 @@ function installCursorOverlay(css: string) {
             left: "-40px",
             top: "-40px",
         });
-        document.documentElement.append(cursor);
+        lift(cursor);
+        const coveredBy = new WeakSet<Element>();
+        const stayOnTop = () => {
+            for (const el of document.querySelectorAll(
+                ":modal, :popover-open"
+            )) {
+                if (el === cursor || coveredBy.has(el)) continue;
+                coveredBy.add(el);
+                cursor.hidePopover();
+                cursor.showPopover();
+            }
+        };
+        // `toggle` does not bubble, so it is caught on its way down.
+        document.addEventListener("toggle", stayOnTop, true);
         let at: { x: number; y: number } | null = null;
         const place = (x: number, y: number) => {
+            stayOnTop();
             at = { x, y };
             cursor.style.left = `${x}px`;
             cursor.style.top = `${y}px`;
@@ -159,6 +182,8 @@ function installCursorOverlay(css: string) {
                 // The press lasts ~2 video frames, so a ring that outlives it shows where the click landed.
                 const ring = document.createElement("div");
                 Object.assign(ring.style, {
+                    ...overlay,
+                    background: "transparent",
                     position: "fixed",
                     zIndex: "2147483646",
                     pointerEvents: "none",
@@ -170,7 +195,7 @@ function installCursorOverlay(css: string) {
                     left: `${at.x}px`,
                     top: `${at.y}px`,
                 });
-                document.documentElement.append(ring);
+                lift(ring);
                 ring.animate(
                     [
                         { transform: "scale(.3)", opacity: 1 },
@@ -189,6 +214,38 @@ export function installCursor(context: BrowserContext, css = "") {
 }
 
 export type Point = { x: number; y: number };
+
+/** Center and width of the text `el` renders (shadow DOM and slots included), relative to its own box; null without text. */
+function renderedText(el: Element) {
+    const rects: DOMRect[] = [];
+    const visit = (node: Node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            if (!node.textContent?.trim()) return;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            rects.push(...range.getClientRects());
+        } else if (node instanceof HTMLSlotElement) {
+            node.assignedNodes({ flatten: true }).forEach(visit);
+        } else if (node instanceof Element && node.shadowRoot) {
+            node.shadowRoot.childNodes.forEach(visit);
+        } else {
+            node.childNodes.forEach(visit);
+        }
+    };
+    visit(el);
+    const shown = rects.filter((r) => r.width > 2 && r.height > 2);
+    if (!shown.length) return null;
+    const left = Math.min(...shown.map((r) => r.left));
+    const right = Math.max(...shown.map((r) => r.right));
+    const top = Math.min(...shown.map((r) => r.top));
+    const bottom = Math.max(...shown.map((r) => r.bottom));
+    const own = el.getBoundingClientRect();
+    return {
+        x: (left + right) / 2 - own.left,
+        y: (top + bottom) / 2 - own.top,
+        width: right - left,
+    };
+}
 
 /** Mouse helpers that move the real mouse and the drawn cursor in lockstep, so recordings show both. `start` is where the cursor begins (default: lower right). */
 export function createMouse(
@@ -247,7 +304,13 @@ export function createMouse(
             box = await target.boundingBox();
         }
         if (!box) throw new Error(`${target} has no box to point at`);
-        await point(box.x + box.width / 2, box.y + box.height / 2);
+        // A person clicks a full-width link on its words, not in the empty space beside them.
+        const text = await target.evaluate(renderedText).catch(() => null);
+        if (text && text.width < box.width * 0.6) {
+            await point(box.x + text.x, box.y + text.y);
+        } else {
+            await point(box.x + box.width / 2, box.y + box.height / 2);
+        }
         await pause(150);
     };
 

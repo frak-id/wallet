@@ -7,10 +7,14 @@ import shopifyAppearanceEn from "./assets/shopify-appearance.en.mp4";
 import shopifyAppearanceFr from "./assets/shopify-appearance.fr.mp4";
 import shopifyBannerEn from "./assets/shopify-banner.en.mp4";
 import shopifyBannerFr from "./assets/shopify-banner.fr.mp4";
+import shopifyCustomerShareEn from "./assets/shopify-customer-share.en.mp4";
+import shopifyCustomerShareFr from "./assets/shopify-customer-share.fr.mp4";
 import shopifySetupEn from "./assets/shopify-setup.en.mp4";
 import shopifySetupFr from "./assets/shopify-setup.fr.mp4";
 import shopifyShareButtonEn from "./assets/shopify-share-button.en.mp4";
 import shopifyShareButtonFr from "./assets/shopify-share-button.fr.mp4";
+import shopifyThankYouEn from "./assets/shopify-thank-you.en.mp4";
+import shopifyThankYouFr from "./assets/shopify-thank-you.fr.mp4";
 import welcomeTourEn from "./assets/welcome-tour.en.mp4";
 import welcomeTourFr from "./assets/welcome-tour.fr.mp4";
 
@@ -69,6 +73,18 @@ export const shopifyMoreTutorials = [
         id: "shopifyAppearance",
         video: { fr: shopifyAppearanceFr, en: shopifyAppearanceEn },
         thumbAt: { fr: 34, en: 34 },
+        framed: true,
+    },
+    {
+        id: "shopifyThankYou",
+        video: { fr: shopifyThankYouFr, en: shopifyThankYouEn },
+        thumbAt: { fr: 24, en: 24 },
+        framed: true,
+    },
+    {
+        id: "shopifyCustomerShare",
+        video: { fr: shopifyCustomerShareFr, en: shopifyCustomerShareEn },
+        thumbAt: { fr: 6, en: 6 },
         framed: true,
     },
 ] as const satisfies readonly TutorialVideo[];

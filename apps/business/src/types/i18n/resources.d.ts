@@ -3198,8 +3198,12 @@ export default interface Resources {
         "description": "At the top of your home page.",
         "title": "Add the referral banner"
       },
+      "shopifyCustomerShare": {
+        "description": "From the share button to the copied link. The €5 reward is an example.",
+        "title": "See what your customers see"
+      },
       "shopifyMore": {
-        "intro": "Two more videos: a page that turns your customers into ambassadors, then your logo and your store's listing in the Frak app.",
+        "intro": "Four more videos: your ambassador page, your logo and your store in the Frak app, the share card on your thank-you page, then what your customers see when they share.",
         "title": "Go further"
       },
       "shopifySetup": {
@@ -3209,6 +3213,10 @@ export default interface Resources {
       "shopifyShareButton": {
         "description": "Under the buy button, on your product pages.",
         "title": "Add the share button"
+      },
+      "shopifyThankYou": {
+        "description": "Right after the purchase, on the thank-you and order status pages.",
+        "title": "Add the share card to your thank-you page"
       },
       "shopifyTheme": {
         "intro": "Two short videos: the share button on your product pages, then the referral banner on your home page.",

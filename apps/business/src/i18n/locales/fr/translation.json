@@ -3215,7 +3215,7 @@
         },
         "shopifyMore": {
             "title": "Aller plus loin",
-            "intro": "Deux vidéos de plus : une page qui fait de vos clients des ambassadeurs, puis votre logo et la fiche de votre boutique dans l'app Frak."
+            "intro": "Quatre vidéos de plus : votre page ambassadeur, votre logo et votre boutique dans l'app Frak, la carte de partage sur votre page de remerciement, puis ce que voient vos clients quand ils partagent."
         },
         "shopifyAmbassador": {
             "title": "Publier votre page ambassadeur",
@@ -3224,6 +3224,14 @@
         "shopifyAppearance": {
             "title": "Ajouter votre logo et votre boutique dans l'app Frak",
             "description": "Votre logo sur la page de partage, votre boutique dans l'app Frak."
+        },
+        "shopifyThankYou": {
+            "title": "Ajouter la carte de partage sur la page de remerciement",
+            "description": "Juste après l'achat, sur la page de remerciement et la page de suivi de commande."
+        },
+        "shopifyCustomerShare": {
+            "title": "Voir ce que voient vos clients",
+            "description": "Du bouton de partage au lien copié. La récompense de 5 € est un exemple."
         }
     }
 }

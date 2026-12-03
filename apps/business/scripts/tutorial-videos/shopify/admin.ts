@@ -99,12 +99,18 @@ const ADMIN_STRINGS = {
         frVerified: true,
     },
     devStoreBadge: { en: "dev", fr: "dev", frVerified: true },
-    // The next three were read in a French admin first; the English ones are guesses.
     grantAccess: { en: "Update", fr: "Mettre à jour", frVerified: true },
     addFiles: { en: "Add files", fr: "Ajouter des fichiers", frVerified: true },
     storefrontPassword: {
         en: "Password",
         fr: "Mot de passe",
+        frVerified: true,
+    },
+    addedBlocks: { en: "Added", fr: "Ajoutés", frVerified: true },
+    goToBlock: { en: "Go to block", fr: "Accéder au bloc", frVerified: true },
+    removeBlock: {
+        en: "Remove block",
+        fr: "Supprimer le bloc",
         frVerified: true,
     },
 } satisfies Record<string, AdminString>;

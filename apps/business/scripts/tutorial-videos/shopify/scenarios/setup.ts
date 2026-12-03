@@ -1,4 +1,6 @@
 import { join } from "node:path";
+import type { MerchantReward } from "@frak-labs/core-sdk";
+import { selectBestReward } from "@frak-labs/core-sdk/rewards";
 import type { Locator } from "@playwright/test";
 import { escapeRegExp, translatedPattern } from "../../common";
 import type { AdminKey } from "../admin";
@@ -510,6 +512,183 @@ const appearance: Segment = {
     },
 };
 
+const checkoutEditorUrl = (s: ShopifyStudio) =>
+    `https://${s.store}.myshopify.com/admin/settings/checkout/editor?page=thank-you&context=apps`;
+
+const thankYou: Segment = {
+    id: "thankYou",
+    description:
+        "Appearance page: Open the checkout editor, add the Frak card to the thank-you page and save.",
+    async run(s) {
+        await s.openApp();
+        s.markStart();
+        await s.guidedClick(appNavLink(s, "navigation.appearance"));
+        const open = s.app.getByRole("button", {
+            name: s.t("appearance.checkoutExtension.link"),
+            exact: true,
+        });
+        await s.expect(open).toBeAttached({ timeout: 60_000 });
+        await s.moveTo(open);
+        await s.read(s.t("appearance.checkoutExtension.description"));
+        // The editor opens in a new tab, which the recorder follows in this one.
+        await s.guidedClick(open);
+        await s.page.waitForURL(/\/settings\/checkout\/editor/, {
+            timeout: 60_000,
+        });
+        const add = s.page.getByRole("button", {
+            name: s.admin("addBlock"),
+            exact: true,
+        });
+        await s.expect(add).toBeVisible({ timeout: 90_000 });
+        await s.pause(2000);
+        await s.guidedClick(add);
+        // The menu lists the thank-you page first, then the order status page.
+        await s.guidedClick(
+            s.page.getByRole("menu").getByRole("button").first()
+        );
+        const card = s.page
+            .frameLocator('iframe[name="CheckoutEditorPreview"]')
+            .getByText(/reward|récompense/i)
+            .first();
+        await s.expect(card).toBeVisible({ timeout: 30_000 });
+        await s.moveTo(card);
+        await s.pause(5000);
+        const save = s.page.getByRole("button", {
+            name: s.admin("save"),
+            exact: true,
+        });
+        await s.guidedClick(save);
+        await s.expect(save).toBeDisabled({ timeout: 30_000 });
+        await s.pause(3000);
+    },
+    async reset(s) {
+        await s.page.goto(checkoutEditorUrl(s));
+        const added = s.page.getByRole("button", {
+            name: new RegExp(`^${s.admin("addedBlocks")} [1-9]`),
+        });
+        const empty = s.page.getByRole("button", {
+            name: `${s.admin("addedBlocks")} 0`,
+        });
+        await s.expect(added.or(empty)).toBeVisible({ timeout: 90_000 });
+        if (await empty.isVisible()) return;
+        await added.click();
+        await s.page
+            .getByRole("button", { name: s.admin("goToBlock"), exact: true })
+            .first()
+            .click();
+        await s.page
+            .getByRole("button", { name: s.admin("removeBlock"), exact: true })
+            .click();
+        const save = s.page.getByRole("button", {
+            name: s.admin("save"),
+            exact: true,
+        });
+        await save.click();
+        await s.expect(save).toBeDisabled({ timeout: 30_000 });
+    },
+};
+
+/** The test-data product the customer video opens; any product with the share button would do. */
+const SHARE_PRODUCT = "the-complete-snowboard";
+
+const eur = (amount: number) => ({
+    amount,
+    eurAmount: amount,
+    usdAmount: amount * 1.17,
+    gbpAmount: amount * 0.85,
+});
+
+/** A dev store cannot run a funded campaign, so the customer video stages one: €5 for each side. */
+const DEMO_REWARD: MerchantReward = {
+    campaignId: "00000000-0000-4000-8000-000000000000",
+    name: "Demo",
+    interactionTypeKey: "purchase",
+    referrer: { payoutType: "fixed", amount: eur(5) },
+    referee: { payoutType: "fixed", amount: eur(5) },
+    conditions: [],
+    expiresAt: null,
+};
+
+const pick = <T extends string>(options: readonly T[], value: string | null) =>
+    options.find((option) => option === value);
+
+/** Answers the reward requests of the recorder's browser only, the way the backend would for `DEMO_REWARD`. */
+async function stageDemoReward(s: ShopifyStudio) {
+    await s.page
+        .context()
+        .route("**/user/merchant/estimated-rewards**", async (route) => {
+            if (route.request().method() !== "GET") return route.continue();
+            const response = await route.fetch();
+            const query = new URL(route.request().url()).searchParams;
+            const rewards = [DEMO_REWARD];
+            const best =
+                query.get("formatted") === "1"
+                    ? selectBestReward(rewards, {
+                          currency: pick(
+                              ["eur", "usd", "gbp"] as const,
+                              query.get("currency")
+                          ),
+                          targetInteraction: pick(
+                              [
+                                  "referral",
+                                  "create_referral_link",
+                                  "purchase",
+                              ] as const,
+                              query.get("targetInteraction")
+                          ),
+                          audience: pick(
+                              ["referrer", "referee"] as const,
+                              query.get("audience")
+                          ),
+                      })
+                    : undefined;
+            await route.fulfill({
+                response,
+                json: { rewards, ...(best && { best }) },
+            });
+        });
+}
+
+const customerShare: Segment = {
+    id: "customerShare",
+    description:
+        "What a customer sees: the share button on a product page, Frak's sharing window, Copy link.",
+    async run(s) {
+        await unlockStorefront(s);
+        await stageDemoReward(s);
+        await s.page.goto(storefrontUrl(s, `/products/${SHARE_PRODUCT}`));
+        const listener = s.page.frameLocator('iframe[src*="/listener"]');
+        await listener.locator("body").waitFor({ state: "attached" });
+        // The listener caches a language on the wallet origin; drop it so this take follows the browser, like a first visit.
+        const frame = s.page
+            .frames()
+            .find((f) => f.url().includes("/listener"));
+        await frame?.evaluate(() => {
+            localStorage.removeItem("i18nextLng");
+            sessionStorage.removeItem("i18nextLng");
+        });
+        await s.page.reload();
+        // The label is the merchant's own text, so match Frak's component instead.
+        const share = s.page.locator("frak-button-share button").first();
+        await s.expect(share).toBeVisible({ timeout: 60_000 });
+        await s.page.waitForTimeout(3000);
+        s.markStart();
+        await s.pause(2000);
+        await s.moveTo(share);
+        await s.pause(2000);
+        await s.guidedClick(share);
+        const copy = listener.getByRole("button", {
+            name: s.lang === "fr" ? "Copier le lien" : "Copy link",
+        });
+        await s.expect(copy).toBeVisible({ timeout: 30_000 });
+        await s.pause(6000);
+        await s.guidedClick(copy);
+        await s.pause(5000);
+    },
+    // Sharing changes nothing on the store.
+    async reset() {},
+};
+
 /** Steps 6 and 7: "Finish your setup" cards on the dashboard, each opening the theme editor to add one block. */
 function finishStep(
     step: 6 | 7,
@@ -700,5 +879,7 @@ export const shopifySetup: ShopifyScenario = {
         ambassador,
         ambassadorLive,
         appearance,
+        thankYou,
+        customerShare,
     ],
 };

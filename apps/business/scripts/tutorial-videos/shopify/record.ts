@@ -272,7 +272,12 @@ export async function recordShopify(run: ShopifyRun): Promise<boolean> {
     const cursorStart =
         before === undefined ? undefined : readCursor(clipsDir, before);
 
-    const context = await launchShopifyChrome(run.profile, run.size, rawDir);
+    const context = await launchShopifyChrome(
+        run.profile,
+        run.size,
+        rawDir,
+        run.lang
+    );
     await installCursor(context);
     const page = await context.newPage();
     const openedAt = Date.now();
