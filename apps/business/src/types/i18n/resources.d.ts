@@ -3191,7 +3191,7 @@ export default interface Resources {
         "title": "Add the referral banner"
       },
       "shopifySetup": {
-        "description": "From installing the app to switching Frak on in your theme, in one minute.",
+        "description": "From installing the app to your reward budget and your first campaign, in under three minutes.",
         "title": "Set up Frak on Shopify"
       },
       "shopifyShareButton": {

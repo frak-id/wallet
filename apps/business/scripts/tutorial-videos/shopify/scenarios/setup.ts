@@ -137,6 +137,91 @@ const step5: Segment = {
     },
 };
 
+/** A link of the app's own section in the admin sidebar. */
+const appNavLink = ({ page, t }: ShopifyStudio, key: string) =>
+    page
+        .getByRole("navigation")
+        .first()
+        .getByRole("link", { name: t(key), exact: true });
+
+const budget: Segment = {
+    id: "budget",
+    description:
+        "Reward budget page: types an amount, Add funds, then Shopify's billing screen, left unapproved; returns to the app.",
+    async run(s) {
+        await s.openApp();
+        s.markStart();
+        await s.guidedClick(appNavLink(s, "navigation.funding"));
+        await s
+            .expect(
+                s.app.getByRole("heading", {
+                    level: 1,
+                    name: s.t("funding.title"),
+                })
+            )
+            .toBeVisible({ timeout: 60_000 });
+        const amount = s.app.getByRole("spinbutton", {
+            name: s.t("status.purchase.amountToFund"),
+        });
+        await s.moveTo(amount);
+        await s.read(s.t("status.purchase.twoStepNotice"));
+        await s.type(amount, "100", 150);
+        await s.guidedClick(
+            s.app.getByRole("button", {
+                name: s.t("status.purchase.fundBank"),
+                exact: true,
+            })
+        );
+        await s
+            .expect(s.app.getByText(s.t("status.purchase.confirmNow")))
+            .toBeVisible({ timeout: 30_000 });
+        // Shopify's billing screen opens in a new tab, which the recorder follows in this one.
+        await s.guidedClick(
+            s.app
+                .getByRole("button", {
+                    name: s.t("status.purchase.confirm"),
+                    exact: true,
+                })
+                .first()
+        );
+        await s.page.waitForURL(/\/charges\//, { timeout: 60_000 });
+        const title = s.page.getByRole("heading", { level: 1 }).first();
+        await s.expect(title).toBeVisible({ timeout: 60_000 });
+        await s.moveTo(title);
+        await s.pause(3500);
+        await s.guidedClick(
+            s.page
+                .getByRole("navigation")
+                .first()
+                .getByRole("link", { name: s.shopifyApp.name, exact: true })
+        );
+        await s.openApp();
+    },
+};
+
+const campaigns: Segment = {
+    id: "campaigns",
+    description:
+        "Campaigns page: Create a campaign, which opens the Frak dashboard in a new tab (the video continues with the dashboard recording).",
+    async run(s) {
+        await s.openApp();
+        s.markStart();
+        await s.guidedClick(appNavLink(s, "navigation.campaigns"));
+        const create = s.app
+            .getByRole("button", {
+                name: s.t("campaigns.createNew"),
+                exact: true,
+            })
+            .first();
+        await s.expect(create).toBeVisible({ timeout: 60_000 });
+        await s.moveTo(create);
+        await s.read(s.t("campaigns.description"));
+        // The clip stops on the click: the video goes on with the dashboard's own recording.
+        await s.click(create);
+        await s.pause(600);
+    },
+};
+
 /** Steps 6 and 7: "Finish your setup" cards on the dashboard, each opening the theme editor to add one block. */
 function finishStep(
     step: 6 | 7,
@@ -283,6 +368,8 @@ export const shopifySetup: ShopifyScenario = {
             "Step 4: connects order tracking to Frak."
         ),
         step5,
+        budget,
+        campaigns,
         finishStep(
             6,
             "shareButton",
