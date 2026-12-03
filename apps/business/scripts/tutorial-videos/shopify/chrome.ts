@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type BrowserContext, chromium } from "@playwright/test";
-import type { Size } from "../common";
+import type { Lang, Size } from "../common";
 
 /** Holds a Shopify session, so it lives outside the repo. */
 export const DEFAULT_PROFILE = join(
@@ -38,7 +38,8 @@ export function openLoginChrome(profile: string) {
 export async function launchShopifyChrome(
     profile: string,
     size: Size,
-    videoDir: string
+    videoDir: string,
+    lang: Lang
 ): Promise<BrowserContext> {
     try {
         return await chromium.launchPersistentContext(profile, {
@@ -46,6 +47,8 @@ export async function launchShopifyChrome(
             headless: false,
             ignoreDefaultArgs: ["--enable-automation"],
             args: ["--disable-blink-features=AutomationControlled"],
+            // The customer's language: Frak's sharing window follows it. The admin follows the staff account.
+            locale: lang === "fr" ? "fr-FR" : "en-US",
             viewport: size,
             deviceScaleFactor: 1,
             recordVideo: { dir: videoDir, size },

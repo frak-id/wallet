@@ -1,0 +1,71 @@
+<svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="1600"
+    height="900"
+    viewBox="0 0 1600 900"
+>
+    <title>Alto Boards</title>
+    <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#9cc9ef" />
+            <stop offset="0.65" stop-color="#e6f2fb" />
+            <stop offset="1" stop-color="#fdf3e7" />
+        </linearGradient>
+        <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff" />
+            <stop offset="1" stop-color="#dbe9f6" />
+        </linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#sky)" />
+    <circle cx="1230" cy="210" r="86" fill="#ffd8a8" />
+    <circle cx="1230" cy="210" r="58" fill="#fff1dc" />
+    <path
+        d="M0 560 L180 380 L300 470 L470 280 L640 450 L780 330 L960 500 L1120 300 L1300 460 L1460 360 L1600 450 L1600 900 L0 900 Z"
+        fill="#7aa7d6"
+    />
+    <path
+        d="M470 280 L520 330 L500 350 L470 322 L440 352 L425 325 Z M1120 300 L1168 348 L1148 366 L1120 340 L1094 368 L1080 342 Z M180 380 L220 420 L202 436 L180 414 L160 438 L148 412 Z"
+        fill="#ffffff"
+    />
+    <path
+        d="M0 650 L240 470 L420 590 L640 400 L860 600 L1060 440 L1280 620 L1450 520 L1600 600 L1600 900 L0 900 Z"
+        fill="#3d6aa3"
+    />
+    <path
+        d="M640 400 L700 452 L676 474 L640 444 L606 476 L588 448 Z M1060 440 L1114 486 L1092 506 L1060 478 L1030 508 L1012 480 Z M240 470 L290 508 L268 526 L240 502 L212 528 L196 500 Z"
+        fill="#f2f8fd"
+    />
+    <path
+        d="M0 760 C 260 690, 520 700, 800 740 C 1080 780, 1340 720, 1600 700 L1600 900 L0 900 Z"
+        fill="url(#snow)"
+    />
+    <g fill="#14213d">
+        <path d="M120 760 L150 690 L180 760 Z M128 730 L150 670 L172 730 Z" />
+        <path d="M190 770 L216 708 L242 770 Z M197 742 L216 690 L235 742 Z" />
+        <path
+            d="M1380 735 L1412 660 L1444 735 Z M1388 703 L1412 640 L1436 703 Z"
+        />
+        <path
+            d="M1450 745 L1476 685 L1502 745 Z M1457 718 L1476 668 L1495 718 Z"
+        />
+    </g>
+    <path
+        d="M520 812 C 700 790, 900 800, 1080 830"
+        stroke="#c9dcef"
+        stroke-width="10"
+        fill="none"
+        stroke-linecap="round"
+    />
+    <g transform="translate(940 742) rotate(-12)">
+        <rect x="-70" y="40" width="140" height="14" rx="7" fill="#f4a261" />
+        <circle cx="0" cy="-36" r="14" fill="#14213d" />
+        <path
+            d="M-6 -20 L-30 14 L-10 40 M-6 -20 L18 12 L30 40 M-18 -6 L-46 -16 M2 -10 L34 -26"
+            stroke="#14213d"
+            stroke-width="10"
+            fill="none"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        />
+    </g>
+</svg>

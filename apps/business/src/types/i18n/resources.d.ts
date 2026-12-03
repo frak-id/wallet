@@ -3186,9 +3186,25 @@ export default interface Resources {
       },
       "cta": "Go to the dashboard",
       "intro": "Two short videos to get you started with your dashboard: the guided tour, then creating a campaign.",
+      "shopifyAmbassador": {
+        "description": "A page on your store that explains your referral program.",
+        "title": "Publish your ambassador page"
+      },
+      "shopifyAppearance": {
+        "description": "Your logo on the sharing page, your store in the Frak app.",
+        "title": "Add your logo and your store to the Frak app"
+      },
       "shopifyBanner": {
         "description": "At the top of your home page.",
         "title": "Add the referral banner"
+      },
+      "shopifyCustomerShare": {
+        "description": "From the share button to the copied link. The €5 reward is an example.",
+        "title": "See what your customers see"
+      },
+      "shopifyMore": {
+        "intro": "Four more videos: your ambassador page, your logo and your store in the Frak app, the share card on your thank-you page, then what your customers see when they share.",
+        "title": "Go further"
       },
       "shopifySetup": {
         "description": "From installing the app to your reward budget and your first campaign, in under three minutes.",
@@ -3197,6 +3213,10 @@ export default interface Resources {
       "shopifyShareButton": {
         "description": "Under the buy button, on your product pages.",
         "title": "Add the share button"
+      },
+      "shopifyThankYou": {
+        "description": "Right after the purchase, on the thank-you and order status pages.",
+        "title": "Add the share card to your thank-you page"
       },
       "shopifyTheme": {
         "intro": "Two short videos: the share button on your product pages, then the referral banner on your home page.",

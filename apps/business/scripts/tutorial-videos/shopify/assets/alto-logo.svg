@@ -1,0 +1,36 @@
+<svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="512"
+    height="512"
+    viewBox="0 0 512 512"
+>
+    <title>Alto Boards</title>
+    <rect width="512" height="512" rx="112" fill="#14213d" />
+    <path d="M86 330 L198 168 L250 238 L300 176 L426 330 Z" fill="#e8f1fb" />
+    <path
+        d="M198 168 L232 217 L214 236 L198 214 L180 238 L166 214 Z"
+        fill="#ffffff"
+    />
+    <path
+        d="M300 176 L338 223 L320 240 L302 222 L284 242 L272 212 Z"
+        fill="#ffffff"
+    />
+    <path
+        d="M86 330 L198 168 L214 191 L120 330 Z"
+        fill="#b9d4f0"
+        opacity="0.55"
+    />
+    <rect x="120" y="352" width="272" height="16" rx="8" fill="#f4a261" />
+    <text
+        x="256"
+        y="440"
+        text-anchor="middle"
+        font-family="Helvetica Neue, Helvetica, Arial, sans-serif"
+        font-size="68"
+        font-weight="800"
+        letter-spacing="10"
+        fill="#ffffff"
+    >
+        ALTO
+    </text>
+</svg>

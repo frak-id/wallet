@@ -3212,6 +3212,26 @@
         "shopifyBanner": {
             "title": "Add the referral banner",
             "description": "At the top of your home page."
+        },
+        "shopifyMore": {
+            "title": "Go further",
+            "intro": "Four more videos: your ambassador page, your logo and your store in the Frak app, the share card on your thank-you page, then what your customers see when they share."
+        },
+        "shopifyAmbassador": {
+            "title": "Publish your ambassador page",
+            "description": "A page on your store that explains your referral program."
+        },
+        "shopifyAppearance": {
+            "title": "Add your logo and your store to the Frak app",
+            "description": "Your logo on the sharing page, your store in the Frak app."
+        },
+        "shopifyThankYou": {
+            "title": "Add the share card to your thank-you page",
+            "description": "Right after the purchase, on the thank-you and order status pages."
+        },
+        "shopifyCustomerShare": {
+            "title": "See what your customers see",
+            "description": "From the share button to the copied link. The €5 reward is an example."
         }
     }
 }

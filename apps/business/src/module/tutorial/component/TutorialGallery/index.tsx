@@ -15,7 +15,12 @@ import type { Tutorial } from "../../tutorials";
 import { TutorialPlayer } from "../TutorialPlayer";
 import * as styles from "./tutorialGallery.css";
 
-type Item = Tutorial & { src: string; title: string; description: string };
+type Item = Tutorial & {
+    src: string;
+    thumb: number;
+    title: string;
+    description: string;
+};
 
 function formatDuration(seconds: number) {
     const total = Math.round(seconds);
@@ -45,7 +50,7 @@ function TutorialCard({
                     preload="metadata"
                     width={1280}
                     height={800}
-                    src={`${item.src}#t=${item.thumbAt}`}
+                    src={`${item.src}#t=${item.thumb}`}
                     tabIndex={-1}
                     aria-hidden="true"
                     onLoadedMetadata={(e) =>
@@ -85,6 +90,7 @@ export function TutorialGallery({
     const items: Item[] = tutorials.map((tutorial) => ({
         ...tutorial,
         src: tutorial.video[lang],
+        thumb: tutorial.thumbAt[lang],
         title: t(`tutorial.${tutorial.id}.title`),
         description: t(`tutorial.${tutorial.id}.description`),
     }));
