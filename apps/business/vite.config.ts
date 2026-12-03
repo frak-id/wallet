@@ -133,6 +133,24 @@ function buildChunkGroups() {
             minShareCount: 2,
             minSize: 0,
         },
+        // The logo shared by the login screen and the guides, on its own so
+        // the login screen does not fetch the guides' chunk and its Radix code.
+        {
+            name: "logo",
+            test: /[\\/]logo-frak\.svg$/,
+            priority: 25,
+            minShareCount: 1,
+        },
+        // The public video guides. Above `common-lazy` and the feature groups,
+        // so the components they share with the dashboard (Tiles, Tabs, Dialog,
+        // LinkButton) land here instead of pulling `feature-internal` and
+        // `common-lazy`, with viem and the country list, into a video page.
+        {
+            name: "feature-guide",
+            test: /[\\/]src[\\/](?:module[\\/]tutorial[\\/]|routes[\\/]guide(?:\.|_))/,
+            priority: 24,
+            minShareCount: 1,
+        },
         // Shared LAZY app machinery used by 2+ features. Sits above the
         // feature groups so a shared module isn't swept into whichever feature
         // matches its importer first. `forms` must NOT sit in `feature-login`:
