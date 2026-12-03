@@ -1,7 +1,7 @@
 import { RadioGroup } from "@frak-labs/design-system/components/RadioGroup";
 import { useTranslation } from "react-i18next";
 import { resolveLang, type SupportedLang, supportedLngs } from "@/i18n/config";
-import { loadEnglishBundle } from "@/i18n/loadBundle";
+import { switchLanguage } from "@/i18n/loadBundle";
 import { RadioOption } from "../RadioOption";
 import * as radio from "../RadioOption/radio-option.css";
 import { SettingsCard } from "../SettingsCard";
@@ -17,16 +17,6 @@ export function LanguageCard() {
         fr: t("settings.language.options.fr"),
     };
 
-    async function handleChange(value: string) {
-        if (!value) return;
-        // Preload the EN bundle BEFORE flipping the language so the UI
-        // switches atomically — no FR fallback flash.
-        if (value === "en") {
-            await loadEnglishBundle();
-        }
-        await i18n.changeLanguage(value);
-    }
-
     return (
         <SettingsCard
             title={t("settings.language.title")}
@@ -35,7 +25,9 @@ export function LanguageCard() {
             <RadioGroup
                 className={radio.group}
                 value={current}
-                onValueChange={(value) => void handleChange(value)}
+                onValueChange={(value) =>
+                    void switchLanguage(resolveLang(value))
+                }
                 aria-label={t("settings.language.title")}
             >
                 {supportedLngs.map((lng) => (
