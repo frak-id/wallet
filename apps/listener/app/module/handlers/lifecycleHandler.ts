@@ -13,6 +13,7 @@ import {
 import { authenticatedBackendApi } from "@frak-labs/wallet-shared/common/api/backendClient";
 import { estimatedRewardsQueryOptions } from "@frak-labs/wallet-shared/common/hook/useEstimatedReward";
 import { emitLifecycleEvent } from "@frak-labs/wallet-shared/common/utils/lifecycleEvents";
+import { clientIdStore } from "@frak-labs/wallet-shared/stores/clientIdStore";
 import type { SdkSession, Session } from "@frak-labs/wallet-shared/types";
 import {
     enqueueI18nOverride,
@@ -164,7 +165,7 @@ function isValidResolvedConfigPayload(data: unknown): data is {
     allowedDomains: string[];
     sourceUrl: string;
     pendingMergeToken?: string;
-    sdkAnonymousId?: string;
+    sdkAnonymousId?: unknown;
     sdkSessionId?: string;
     sdkIdentity?: unknown;
     sdkConfig?: ResolvedSdkConfig;
@@ -338,6 +339,18 @@ function executeInAppRedirectMerge(
     });
 }
 
+function nonEmptyString(value: unknown): string | undefined {
+    return typeof value === "string" && value ? value : undefined;
+}
+
+function resolveClientId(
+    sdkIdentity: unknown,
+    sdkAnonymousId: string | undefined
+): string | undefined {
+    // The proofs are signed over the proven id, so it outranks the top-level one.
+    return iframeClientId || extractSdkProvenId(sdkIdentity) || sdkAnonymousId;
+}
+
 async function handleResolvedConfig(
     data: {
         merchantId: string;
@@ -345,7 +358,7 @@ async function handleResolvedConfig(
         allowedDomains: string[];
         sourceUrl: string;
         pendingMergeToken?: string;
-        sdkAnonymousId?: string;
+        sdkAnonymousId?: unknown;
         sdkSessionId?: string;
         sdkIdentity?: unknown;
         sdkConfig?: ResolvedSdkConfig;
@@ -392,21 +405,24 @@ async function handleResolvedConfig(
 
     const installProof = extractSdkProof(data.sdkIdentity, "install");
     const mergeSourceProof = extractSdkProof(data.sdkIdentity, "mergeSource");
+    const sdkAnonymousId = nonEmptyString(data.sdkAnonymousId);
+    const clientId = resolveClientId(data.sdkIdentity, sdkAnonymousId);
     store.setContext({
         merchantId: data.merchantId,
         origin: parsedOrigin,
         sourceUrl: data.sourceUrl,
-        ...(iframeClientId && { clientId: iframeClientId }),
+        ...(clientId && { clientId }),
         ...(installProof && { installProof }),
         ...(mergeSourceProof && { mergeSourceProof }),
     });
+    if (clientId) clientIdStore.getState().setClientId(clientId);
 
     // Stitch SDK ↔ listener events: same anonymous id, same session. Normally
     // already set from the iframe's `clientId` / `sessionId` params; this
     // covers a launch that carried none.
-    if (data.sdkAnonymousId) {
-        updateGlobalProperties({ sdk_anonymous_id: data.sdkAnonymousId });
-        setHostAnonymousId(data.sdkAnonymousId);
+    if (sdkAnonymousId) {
+        updateGlobalProperties({ sdk_anonymous_id: sdkAnonymousId });
+        setHostAnonymousId(sdkAnonymousId);
     }
     if (typeof data.sdkSessionId === "string") {
         setHostSessionId(data.sdkSessionId);
