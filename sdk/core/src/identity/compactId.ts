@@ -1,3 +1,4 @@
+import { isUuid } from "../utils/uuid";
 import {
     base64UrlToBytes,
     bytesToBase64Url,
@@ -5,8 +6,6 @@ import {
     uuidToBytes,
 } from "./canonical";
 
-const UUID_RE =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMPACT_RE = /^[A-Za-z0-9_-]{22}$/;
 
 /**
@@ -16,7 +15,7 @@ const COMPACT_RE = /^[A-Za-z0-9_-]{22}$/;
  * @returns The compact form, or `undefined` when `value` is not a UUID
  */
 export function compactUuid(value: string): string | undefined {
-    if (!UUID_RE.test(value)) return undefined;
+    if (!isUuid(value)) return undefined;
     return bytesToBase64Url(uuidToBytes(value, "uuid"));
 }
 
