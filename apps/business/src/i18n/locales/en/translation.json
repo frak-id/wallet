@@ -1978,6 +1978,11 @@
             "currency": "Reward currency",
             "edit": "Edit"
         },
+        "merchantId": {
+            "title": "Merchant ID",
+            "description": "Identifies your store at Frak. Adding it to the Frak snippet on your site lets the share button show its reward sooner on a visitor's first page.",
+            "copy": "Copy the merchant ID"
+        },
         "domains": {
             "title": "Extra domains",
             "description": "Other addresses where your store runs, like your .myshopify.com address. Frak recognizes your store on these addresses and on your main domain.",

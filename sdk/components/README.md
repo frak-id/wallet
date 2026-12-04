@@ -49,10 +49,13 @@ window.FrakSetup = {
     config: {
         metadata: {
             name: "Your App Name",
+            merchantId: "00000000-0000-0000-0000-000000000000", // optional
         },
     },
 };
 ```
+
+`merchantId` is optional. Copy it from the Connections page of the [business dashboard](https://business.frak.id); with it, the share button can show its reward sooner on a visitor's first page.
 
 ## Sample usage for Share button
 

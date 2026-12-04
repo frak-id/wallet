@@ -1978,6 +1978,11 @@
             "currency": "Devise des récompenses",
             "edit": "Modifier"
         },
+        "merchantId": {
+            "title": "Identifiant marchand",
+            "description": "Identifie votre boutique chez Frak. Ajouté au snippet Frak de votre site, il permet au bouton de partage d'afficher sa récompense plus tôt dès la première page d'un visiteur.",
+            "copy": "Copier l'identifiant marchand"
+        },
         "domains": {
             "title": "Domaines supplémentaires",
             "description": "Les autres adresses de votre boutique, comme votre adresse .myshopify.com. Frak reconnaît votre boutique sur ces adresses et sur votre domaine principal.",

@@ -3,6 +3,7 @@ import { Spinner } from "@frak-labs/design-system/components/Spinner";
 import { CheckCircleFilledIcon } from "@frak-labs/design-system/icons";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { CopyableValue } from "@/module/common/component/CopyableValue";
 import { EditCard } from "@/module/common/component/EditCard";
 import {
     DetailCell,
@@ -22,9 +23,9 @@ const PREVIEW_COUNT = 3;
 
 /**
  * "Integration" tab: everything describing how Frak plugs into the
- * merchant's stack — which domains and mobile apps may resolve this
- * merchant, how purchases are reported back, and the ready-made sharing
- * link for marketing emails. Nothing here has its own form state, so the
+ * merchant's stack — the merchant id to paste into integrations, which
+ * domains and mobile apps may resolve this merchant, how purchases are
+ * reported back, and the ready-made sharing link for marketing emails. Nothing here has its own form state, so the
  * page needs no page-level save footer.
  */
 export function MerchantIntegration({ merchantId }: { merchantId: string }) {
@@ -34,6 +35,15 @@ export function MerchantIntegration({ merchantId }: { merchantId: string }) {
 
     return (
         <EditPageLayout merchantId={merchantId} page="integration">
+            <EditCard
+                title={t("merchantEdit.merchantId.title")}
+                description={t("merchantEdit.merchantId.description")}
+            >
+                <CopyableValue
+                    value={merchantId}
+                    label={t("merchantEdit.merchantId.copy")}
+                />
+            </EditCard>
             {merchant && (
                 <PreviewListCard
                     title={t("merchantEdit.domains.title")}
