@@ -1,0 +1,15 @@
+{
+    "extends": "../../tsconfig.json",
+    "compilerOptions": {
+        "lib": ["es2023", "dom"],
+        "types": [],
+        "incremental": false,
+        "paths": {
+            "@playwright/test": ["../../apps/wallet/node_modules/@playwright/test"]
+        }
+    },
+    "include": [
+        "metrics/*.ts",
+        "../../apps/wallet/node_modules/bun-types/index.d.ts"
+    ]
+}
