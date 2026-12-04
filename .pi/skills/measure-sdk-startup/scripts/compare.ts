@@ -30,6 +30,7 @@ import {
     die,
     evidenceDir,
     merchantPage,
+    PAGE_OPTIONS,
     readOnlyGuard,
     SHARE_BUTTON_POLL,
     selfSignedCert,
@@ -53,6 +54,7 @@ const { values: opts } = parseArgs({
         "no-click": { type: "boolean", default: false },
         label: { type: "string", default: "compare" },
         evidence: { type: "string" },
+        ...PAGE_OPTIONS,
     },
 });
 
@@ -106,10 +108,10 @@ const arms: Arm[] = (opts.arms ?? die("pass --arms name=<cdn dir>,..."))
 if (arms.length < 2) die("pass at least two arms; the first is the baseline");
 
 const guard = readOnlyGuard(stage.backend);
-await guard.assertMerchant(merchant, opts.stage);
+const merchantId = await guard.assertMerchant(merchant, opts.stage);
 const evidence = evidenceDir(opts.evidence, `sdk-compare-${opts.label}`);
 const cert = selfSignedCert([merchant, sdkHost, CDN]);
-const page = merchantPage(stage, "Frak startup compare");
+const page = merchantPage(stage, "Frak startup compare", merchantId, opts);
 
 let arm = arms[0];
 const cdnBase = (a: Arm) =>
