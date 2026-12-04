@@ -17,6 +17,17 @@ export type CompareVisit = {
     downBytes: Record<string, [number, number][]>;
     walletHost: string;
     pageErrors: string[];
+    /** The merchant page's Resource Timing entries, ms from navigation start. */
+    resources?: {
+        url: string;
+        start: number;
+        connectStart: number;
+        connectEnd: number;
+        requestStart: number;
+        responseStart: number;
+        end: number;
+        bytes: number;
+    }[];
 };
 
 type Metric = [label: string, value: (v: CompareVisit) => number | undefined];

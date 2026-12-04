@@ -74,11 +74,19 @@ if (!conditions.every((c) => c === "desktop" || c === "mobile"))
     die(`bad --conditions: ${opts.conditions}`);
 
 // Each arm is a built cdn dir; its components.js names the version its loader lives under.
-type Arm = { name: string; version: string; files: Map<string, Uint8Array> };
+// `name=real` serves the stage's published SDK from the real SDK origin and jsDelivr.
+type Arm = {
+    name: string;
+    version: string;
+    files: Map<string, Uint8Array>;
+    real?: boolean;
+};
 const arms: Arm[] = (opts.arms ?? die("pass --arms name=<cdn dir>,..."))
     .split(",")
     .map((spec) => {
         const [name, dir] = spec.split("=");
+        if (dir === "real")
+            return { name, version: "", files: new Map(), real: true };
         if (!name || !dir || !existsSync(join(dir, "components.js")))
             die(`bad arm ${spec}: want name=<dir holding components.js>`);
         const shim = readFileSync(join(dir, "components.js"), "utf8");
@@ -106,9 +114,11 @@ const page = merchantPage(stage, "Frak startup compare");
 let arm = arms[0];
 const cdnBase = (a: Arm) =>
     `https://${CDN}/npm/@frak-labs/components@${a.version}/cdn`;
+// timing-allow-origin, as jsDelivr sends it, so Resource Timing keeps each phase.
 const js = {
     "content-type": "text/javascript; charset=utf-8",
     "access-control-allow-origin": "*",
+    "timing-allow-origin": "*",
 };
 type Reply = {
     status: number;
@@ -179,9 +189,14 @@ const proxy = startShapingProxy({
     port: PROXY_PORT,
     profile: () => network,
     route: (host, port) => {
-        if (host === merchant || host === sdkHost || host === CDN)
+        if (
+            host === merchant ||
+            (!arm.real && (host === sdkHost || host === CDN))
+        )
             return { hostname: "127.0.0.1", port: SERVER_PORT };
-        return realHosts.includes(host) ? { hostname: host, port } : null;
+        return realHosts.includes(host) || host === sdkHost || host === CDN
+            ? { hostname: host, port }
+            : null;
     },
     onDownBytes: (host, n) => downBytes.push([Date.now(), host, n]),
 });
@@ -230,9 +245,12 @@ for (let run = 0; run < runs && !guard.abortReason; run++) {
                 const ctx = await chromium.launchPersistentContext(profileDir, {
                     channel: "chromium",
                     ignoreHTTPSErrors: true,
+                    // Chromium honours <link rel=preconnect> only in a real profile with background networking on.
+                    ignoreDefaultArgs: ["--disable-background-networking"],
                     args: [
                         `--proxy-server=http://127.0.0.1:${PROXY_PORT}`,
                         "--proxy-bypass-list=<-loopback>",
+                        cert.chromeArg,
                     ].concat(
                         condition === "mobile"
                             ? ["--disable-site-isolation-trials"]
@@ -306,6 +324,23 @@ for (let run = 0; run < runs && !guard.abortReason; run++) {
                     () => performance.timeOrigin
                 );
                 const since = (t: number) => Math.round(t - timeOrigin);
+                const resources = await tab.evaluate(() =>
+                    [
+                        ...performance.getEntriesByType("navigation"),
+                        ...performance.getEntriesByType("resource"),
+                    ]
+                        .map((e) => e as PerformanceResourceTiming)
+                        .map((e) => ({
+                            url: e.name,
+                            start: Math.round(e.startTime),
+                            connectStart: Math.round(e.connectStart),
+                            connectEnd: Math.round(e.connectEnd),
+                            requestStart: Math.round(e.requestStart),
+                            responseStart: Math.round(e.responseStart),
+                            end: Math.round(e.responseEnd),
+                            bytes: e.transferSize,
+                        }))
+                );
                 const hostsSeen = [...new Set(downBytes.map(([, h]) => h))];
                 const visit: CompareVisit = {
                     arm: a.name,
@@ -328,6 +363,7 @@ for (let run = 0; run < runs && !guard.abortReason; run++) {
                     ),
                     walletHost: new URL(stage.wallet).host,
                     pageErrors,
+                    resources,
                 };
                 appendFileSync(results, `${JSON.stringify(visit)}\n`);
                 if (!("reward" in visit.marks)) failures++;

@@ -207,7 +207,10 @@ async function launch(dir: string, condition: Condition): Promise<Session> {
         ignoreHTTPSErrors: true,
         // Chromium honours <link rel=preconnect> only in a real profile with background networking on.
         ignoreDefaultArgs: ["--disable-background-networking"],
-        args: [`--host-resolver-rules=${rules.join(", ")}`].concat(
+        args: [
+            `--host-resolver-rules=${rules.join(", ")}`,
+            cert.chromeArg,
+        ].concat(
             condition === "mobile" ? ["--disable-site-isolation-trials"] : []
         ),
         viewport:

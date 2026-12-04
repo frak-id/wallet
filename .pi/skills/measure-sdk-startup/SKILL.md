@@ -29,7 +29,7 @@ Not covered: the modal (see traps), Safari and Firefox, real phones and real mob
 
 ## How it is wired
 
-- The page is served from this machine at `https://<merchant>/produit`. `--host-resolver-rules` maps the merchant to a local Bun TLS server on port 8443 with a throwaway self-signed certificate (`ignoreHTTPSErrors`). No request is intercepted, because a Playwright route sends every request through Node and skews the timings.
+- The page is served from this machine at `https://<merchant>/produit`. `--host-resolver-rules` maps the merchant to a local Bun TLS server on port 8443 with a throwaway self-signed certificate, trusted by its key hash (`--ignore-certificate-errors-spki-list`). No request is intercepted, because a Playwright route sends every request through Node and skews the timings.
 - The same rules resolve only the stage's SDK, wallet and backend hosts and jsDelivr. Every other host fails DNS, so the OpenPanel and PostHog hosts appear as `ERR_NAME_NOT_RESOLVED` under `failed requests`, as expected.
 - Each visit launches a persistent profile on the full `chromium` channel with background networking on. Without all three, Chromium ignores `<link rel=preconnect>`.
 - An init script in every frame reports marks through an exposed binding, as epoch ms, so the page and the listener frame share one clock.
@@ -46,7 +46,9 @@ bun .pi/skills/measure-sdk-startup/scripts/compare.ts --merchant vanilla.frak-la
 bun .pi/skills/measure-sdk-startup/scripts/compare-report.ts <evidence dir>/results.jsonl
 ```
 
-- Each arm is a built `sdk/components/cdn` directory; the first arm is the baseline. `build:sdk` rewrites `cdn/` in place, so copy each build out before building the next.
+- Each arm is a built `sdk/components/cdn` directory; the first arm is the baseline. `build:sdk` rewrites `cdn/` in place, so copy each build out before building the next. `name=real` is an arm that loads the stage's published SDK from the real SDK origin and jsDelivr.
+- Each visit records the page's Resource Timing entries (navigation included) in `results.jsonl`, for a per-file critical path.
+- Local arms are slightly fast in absolute terms: the shaper adds its RTT but not this machine's real latency to the SDK origin and jsDelivr. On the dev SDK served both ways, local was 75–200 ms ahead of `real` on the share button, the same for every local arm. Compare local arms with each other; quote `real` for absolute numbers.
 - `--stage` defaults to `dev`: the arms change only the SDK, while the listener and backend are the stage's real ones. A listener change is measured after it deploys, or emulated by an init script in the listener frame.
 - One cold visit per arm, network, condition and run, in rotating order. After the reward shows, `--click-delay` (default 1000 ms) waits, clicks the share button and times the sharing dialog in the listener frame; `--no-click` skips that. `summary.md` gives medians, quartiles, the change against the baseline and how many paired runs each arm won.
 - The merchant page, `<sdk>/components.js` and `/loader.js` (as `infra/sdk-pointer.ts` serves them) and jsDelivr are served locally, Brotli-compressed, over HTTP/2. Every request goes through `scripts/shaper.ts`, a CONNECT proxy that shapes one shared link: bandwidth per direction, RTT, a TCP handshake per connection, and round-robin between connections. `fast` is unlimited plus 20 ms RTT, `fast4g` 9 Mbps / 60 ms, `slow4g` 1.6 Mbps / 150 ms.
@@ -59,6 +61,7 @@ bun .pi/skills/measure-sdk-startup/scripts/compare-report.ts <evidence dir>/resu
 - **Rate limit.** `/user/merchant/*` answers 429 past 60 requests a minute per IP. A cold visit makes about four such calls; the script paces at 34 a minute and stops on a 429.
 - **Preload.** A mounted share button makes the components ask the listener to warm the sharing page (`#preload=sharing`), so its code loads right after connect and the click only fetches a font.
 - **First RPC and the reward** wait on the listener's `estimated-rewards` fetch, which starts only when the RPC reaches the listener, on the listener's own backend connection: the frame's network partition never reuses the page's sockets. On a nav visit it comes from the listener's sessionStorage cache instead. The harness's own `getMerchantInformation` shares the button's call (the SDK dedupes it), so it adds no request when the button text holds `{REWARD}`.
+- **Self-signed certificates.** With `ignoreHTTPSErrors` alone, Chromium drops the first connection to each such origin and retries, preconnects included: about one extra handshake per origin (+335 ms on the merchant HTML on slow 4G, ~600 ms on the share button with local arms). `selfSignedCert().chromeArg` trusts the key instead; pass it to every launch.
 - **Noise.** Run the same build twice before trusting a difference smaller than the quartile spread in `summary.txt`.
 - **Analytics are blocked.** A real page also sends about twenty fire-and-forget analytics requests per visit; the timings leave them out.
 - **Idle callbacks in the hidden listener.** On desktop the hidden cross-origin iframe runs in its own process and gets no idle periods once it has booted: a `requestIdleCallback` scheduled after boot never fires. Listener work that must run later belongs in a plain task.
