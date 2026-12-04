@@ -16,11 +16,11 @@ import type {
 } from "../types/resolvedConfig";
 import { clearAllCache, withCache } from "../utils/cache";
 import { getBackendUrl } from "./environment";
+import { MERCHANT_ID_KEY } from "./merchantIdKey";
 
 const GLOBAL_KEY = "__frakSdkConfig";
 const CACHE_TTL = 30_000; // 30 seconds
 const DEFAULT_CACHE_KEY = "frak-config-cache";
-const MERCHANT_ID_KEY = "frak-merchant-id";
 
 const cacheState: { key: string; domain?: string; lang?: Language } = {
     key: DEFAULT_CACHE_KEY,
