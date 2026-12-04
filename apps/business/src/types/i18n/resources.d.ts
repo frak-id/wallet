@@ -3200,7 +3200,7 @@ export default interface Resources {
         "title": "Add your logo and your store to the Frak app"
       },
       "shopifyBanner": {
-        "description": "At the top of your home page.",
+        "description": "Under your store's header, on every page.",
         "title": "Add the referral banner"
       },
       "shopifyCustomerShare": {
@@ -3224,7 +3224,7 @@ export default interface Resources {
         "title": "Add the share card to your thank-you page"
       },
       "shopifyTheme": {
-        "intro": "Two short videos: the share button on your product pages, then the referral banner on your home page.",
+        "intro": "Two short videos: the share button on your product pages, then the referral banner under your store's header.",
         "title": "Add Frak to your theme"
       },
       "title": "Discover the Frak dashboard",
