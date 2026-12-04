@@ -23,6 +23,11 @@ export function loaderUrl(version: string): string {
     return `https://cdn.jsdelivr.net/npm/@frak-labs/components@${version}/cdn/loader.js`;
 }
 
+/** The shim `infra/sdk-pointer.ts` fetches and serves as `components.js`. */
+export function shimUrl(version: string): string {
+    return `https://cdn.jsdelivr.net/npm/@frak-labs/components@${version}/cdn/components.js`;
+}
+
 async function sleep(ms: number): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -63,4 +68,5 @@ if (import.meta.main) {
             ) as { version: string }
         ).version;
     await waitFor(loaderUrl(version));
+    await waitFor(shimUrl(version));
 }

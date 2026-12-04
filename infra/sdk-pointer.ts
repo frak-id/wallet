@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 /**
- * `sdk[-dev].frak.id/components.js`: a 5-minute-TTL pointer at the exact
- * jsDelivr release, deployed by the release workflows right after `npm publish`.
- * `/loader.js` redirects to the same release so integrations can modulepreload it.
+ * `sdk[-dev].frak.id/components.js`: a 5-minute-TTL copy of the exact jsDelivr
+ * release's own shim, deployed by the release workflows right after `npm publish`.
+ * `/loader.js` re-exports the same release's loader so integrations can modulepreload it.
  * Also the production origin of the Shopify ambassador app proxy page.
  */
 
@@ -50,8 +50,16 @@ const version =
 
 const loaderUrl = `https://cdn.jsdelivr.net/npm/@frak-labs/components@${version}/cdn/loader.js`;
 
-// Same statement `sdk/components/src/components.ts` builds to for this version.
-const shim = `import("${loaderUrl}");\n`;
+// Served as published, so a `SDK_POINTER_VERSION` rollback serves that version's own shim.
+// A 404 page must never replace it, hence the body check.
+const shimUrl = `https://cdn.jsdelivr.net/npm/@frak-labs/components@${version}/cdn/components.js`;
+const shimResponse = await fetch(shimUrl);
+const shim = await shimResponse.text();
+if (!shimResponse.ok || !shim.includes(`components@${version}/cdn/loader.js`)) {
+    throw new Error(
+        `jsDelivr did not serve the ${version} shim at ${shimUrl} (HTTP ${shimResponse.status})`
+    );
+}
 
 // What `/loader.js` serves for integrations to modulepreload. Must be a body, not
 // a redirect: a redirected preload is not reused by the shim's import().
