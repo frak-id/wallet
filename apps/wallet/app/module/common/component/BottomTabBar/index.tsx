@@ -70,6 +70,8 @@ export function BottomTabBar({ tabs, activeKey, homeKey }: BottomTabBarProps) {
                                 activeKey,
                                 homeKey
                             )}
+                            // A phone tap gives `intent` no head start; tabs must switch instantly.
+                            preload="render"
                             className={
                                 isActive
                                     ? bottomTabBarStyles.tabActive
