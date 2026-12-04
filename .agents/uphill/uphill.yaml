@@ -67,6 +67,17 @@ footprint:
   runtime-deps: {}
   # Tripwire: the wallet's service worker, which every visit installs.
   sw-js: {}
+  # Shopify storefront code in Brotli at quality 11, the unit of Shopify's
+  # 64 KB UI-extension limit: the post-purchase extension and web pixel, as
+  # the CLI's esbuild entry bundles them, and each theme block as it renders.
+  # Targets: post-purchase without a framework over Polaris web components;
+  # the pixel, one event handler and a POST; listener.liquid, the config
+  # object and one script tag.
+  shopify-bytes:
+    description: >-
+      Keep what Frak adds to a Shopify storefront and checkout small. Render
+      extensions with Polaris web components, not extra libraries.
+    poor: 10kB
 
 startup:
   run: bun .agents/uphill/metrics/startup.ts
@@ -163,6 +174,55 @@ wallet:
   js-heap:
     description: Keep each page's JS heap small.
     poor: 4.5MB
+    varies: true
+
+business:
+  run: bun .agents/uphill/metrics/business.ts
+  description: >-
+    The merchant dashboard's production build, loaded cold in headless
+    Chromium on an unthrottled `desktop`, logged in through demo mode with
+    every off-origin request blocked. Pages: /login, the stores dashboard and
+    the campaign list. The router preloads each sidebar route as its link
+    renders, so those count toward the first load.
+  # Navigation start to the page's own demo data on screen. Target: a few
+  # frames, as for the wallet on desktop. Each `poor` in this category sits
+  # near the 2026-12-04 values.
+  ready-time:
+    description: >-
+      Make each dashboard page usable fast. Show its data from the first
+      chunks, not after a chain of lazy imports.
+    poor: 200ms
+  # Largest Contentful Paint, same target.
+  largest-paint:
+    description: Paint each page's largest element early.
+    poor: 200ms
+  # Long-task time past 50 ms until 500 ms after ready.
+  blocking-time:
+    description: >-
+      Keep the main thread free while a page loads. Split work into tasks
+      under 50 ms.
+    poor: 300ms
+  # Cumulative Layout Shift. Target: half of Lighthouse's 0.1 "good".
+  layout-shift:
+    description: Reserve space for what loads late. Do not shift the layout.
+    poor: 0.25
+  # Requests and gzipped bytes before ready, preloaded routes included.
+  # Targets: /login, a document, one script, one stylesheet, one font; the
+  # app pages, a 150 kB shell like the wallet's, without preloading routes
+  # the merchant has not opened.
+  requests:
+    description: Make few requests before a page is usable.
+    poor: 30
+    varies: true
+  page-bytes:
+    description: >-
+      Keep what each page downloads before it is usable small. Do not
+      preload every sidebar route on first render.
+    poor: 800kB
+  # JS heap once the page is ready. Target: the wallet SPA's.
+  js-heap:
+    description: Keep each page's JS heap small.
+    poor: 13MB
     varies: true
 
 correctness:
