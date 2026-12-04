@@ -1,8 +1,9 @@
 name: "⛰️ Uphill"
 
 # Scores each PR against .agents/uphill and compares it with its base branch:
-# footprint, startup, wallet, correctness and hygiene, one sticky comment per
-# PR. The comment links the HTML report, uploaded as a workflow artifact.
+# footprint, startup, wallet, business, correctness and hygiene, one sticky
+# comment per PR. The comment links the HTML report, uploaded as a workflow
+# artifact.
 # Informational: no --require-targets (every target sits above today's code)
 # and no --require-baseline (most PRs move a byte count). The job fails only
 # when a metric script fails.
@@ -56,7 +57,8 @@ jobs:
       - name: "🔨 Install dependencies"
         run: bun install --frozen-lockfile
       # Through the workspace, not `bunx`, so the browser matches the runner's
-      # Playwright. The startup and wallet categories drive pages in it.
+      # Playwright. The startup, wallet and business categories drive pages in
+      # it.
       - name: "🌐 Install Chromium"
         timeout-minutes: 5
         run: bun run --cwd apps/wallet test:light:install

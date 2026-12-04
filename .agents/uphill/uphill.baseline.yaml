@@ -264,6 +264,28 @@ wallet:
     "*": { target: 1.5MB }
     "spa-*": { target: 4MB }
 
+business:
+  ready-time: { target: 50ms }
+  largest-paint: { target: 50ms }
+  blocking-time: { target: 50ms }
+  layout-shift:
+    "*": { target: 0.05 }
+    desktop:
+      campaigns: { baseline: 0 }
+      dashboard: { baseline: 0 }
+      login: { baseline: 0.066 }
+  requests:
+    "*": { target: 10 }
+    desktop:
+      login: { target: 6 }
+  page-bytes:
+    "*": { target: 150kB }
+    desktop:
+      campaigns: { baseline: 785551B }
+      dashboard: { baseline: 785551B }
+      login: { baseline: 420160B, target: 60kB }
+  js-heap: { target: 4MB }
+
 correctness:
   type-errors:
     "*": { baseline: pass }
