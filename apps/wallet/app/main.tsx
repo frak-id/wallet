@@ -71,15 +71,11 @@ const router = createRouter({
     // Same instance as the one feeding `PersistQueryClientProvider`, so loader
     // prefetches land in the cache the component hooks actually read.
     context: { queryClient },
-    // Preload routes when links render for instant navigation
-    defaultPreload: "render",
-    // MUST be 0 now that loaders delegate to react-query. The router keeps its
-    // own preload-freshness window (30s by default) and uses it to decide
-    // whether to re-invoke a loader at all; leaving it non-zero means the
-    // prefetch quietly stops re-running. Query's `staleTime` (60s, see
-    // module/common/provider/queryClient.ts) is then the single source of
-    // truth for freshness, and is also what keeps `defaultPreload: "render"`
-    // from refetching every BottomTabBar tab on every paint.
+    // On hover or touchstart: "render" downloaded every linked route and ran its loader at first paint.
+    defaultPreload: "intent",
+    // MUST be 0: a non-zero router window stops re-invoking loaders, so Query's
+    // `staleTime` (60s, module/common/provider/queryClient.ts) stays the one
+    // source of freshness and keeps repeated hovers from refetching.
     defaultPreloadStaleTime: 0,
     defaultPendingMinMs: 500,
     scrollRestoration: true,

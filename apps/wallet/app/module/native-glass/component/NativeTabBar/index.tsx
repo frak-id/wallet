@@ -70,7 +70,7 @@ export function NativeTabBar({
         return () => syncTabBar({ visible: false });
     }, [overlayOpen]);
 
-    // `<Link>`s preload on render; nothing renders here, so preload by hand.
+    // A native tap gives the router no hover or touch to preload on, so warm the tabs here.
     useEffect(() => {
         for (const tab of tabs) {
             router.preloadRoute({ to: tab.key }).catch(() => {});

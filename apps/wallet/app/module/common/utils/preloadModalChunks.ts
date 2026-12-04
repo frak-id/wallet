@@ -7,9 +7,8 @@
  * after first paint, gated by `requestIdleCallback`, lets the browser fetch
  * the chunks in the background while the main thread is otherwise idle.
  *
- * Route-level chunks are already pre-warmed by TanStack Router's
- * `defaultPreload: "render"` (see `main.tsx`) — so this only covers the gap
- * left by modal-triggered React.lazy chunks.
+ * Route chunks preload on hover or touch (`defaultPreload: "intent"`, see
+ * `main.tsx`); a modal has no link to hover, so its chunk is warmed here.
  *
  * Vite/Rolldown caches the dynamic-import promise, so calling these here is
  * cheap; when the modal actually opens, `React.lazy` resolves synchronously
