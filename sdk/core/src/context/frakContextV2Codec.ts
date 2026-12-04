@@ -30,6 +30,7 @@
  */
 import type { Address } from "viem";
 import type { FrakContextV2 } from "../types";
+import { isUuid } from "../utils/uuid";
 import { addressToBytes, bytesToAddress, isAddress } from "./address";
 
 const VERSION_V2 = 0x02;
@@ -42,14 +43,6 @@ const UUID_BYTES = 16;
 const TIMESTAMP_BYTES = 4;
 const ADDRESS_BYTES = 20;
 const HEADER_BYTES = 1;
-
-const UUID_RE =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Strict lower-case UUID validation (RFC 4122 shape, any version/variant). */
-function isUuid(value: unknown): value is string {
-    return typeof value === "string" && UUID_RE.test(value);
-}
 
 /** Parse a canonical UUID string into 16 raw bytes. */
 function uuidToBytes(uuid: string): Uint8Array {

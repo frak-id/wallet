@@ -2207,6 +2207,11 @@ export default interface Resources {
         "uploading": "Uploading...",
         "useExisting": "Use an existing image:"
       },
+      "merchantId": {
+        "copy": "Copy the merchant ID",
+        "description": "Identifies your store at Frak. Adding it to the Frak snippet on your site lets the share button show its reward sooner on a visitor's first page.",
+        "title": "Merchant ID"
+      },
       "newsletter": {
         "description": "Add this link to your newsletter or any marketing e-mail. It opens your store with the Frak sharing window, showing your current campaign rewards, so customers can share and earn right away.",
         "title": "Newsletter sharing link"
