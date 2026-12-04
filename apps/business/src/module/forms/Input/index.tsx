@@ -1,5 +1,5 @@
 import { Input as DSInput } from "@frak-labs/design-system/components/Input";
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import type { ComponentProps, ComponentPropsWithRef, ReactNode } from "react";
 
 export type InputProps = ComponentPropsWithRef<"input"> & {
     variant?: "default" | "bare" | "soft";
@@ -7,6 +7,7 @@ export type InputProps = ComponentPropsWithRef<"input"> & {
     tone?: "elevated" | "muted";
     error?: boolean;
     classNameWrapper?: string;
+    spinner?: ComponentProps<typeof DSInput>["spinner"];
     leftSection?: ReactNode;
     rightSection?: ReactNode;
     /** Composed field label rendered above the control by the DS `Input`. */

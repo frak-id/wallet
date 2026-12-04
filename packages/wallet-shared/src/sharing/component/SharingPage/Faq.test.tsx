@@ -108,6 +108,59 @@ describe("Faq", () => {
         expect(q6?.[1]).toBeUndefined();
     });
 
+    it.each([
+        ["a ceiling", { upTo: true }],
+        ["a floor", { from: true }],
+        ["no figure claim at all", {}],
+    ])(
+        "asks the plan variant of the answers when the plan has %s",
+        (_, figure) => {
+            const spy = vi.fn(t);
+            render(
+                <Faq
+                    reward={{
+                        status: "ready",
+                        ...figure,
+                        breakdown: { plan: { steps: [] } },
+                    }}
+                    t={spy}
+                />
+            );
+
+            expect(spy).toHaveBeenCalledWith("sdk.sharingPage.faq.a3", {
+                context: "plan",
+            });
+            expect(spy).toHaveBeenCalledWith("sdk.sharingPage.faq.a6", {
+                context: "plan",
+            });
+        }
+    );
+
+    it("hands a plan to the breakdown", () => {
+        render(
+            <Faq
+                reward={{
+                    status: "ready",
+                    upTo: true,
+                    breakdown: {
+                        plan: {
+                            steps: [
+                                { from: 1, to: 3, referrer: percentage(10) },
+                            ],
+                        },
+                    },
+                }}
+                t={t}
+            />
+        );
+        openQuestion("6");
+
+        expect(screen.getByText("Reward as ambassador")).toBeInTheDocument();
+        expect(
+            screen.getByText("sdk.sharingPage.faq.reward.plan.percentOfPayment")
+        ).toBeInTheDocument();
+    });
+
     it("asks the base calculation question while the reward is loading", () => {
         const spy = vi.fn(t);
         render(<Faq reward={{ status: "loading" }} t={spy} />);

@@ -15,6 +15,8 @@ version on dispatch.
 
 ### Changed
 
+- **`{REWARD}` of a subscription campaign reads "up to …" or "from …".** The amount is the whole plan, so the SDK words it "up to 30 €" ("jusqu’à 30 €" in French) by itself, or "from 10 €" ("à partir de 10 €") when a share of each payment comes on top of it. Text that already says "up to", "from", "jusqu'à" or "à partir de" right before `{REWARD}` is not doubled; the SDK swaps it when it is the wrong one. The README examples no longer write "up to".
+
 - **The wallet and the backend are warmed from `<head>`.** The storefront opens both connections while the page parses. On a first visit this saves about 20 ms on the wallet iframe in Firefox and Safari, and on the SDK's merchant lookup in Chrome and Firefox.
 
 ## [1.1.2] - 2026-11-25

@@ -8,6 +8,7 @@ import Decimal from "decimal.js";
 import type { Address } from "viem";
 import type { ReferralLinkRepository } from "../domain/attribution/repositories/ReferralLinkRepository";
 import type { ReferralLinkSourceData } from "../domain/attribution/schemas";
+import type { CampaignRuleRepository } from "../domain/campaign/repositories/CampaignRuleRepository";
 import { missionSubjectOf } from "../domain/game";
 import type { IdentityRepository } from "../domain/identity";
 import type { PurchaseRepository } from "../domain/purchases/repositories/PurchaseRepository";
@@ -15,6 +16,7 @@ import type { AssetLogRepository } from "../domain/rewards/repositories/AssetLog
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
 import { summarizeMerchantRewards } from "../domain/rewards/rewardSummary";
 import type {
+    PlanRule,
     PurchaseAmountMap,
     ReferrerPurchaseMap,
     RewardEnrichmentData,
@@ -33,7 +35,8 @@ export class RewardHistoryOrchestrator {
         readonly pricingRepository: PricingRepository,
         readonly rewardHistoryService: RewardHistoryService,
         readonly referralLinkRepository: ReferralLinkRepository,
-        readonly interactionLogRepository: InteractionLogRepository
+        readonly interactionLogRepository: InteractionLogRepository,
+        readonly campaignRuleRepository: CampaignRuleRepository
     ) {}
 
     async getHistory(
@@ -61,10 +64,26 @@ export class RewardHistoryOrchestrator {
             return { items: [], totalCount };
         }
 
-        const enrichment = await this.buildEnrichmentData(assetLogs);
+        const planSteps = await this.assetLogRepository.findPlanSteps(
+            group.id,
+            [
+                ...new Set(
+                    assetLogs.flatMap((log) =>
+                        log.planStep !== null && log.interactionLogId
+                            ? [log.interactionLogId]
+                            : []
+                    )
+                ),
+            ]
+        );
+        const enrichment = await this.buildEnrichmentData(assetLogs, planSteps);
         const items = this.rewardHistoryService
-            .buildRewardItems(assetLogs, enrichment)
+            .buildRewardItems([...assetLogs, ...planSteps], {
+                ...enrichment,
+                planRules: await this.fetchPlanRules(assetLogs),
+            })
             .map((item) =>
+                !item.plan &&
                 item.status === "locked" &&
                 missionSubjectOf(item.role) === "referee"
                     ? { ...item, waitsOnFriend: true }
@@ -128,12 +147,42 @@ export class RewardHistoryOrchestrator {
         });
     }
 
-    private async buildEnrichmentData(
+    private async fetchPlanRules(
         assetLogs: DetailedAssetLog[]
+    ): Promise<Map<string, PlanRule>> {
+        const campaignIds = [
+            ...new Set(
+                assetLogs.flatMap((log) =>
+                    log.planStep !== null && log.campaignRuleId
+                        ? [log.campaignRuleId]
+                        : []
+                )
+            ),
+        ];
+        const campaigns =
+            await this.campaignRuleRepository.findByIds(campaignIds);
+        const missing = campaignIds.filter(
+            (id) => !campaigns.some((campaign) => campaign.id === id)
+        );
+        if (missing.length > 0) {
+            log.warn(
+                { campaignIds: missing },
+                "Plan rows reference missing campaigns"
+            );
+        }
+        return new Map(
+            campaigns.map((campaign) => [campaign.id, campaign.rule] as const)
+        );
+    }
+
+    /** Tokens come from the later plan steps too: a range can pay in another token than the first. */
+    private async buildEnrichmentData(
+        assetLogs: DetailedAssetLog[],
+        planSteps: DetailedAssetLog[]
     ): Promise<RewardEnrichmentData> {
         const uniqueTokens = [
             ...new Set(
-                assetLogs
+                [...assetLogs, ...planSteps]
                     .map((log) => log.tokenAddress)
                     .filter((addr): addr is Address => addr !== null)
             ),

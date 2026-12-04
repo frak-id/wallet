@@ -8,12 +8,14 @@ import {
     sumLineAmounts,
     toPurchaseItem,
 } from "../../../../domain/purchases";
+import { PurchasesContext } from "../../../../domain/purchases/context";
 import type {
     OrderFinancialStatus,
     ShopifyOrderUpdateWebhookDto,
 } from "../../../../domain/purchases/dto/ShopifyWebhook";
 import { OrchestrationContext } from "../../../../orchestration/context";
 import { resolveAndVerifyWebhook } from "./resolveAndVerifyWebhook";
+import { hasRenewalSignal, pendingSubscription } from "./subscriptionSignals";
 
 // Oldest payload verified against; later versions keep every order field read here.
 const MIN_SHOPIFY_API_VERSION = "2024-10";
@@ -115,17 +117,48 @@ export const shopifyWebhook = new Elysia()
                 "Handling new shopify webhook event"
             );
 
+            const externalCustomerId = webhookData.customer?.id?.toString();
+            if (!externalCustomerId) {
+                log.warn(
+                    {
+                        merchantId: resolved.merchantId,
+                        orderId: webhookData.id,
+                    },
+                    "Shopify order without a customer, ignored"
+                );
+                return "ok";
+            }
+
+            const renewalSignal = hasRenewalSignal(webhookData);
+            const subscription = await pendingSubscription({
+                provider:
+                    PurchasesContext.services.subscriptionConnection.trackedProvider(
+                        resolved.webhook,
+                        new Date()
+                    ),
+                order: webhookData,
+                renewalSignal,
+                hasKnownSubscriber: () =>
+                    PurchasesContext.repositories.purchase.hasSubscriptionOrder(
+                        {
+                            webhookId: resolved.webhook.id,
+                            externalCustomerId,
+                        }
+                    ),
+            });
+
             await OrchestrationContext.orchestrators.purchaseWebhook.upsertPurchase(
                 {
                     purchase: {
                         webhookId: resolved.webhook.id,
                         externalId: webhookData.id.toString(),
-                        externalCustomerId: webhookData.customer.id.toString(),
+                        externalCustomerId,
                         purchaseToken:
                             webhookData.checkout_token ?? webhookData.token,
                         status: purchaseStatus,
                         totalPrice: webhookData.total_price,
                         currencyCode: webhookData.currency,
+                        subscription,
                     },
                     purchaseItems: webhookData.line_items.map((item) =>
                         toPurchaseItem({
@@ -143,6 +176,7 @@ export const shopifyWebhook = new Elysia()
                     ),
                     merchantId: resolved.merchantId,
                     clientId: frakClientId,
+                    skipAttribution: renewalSignal,
                 }
             );
 

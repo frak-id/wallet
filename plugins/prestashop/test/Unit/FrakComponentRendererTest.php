@@ -64,6 +64,31 @@ final class FrakComponentRendererTest extends TestCase
         $this->assertStringContainsString('referral-title="Welcome back"', $html);
     }
 
+    public function testRewardKindIsForwardedByEveryRewardComponent(): void
+    {
+        $this->assertStringContainsString(
+            'reward-kind="subscription"',
+            FrakComponentRenderer::shareButton(['rewardKind' => 'subscription'])
+        );
+        $this->assertStringContainsString(
+            'reward-kind="purchase"',
+            FrakComponentRenderer::banner(['rewardKind' => 'purchase'])
+        );
+        $this->assertStringContainsString(
+            'reward-kind="purchase"',
+            FrakComponentRenderer::postPurchase(['rewardKind' => 'purchase'])
+        );
+    }
+
+    public function testRewardKindArrivesFromSmartySnakeCaseKey(): void
+    {
+        $html = FrakComponentRenderer::shareButton(
+            FrakComponentRenderer::snakeKeysToCamel(['reward_kind' => 'subscription'])
+        );
+
+        $this->assertStringContainsString('reward-kind="subscription"', $html);
+    }
+
     public function testAmbassadorEmitsOnlyClassname(): void
     {
         $this->assertSame('<frak-ambassador></frak-ambassador>', FrakComponentRenderer::ambassador());

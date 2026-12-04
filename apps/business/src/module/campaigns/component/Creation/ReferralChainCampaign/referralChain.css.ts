@@ -1,6 +1,6 @@
 import { vars } from "@frak-labs/design-system/theme";
 import { alias, brand } from "@frak-labs/design-system/tokens";
-import { globalStyle, style } from "@vanilla-extract/css";
+import { style } from "@vanilla-extract/css";
 
 /* ---- enable toggle cell ---- */
 
@@ -14,16 +14,6 @@ export const toggleCell = style({
 export const toggleMain = style({ minWidth: 0 });
 
 /* ---- inputs (% split + CAC) ---- */
-
-/** Hide the native number spinner on the bare numeric inputs. */
-export const inputWrapper = style({});
-globalStyle(
-    `${inputWrapper} input::-webkit-inner-spin-button, ${inputWrapper} input::-webkit-outer-spin-button`,
-    { WebkitAppearance: "none", margin: 0 }
-);
-globalStyle(`${inputWrapper} input[type="number"]`, {
-    MozAppearance: "textfield",
-});
 
 export const field = style({ width: "100%", minWidth: 0 });
 

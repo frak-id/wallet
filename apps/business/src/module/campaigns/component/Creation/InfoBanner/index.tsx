@@ -9,6 +9,8 @@ import * as styles from "./infoBanner.css";
 type InfoBannerProps = {
     /** `info` (default, blue) or `error` (red) tone. */
     tone?: "info" | "error";
+    /** Value of `data-tour`, so a guided-tour step can point at this banner. */
+    dataTour?: string;
     children: ReactNode;
 };
 
@@ -17,7 +19,11 @@ type InfoBannerProps = {
  * `info` is the light-blue informational tone; `error` switches to the red
  * feedback tone for failures (e.g. a publish that could not complete).
  */
-export function InfoBanner({ tone = "info", children }: InfoBannerProps) {
+export function InfoBanner({
+    tone = "info",
+    dataTour,
+    children,
+}: InfoBannerProps) {
     const isError = tone === "error";
     return (
         // Error banners appear in response to a failed action, so they must be
@@ -25,6 +31,7 @@ export function InfoBanner({ tone = "info", children }: InfoBannerProps) {
         <div
             role={isError ? "alert" : undefined}
             className={isError ? styles.bannerError : styles.banner}
+            data-tour={dataTour}
         >
             {isError ? (
                 <ExclamationFilledIcon

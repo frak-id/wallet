@@ -2051,7 +2051,9 @@
                 "minPurchaseValue": 30,
                 "lockupDurationDays": 2,
                 "isProductScoped": false,
-                "matchedProductIds": null
+                "matchedProductIds": null,
+                "upTo": false,
+                "from": false
             }
         },
         {
@@ -2171,7 +2173,9 @@
                 "minPurchaseValue": null,
                 "lockupDurationDays": null,
                 "isProductScoped": false,
-                "matchedProductIds": null
+                "matchedProductIds": null,
+                "upTo": false,
+                "from": false
             }
         },
         {
@@ -2292,7 +2296,9 @@
                 "minPurchaseValue": null,
                 "lockupDurationDays": null,
                 "isProductScoped": false,
-                "matchedProductIds": null
+                "matchedProductIds": null,
+                "upTo": false,
+                "from": false
             }
         },
         {
@@ -2349,7 +2355,9 @@
                 "minPurchaseValue": null,
                 "lockupDurationDays": null,
                 "isProductScoped": false,
-                "matchedProductIds": null
+                "matchedProductIds": null,
+                "upTo": false,
+                "from": false
             }
         },
         {
@@ -2476,7 +2484,9 @@
                 "minPurchaseValue": null,
                 "lockupDurationDays": null,
                 "isProductScoped": false,
-                "matchedProductIds": null
+                "matchedProductIds": null,
+                "upTo": false,
+                "from": false
             }
         },
         {
@@ -2566,7 +2576,9 @@
                 "isProductScoped": true,
                 "matchedProductIds": [
                     "p-1"
-                ]
+                ],
+                "upTo": false,
+                "from": false
             }
         },
         {
@@ -2652,7 +2664,243 @@
                 "minPurchaseValue": 1500,
                 "lockupDurationDays": null,
                 "isProductScoped": false,
-                "matchedProductIds": null
+                "matchedProductIds": null,
+                "upTo": false,
+                "from": false
+            }
+        },
+        {
+            "name": "best-reward-subscription-plan",
+            "description": "selectBestReward: a fixed plan outranks a bigger one-shot and reports its whole-plan total as a ceiling",
+            "kind": "select-best-reward",
+            "campaigns": [
+                {
+                    "campaignId": "campaign-one-shot",
+                    "name": "campaign-one-shot",
+                    "interactionTypeKey": "purchase",
+                    "referrer": {
+                        "payoutType": "fixed",
+                        "amount": {
+                            "amount": 20,
+                            "eurAmount": 20,
+                            "usdAmount": 20,
+                            "gbpAmount": 20
+                        }
+                    },
+                    "conditions": [],
+                    "expiresAt": null
+                },
+                {
+                    "campaignId": "campaign-plan",
+                    "name": "campaign-plan",
+                    "interactionTypeKey": "purchase",
+                    "referrer": {
+                        "payoutType": "fixed",
+                        "amount": {
+                            "amount": 10,
+                            "eurAmount": 10,
+                            "usdAmount": 10,
+                            "gbpAmount": 10
+                        }
+                    },
+                    "conditions": [],
+                    "expiresAt": null,
+                    "subscription": {
+                        "steps": [
+                            {
+                                "from": 1,
+                                "to": 1,
+                                "referrer": {
+                                    "payoutType": "fixed",
+                                    "amount": {
+                                        "amount": 10,
+                                        "eurAmount": 10,
+                                        "usdAmount": 10,
+                                        "gbpAmount": 10
+                                    }
+                                }
+                            },
+                            {
+                                "from": 2,
+                                "to": 5,
+                                "referrer": {
+                                    "payoutType": "fixed",
+                                    "amount": {
+                                        "amount": 5,
+                                        "eurAmount": 5,
+                                        "usdAmount": 5,
+                                        "gbpAmount": 5
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                }
+            ],
+            "options": {
+                "nowIso": "2025-01-15T00:00:00.000Z",
+                "currency": null,
+                "audience": null,
+                "targetInteraction": null,
+                "products": null
+            },
+            "best": {
+                "formatted": "30\u00a0\u20ac",
+                "formattedCodepoints": [
+                    "U+0033",
+                    "U+0030",
+                    "U+00A0",
+                    "U+20AC"
+                ],
+                "payoutType": "fixed",
+                "minPurchaseAmount": null,
+                "minPurchaseAmountCodepoints": null,
+                "minPurchaseValue": null,
+                "lockupDurationDays": null,
+                "isProductScoped": false,
+                "matchedProductIds": null,
+                "upTo": true,
+                "from": false
+            }
+        },
+        {
+            "name": "best-reward-subscription-percentage-plan",
+            "description": "selectBestReward: a plan of shares of each payment reports its highest percent as a ceiling",
+            "kind": "select-best-reward",
+            "campaigns": [
+                {
+                    "campaignId": "campaign-percent-plan",
+                    "name": "campaign-percent-plan",
+                    "interactionTypeKey": "purchase",
+                    "referrer": {
+                        "payoutType": "percentage",
+                        "percent": 20,
+                        "percentOf": "purchase_amount"
+                    },
+                    "conditions": [],
+                    "expiresAt": null,
+                    "subscription": {
+                        "steps": [
+                            {
+                                "from": 1,
+                                "to": 1,
+                                "referrer": {
+                                    "payoutType": "percentage",
+                                    "percent": 20,
+                                    "percentOf": "purchase_amount"
+                                }
+                            },
+                            {
+                                "from": 2,
+                                "to": 6,
+                                "referrer": {
+                                    "payoutType": "percentage",
+                                    "percent": 10,
+                                    "percentOf": "purchase_amount"
+                                }
+                            }
+                        ]
+                    }
+                }
+            ],
+            "options": {
+                "nowIso": "2025-01-15T00:00:00.000Z",
+                "currency": null,
+                "audience": null,
+                "targetInteraction": null,
+                "products": null
+            },
+            "best": {
+                "formatted": "20 %",
+                "formattedCodepoints": [
+                    "U+0032",
+                    "U+0030",
+                    "U+0020",
+                    "U+0025"
+                ],
+                "payoutType": "percentage",
+                "minPurchaseAmount": null,
+                "minPurchaseAmountCodepoints": null,
+                "minPurchaseValue": null,
+                "lockupDurationDays": null,
+                "isProductScoped": false,
+                "matchedProductIds": null,
+                "upTo": true,
+                "from": false
+            }
+        },
+        {
+            "name": "best-reward-subscription-no-ceiling",
+            "description": "selectBestReward: money mixed with an uncapped share has no ceiling, so its money shows as a floor (from), never upTo",
+            "kind": "select-best-reward",
+            "campaigns": [
+                {
+                    "campaignId": "campaign-mixed-plan",
+                    "name": "campaign-mixed-plan",
+                    "interactionTypeKey": "purchase",
+                    "referrer": {
+                        "payoutType": "fixed",
+                        "amount": {
+                            "amount": 10,
+                            "eurAmount": 10,
+                            "usdAmount": 10,
+                            "gbpAmount": 10
+                        }
+                    },
+                    "conditions": [],
+                    "expiresAt": null,
+                    "subscription": {
+                        "steps": [
+                            {
+                                "from": 1,
+                                "to": 1,
+                                "referrer": {
+                                    "payoutType": "fixed",
+                                    "amount": {
+                                        "amount": 10,
+                                        "eurAmount": 10,
+                                        "usdAmount": 10,
+                                        "gbpAmount": 10
+                                    }
+                                }
+                            },
+                            {
+                                "from": 2,
+                                "to": 5,
+                                "referrer": {
+                                    "payoutType": "percentage",
+                                    "percent": 5,
+                                    "percentOf": "purchase_amount"
+                                }
+                            }
+                        ]
+                    }
+                }
+            ],
+            "options": {
+                "nowIso": "2025-01-15T00:00:00.000Z",
+                "currency": null,
+                "audience": null,
+                "targetInteraction": null,
+                "products": null
+            },
+            "best": {
+                "formatted": "10\u00a0\u20ac",
+                "formattedCodepoints": [
+                    "U+0031",
+                    "U+0030",
+                    "U+00A0",
+                    "U+20AC"
+                ],
+                "payoutType": "fixed",
+                "minPurchaseAmount": null,
+                "minPurchaseAmountCodepoints": null,
+                "minPurchaseValue": null,
+                "lockupDurationDays": null,
+                "isProductScoped": false,
+                "matchedProductIds": null,
+                "upTo": false,
+                "from": true
             }
         }
     ]

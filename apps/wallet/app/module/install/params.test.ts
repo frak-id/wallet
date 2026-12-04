@@ -52,6 +52,21 @@ describe("parseInstallSearch — compact ids", () => {
     });
 });
 
+describe("parseInstallSearch — rewardKind", () => {
+    test("keeps the two known kinds and drops the rest", () => {
+        expect(parseInstallSearch({ rewardKind: "purchase" }).rewardKind).toBe(
+            "purchase"
+        );
+        expect(
+            parseInstallSearch({ rewardKind: "subscription" }).rewardKind
+        ).toBe("subscription");
+        expect(
+            parseInstallSearch({ rewardKind: "everything" }).rewardKind
+        ).toBeUndefined();
+        expect(parseInstallSearch({}).rewardKind).toBeUndefined();
+    });
+});
+
 describe("resolveInstallAnonymousId", () => {
     test.each(
         goldenProofs.fixtures.map((fixture) => [

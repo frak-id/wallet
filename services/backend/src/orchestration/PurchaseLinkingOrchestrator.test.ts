@@ -158,4 +158,47 @@ describe("PurchaseLinkingOrchestrator.claimPurchase", () => {
             );
         });
     });
+
+    describe("late claim of a subscription checkout", () => {
+        it("dates the checkout's interaction at its order, so it never sorts after a renewal backdated to a later order", async () => {
+            const checkoutOrderedAt = new Date("2026-11-20T10:00:00Z");
+            const renewalOrderedAt = new Date("2026-11-21T10:00:00Z");
+            ctx.identityOrchestrator.resolveForAttribution.mockResolvedValue({
+                groupId: CLAIMING_GROUP,
+            });
+            ctx.purchaseRepository.findByOrderAndToken.mockResolvedValue({
+                id: "purchase-1",
+                identityGroupId: null,
+                status: "confirmed",
+                externalId: "ext-1",
+                externalCustomerId: "cust-1",
+                totalPrice: "10",
+                currencyCode: "EUR",
+                createdAt: checkoutOrderedAt,
+                subscription: {
+                    state: "pending",
+                    attempts: 0,
+                    nextAttemptAt: null,
+                },
+            });
+            ctx.purchaseRepository.updateIdentityGroup.mockResolvedValue(
+                CLAIMING_GROUP
+            );
+
+            await ctx.orchestrator.claimPurchase({
+                identityNodes: nodes,
+                merchantId: MERCHANT_ID,
+                customerId: "cust-1",
+                orderId: "order-1",
+                token: "tok-1",
+            });
+
+            const [params] =
+                ctx.purchaseInteractionCreator.create.mock.calls[0] ?? [];
+            expect(params.createdAt).toEqual(checkoutOrderedAt);
+            expect(params.createdAt.getTime()).toBeLessThan(
+                renewalOrderedAt.getTime()
+            );
+        });
+    });
 });

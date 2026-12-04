@@ -1,6 +1,6 @@
 import { vars } from "@frak-labs/design-system/theme";
 import { alias, brand } from "@frak-labs/design-system/tokens";
-import { globalStyle, style } from "@vanilla-extract/css";
+import { style } from "@vanilla-extract/css";
 
 /* ---- campaign type ---- */
 
@@ -24,16 +24,6 @@ export const referralMain = style({
 });
 
 /* ---- shared filled input (value + double-chevron stepper + unit glyph) ---- */
-
-/** Wrapper on a numeric field: hides the native number spinner. */
-export const inputWrapper = style({});
-globalStyle(
-    `${inputWrapper} input::-webkit-inner-spin-button, ${inputWrapper} input::-webkit-outer-spin-button`,
-    { WebkitAppearance: "none", margin: 0 }
-);
-globalStyle(`${inputWrapper} input[type="number"]`, {
-    MozAppearance: "textfield",
-});
 
 /** Double-chevron stepper: glyph with two stacked transparent hit zones. */
 export const stepper = style({
@@ -166,6 +156,12 @@ export const recipientBox = style({
     borderRadius: alias.cornerRadius.m,
 });
 
+/* ---- subscription plan totals ---- */
+
+export const planTotalRow = style({
+    fontVariantNumeric: "tabular-nums",
+});
+
 /* ---- "triggered on …" footer ---- */
 
 export const triggeredIcon = style({
@@ -176,13 +172,6 @@ export const triggeredIcon = style({
 /* ---- tiered cards ---- */
 /* Layout (flex/gap/direction/padding) lives on DS <Stack>/<Inline>; these
    styles carry only sizing + visuals. */
-
-/** Tier card surface — layout via `<Stack space="m" padding="m">`. */
-export const tierCard = style({
-    width: "100%",
-    backgroundColor: vars.surface.tertiary,
-    borderRadius: alias.cornerRadius.m,
-});
 
 /** A labelled field column's sizing — layout via `<Stack space="xs">`. */
 export const tierField = style({ flex: 1, minWidth: 0 });

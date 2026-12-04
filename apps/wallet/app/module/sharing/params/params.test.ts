@@ -153,6 +153,29 @@ describe("products, in both encodings", () => {
     });
 });
 
+describe("rewardKind", () => {
+    it("reads the two known kinds from the query", () => {
+        expect(fromUrl("?rewardKind=subscription").rewardKind).toBe(
+            "subscription"
+        );
+        expect(fromUrl("?rewardKind=purchase").rewardKind).toBe("purchase");
+    });
+
+    it("drops anything else", () => {
+        expect(fromUrl("?rewardKind=all").rewardKind).toBeUndefined();
+        expect(
+            parseSharingSearch({ rewardKind: 1 }).rewardKind
+        ).toBeUndefined();
+        expect(parseSharingSearch({}).rewardKind).toBeUndefined();
+    });
+
+    it("may arrive in the activation fragment", () => {
+        expect(parseSharingFragment("#rewardKind=subscription")).toMatchObject({
+            rewardKind: "subscription",
+        });
+    });
+});
+
 describe("share overrides", () => {
     it("accepts a title and text within their caps", () => {
         expect(

@@ -10,6 +10,13 @@ import { ListenerModal } from "./index";
 // object), so the mock must be callable to exercise the clientAborted path.
 const cancelAllSignaturesMock = vi.hoisted(() => vi.fn());
 const clearRequestMock = vi.hoisted(() => vi.fn());
+const currentStepMock = vi.hoisted(() => vi.fn<() => unknown>(() => null));
+const translateMock = vi.hoisted(() =>
+    vi.fn((key: string, _options?: { context?: string }) => key)
+);
+const translationContext = vi.hoisted(() => ({
+    value: undefined as string | undefined,
+}));
 
 vi.mock("@/module/hooks/useGetMergeToken", () => ({
     useGetMergeToken: () => vi.fn(),
@@ -26,9 +33,10 @@ vi.mock("@/ui/ListenerUiProvider", () => ({
         clearRequest: clearRequestMock,
     }),
     useListenerTranslation: () => ({
-        t: (value: string) => value,
+        t: translateMock,
+        context: translationContext.value,
         i18n: {
-            exists: () => false,
+            exists: () => true,
         },
     }),
 }));
@@ -44,7 +52,7 @@ vi.mock("@/module/stores/modalStore", async () => {
     }));
     return {
         modalStore,
-        selectCurrentStep: () => null,
+        selectCurrentStep: () => currentStepMock(),
         selectIsDismissed: () => false,
         selectShouldFinish: (state: { shouldFinish: unknown }) =>
             state.shouldFinish,
@@ -159,6 +167,8 @@ function renderModal(emitter = vi.fn(async (_payload: unknown) => {})) {
 describe("ListenerModal", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        currentStepMock.mockReturnValue(null);
+        translationContext.value = undefined;
         // Reset the module-level modal store between tests.
         setModalState({
             results: {},
@@ -288,5 +298,18 @@ describe("ListenerModal", () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    test("looks the step description up under the request's i18n context", () => {
+        const step = { key: "unrendered", params: {}, onResponse: vi.fn() };
+        currentStepMock.mockReturnValue(step);
+        translationContext.value = "rewardPlan";
+
+        renderModal();
+
+        expect(translateMock).toHaveBeenCalledWith(
+            "sdk.modal.unrendered.description",
+            { context: "rewardPlan" }
+        );
     });
 });

@@ -18,9 +18,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { startOfDay } from "date-fns";
 import type { TFunction } from "i18next";
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCurrencyGlyph";
 import { useUpdateCampaignConfig } from "@/module/campaigns/hook/useUpdateCampaignConfig";
 import { campaignConfigQueryOptions } from "@/module/campaigns/queries/queryOptions";
 import {
@@ -34,6 +33,7 @@ import { Button } from "@/module/common/component/Button";
 import { DateField } from "@/module/common/component/DateField";
 import { DataLoadError } from "@/module/common/component/RouteError";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { currencyToGlyph } from "@/module/common/utils/currencyOptions";
 import { formatDate } from "@/module/common/utils/formatDate";
 import { getNumberFormat } from "@/module/common/utils/intlCache";
 import { Input } from "@/module/forms/Input";
@@ -53,7 +53,10 @@ import type {
     RuleConditions,
 } from "@/types/Campaign";
 import * as styles from "./campaign-details-sheet.css";
+import { DefinitionRow, ValueText } from "./DefinitionRow";
 import { Section } from "./parts";
+import { RewardValue } from "./RewardValue";
+import { SubscriptionRewardsSection } from "./SubscriptionRewards";
 
 /**
  * Read-only recap of a campaign's configuration — the trigger, rewards,
@@ -107,7 +110,7 @@ function canEditLiveCampaign(campaign: Campaign, isReadOnly: boolean): boolean {
 }
 
 function ConfigContent({ campaign }: { campaign: Campaign }) {
-    const currency = currencyStore((s) => s.preferredCurrency).toUpperCase();
+    const currency = currencyToGlyph(currencyStore((s) => s.preferredCurrency));
     const merchantId = useActiveMerchantId();
     const isReadOnly = useReadOnlyMerchant({ merchantId });
     const { rule, metadata } = campaign;
@@ -120,7 +123,15 @@ function ConfigContent({ campaign }: { campaign: Campaign }) {
             {rule.trigger === "purchase" && (
                 <ProductScopeSection productScope={rule.productScope} />
             )}
-            <RewardsSection rewards={rule.rewards} currency={currency} />
+            {rule.subscription ? (
+                <SubscriptionRewardsSection
+                    rewards={rule.rewards}
+                    subscription={rule.subscription}
+                    currency={currency}
+                />
+            ) : (
+                <RewardsSection rewards={rule.rewards} currency={currency} />
+            )}
             <ConditionsSection conditions={rule.conditions} />
             <LimitsSection rule={rule} />
             <BudgetSection
@@ -136,32 +147,6 @@ function ConfigContent({ campaign }: { campaign: Campaign }) {
                 canEdit={canEdit}
             />
         </Stack>
-    );
-}
-
-/** Label on the left, value on the right, hairline-separated rows. */
-function DefinitionRow({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div className={styles.definitionRow}>
-            <Text as="span" variant="bodySmall" color="secondary">
-                {label}
-            </Text>
-            <span className={styles.definitionValue}>{children}</span>
-        </div>
-    );
-}
-
-function ValueText({ children }: { children: ReactNode }) {
-    return (
-        <Text as="span" variant="bodySmall" weight="medium">
-            {children}
-        </Text>
     );
 }
 
@@ -295,137 +280,6 @@ function RewardCard({
             </Stack>
         </Card>
     );
-}
-
-function formatTierRange(tier: {
-    minValue: number;
-    maxValue?: number;
-}): string {
-    return tier.maxValue !== undefined
-        ? `${tier.minValue}–${tier.maxValue}`
-        : `${tier.minValue}+`;
-}
-
-function RewardValue({
-    reward,
-    currency,
-}: {
-    reward: RewardDefinition;
-    currency: string;
-}) {
-    const { t } = useTranslation();
-
-    if (reward.amountType === "fixed") {
-        return (
-            <Text variant="body" weight="medium">
-                {t("campaigns.details.config.rewards.fixed", {
-                    amount: reward.amount,
-                    currency,
-                })}
-            </Text>
-        );
-    }
-
-    if (reward.amountType === "percentage") {
-        const base = t(
-            `campaigns.details.config.rewards.base.${reward.percentOf}`
-        );
-        return (
-            <Stack space="xxs">
-                <Text variant="body" weight="medium">
-                    {t("campaigns.details.config.rewards.percentage", {
-                        percent: reward.percent,
-                        base,
-                    })}
-                </Text>
-                <RewardBounds
-                    min={reward.minAmount}
-                    max={reward.maxAmount}
-                    currency={currency}
-                />
-            </Stack>
-        );
-    }
-
-    return (
-        <Stack space="xs">
-            <Text variant="body" weight="medium">
-                {t("campaigns.details.config.rewards.tiered", {
-                    field: t(
-                        `campaigns.details.config.rewards.tierField.${reward.tierField}` as "campaigns.details.config.rewards.tierField.purchase.amount",
-                        // A rule authored outside the app can carry any tier
-                        // field; show it raw rather than a missing key.
-                        { defaultValue: reward.tierField }
-                    ),
-                })}
-            </Text>
-            <Stack space="xxs">
-                {reward.tiers.map((tier) => (
-                    <div className={styles.tierRow} key={formatTierRange(tier)}>
-                        <Text as="span" variant="bodySmall" color="secondary">
-                            {formatTierRange(tier)}
-                        </Text>
-                        <Text as="span" variant="bodySmall" weight="medium">
-                            {"percent" in tier
-                                ? t(
-                                      "campaigns.details.config.rewards.tierPercent",
-                                      { percent: tier.percent }
-                                  )
-                                : t("campaigns.details.config.rewards.fixed", {
-                                      amount: tier.amount,
-                                      currency,
-                                  })}
-                        </Text>
-                    </div>
-                ))}
-            </Stack>
-        </Stack>
-    );
-}
-
-function RewardBounds({
-    min,
-    max,
-    currency,
-}: {
-    min?: number;
-    max?: number;
-    currency: string;
-}) {
-    const { t } = useTranslation();
-
-    if (min !== undefined && max !== undefined) {
-        return (
-            <Text variant="caption" color="tertiary">
-                {t("campaigns.details.config.rewards.bounds", {
-                    min,
-                    max,
-                    currency,
-                })}
-            </Text>
-        );
-    }
-    if (min !== undefined) {
-        return (
-            <Text variant="caption" color="tertiary">
-                {t("campaigns.details.config.rewards.boundsMin", {
-                    min,
-                    currency,
-                })}
-            </Text>
-        );
-    }
-    if (max !== undefined) {
-        return (
-            <Text variant="caption" color="tertiary">
-                {t("campaigns.details.config.rewards.boundsMax", {
-                    max,
-                    currency,
-                })}
-            </Text>
-        );
-    }
-    return null;
 }
 
 function ChainingNote({ chaining }: { chaining: RewardChaining }) {
@@ -862,7 +716,6 @@ function BudgetEditor({
 }) {
     const { t } = useTranslation();
     const { mutateAsync, isPending, isError } = useUpdateCampaignConfig();
-    const currencyGlyph = useCampaignCurrencyGlyph();
     // The app only ever authors a single budget cap, so the editor reads/writes
     // `budgetConfig[0]`. If multi-cap campaigns are ever introduced this editor
     // must grow a row per cap to avoid dropping the others.
@@ -943,7 +796,7 @@ function BudgetEditor({
                     }}
                     error={invalid}
                     disabled={isPending}
-                    rightSection={<span>{currencyGlyph}</span>}
+                    rightSection={<span>{currency}</span>}
                     aria-label={t(
                         "campaigns.details.config.budget.amountLabel"
                     )}

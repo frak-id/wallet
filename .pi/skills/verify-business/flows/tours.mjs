@@ -61,7 +61,11 @@ const BASICS = [
 
 // camp_003 is a Registration draft: no Products step, a fixed reward, multi-level off.
 const WIZARD_TOURS = [
-    ["goals", "wizard-goals", ["campaign-goal", "campaign-goal"]],
+    [
+        "goals",
+        "wizard-goals",
+        ["campaign-goal", "goal-subscription", "campaign-goal"],
+    ],
     [
         "territory",
         "wizard-territory",
@@ -256,8 +260,9 @@ export default async ({ page, step, expect }) => {
 
     // Switching the draft to Sales brings the Products step and the order-based reward types.
     await goTo("goals", backButton);
-    await openTour(2);
-    await choose(page.getByRole("radio", { name: t.sales }), 2, "goal-sales");
+    await openTour(3);
+    await choose(page.getByRole("radio", { name: t.sales }), 3, "goal-sales");
+    await card.getByRole("button", { name: t.next }).click();
     await card.getByRole("button", { name: t.next }).click();
     await expect(card).toHaveAccessibleName(t.salesGoal);
     await card.getByRole("button", { name: t.done }).click();

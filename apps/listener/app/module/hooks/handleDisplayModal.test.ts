@@ -61,6 +61,26 @@ describe("handleDisplayModal", () => {
         });
     });
 
+    it("keeps the caller's reward kind on the displayed modal", async () => {
+        const setRequest = vi.fn();
+        const displayed = handleDisplayModal(
+            [
+                { login: {} },
+                { rewardKind: "subscription" },
+                { name: "Test merchant" },
+            ],
+            arrive(setRequest)
+        );
+        await vi.waitFor(() => expect(setRequest).toHaveBeenCalledTimes(1));
+
+        expect(setRequest.mock.calls[0][0].rewardKind).toBe("subscription");
+
+        await setRequest.mock.calls[0][0].emitter({
+            result: { login: { wallet: "0x1" } },
+        });
+        await displayed;
+    });
+
     it("rejects the displayed request when a newer one has no steps", async () => {
         const setRequest = vi.fn();
         const first = handleDisplayModal(params, arrive(setRequest));

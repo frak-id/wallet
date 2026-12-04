@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { PreviewWrapper } from "@/module/common/component/PreviewWrapper";
 import { EditField } from "@/module/forms/EditField";
 import { Form, FormControl, FormField } from "@/module/forms/Form";
+import { useMerchant } from "@/module/merchant/hook/useMerchant";
 import { useMerchantUpdate } from "@/module/merchant/hook/useMerchantUpdate";
 import { useCustomizeSection } from "../saveRegistry";
 import {
@@ -33,12 +34,18 @@ import {
 } from "./fields/fieldDefaults";
 import { CUSTOM_CSS_ENABLED } from "./flags";
 import { DeletePlacementPanel, PlacementCssPanel } from "./PlacementPanels";
+import { RewardKindField } from "./RewardKindField";
 import type {
     ComponentSettingsFormValues,
     ComponentType,
     WordingLang,
 } from "./types";
-import { updatePlacement, valueOrUndefined } from "./utils";
+import {
+    choiceToRewardKind,
+    rewardKindToChoice,
+    updatePlacement,
+    valueOrUndefined,
+} from "./utils";
 import { WordingPresets } from "./WordingPresets";
 
 export function PlacementCustomization({
@@ -88,6 +95,7 @@ function getPlacementFormValues(
     const placement = sdkConfig.placements?.[placementId];
     return {
         targetInteraction: placement?.targetInteraction ?? "",
+        rewardKind: rewardKindToChoice(placement?.rewardKind),
         ...componentsToFormValues(placement?.components),
     };
 }
@@ -108,6 +116,7 @@ function PlacementSettingsPanel({
     onDelete: () => void;
 }) {
     const { t } = useTranslation();
+    const { data: merchant } = useMerchant({ merchantId });
     const { mutateAsync: editSdkConfig, isSuccess } = useMerchantUpdate({
         merchantId,
         target: "sdk-config",
@@ -126,6 +135,11 @@ function PlacementSettingsPanel({
     const form = useForm<ComponentSettingsFormValues>({
         values,
     });
+
+    // Only a store that can sell subscriptions has a choice to make; a choice
+    // already saved stays editable after the provider is disconnected.
+    const showRewardKind =
+        Boolean(merchant?.subscriptionProvider) || values.rewardKind !== "all";
 
     useEffect(() => {
         if (!isSuccess) return;
@@ -149,6 +163,9 @@ function PlacementSettingsPanel({
                         },
                         targetInteraction: valueOrUndefined(
                             currentValues.targetInteraction
+                        ),
+                        rewardKind: choiceToRewardKind(
+                            currentValues.rewardKind
                         ),
                     })
                 ),
@@ -197,6 +214,8 @@ function PlacementSettingsPanel({
                             </EditField>
                         )}
                     />
+
+                    {showRewardKind && <RewardKindField form={form} />}
 
                     <ComponentTypeTabs
                         selected={selectedComponent}

@@ -1,4 +1,5 @@
 import { Inline } from "@frak-labs/design-system/components/Inline";
+import { Notice } from "@frak-labs/design-system/components/Notice";
 import { Spinner } from "@frak-labs/design-system/components/Spinner";
 import { CheckCircleFilledIcon } from "@frak-labs/design-system/icons";
 import type { ReactNode } from "react";
@@ -15,6 +16,7 @@ import { useReadOnlyMerchant } from "@/module/merchant/hook/useReadOnlyMerchant"
 import { AllowedDomainsSheet } from "../AllowedDomainsSheet";
 import { AllowedPackageIdsSheet } from "../AllowedPackageIdsSheet";
 import { PurchaseTrackerSheet } from "../PurchaseTrackerSheet";
+import { SubscriptionConnection } from "../SubscriptionConnection";
 import * as styles from "./integration.css";
 import { NewsletterShareLink } from "./NewsletterShareLink";
 
@@ -23,9 +25,9 @@ const PREVIEW_COUNT = 3;
 /**
  * "Integration" tab: everything describing how Frak plugs into the
  * merchant's stack — which domains and mobile apps may resolve this
- * merchant, how purchases are reported back, and the ready-made sharing
- * link for marketing emails. Nothing here has its own form state, so the
- * page needs no page-level save footer.
+ * merchant, how purchases and subscription orders are reported back, and
+ * the ready-made sharing link for marketing emails. Every card saves on its
+ * own, so the page needs no page-level save footer.
  */
 export function MerchantIntegration({ merchantId }: { merchantId: string }) {
     const { t } = useTranslation();
@@ -71,6 +73,10 @@ export function MerchantIntegration({ merchantId }: { merchantId: string }) {
                 </PreviewListCard>
             )}
             <PurchaseTrackerSummary
+                merchantId={merchantId}
+                isReadOnly={isReadOnly}
+            />
+            <SubscriptionConnection
                 merchantId={merchantId}
                 isReadOnly={isReadOnly}
             />
@@ -131,7 +137,7 @@ function PurchaseTrackerSummary({
     isReadOnly: boolean;
 }) {
     const { t } = useTranslation();
-    const { data: webhookStatus, isLoading } = usePurchaseWebhookStatus({
+    const { data: webhookStatus, isError } = usePurchaseWebhookStatus({
         merchantId,
     });
 
@@ -140,9 +146,13 @@ function PurchaseTrackerSummary({
             title={t("merchantEdit.purchaseTracker.title")}
             description={t("merchantEdit.purchaseTracker.description")}
         >
-            {isLoading || !webhookStatus ? (
-                <Spinner />
-            ) : (
+            {isError && (
+                <Notice tone="error" role="alert">
+                    {t("merchantEdit.purchaseTracker.loadFailed")}
+                </Notice>
+            )}
+            {!(isError || webhookStatus) && <Spinner />}
+            {!isError && webhookStatus && (
                 <DetailCells>
                     <DetailCell
                         label={t("merchantEdit.purchaseTracker.status")}

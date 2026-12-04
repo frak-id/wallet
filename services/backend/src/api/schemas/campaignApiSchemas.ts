@@ -38,19 +38,24 @@ export type CampaignUpdateBody = Static<typeof CampaignUpdateBodySchema>;
 
 // Slim reward shape used by the list endpoint — just enough to render
 // the "rewards summary" column without shipping the full RewardDefinition.
+// `cycles` is the plan steps of a subscription reward, both ends included.
+const listRewardBase = {
+    recipient: RecipientTypeSchema,
+    cycles: t.Optional(t.Object({ from: t.Number(), to: t.Number() })),
+};
 const CampaignListRewardSchema = t.Union([
     t.Object({
-        recipient: RecipientTypeSchema,
+        ...listRewardBase,
         amountType: t.Literal("fixed"),
         amount: t.Number(),
     }),
     t.Object({
-        recipient: RecipientTypeSchema,
+        ...listRewardBase,
         amountType: t.Literal("percentage"),
         percent: t.Number(),
     }),
     t.Object({
-        recipient: RecipientTypeSchema,
+        ...listRewardBase,
         amountType: t.Literal("tiered"),
         tiers: t.Array(RewardTierSchema),
     }),

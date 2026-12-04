@@ -138,8 +138,13 @@ export type RewardReminderFormValues = {
     cta: LocalizedText;
 };
 
+// What the select offers; `all` is stored as no `rewardKind` at all.
+export const REWARD_KIND_CHOICES = ["all", "subscription", "purchase"] as const;
+export type RewardKindChoice = (typeof REWARD_KIND_CHOICES)[number];
+
 export type ComponentSettingsFormValues = {
     targetInteraction: string;
+    rewardKind: RewardKindChoice;
     buttonShare: ButtonShareFormValues;
     postPurchase: PostPurchaseFormValues;
     banner: BannerFormValues;

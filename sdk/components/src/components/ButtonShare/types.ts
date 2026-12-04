@@ -1,5 +1,6 @@
 import type {
     InteractionTypeKey,
+    RewardKind,
     SharingPageProduct,
 } from "@frak-labs/core-sdk";
 
@@ -16,7 +17,9 @@ export type ButtonShareProps = {
      * opts the button into the live reward flow: the SDK fetches the
      * estimated reward and substitutes the placeholder. When no reward is
      * available, `noRewardText` is used as a fallback (or the placeholder is
-     * stripped if no fallback is provided).
+     * stripped if no fallback is provided). A subscription reward is
+     * substituted as "up to 30 €"; "up to" written right before the
+     * placeholder is not repeated.
      *
      * When omitted, a built-in localized default is used based on the
      * resolved language (`"Share & earn {REWARD}!"` / `"Partagez et gagnez
@@ -36,6 +39,12 @@ export type ButtonShareProps = {
      * Target interaction behind this sharing action (will be used to get the right reward to display)
      */
     targetInteraction?: InteractionTypeKey;
+    /**
+     * Kind of order behind this surface: `"purchase"` never advertises a
+     * subscription campaign, `"subscription"` prefers one. Unset when unknown
+     * or when the product offers both; a placement's `rewardKind` wins.
+     */
+    rewardKind?: RewardKind;
     /**
      * Products currently in view, used to prefer a campaign whose
      * `productScope` matches one of them when picking the reward to advertise,

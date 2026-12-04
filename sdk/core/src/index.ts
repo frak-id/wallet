@@ -81,6 +81,7 @@ export type {
     ProductDetails,
     ResolvedPlacement,
     ResolvedSdkConfig,
+    RewardKind,
     RewardSummary,
     RewardTier,
     RuleCondition,
@@ -98,6 +99,9 @@ export type {
     SiweAuthenticateReturnType,
     SiweAuthenticationParams,
     SsoMetadata,
+    SubscriptionRewards,
+    SubscriptionStepBy,
+    SubscriptionStepRewards,
     TokenAmountType,
     // Tracking
     TrackArrivalParams,

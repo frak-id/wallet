@@ -85,6 +85,29 @@ export function distinctCampaignPurchases(extraWhere: SQL[]) {
 }
 
 /**
+ * Distinct-purchase subquery keyed by `(identityGroupId, interactionLogId,
+ * amount)`: a basket counts once per ambassador however many reward rows it
+ * paid them (a subscription plan stores one per step).
+ */
+export function distinctAmbassadorPurchases(extraWhere: SQL[]) {
+    return db
+        .selectDistinct({
+            identityGroupId: assetLogsTable.identityGroupId,
+            interactionLogId: assetLogsTable.interactionLogId,
+            amount: sql<string>`(${interactionLogsTable.payload}->>'amount')::NUMERIC`.as(
+                "amount"
+            ),
+        })
+        .from(assetLogsTable)
+        .innerJoin(
+            interactionLogsTable,
+            eq(assetLogsTable.interactionLogId, interactionLogsTable.id)
+        )
+        .where(and(...attributedPurchaseBasePredicates(), ...extraWhere))
+        .as("distinct_ambassador_purchases");
+}
+
+/**
  * LEFT-JOIN predicate for resolving a wallet address from an asset_log's
  * `identityGroupId`. Filters identity_nodes to the canonical wallet row:
  * type=wallet, no merchant scope, not unlinked. Used by the details

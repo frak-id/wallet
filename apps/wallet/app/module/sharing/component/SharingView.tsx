@@ -1,5 +1,7 @@
 import { IS_TAURI } from "@frak-labs/app-essentials/utils/platform";
+import type { RewardKind } from "@frak-labs/core-sdk";
 import { openExternalUrl } from "@frak-labs/wallet-shared/common/utils/openExternalUrl";
+import { wordRewardPlaceholders } from "@frak-labs/wallet-shared/common/utils/rewardPhrase";
 import {
     buildInstallUrl,
     SharingPage,
@@ -30,6 +32,7 @@ export type SharingNavigation = {
         merchantId?: string;
         // No `clientId`: this page holds no keypair, so it never carries one.
         checkoutToken?: string;
+        rewardKind?: RewardKind;
         /** Absolute URL built by `buildInstallUrl`, for surfaces without a router. */
         installUrl: string;
     }) => void;
@@ -76,6 +79,7 @@ export function SharingView({
         appName,
         logoUrl,
         products,
+        rewardKind,
         checkoutToken,
         redirectUrl,
         embed,
@@ -146,8 +150,8 @@ export function SharingView({
             );
             if (typeof override !== "string") return liveT(key, options);
             return i18n.services.interpolator.interpolate(
-                override,
-                options ?? {},
+                wordRewardPlaceholders(override),
+                { estimatedRewardPhrase: options?.estimatedReward, ...options },
                 i18n.resolvedLanguage ?? i18n.language,
                 i18n.options.interpolation ?? {}
             );
@@ -164,9 +168,10 @@ export function SharingView({
         return buildInstallUrl({
             merchantId,
             checkoutToken,
+            rewardKind,
             allowCredentialless: true,
         });
-    }, [merchantId, checkoutToken]);
+    }, [merchantId, checkoutToken, rewardKind]);
 
     const controller = useSharingPageController({
         merchantId,
@@ -174,6 +179,7 @@ export function SharingView({
         wallet: walletAddress,
         link,
         products,
+        rewardQuery: { rewardKind },
         merchant: {
             name: appName ?? config?.sdkConfig?.name ?? config?.name,
             logoUrl: logoUrl ?? config?.sdkConfig?.logoUrl ?? undefined,
@@ -228,6 +234,7 @@ export function SharingView({
                 navigation.toInstall({
                     merchantId,
                     checkoutToken,
+                    rewardKind,
                     installUrl,
                 });
             },

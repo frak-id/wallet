@@ -91,7 +91,8 @@ describe("ButtonWallet", () => {
         expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
             "share_button",
             undefined,
-            undefined
+            undefined,
+            { rewardKind: undefined }
         );
     });
 
@@ -149,6 +150,9 @@ describe("ButtonWallet", () => {
     it("should display reward when useReward is true and reward is available", () => {
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: "10 eur",
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: true,
         });
 
@@ -159,11 +163,68 @@ describe("ButtonWallet", () => {
         expect(button).toHaveTextContent("10 eur");
     });
 
+    it('should stack a plan ceiling\'s "up to" over its figure in the badge', () => {
+        vi.mocked(useRewardHook.useReward).mockReturnValue({
+            reward: "jusqu’à 30 €",
+            upTo: true,
+            from: false,
+            plan: true,
+            hasReward: true,
+        });
+
+        const { container } = render(<ButtonWallet useReward />);
+
+        const badge = container.querySelector(".reward");
+        expect(badge).toHaveClass("reward--up-to");
+        expect(badge?.querySelector(".reward__up-to")).toHaveTextContent(
+            "jusqu’à"
+        );
+        expect(badge).toHaveAttribute("aria-label", "jusqu’à 30 €");
+    });
+
+    it('should stack a plan floor\'s "from" over its figure in the badge', () => {
+        vi.mocked(useRewardHook.useReward).mockReturnValue({
+            reward: "à partir de 10 €",
+            upTo: false,
+            from: true,
+            plan: true,
+            hasReward: true,
+        });
+
+        const { container } = render(<ButtonWallet useReward />);
+
+        const badge = container.querySelector(".reward");
+        expect(badge).toHaveClass("reward--up-to");
+        expect(badge?.querySelector(".reward__up-to")).toHaveTextContent(
+            "à partir de"
+        );
+        expect(badge).toHaveAttribute("aria-label", "à partir de 10 €");
+    });
+
+    it("should let a stacked badge grow to its longest line instead of clipping it", () => {
+        vi.mocked(useRewardHook.useReward).mockReturnValue({
+            reward: "à partir de 10 €",
+            upTo: false,
+            from: true,
+            plan: true,
+            hasReward: true,
+        });
+
+        const { container } = render(<ButtonWallet useReward />);
+
+        expect(container.querySelector("style")?.textContent).toMatch(
+            /\.reward--up-to\s*{[^}]*min-width:\s*max-content/
+        );
+    });
+
     it("should not display reward when useReward is false", () => {
         // When useReward is false, shouldUseReward is still true (checks !== undefined)
         // Ensure the mock returns an undefined reward
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: undefined,
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: false,
         });
         render(<ButtonWallet useReward={false} />);
@@ -195,7 +256,13 @@ describe("ButtonWallet", () => {
 
         render(<ButtonWallet useReward />);
 
-        expect(useRewardHook.useReward).toHaveBeenCalledWith(true, undefined);
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            undefined
+        );
     });
 
     it("should pass targetInteraction to useReward hook", () => {
@@ -213,7 +280,31 @@ describe("ButtonWallet", () => {
 
         expect(useRewardHook.useReward).toHaveBeenCalledWith(
             true,
-            "custom.customerMeeting"
+            "custom.customerMeeting",
+            undefined,
+            undefined,
+            undefined
+        );
+    });
+
+    it("should pass rewardKind to useReward and the sharing page", () => {
+        render(<ButtonWallet useReward rewardKind="purchase" />);
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            "purchase"
+        );
+
+        fireEvent.click(screen.getByRole("button"));
+
+        expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
+            "share_button",
+            undefined,
+            undefined,
+            { rewardKind: "purchase" }
         );
     });
 

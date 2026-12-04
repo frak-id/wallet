@@ -1,3 +1,4 @@
+import { log } from "@backend-infrastructure";
 import { HttpError } from "@backend-utils";
 import {
     ARRAY_OPERATORS,
@@ -5,6 +6,7 @@ import {
     SCALAR_OPERATORS,
     STRING_OPERATORS,
 } from "@frak-labs/core-sdk/rewards";
+import type { Address } from "viem";
 import type { CampaignRuleInsert, CampaignRuleSelect } from "../db/schema";
 import type { CampaignRuleRepository } from "../repositories/CampaignRuleRepository";
 import type { CampaignStatus } from "../schemas";
@@ -18,6 +20,11 @@ import type {
     TieredRewardDefinition,
 } from "../types";
 import { compareValues, isConditionGroup } from "./RuleConditionEvaluator";
+import {
+    hasUncappedPlanSteps,
+    validateSubscriptionBudget,
+    validateSubscriptionRule,
+} from "./subscriptionRuleValidation";
 
 // Item shape is a small closed set, so productScope gets an exact-match field
 // allowlist. Order-level `conditions` are deliberately NOT validated this way:
@@ -332,7 +339,8 @@ export class CampaignManagementService {
 
     async update(
         campaignId: string,
-        input: CampaignUpdateInput
+        input: CampaignUpdateInput,
+        merchantToken?: Address
     ): Promise<CampaignRuleSelect> {
         const campaign = await this.campaignRuleRepository.findById(campaignId);
         if (!campaign) {
@@ -361,11 +369,14 @@ export class CampaignManagementService {
         if (input.rule) {
             const validationError = this.validateRuleDefinition(input.rule, {
                 requireRewards: false,
+                merchantToken,
             });
             if (validationError) {
                 throw HttpError.badRequest("INVALID_RULE", validationError);
             }
         }
+
+        this.assertPublishedBudgetHoldsPlan(campaign, input.budgetConfig);
 
         const allowedUpdates: Partial<CampaignRuleInsert> = {};
 
@@ -452,8 +463,11 @@ export class CampaignManagementService {
         }
     }
 
-    async publish(campaignId: string): Promise<CampaignRuleSelect> {
-        return this.transitionStatus(campaignId, "publish");
+    async publish(
+        campaignId: string,
+        merchantToken?: Address
+    ): Promise<CampaignRuleSelect> {
+        return this.transitionStatus(campaignId, "publish", merchantToken);
     }
 
     async pause(campaignId: string): Promise<CampaignRuleSelect> {
@@ -514,7 +528,8 @@ export class CampaignManagementService {
 
     private async transitionStatus(
         campaignId: string,
-        action: keyof typeof VALID_TRANSITIONS
+        action: keyof typeof VALID_TRANSITIONS,
+        merchantToken?: Address
     ): Promise<CampaignRuleSelect> {
         const campaign = await this.campaignRuleRepository.findById(campaignId);
         if (!campaign) {
@@ -540,6 +555,7 @@ export class CampaignManagementService {
             }
             const ruleError = this.validateRuleDefinition(campaign.rule, {
                 requireRewards: true,
+                merchantToken,
             });
             if (ruleError) {
                 throw HttpError.badRequest("INVALID_RULE", ruleError);
@@ -580,7 +596,10 @@ export class CampaignManagementService {
     // rule until then loses the scope. Publish always requires one.
     private validateRuleDefinition(
         rule: CampaignRuleDefinition,
-        { requireRewards }: { requireRewards: boolean }
+        {
+            requireRewards,
+            merchantToken,
+        }: { requireRewards: boolean; merchantToken?: Address }
     ): string | null {
         if (!rule.trigger) {
             return "Rule must have a trigger";
@@ -591,20 +610,11 @@ export class CampaignManagementService {
             return "Rule must have at least one reward";
         }
 
-        if (rule.productScope !== undefined) {
-            if (rule.trigger !== "purchase") {
-                return "productScope is only valid on the purchase trigger";
-            }
-            const scopeError = validateProductScope(rule.productScope);
-            if (scopeError) return scopeError;
+        const subscriptionError = validateSubscriptionRule(rule, merchantToken);
+        if (subscriptionError) return subscriptionError;
 
-            if (
-                productScopeHasNegation(rule.productScope) &&
-                !rewards.every(isMatchedBasisReward)
-            ) {
-                return "productScope with a negative predicate (neq, not_in, not_exists, logic 'none') requires every reward to use a matched-items basis (percentOf matched_items_amount, or tierField purchase.matchedAmount/purchase.matchedQuantity); to gate a flat reward on product presence, express the scope positively (eq, in, contains)";
-            }
-        }
+        const scopeRuleError = this.validateScopeRule(rule);
+        if (scopeRuleError) return scopeRuleError;
 
         for (const reward of rewards) {
             const error = this.validateReward(reward, rule);
@@ -612,6 +622,45 @@ export class CampaignManagementService {
         }
 
         return null;
+    }
+
+    // A draft's budget is checked when it publishes.
+    private assertPublishedBudgetHoldsPlan(
+        campaign: CampaignRuleSelect,
+        budgetConfig: BudgetConfig | undefined
+    ): void {
+        if (campaign.status === "draft" || !budgetConfig) return;
+        const error = validateSubscriptionBudget(campaign.rule, budgetConfig);
+        if (error) throw HttpError.badRequest("INVALID_BUDGET", error);
+        this.warnUncappedPlan(campaign);
+    }
+
+    /** Publishing stays allowed: the budget cannot be checked against steps without a cap, so a plan may fail to start. */
+    private warnUncappedPlan(campaign: CampaignRuleSelect): void {
+        if (!hasUncappedPlanSteps(campaign.rule)) return;
+        log.warn(
+            { campaignId: campaign.id },
+            "Subscription campaign has percentage steps without maxAmount: its budget is not checked up front"
+        );
+    }
+
+    private validateScopeRule(rule: CampaignRuleDefinition): string | null {
+        const { productScope } = rule;
+        if (productScope === undefined) return null;
+
+        if (rule.trigger !== "purchase") {
+            return "productScope is only valid on the purchase trigger";
+        }
+        const scopeError = validateProductScope(productScope);
+        if (scopeError) return scopeError;
+
+        if (!productScopeHasNegation(productScope)) return null;
+        if (rule.subscription) {
+            return "Subscription campaigns cannot use a negative product scope: a plan is priced on one cycle payment, not on matched items";
+        }
+        return (rule.rewards ?? []).every(isMatchedBasisReward)
+            ? null
+            : "productScope with a negative predicate (neq, not_in, not_exists, logic 'none') requires every reward to use a matched-items basis (percentOf matched_items_amount, or tierField purchase.matchedAmount/purchase.matchedQuantity); to gate a flat reward on product presence, express the scope positively (eq, in, contains)";
     }
 
     private validateReward(
@@ -711,6 +760,11 @@ export class CampaignManagementService {
             return "Campaign must have a budget configuration before publishing";
         }
 
-        return null;
+        const error = validateSubscriptionBudget(
+            campaign.rule,
+            campaign.budgetConfig
+        );
+        if (!error) this.warnUncappedPlan(campaign);
+        return error;
     }
 }

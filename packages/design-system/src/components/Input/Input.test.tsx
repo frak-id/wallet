@@ -13,6 +13,16 @@ describe("Input", () => {
         expect(input).toBeTruthy();
     });
 
+    it("should hide the native number spinner through the spinner variant", () => {
+        render(<Input type="number" spinner="hidden" aria-label="hidden" />);
+        render(<Input type="number" aria-label="shown" />);
+
+        const hidden = screen.getByLabelText("hidden");
+        const shown = screen.getByLabelText("shown");
+        expect(hidden.classList.length).toBeGreaterThan(shown.classList.length);
+        expect(hidden).toHaveClass(...Array.from(shown.classList));
+    });
+
     it("should forward native input props", () => {
         render(
             <Input placeholder="Enter email" type="email" aria-label="email" />

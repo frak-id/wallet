@@ -58,10 +58,14 @@ export type {
     EstimatedReward,
     GetMerchantInformationReturnType,
     MerchantReward,
+    RewardKind,
     RewardTier,
     RuleCondition,
     RuleConditions,
     RuleField,
+    SubscriptionRewards,
+    SubscriptionStepBy,
+    SubscriptionStepRewards,
     TokenAmountType,
 } from "./rpc/merchantInformation";
 export type {
