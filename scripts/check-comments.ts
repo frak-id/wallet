@@ -77,7 +77,7 @@ const isBudgeted = (f: string) =>
     !f.split("/").some((part) => IGNORED_DIRS.has(part));
 
 /** Every tracked or new, non-ignored source file, so a new directory is budgeted by default. */
-function repoFiles(): string[] {
+export function repoFiles(): string[] {
     return execFileSync(
         "git",
         [

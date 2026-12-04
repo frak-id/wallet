@@ -1,0 +1,142 @@
+# What Frak costs the people who load it: shoppers on merchant pages (SDK and
+# listener iframe), wallet users, merchants on the dashboard, and developers in
+# this monorepo. Targets live in uphill.baseline.yaml; each comment below names
+# the source of its target.
+
+# Each worktree that `uphill --compare` creates needs its packages first.
+setup: bun install --frozen-lockfile
+
+footprint:
+  run: bun .agents/uphill/metrics/footprint.ts
+  description: >-
+    Gzipped bytes of every shipped surface, from fresh builds with STAGE=dev.
+  # Eager JS of each HTML entry: the static-import closure of its <script>
+  # tags. Targets: the listener's floor is a postMessage RPC and one
+  # resolve-config call (the FRA-430 shim is 1.7 kB); the standalone pages are
+  # preact without a router or chain code; the SPAs keep viem and the router
+  # out of the first paint. `poor` sits near the 2026-12-04 values.
+  boot-js:
+    description: >-
+      Keep the eager JS of each entry small. Load chain code, routes and UI
+      kits lazily.
+    poor: 120kB
+    weight: 2
+  # Stylesheets each entry HTML links. Target: what the first screen paints.
+  boot-css:
+    description: Link only the CSS the first screen paints from each entry.
+    poor: 16kB
+  # Tripwires, no target: the gzipped entry HTML (the listener inlines its
+  # font faces) and the chunks of each eager closure, one request each.
+  boot-html: {}
+  chunks: {}
+  # What a listener flow downloads on top of the boot closure the iframe
+  # already holds. Targets: a share sheet, and a passkey login without the
+  # viem chain stack.
+  flow-js:
+    description: >-
+      Keep what each listener flow adds over the boot small. Keep viem out of
+      the modal.
+    poor: 120kB
+    weight: 2
+  # What a merchant page loads by script tag (core bundle.js, components
+  # loader.js), and what each web component adds on top of loader.js. Target:
+  # a client is an iframe and an RPC channel, about 6 kB; a component is markup
+  # and styles over preact.
+  cdn-js:
+    description: >-
+      Keep each CDN script and each component chunk small. Merchants pay it
+      on every page view.
+    poor: 18kB
+    weight: 2
+  # One rolldown bundle per named export of core-sdk and react-sdk, and per
+  # components entry, peers external, minified, as an npm consumer ships it.
+  # The note names the largest packages above 3 kB. Target: a helper costs its
+  # own code; only the client factories carry the RPC channel.
+  npm-size:
+    description: >-
+      Keep each SDK export small for a consumer that imports only it. Do not
+      pull the client or @noble/curves into helpers.
+    poor: 12kB
+  # Importing an entry and using nothing, with package.json sideEffects
+  # ignored, as once the SDK is inlined into another package's bundle.
+  tree-shaking:
+    description: >-
+      Make each SDK entry bundle to nothing when unused. Keep top-level code
+      free of side effects.
+  # Tripwire: runtime dependencies of each published SDK package.
+  runtime-deps: {}
+
+startup:
+  run: bun .agents/uphill/metrics/startup.ts
+  description: >-
+    The SDK and listener from a local build on a merchant page in headless
+    Chromium, as `desktop` and as a `mobile` phone (4x CPU, 150 ms RTT,
+    1.6 Mbps, iframe in the page's process).
+  # Navigation start to FrakSetup.client connected and set up. Targets:
+  # desktop, about one frame of work; mobile, four round trips (page, script,
+  # iframe, boot JS) with no bytes in the way, about half of today. Each
+  # `poor` in this category sits near the 2026-12-04 values.
+  client-ready:
+    description: >-
+      Make the SDK client ready fast. Start the iframe early and keep the boot
+      path short.
+    poor: 1800ms
+  # The SDK action call to the flow's first control visible in the iframe
+  # (sharing-copy, the modal's primary button). Targets: desktop, about one
+  # frame; mobile, a render of code that was preloaded.
+  open-time:
+    description: Open each listener flow fast. Preload its code once ready.
+    poor: 1500ms
+  # Long-task time past 50 ms on the merchant's main thread during the visit,
+  # as Total Blocking Time counts it. Target: 5% of Lighthouse's 200 ms mobile
+  # "good" for a whole page.
+  blocking-time:
+    description: >-
+      Do not block the merchant's main thread. Split listener work into tasks
+      under 50 ms.
+    poor: 70ms
+  # Requests from navigation until the flow shows, every origin. Target: half.
+  requests:
+    description: >-
+      Make few requests until a flow shows. Merge chunks and calls on the boot
+      path.
+    varies: true
+  # JS heap of the listener's process once the flow shows (desktop: the
+  # listener alone; mobile: shared with the page). Target: a third of today.
+  listener-heap:
+    description: >-
+      Keep the listener's JS heap small. Do not hold caches or libraries the
+      flow does not use.
+    poor: 7MB
+    varies: true
+
+correctness:
+  run: bun .agents/uphill/metrics/quality.ts
+  timeout: 20m
+  description: Type errors, lint and tests across the workspaces.
+  # Each workspace's `typecheck` script (TS 7 tsc).
+  type-errors:
+    description: Fix every type error. Run `bun run typecheck` to check.
+  # biome at info level, which shows what the error-level gate lets through.
+  lint:
+    description: Fix every biome diagnostic, warnings and infos included.
+  # Each vitest file of the workspace projects.
+  tests:
+    description: Keep every test file passing. Run `bun run test`.
+
+hygiene:
+  run: bun .agents/uphill/metrics/quality.ts
+  timeout: 20m
+  description: Debt the gates hold flat but do not pay down.
+  # Each budgeted source file against scripts/check-comments.ts, including the
+  # debt baselined in scripts/comment-budget-baseline.json.
+  comment-budget:
+    description: >-
+      Keep comments within the AGENTS.md budget. Pay baselined findings down,
+      then run `bun run lint:comments -- --update-baseline`.
+  # Each TS file knip reports for unused files, exports, types or deps.
+  unused-code:
+    description: Delete the unused files, exports and types knip reports.
+  # Tripwire per workspace: biome-ignore, @ts-expect-error, @ts-ignore,
+  # `as unknown as`, `as any`.
+  escape-hatches: {}
