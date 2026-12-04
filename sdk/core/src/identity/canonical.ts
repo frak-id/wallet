@@ -69,7 +69,7 @@ const ENVELOPE_BYTES = 1 + PUBKEY_BYTES + TS_BYTES + SIG_BYTES;
 /** Current envelope version. Bump to introduce a new layout. */
 const ENVELOPE_VERSION = 1;
 
-const textEncoder = new TextEncoder();
+const textEncoder = /* @__PURE__ */ new TextEncoder();
 
 /** Fields that make up the op-specific binding, before any signing happens. */
 export type ProofMessageParams = {

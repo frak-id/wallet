@@ -28,7 +28,7 @@ import { useFrakConfig } from "../hook";
  * @ignore
  */
 export const FrakIFrameClientContext: Context<FrakClient | undefined> =
-    createContext<FrakClient | undefined>(undefined);
+    /* @__PURE__ */ createContext<FrakClient | undefined>(undefined);
 
 /**
  * Props to instantiate the Frak Wallet SDK configuration provider
