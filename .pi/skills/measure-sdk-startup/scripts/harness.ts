@@ -76,7 +76,11 @@ export function evidenceDir(override: string | undefined, name: string) {
     return dir;
 }
 
-/** A one-day self-signed certificate for `names`, in a temp dir the caller removes. */
+/**
+ * A one-day self-signed certificate for `names`, in a temp dir the caller removes.
+ * Pass `chromeArg` at launch: with `ignoreHTTPSErrors` alone Chrome drops the first
+ * connection to each origin, preconnects included, and retries.
+ */
 export function selfSignedCert(names: string[]) {
     const dir = mkdtempSync(join(tmpdir(), "sdk-startup-cert-"));
     const key = join(dir, "key.pem");
@@ -88,7 +92,14 @@ export function selfSignedCert(names: string[]) {
         `subjectAltName=${names.map((n) => `DNS:${n}`).join(",")}`,
     ]);
     if (openssl.exitCode !== 0) die(`openssl: ${openssl.stderr.toString()}`);
-    return { dir, key, cert };
+    const spki = Bun.spawnSync([
+        "sh",
+        "-c",
+        `openssl x509 -in "${cert}" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64`,
+    ]);
+    if (spki.exitCode !== 0) die(`openssl spki: ${spki.stderr.toString()}`);
+    const chromeArg = `--ignore-certificate-errors-spki-list=${spki.stdout.toString().trim()}`;
+    return { dir, key, cert, chromeArg };
 }
 
 // The theme block's shape (listener.liquid): head hints, the SDK pointer, FrakSetup, one share button.
