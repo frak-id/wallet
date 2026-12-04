@@ -23,6 +23,18 @@ The SDK and listener from a local build on a merchant page in headless Chromium,
 - Make few requests until a flow shows. Merge chunks and calls on the boot path.
 - Keep the listener's JS heap small. Do not hold caches or libraries the flow does not use. At most 2 MB.
 
+## Wallet
+
+The wallet's production build, served as nginx serves it, loaded cold in headless Chromium as `desktop` and as a `mobile` Pixel 7 (4x CPU, 150 ms RTT, 1.6 Mbps), with the light suite's backend and RPC mocks. Pages: the standalone /sharing and /install the native SDKs open, and the SPA's /wallet logged out (it redirects to /register) and logged in. Mocked API calls skip the network throttle, so backend latency is not counted.
+
+- Make each wallet page usable fast. Render its content from the first chunks, not after a chain of lazy imports. At most 700 ms.
+- Paint each page's largest element early. At most 700 ms.
+- Keep the main thread free while a page loads. Split hydration and store setup into tasks under 50 ms. At most 50 ms.
+- Reserve space for what loads late. Do not shift the layout. At most 0.05.
+- Make few requests before a page is usable. At most 6.
+- Keep what each page downloads before it is usable small. Lazy-load what the first screen does not show. At most 40 kB.
+- Keep each page's JS heap small. At most 1.5 MB.
+
 ## Correctness
 
 Type errors, lint and tests across the workspaces.

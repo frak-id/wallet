@@ -117,6 +117,10 @@ for (const [item, name] of [
     );
 }
 
+write(
+    `sw-js wallet/sw.js ${gz(readFileSync(join(root, "apps/wallet/dist/sw.js")))}B`
+);
+
 // What a merchant page loads by script tag, then what each component adds on top of loader.js.
 const coreCdn = join(root, "sdk/core/cdn");
 write(`cdn-js core/bundle.js ${gz(readFileSync(join(coreCdn, "bundle.js")))}B`);

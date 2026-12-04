@@ -177,6 +177,8 @@ footprint:
     "@frak-labs/components": { baseline: 5 }
     "@frak-labs/core-sdk": { baseline: 3 }
     "@frak-labs/react-sdk": { baseline: 2 }
+  sw-js:
+    wallet/sw.js: { baseline: 1042B }
 
 startup:
   client-ready:
@@ -198,6 +200,60 @@ startup:
       modal: { target: 12 }
       sharing: { target: 10 }
   listener-heap: { target: 2MB }
+
+wallet:
+  ready-time:
+    "*": { target: 700ms }
+    desktop:
+      install: { target: 50ms }
+      sharing: { target: 50ms }
+      spa-register: { target: 50ms }
+      spa-wallet: { target: 50ms }
+    mobile:
+      spa-register: { target: 1.2s }
+      spa-wallet: { target: 1.5s }
+  largest-paint:
+    "*": { target: 700ms }
+    desktop:
+      install: { target: 50ms }
+      sharing: { target: 50ms }
+      spa-register: { target: 50ms }
+      spa-wallet: { target: 50ms }
+    mobile:
+      spa-register: { target: 1.2s }
+      spa-wallet: { target: 1.5s }
+  blocking-time: { target: 50ms }
+  layout-shift:
+    "*": { target: 0.05 }
+    desktop:
+      install: { baseline: 0.0007 }
+      sharing: { baseline: 0.0004 }
+      spa-register: { baseline: 0 }
+      spa-wallet: { baseline: 0.0019 }
+    mobile:
+      install: { baseline: 0.0117 }
+      sharing: { baseline: 0.002 }
+      spa-register: { baseline: 0 }
+      spa-wallet: { baseline: 0.0098 }
+  requests:
+    "*": { target: 6 }
+    "spa-*": { target: 10 }
+  page-bytes:
+    "*": { target: 40kB }
+    "spa-*": { target: 150kB }
+    desktop:
+      install: { baseline: 149721B }
+      sharing: { baseline: 165880B }
+      spa-register: { baseline: 560680B }
+      spa-wallet: { baseline: 625815B }
+    mobile:
+      install: { baseline: 149721B }
+      sharing: { baseline: 165880B }
+      spa-register: { baseline: 519398B }
+      spa-wallet: { baseline: 597609B }
+  js-heap:
+    "*": { target: 1.5MB }
+    "spa-*": { target: 4MB }
 
 correctness:
   type-errors:
