@@ -13,7 +13,7 @@ import {
 import * as coreSdkActions from "@frak-labs/core-sdk/actions";
 import { FrakRpcError } from "@frak-labs/frame-connector";
 import { openSharingPage } from "../actions/sharingPage";
-import { detectListenerPreloads } from "../utils/dom/detectListenerPreloads";
+import { resolveListenerPreload } from "../utils/dom/detectListenerPreloads";
 import { dispatchClientReadyEvent } from "./clientReady";
 
 /**
@@ -110,7 +110,7 @@ async function doInit(): Promise<void> {
  */
 function withDynamicPreload(config: FrakWalletSdkConfig): FrakWalletSdkConfig {
     if (config.preload !== undefined) return config;
-    return { ...config, preload: detectListenerPreloads() };
+    return { ...config, preload: resolveListenerPreload(config) };
 }
 
 /**
