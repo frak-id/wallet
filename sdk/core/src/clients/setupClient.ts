@@ -5,6 +5,7 @@ import { loadCachedConfig } from "../config/loadCachedConfig";
 import { sdkConfigStore } from "../config/sdkConfigStore";
 import type { FrakClient, FrakWalletSdkConfig, Language } from "../types";
 import { createIframe, getSupportedCurrency } from "../utils";
+import { isUuid } from "../utils/uuid";
 
 /**
  * Directly setup the Frak client with an iframe
@@ -38,7 +39,11 @@ export async function setupClient({
     if (!sdkConfigStore.isCacheFresh) {
         void sdkConfigStore.resolve(preparedConfig.domain, lang);
     }
-    prefetchRewards(preparedConfig.domain, lang);
+    prefetchRewards(
+        preparedConfig.domain,
+        lang,
+        preparedConfig.metadata.merchantId
+    );
 
     const iframe = await createIframe({
         config: preparedConfig,
@@ -65,9 +70,18 @@ export async function setupClient({
     return client;
 }
 
-/** Start the rewards request now, so the reward components find it done or in flight. Best effort. */
-function prefetchRewards(domain?: string, lang?: Language): void {
-    const known = sdkConfigStore.getMerchantId();
+/**
+ * Start the rewards request now, so the reward components find it done or in flight. Best effort.
+ * The page's own id is only a head start: components read the rewards of the id `resolve` returns.
+ */
+function prefetchRewards(
+    domain?: string,
+    lang?: Language,
+    pageMerchantId?: string
+): void {
+    const known =
+        sdkConfigStore.getMerchantId() ??
+        (isUuid(pageMerchantId) ? pageMerchantId : undefined);
     const merchantId = known
         ? Promise.resolve(known)
         : sdkConfigStore.resolve(domain, lang).then((c) => c?.merchantId);

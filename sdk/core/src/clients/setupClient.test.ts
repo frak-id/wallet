@@ -531,6 +531,138 @@ describe("setupClient", () => {
         });
     });
 
+    describe("rewards request from the page's merchant id", () => {
+        const pageId = "11111111-2222-4333-8444-555555555555";
+        const config = {
+            domain: "shop.example.com",
+            env: {
+                wallet: "https://wallet.fra464.test",
+                backend: "https://backend.fra464.test",
+            },
+            metadata: { name: "Test App", lang: "en" as const },
+        };
+        const rewardsUrl = (id: string) =>
+            `https://backend.fra464.test/user/merchant/estimated-rewards?merchantId=${id}`;
+        let fetchMock: ReturnType<typeof vi.fn>;
+        let answerResolve: () => void;
+        const rewardsUrls = () =>
+            fetchMock.mock.calls
+                .map(([url]) => String(url))
+                .filter((url) => url.includes("/estimated-rewards"));
+
+        beforeEach(async () => {
+            const { sdkConfigStore } = await import("../config/sdkConfigStore");
+            const { clearAllCache } = await import("../utils/cache");
+            const { createIframe } = await import("../utils");
+            sdkConfigStore.clearCache();
+            clearAllCache();
+            localStorage.clear();
+            sessionStorage.clear();
+            window.__frakSdkConfig = undefined;
+            const resolveAnswered = new Promise<void>((resolve) => {
+                answerResolve = resolve;
+            });
+            fetchMock = vi.fn(async (url: string) => {
+                if (url.includes("/estimated-rewards")) {
+                    return { ok: true, json: async () => ({ rewards: [] }) };
+                }
+                await resolveAnswered;
+                return {
+                    ok: true,
+                    json: async () => ({
+                        merchantId: "merchant-resolved",
+                        domain: "shop.example.com",
+                        allowedDomains: [],
+                    }),
+                };
+            });
+            vi.stubGlobal("fetch", fetchMock);
+            vi.mocked(createIframe).mockReturnValue(new Promise(() => {}));
+        });
+
+        afterEach(() => {
+            answerResolve();
+        });
+
+        test("starts for the page's UUID without waiting for resolve when nothing else is known", async () => {
+            const { setupClient } = await import("./setupClient");
+
+            void setupClient({
+                config: {
+                    ...config,
+                    metadata: { ...config.metadata, merchantId: pageId },
+                },
+            });
+
+            await vi.waitFor(() =>
+                expect(rewardsUrls()).toEqual([rewardsUrl(pageId)])
+            );
+        });
+
+        test("prefers the id resolved earlier over the page's", async () => {
+            const { setupClient } = await import("./setupClient");
+            localStorage.setItem(
+                "frak-config-cache:shop.example.com:en",
+                JSON.stringify({
+                    config: { isResolved: true, merchantId: "merchant-cached" },
+                    timestamp: Date.now(),
+                })
+            );
+
+            void setupClient({
+                config: {
+                    ...config,
+                    metadata: { ...config.metadata, merchantId: pageId },
+                },
+            });
+
+            await vi.waitFor(() =>
+                expect(rewardsUrls()).toEqual([rewardsUrl("merchant-cached")])
+            );
+        });
+
+        test("prefers the id kept in sessionStorage over the page's", async () => {
+            const { setupClient } = await import("./setupClient");
+            sessionStorage.setItem("frak-merchant-id", "merchant-session");
+
+            void setupClient({
+                config: {
+                    ...config,
+                    metadata: { ...config.metadata, merchantId: pageId },
+                },
+            });
+
+            await vi.waitFor(() =>
+                expect(rewardsUrls()).toEqual([rewardsUrl("merchant-session")])
+            );
+        });
+
+        test("ignores a page id that is not a UUID and waits for resolve", async () => {
+            const { setupClient } = await import("./setupClient");
+
+            void setupClient({
+                config: {
+                    ...config,
+                    metadata: { ...config.metadata, merchantId: "not-a-uuid" },
+                },
+            });
+
+            await vi.waitFor(() =>
+                expect(
+                    fetchMock.mock.calls.some(([url]) =>
+                        String(url).includes("/resolve")
+                    )
+                ).toBe(true)
+            );
+            expect(rewardsUrls()).toEqual([]);
+
+            answerResolve();
+            await vi.waitFor(() =>
+                expect(rewardsUrls()).toEqual([rewardsUrl("merchant-resolved")])
+            );
+        });
+    });
+
     describe("config preparation", () => {
         test("should use default currency when none provided", async () => {
             const { setupClient } = await import("./setupClient");
