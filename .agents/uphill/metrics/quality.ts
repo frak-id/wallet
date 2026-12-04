@@ -2,24 +2,13 @@
  * Correctness and hygiene of the monorepo, read from the tools that own each rule: tsc, biome,
  * vitest, knip and the comment budget. Each workspace, test file or source file is an item.
  */
-import {
-    appendFileSync,
-    existsSync,
-    mkdtempSync,
-    readFileSync,
-    rmSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { checkFile, repoFiles } from "../../../scripts/check-comments.ts";
+import { build, quote, root, run, write } from "./lib.ts";
 
-const root = join(import.meta.dir, "../../..");
 process.chdir(root);
-const out = process.env.UPHILL_METRICS;
-if (!out) throw new Error("UPHILL_METRICS is not set");
-const write = (line: string) => appendFileSync(out, `${line}\n`);
-const quote = (s: string) =>
-    `"${s.replace(/["\\]/g, "\\$&").replace(/\s+/g, " ").slice(0, 300)}"`;
 const check = (metric: string, item: string, failure: string | null) =>
     write(
         `${metric} ${quote(item)} ${failure === null ? "pass" : `fail note ${quote(failure)}`}`
@@ -48,6 +37,10 @@ const workspaces = rootPkg.workspaces.packages
 const workspaceOf = (file: string) =>
     workspaces.find((w) => file.startsWith(`${w}/`)) ??
     (file.startsWith("scripts/") ? "scripts" : "(root)");
+
+// A fresh checkout lacks both: typecheck reads SDK types from dist, wallet tests import the route tree.
+build("sdk");
+run(["bun", "run", "--cwd", "apps/wallet", "generate:routes"]);
 
 // Workspaces typecheck in parallel; root `typecheck` runs the same scripts one at a time.
 const typed = workspaces.filter((w) =>
