@@ -4,10 +4,10 @@
 footprint:
   boot-js:
     "*": { target: 20kB }
-    business: { baseline: 265636B, target: 60kB }
-    listener: { baseline: 29141B, target: 5kB }
-    wallet: { baseline: 375642B, target: 80kB }
-    wallet/install: { baseline: 90931B }
+    business: { baseline: 265637B, target: 60kB }
+    listener: { baseline: 29133B, target: 5kB }
+    wallet: { baseline: 375632B, target: 80kB }
+    wallet/install: { baseline: 90921B }
     wallet/sharing: { baseline: 105941B }
   boot-css:
     "*": { target: 4kB }
@@ -17,10 +17,10 @@ footprint:
     wallet/install: { baseline: 5015B }
     wallet/sharing: { baseline: 6098B }
   boot-html:
-    business: { baseline: 2572B }
-    listener: { baseline: 1259B }
+    business: { baseline: 2571B }
+    listener: { baseline: 1262B }
     wallet: { baseline: 3309B }
-    wallet/install: { baseline: 1927B }
+    wallet/install: { baseline: 1926B }
     wallet/sharing: { baseline: 1993B }
   chunks:
     business: { baseline: 6 }
@@ -30,8 +30,8 @@ footprint:
     wallet/sharing: { baseline: 6 }
   flow-js:
     "*": { target: 20kB }
-    listener/modal: { baseline: 207772B, target: 40kB }
-    listener/sharing: { baseline: 89849B }
+    listener/modal: { baseline: 207757B, target: 40kB }
+    listener/sharing: { baseline: 89837B }
   cdn-js:
     "*": { target: 3kB }
     components/Ambassador: { baseline: 50224B, target: 10kB }
@@ -41,48 +41,48 @@ footprint:
     components/OpenInAppButton: { baseline: 10291B }
     components/PostPurchase: { baseline: 20374B, target: 5kB }
     components/RewardReminder: { baseline: 18063B, target: 5kB }
-    components/loader.js: { baseline: 37070B, target: 6kB }
-    core/bundle.js: { baseline: 34095B, target: 6kB }
+    components/loader.js: { baseline: 37075B, target: 6kB }
+    core/bundle.js: { baseline: 34099B, target: 6kB }
   npm-size:
     "*": { target: 2kB }
     "*:setupClient": { target: 6kB }
     "*:createIFrameFrakClient": { target: 6kB }
     "*:FrakIFrameClientProvider": { target: 6kB }
     "@frak-labs/components/*": { target: 10kB }
-    "@frak-labs/components/ambassador": { baseline: 83398B, target: 20kB }
-    "@frak-labs/components/banner": { baseline: 54818B }
-    "@frak-labs/components/buttonShare": { baseline: 46538B }
-    "@frak-labs/components/buttonWallet": { baseline: 46820B }
-    "@frak-labs/components/openInApp": { baseline: 44239B }
-    "@frak-labs/components/postPurchase": { baseline: 52484B }
-    "@frak-labs/components/rewardReminder": { baseline: 50618B }
+    "@frak-labs/components/ambassador": { baseline: 83399B, target: 20kB }
+    "@frak-labs/components/banner": { baseline: 54820B }
+    "@frak-labs/components/buttonShare": { baseline: 46539B }
+    "@frak-labs/components/buttonWallet": { baseline: 46821B }
+    "@frak-labs/components/openInApp": { baseline: 44241B }
+    "@frak-labs/components/postPurchase": { baseline: 52487B }
+    "@frak-labs/components/rewardReminder": { baseline: 50620B }
     "@frak-labs/core-sdk/actions:REFERRAL_SUCCESS_EVENT": { baseline: 67B }
     "@frak-labs/core-sdk/actions:displayModal": { baseline: 153B }
     "@frak-labs/core-sdk/actions:displaySharingPage": { baseline: 147B }
-    "@frak-labs/core-sdk/actions:ensureIdentity": { baseline: 19816B }
-    "@frak-labs/core-sdk/actions:getInstallUrl": { baseline: 19863B }
-    "@frak-labs/core-sdk/actions:getMerchantInformation": { baseline: 2128B }
-    "@frak-labs/core-sdk/actions:getMerchantRewards": { baseline: 1734B }
-    "@frak-labs/core-sdk/actions:getMergeToken": { baseline: 19767B }
-    "@frak-labs/core-sdk/actions:getRewardSummary": { baseline: 19913B }
-    "@frak-labs/core-sdk/actions:getUserReferralStatus": { baseline: 574B }
+    "@frak-labs/core-sdk/actions:ensureIdentity": { baseline: 19820B }
+    "@frak-labs/core-sdk/actions:getInstallUrl": { baseline: 19868B }
+    "@frak-labs/core-sdk/actions:getMerchantInformation": { baseline: 2130B }
+    "@frak-labs/core-sdk/actions:getMerchantRewards": { baseline: 1735B }
+    "@frak-labs/core-sdk/actions:getMergeToken": { baseline: 19771B }
+    "@frak-labs/core-sdk/actions:getRewardSummary": { baseline: 19918B }
+    "@frak-labs/core-sdk/actions:getUserReferralStatus": { baseline: 518B }
     "@frak-labs/core-sdk/actions:modalBuilder": { baseline: 289B }
-    "@frak-labs/core-sdk/actions:openSso": { baseline: 20338B }
+    "@frak-labs/core-sdk/actions:openSso": { baseline: 20343B }
     "@frak-labs/core-sdk/actions:prepareSso": { baseline: 154B }
-    "@frak-labs/core-sdk/actions:prepareSsoUrl": { baseline: 20118B }
-    "@frak-labs/core-sdk/actions:processReferral": { baseline: 21580B }
-    "@frak-labs/core-sdk/actions:referralInteraction": { baseline: 22kB }
-    "@frak-labs/core-sdk/actions:sendInteraction": { baseline: 19755B }
+    "@frak-labs/core-sdk/actions:prepareSsoUrl": { baseline: 20123B }
+    "@frak-labs/core-sdk/actions:processReferral": { baseline: 21584B }
+    "@frak-labs/core-sdk/actions:referralInteraction": { baseline: 22004B }
+    "@frak-labs/core-sdk/actions:sendInteraction": { baseline: 19760B }
     "@frak-labs/core-sdk/actions:sendTransaction": { baseline: 205B }
-    "@frak-labs/core-sdk/actions:setupReferral": { baseline: 22047B }
+    "@frak-labs/core-sdk/actions:setupReferral": { baseline: 22052B }
     "@frak-labs/core-sdk/actions:siweAuthenticate": { baseline: 512B }
-    "@frak-labs/core-sdk/actions:trackPurchaseStatus": { baseline: 19897B }
-    "@frak-labs/core-sdk/actions:watchWalletStatus": { baseline: 20061B }
-    "@frak-labs/core-sdk/identity:buildProofMessage": { baseline: 474B }
-    "@frak-labs/core-sdk/identity:compactUuid": { baseline: 331B }
-    "@frak-labs/core-sdk/identity:decodeProof": { baseline: 319B }
-    "@frak-labs/core-sdk/identity:deriveClientIdFromHash": { baseline: 283B }
-    "@frak-labs/core-sdk/identity:expandCompactUuid": { baseline: 386B }
+    "@frak-labs/core-sdk/actions:trackPurchaseStatus": { baseline: 19902B }
+    "@frak-labs/core-sdk/actions:watchWalletStatus": { baseline: 20066B }
+    "@frak-labs/core-sdk/identity:buildProofMessage": { baseline: 491B }
+    "@frak-labs/core-sdk/identity:compactUuid": { baseline: 317B }
+    "@frak-labs/core-sdk/identity:decodeProof": { baseline: 308B }
+    "@frak-labs/core-sdk/identity:deriveClientIdFromHash": { baseline: 273B }
+    "@frak-labs/core-sdk/identity:expandCompactUuid": { baseline: 372B }
     "@frak-labs/core-sdk/rewards:ARRAY_OPERATORS": { baseline: 84B }
     "@frak-labs/core-sdk/rewards:EXISTENCE_OPERATORS": { baseline: 86B }
     "@frak-labs/core-sdk/rewards:NEGATIVE_OPERATORS": { baseline: 92B }
@@ -105,32 +105,32 @@ footprint:
     "@frak-labs/core-sdk/rewards:selectBestReward": { baseline: 2170B }
     "@frak-labs/core-sdk/rewards:selectDisplayCampaign": { baseline: 1474B }
     "@frak-labs/core-sdk:DEEP_LINK_SCHEME": { baseline: 59B }
-    "@frak-labs/core-sdk:FrakContextManager": { baseline: 1761B }
-    "@frak-labs/core-sdk:areAddressesEqual": { baseline: 155B }
-    "@frak-labs/core-sdk:base64urlDecode": { baseline: 226B }
-    "@frak-labs/core-sdk:base64urlEncode": { baseline: 206B }
+    "@frak-labs/core-sdk:FrakContextManager": { baseline: 1705B }
+    "@frak-labs/core-sdk:areAddressesEqual": { baseline: 90B }
+    "@frak-labs/core-sdk:base64urlDecode": { baseline: 165B }
+    "@frak-labs/core-sdk:base64urlEncode": { baseline: 141B }
     "@frak-labs/core-sdk:baseIframeProps": { baseline: 211B }
-    "@frak-labs/core-sdk:buildListenerUrl": { baseline: 332B }
-    "@frak-labs/core-sdk:clearAllCache": { baseline: 134B }
+    "@frak-labs/core-sdk:buildListenerUrl": { baseline: 335B }
+    "@frak-labs/core-sdk:clearAllCache": { baseline: 59B }
     "@frak-labs/core-sdk:coerceProductCandidates": { baseline: 151B }
-    "@frak-labs/core-sdk:compressJsonToB64": { baseline: 253B }
-    "@frak-labs/core-sdk:createIFrameFrakClient": { baseline: 27183B }
+    "@frak-labs/core-sdk:compressJsonToB64": { baseline: 187B }
+    "@frak-labs/core-sdk:createIFrameFrakClient": { baseline: 27193B }
     "@frak-labs/core-sdk:createPostHogClient": { baseline: 2616B }
-    "@frak-labs/core-sdk:decodeProductsParam": { baseline: 793B }
-    "@frak-labs/core-sdk:decompressJsonFromB64": { baseline: 288B }
-    "@frak-labs/core-sdk:deleteQueryParamCaseInsensitive": { baseline: 191B }
+    "@frak-labs/core-sdk:decodeProductsParam": { baseline: 729B }
+    "@frak-labs/core-sdk:decompressJsonFromB64": { baseline: 227B }
+    "@frak-labs/core-sdk:deleteQueryParamCaseInsensitive": { baseline: 128B }
     "@frak-labs/core-sdk:detectPageLanguage": { baseline: 180B }
     "@frak-labs/core-sdk:findIframeInOpener": { baseline: 261B }
     "@frak-labs/core-sdk:formatAmount": { baseline: 249B }
     "@frak-labs/core-sdk:formatAmountParts": { baseline: 440B }
-    "@frak-labs/core-sdk:generateSsoUrl": { baseline: 468B }
-    "@frak-labs/core-sdk:getBackendUrl": { baseline: 189B }
-    "@frak-labs/core-sdk:getClientId": { baseline: 19704B }
-    "@frak-labs/core-sdk:getClientIdAsync": { baseline: 19693B }
+    "@frak-labs/core-sdk:generateSsoUrl": { baseline: 406B }
+    "@frak-labs/core-sdk:getBackendUrl": { baseline: 190B }
+    "@frak-labs/core-sdk:getClientId": { baseline: 19709B }
+    "@frak-labs/core-sdk:getClientIdAsync": { baseline: 19698B }
     "@frak-labs/core-sdk:getCurrencyAmountKey": { baseline: 87B }
-    "@frak-labs/core-sdk:getEnvironment": { baseline: 179B }
-    "@frak-labs/core-sdk:getQueryParamCaseInsensitive": { baseline: 201B }
-    "@frak-labs/core-sdk:getSdkAnalytics": { baseline: 22104B }
+    "@frak-labs/core-sdk:getEnvironment": { baseline: 180B }
+    "@frak-labs/core-sdk:getQueryParamCaseInsensitive": { baseline: 137B }
+    "@frak-labs/core-sdk:getSdkAnalytics": { baseline: 22111B }
     "@frak-labs/core-sdk:getStoredId": { baseline: 422B }
     "@frak-labs/core-sdk:getSupportedCurrency": { baseline: 120B }
     "@frak-labs/core-sdk:isIOS": { baseline: 175B }
@@ -140,39 +140,38 @@ footprint:
     "@frak-labs/core-sdk:mergeAttribution": { baseline: 215B }
     "@frak-labs/core-sdk:normalizeProductDetails": { baseline: 327B }
     "@frak-labs/core-sdk:normalizeSharingProduct": { baseline: 491B }
-    "@frak-labs/core-sdk:redirectToExternalBrowser": { baseline: 473B }
+    "@frak-labs/core-sdk:redirectToExternalBrowser": { baseline: 475B }
     "@frak-labs/core-sdk:sanitizeProductDetailsList": { baseline: 432B }
     "@frak-labs/core-sdk:sanitizeSharingProducts": { baseline: 587B }
-    "@frak-labs/core-sdk:sdkConfigStore": { baseline: 1479B }
-    "@frak-labs/core-sdk:setEnvironment": { baseline: 539B }
-    "@frak-labs/core-sdk:setupClient": { baseline: 28112B }
-    "@frak-labs/core-sdk:ssoPopupFeatures": { baseline: 170B }
-    "@frak-labs/core-sdk:ssoPopupName": { baseline: 126B }
-    "@frak-labs/core-sdk:trackEvent": { baseline: 153B }
+    "@frak-labs/core-sdk:sdkConfigStore": { baseline: 1481B }
+    "@frak-labs/core-sdk:setEnvironment": { baseline: 542B }
+    "@frak-labs/core-sdk:setupClient": { baseline: 28127B }
+    "@frak-labs/core-sdk:ssoPopupFeatures": { baseline: 103B }
+    "@frak-labs/core-sdk:ssoPopupName": { baseline: 54B }
+    "@frak-labs/core-sdk:trackEvent": { baseline: 88B }
     "@frak-labs/core-sdk:triggerDeepLinkWithFallback": { baseline: 371B }
-    "@frak-labs/core-sdk:withCache": { baseline: 517B }
-    "@frak-labs/react-sdk:FrakConfigContext": { baseline: 117B }
-    "@frak-labs/react-sdk:FrakConfigProvider": { baseline: 703B }
-    "@frak-labs/react-sdk:FrakIFrameClientContext": { baseline: 109B }
-    "@frak-labs/react-sdk:FrakIFrameClientProvider": { baseline: 27874B }
-    "@frak-labs/react-sdk:useDisplayModal": { baseline: 585B }
-    "@frak-labs/react-sdk:useDisplaySharingPage": { baseline: 583B }
-    "@frak-labs/react-sdk:useFrakClient": { baseline: 137B }
-    "@frak-labs/react-sdk:useFrakConfig": { baseline: 419B }
-    "@frak-labs/react-sdk:useGetMerchantInformation": { baseline: 2304B }
-    "@frak-labs/react-sdk:useGetMergeToken": { baseline: 20131B }
-    "@frak-labs/react-sdk:useGetUserReferralStatus": { baseline: 967B }
-    "@frak-labs/react-sdk:useOpenSso": { baseline: 20707B }
-    "@frak-labs/react-sdk:usePrepareSso": { baseline: 563B }
-    "@frak-labs/react-sdk:usePrepareSsoUrl": { baseline: 20492B }
-    "@frak-labs/react-sdk:useReferralInteraction": { baseline: 22442B }
-    "@frak-labs/react-sdk:useSendTransactionAction": { baseline: 619B }
-    "@frak-labs/react-sdk:useSetupReferral": { baseline: 22432B }
-    "@frak-labs/react-sdk:useSiweAuthenticate": { baseline: 927B }
-    "@frak-labs/react-sdk:useWalletStatus": { baseline: 20494B }
+    "@frak-labs/core-sdk:withCache": { baseline: 460B }
+    "@frak-labs/react-sdk:FrakConfigContext": { baseline: 123B }
+    "@frak-labs/react-sdk:FrakConfigProvider": { baseline: 716B }
+    "@frak-labs/react-sdk:FrakIFrameClientContext": { baseline: 123B }
+    "@frak-labs/react-sdk:FrakIFrameClientProvider": { baseline: 27880B }
+    "@frak-labs/react-sdk:useDisplayModal": { baseline: 598B }
+    "@frak-labs/react-sdk:useDisplaySharingPage": { baseline: 595B }
+    "@frak-labs/react-sdk:useFrakClient": { baseline: 151B }
+    "@frak-labs/react-sdk:useFrakConfig": { baseline: 433B }
+    "@frak-labs/react-sdk:useGetMerchantInformation": { baseline: 2321B }
+    "@frak-labs/react-sdk:useGetMergeToken": { baseline: 20133B }
+    "@frak-labs/react-sdk:useGetUserReferralStatus": { baseline: 923B }
+    "@frak-labs/react-sdk:useOpenSso": { baseline: 20712B }
+    "@frak-labs/react-sdk:usePrepareSso": { baseline: 576B }
+    "@frak-labs/react-sdk:usePrepareSsoUrl": { baseline: 20496B }
+    "@frak-labs/react-sdk:useReferralInteraction": { baseline: 22443B }
+    "@frak-labs/react-sdk:useSendTransactionAction": { baseline: 634B }
+    "@frak-labs/react-sdk:useSetupReferral": { baseline: 22437B }
+    "@frak-labs/react-sdk:useSiweAuthenticate": { baseline: 941B }
+    "@frak-labs/react-sdk:useWalletStatus": { baseline: 20496B }
   tree-shaking:
-    "*": { baseline: fail }
-    "@frak-labs/core-sdk/rewards": { baseline: pass }
+    "*": { baseline: pass }
   runtime-deps:
     "@frak-labs/components": { baseline: 5 }
     "@frak-labs/core-sdk": { baseline: 3 }
