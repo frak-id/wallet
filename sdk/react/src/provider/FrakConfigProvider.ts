@@ -14,7 +14,7 @@ import {
  * @ignore
  */
 export const FrakConfigContext: Context<FrakWalletSdkConfig | undefined> =
-    createContext<FrakWalletSdkConfig | undefined>(undefined);
+    /* @__PURE__ */ createContext<FrakWalletSdkConfig | undefined>(undefined);
 
 /**
  * Props to instantiate the Frak Wallet SDK configuration provider

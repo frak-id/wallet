@@ -56,7 +56,8 @@ declare global {
     }
 }
 
-let memoryEnv: ResolvedEnvironment = PRESETS.prod;
+// Unset, not `PRESETS.prod`: bundlers keep a module-scope property read even when every export is unused.
+let memoryEnv: ResolvedEnvironment | undefined;
 
 /**
  * Origins are concatenated with paths verbatim, so a pasted `https://host/`
@@ -143,8 +144,8 @@ export function setEnvironment(env?: FrakEnvironment): ResolvedEnvironment {
  * without a client.
  */
 export function getEnvironment(): ResolvedEnvironment {
-    if (isBrowser()) return window[GLOBAL_KEY] ?? memoryEnv;
-    return memoryEnv;
+    if (isBrowser()) return window[GLOBAL_KEY] ?? memoryEnv ?? PRESETS.prod;
+    return memoryEnv ?? PRESETS.prod;
 }
 
 /**
