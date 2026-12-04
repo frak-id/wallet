@@ -45,7 +45,7 @@ export function readOnlyGuard(backend: string) {
             if (url.origin === backend && status === 429)
                 guard.abortReason = `HTTP 429 on ${url.pathname}`;
         },
-        async assertMerchant(merchant: string, stage: string) {
+        async assertMerchant(merchant: string, stage: string): Promise<string> {
             merchantCalls.push(Date.now());
             const res = await fetch(
                 `${backend}/user/merchant/resolve?domain=${merchant}`
@@ -54,13 +54,17 @@ export function readOnlyGuard(backend: string) {
                 die(
                     `${merchant} does not resolve on ${stage}: HTTP ${res.status}`
                 );
-            const { allowedDomains = [] } = (await res.json()) as {
+            const { allowedDomains = [], merchantId } = (await res.json()) as {
                 allowedDomains?: string[];
+                merchantId?: unknown;
             };
             if (!allowedDomains.includes(merchant))
                 die(
                     `${merchant} is not in its allowedDomains (${allowedDomains}), so the listener would refuse the page`
                 );
+            if (typeof merchantId !== "string" || !merchantId)
+                die(`${merchant} resolves without a merchantId on ${stage}`);
+            return merchantId;
         },
     };
     return guard;
@@ -102,11 +106,21 @@ export function selfSignedCert(names: string[]) {
     return { dir, key, cert, chromeArg };
 }
 
+// The parseArgs options merchantPage reads; run.ts and compare.ts both take them.
+export const PAGE_OPTIONS = {
+    "no-page-merchant-id": { type: "boolean", default: false },
+} as const;
+
 // The theme block's shape (listener.liquid): head hints, the SDK pointer, FrakSetup, one share button.
+// It carries the merchant id as the theme block does (metadata + sessionStorage) unless --no-page-merchant-id.
 export const merchantPage = (
     hosts: StageHosts,
-    name: string
-) => `<!doctype html><html lang="fr"><head><meta charset="utf-8">
+    name: string,
+    pageMerchantId: string,
+    opts: { "no-page-merchant-id"?: boolean }
+) => {
+    const merchantId = opts["no-page-merchant-id"] ? undefined : pageMerchantId;
+    return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${name}</title>
 <link rel="dns-prefetch" href="${hosts.sdk}"><link rel="preconnect" href="${hosts.sdk}">
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -116,11 +130,17 @@ export const merchantPage = (
 <script src="${hosts.sdk}/components.js" defer></script>
 <script>window.FrakSetup = { config: {
   env: { wallet: "${hosts.wallet}", backend: "${hosts.backend}" },
-  metadata: { name: "${name}" },
+  metadata: { name: "${name}"${merchantId ? `, merchantId: "${merchantId}"` : ""} },
   domain: window.location.host,
   waitForBackendConfig: false,
   rewardReminder: { enabled: true },
-} };</script></head><body><main><h1>Produit</h1><frak-button-share></frak-button-share></main></body></html>`;
+} };${
+        merchantId
+            ? `
+try { sessionStorage.setItem("frak-merchant-id", "${merchantId}"); } catch (e) {}`
+            : ""
+    }</script></head><body><main><h1>Produit</h1><frak-button-share></frak-button-share></main></body></html>`;
+};
 
 // Page-side JS: marks "button" once it has a width, then "reward" once its text holds a digit.
 // The default text holds {REWARD}; the amount ("5 €") replaces it once getMerchantInformation answers.

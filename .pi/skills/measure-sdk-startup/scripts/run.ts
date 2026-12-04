@@ -26,6 +26,7 @@ import {
     die,
     evidenceDir,
     merchantPage,
+    PAGE_OPTIONS,
     readOnlyGuard,
     SHARE_BUTTON_POLL,
     selfSignedCert,
@@ -43,6 +44,7 @@ const { values: opts } = parseArgs({
         conditions: { type: "string", default: "desktop,mobile" },
         label: { type: "string", default: "run" },
         evidence: { type: "string" },
+        ...PAGE_OPTIONS,
     },
 });
 
@@ -63,10 +65,10 @@ if (!conditions.every((c) => c === "desktop" || c === "mobile"))
     die(`bad --conditions: ${opts.conditions}`);
 
 const guard = readOnlyGuard(hosts.backend);
-await guard.assertMerchant(merchant, opts.stage);
+const merchantId = await guard.assertMerchant(merchant, opts.stage);
 const evidence = evidenceDir(opts.evidence, `sdk-startup-${opts.label}`);
 const cert = selfSignedCert([merchant]);
-const page = merchantPage(hosts, "Frak startup check");
+const page = merchantPage(hosts, "Frak startup check", merchantId, opts);
 
 // Runs in every frame. Marks are epoch ms, so the page and the listener frame share one clock.
 const INIT = `(() => {

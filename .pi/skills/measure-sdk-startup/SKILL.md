@@ -12,7 +12,7 @@ bun .pi/skills/measure-sdk-startup/scripts/report.ts <evidence dir>/results.json
 ```
 
 - `--merchant` is a domain registered on the stage and listed in its own `allowedDomains`; the script checks `/user/merchant/resolve` first and stops otherwise. Production has no Frak-owned merchant, so get the team's OK before loading a customer's domain (`nowanowater.com` was agreed for read-only loads on 2026-12-01).
-- `--stage prod|dev` (default `prod`), `--runs N` (default 15; each run is a cold visit, then a warm and a nav visit, per condition), `--conditions desktop,mobile`, `--label NAME`, `--evidence DIR`.
+- `--stage prod|dev` (default `prod`), `--runs N` (default 15; each run is a cold visit, then a warm and a nav visit, per condition), `--conditions desktop,mobile`, `--label NAME`, `--evidence DIR`, `--no-page-merchant-id` (see [How it is wired](#how-it-is-wired)).
 - Needs `openssl` and Playwright's full Chromium from `apps/wallet` (`(cd apps/wallet && bunx playwright install chromium)`).
 - Exit 0 when every visit passed, 1 when one failed, 2 on bad arguments or a stop (a 429 or a backend write).
 - `--stage` origins come from `STAGE_ORIGINS` in `apps/shopify/scripts/stageArtifacts.ts`, the same table the theme block is generated from.
@@ -31,6 +31,7 @@ Not covered: the modal (see traps), Safari and Firefox, real phones and real mob
 
 - The page is served from this machine at `https://<merchant>/produit`. `--host-resolver-rules` maps the merchant to a local Bun TLS server on port 8443 with a throwaway self-signed certificate, trusted by its key hash (`--ignore-certificate-errors-spki-list`). No request is intercepted, because a Playwright route sends every request through Node and skews the timings.
 - The same rules resolve only the stage's SDK, wallet and backend hosts and jsDelivr. Every other host fails DNS, so the OpenPanel and PostHog hosts appear as `ERR_NAME_NOT_RESOLVED` under `failed requests`, as expected.
+- The page carries the merchant id like Shopify's theme block (`metadata.merchantId` and sessionStorage `frak-merchant-id`), so estimated-rewards runs alongside `/user/merchant/resolve`. Pass `--no-page-merchant-id` (also on `compare.ts`) to measure WordPress, PrestaShop or hand-written integrations, which don't carry it: estimated-rewards then waits for `/resolve`.
 - Each visit launches a persistent profile on the full `chromium` channel with background networking on. Without all three, Chromium ignores `<link rel=preconnect>`.
 - An init script in every frame reports marks through an exposed binding, as epoch ms, so the page and the listener frame share one clock.
 
@@ -42,7 +43,7 @@ Not covered: the modal (see traps), Safari and Firefox, real phones and real mob
 
 ```bash
 bun .pi/skills/measure-sdk-startup/scripts/compare.ts --merchant vanilla.frak-labs.com \
-  --arms dev=/tmp/ab/dev,branch=/tmp/ab/branch [--networks fast,fast4g,slow4g] [--conditions desktop,mobile] [--runs 6]
+  --arms dev=/tmp/ab/dev,branch=/tmp/ab/branch [--networks fast,fast4g,slow4g] [--conditions desktop,mobile] [--runs 6] [--no-page-merchant-id]
 bun .pi/skills/measure-sdk-startup/scripts/compare-report.ts <evidence dir>/results.jsonl
 ```
 
