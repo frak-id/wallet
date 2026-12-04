@@ -36,14 +36,14 @@ export type Visit = {
     failed: { url: string; error: string }[];
 };
 
-const quantile = (xs: number[], p: number) => {
+export const quantile = (xs: number[], p: number) => {
     const s = xs.filter(Number.isFinite).sort((a, b) => a - b);
     if (!s.length) return Number.NaN;
     const i = (s.length - 1) * p;
     const lo = Math.floor(i);
     return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo);
 };
-const cell = (xs: number[], digits = 0) =>
+export const cell = (xs: number[], digits = 0) =>
     xs.some(Number.isFinite)
         ? `${quantile(xs, 0.5).toFixed(digits)} [${quantile(xs, 0.25).toFixed(digits)}–${quantile(xs, 0.75).toFixed(digits)}]`
         : "-";

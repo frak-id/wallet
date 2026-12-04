@@ -1,6 +1,6 @@
 ---
 name: measure-sdk-startup
-description: Measure Frak web SDK and listener startup on a deployed stage (prod or dev) from a synthetic merchant page in headless Chromium — time to iframe, listener connected, client ready, first RPC, share button, its reward amount and the sharing page, on cold, warm (new session) and next-page (same tab) visits, desktop and mobile-like CPU, with bytes per step and the cold critical path. Use to baseline startup before a performance change, to check what a released or dev-deployed change did, or to find where startup time goes. Read-only against the backend.
+description: Measure Frak web SDK and listener startup on a deployed stage (prod or dev) from a synthetic merchant page in headless Chromium — time to iframe, listener connected, client ready, first RPC, share button, its reward amount and the sharing page, on cold, warm (new session) and next-page (same tab) visits, desktop and mobile-like CPU, with bytes per step and the cold critical path. Use to baseline startup before a performance change, to check what a released or dev-deployed change did, or to find where startup time goes; its compare script runs two or more unreleased SDK builds side by side on shaped fast and slow networks (fast, 4G, slow 4G), share click included. Read-only against the backend.
 ---
 
 # Measure SDK startup
@@ -25,7 +25,7 @@ The page copies the Shopify theme block: head hints, `<sdk>/components.js`, `win
 - **desktop**: site isolation on, no throttling. **mobile**: the iframe shares the page's process (`--disable-site-isolation-trials`) and the CPU runs 4x slower.
 - Milestones, in ms from navigation start: `iframe.src` set, listener HTML first byte, listener connected (`iframeLifecycle: "connected"`), client ready (`frak:client`), first RPC answered, share button visible, share button shows the reward (its text gains a digit, so it needs a fixed reward on the merchant and the default `{REWARD}` text), and the click → sharing CTA delta. Also requests and KB per origin, TCP+TLS connect per host, the cold critical path, and gzip/transferred JS bytes for the first two desktop cold visits.
 
-Not covered: the modal (see traps), Safari and Firefox, real phones and mobile networks, a real merchant page's own weight, return visits after the 5-minute HTML cache, and unreleased builds (deploy to dev, or compare bytes with `verify-listener`).
+Not covered: the modal (see traps), Safari and Firefox, real phones and real mobile networks, a real merchant page's own weight, and return visits after the 5-minute HTML cache. For unreleased SDK builds and shaped networks, see [Compare builds on shaped networks](#compare-builds-on-shaped-networks).
 
 ## How it is wired
 
@@ -38,6 +38,21 @@ Not covered: the modal (see traps), Safari and Firefox, real phones and mobile n
 
 `<repo>/.pi/verify-evidence/<utc>-sdk-startup-<label>/` (gitignored) holds `results.jsonl`, one visit per line with every request's timing and sizes, and `summary.txt`, the report. `report.ts` re-summarizes a `results.jsonl`.
 
+## Compare builds on shaped networks
+
+```bash
+bun .pi/skills/measure-sdk-startup/scripts/compare.ts --merchant vanilla.frak-labs.com \
+  --arms dev=/tmp/ab/dev,branch=/tmp/ab/branch [--networks fast,fast4g,slow4g] [--conditions desktop,mobile] [--runs 6]
+bun .pi/skills/measure-sdk-startup/scripts/compare-report.ts <evidence dir>/results.jsonl
+```
+
+- Each arm is a built `sdk/components/cdn` directory; the first arm is the baseline. `build:sdk` rewrites `cdn/` in place, so copy each build out before building the next.
+- `--stage` defaults to `dev`: the arms change only the SDK, while the listener and backend are the stage's real ones. A listener change is measured after it deploys, or emulated by an init script in the listener frame.
+- One cold visit per arm, network, condition and run, in rotating order. After the reward shows, `--click-delay` (default 1000 ms) waits, clicks the share button and times the sharing dialog in the listener frame; `--no-click` skips that. `summary.md` gives medians, quartiles, the change against the baseline and how many paired runs each arm won.
+- The merchant page, `<sdk>/components.js` and `/loader.js` (as `infra/sdk-pointer.ts` serves them) and jsDelivr are served locally, Brotli-compressed, over HTTP/2. Every request goes through `scripts/shaper.ts`, a CONNECT proxy that shapes one shared link: bandwidth per direction, RTT, a TCP handshake per connection, and round-robin between connections. `fast` is unlimited plus 20 ms RTT, `fast4g` 9 Mbps / 60 ms, `slow4g` 1.6 Mbps / 150 ms.
+- Why a proxy: Chrome's network throttling applies per renderer process, so on desktop it would leave the out-of-process listener iframe unthrottled and never make it compete with the page for bandwidth.
+- HTTP/2 and Brotli matter. Over HTTP/1.1 each lazy chunk opens its own connection: on slow 4G the six chunks behind the share button took ~800 ms instead of ~190 ms, which hid the real effect in FRA-462's first runs.
+
 ## Known traps
 
 - **The modal writes.** Opening it makes the listener `POST /user/identity/merge/initiate`, which creates an identity group on the merchant. Opening only the sharing page is what keeps the run read-only. A backend call that is not a GET is still detected as soon as it is sent: the visit stops waiting and no further visit starts, but that request has already reached the backend.
@@ -46,3 +61,4 @@ Not covered: the modal (see traps), Safari and Firefox, real phones and mobile n
 - **First RPC and the reward** wait on the listener's `estimated-rewards` fetch, which starts only when the RPC reaches the listener, on the listener's own backend connection: the frame's network partition never reuses the page's sockets. On a nav visit it comes from the listener's sessionStorage cache instead. The harness's own `getMerchantInformation` shares the button's call (the SDK dedupes it), so it adds no request when the button text holds `{REWARD}`.
 - **Noise.** Run the same build twice before trusting a difference smaller than the quartile spread in `summary.txt`.
 - **Analytics are blocked.** A real page also sends about twenty fire-and-forget analytics requests per visit; the timings leave them out.
+- **Idle callbacks in the hidden listener.** On desktop the hidden cross-origin iframe runs in its own process and gets no idle periods once it has booted: a `requestIdleCallback` scheduled after boot never fires. Listener work that must run later belongs in a plain task.
