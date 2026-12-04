@@ -236,6 +236,11 @@ const packageJson = JSON.parse(
 ) as { version: string };
 const sdkVersion = packageJson.version;
 
+const cdnMinify =
+    process.env.STAGE === "production"
+        ? { compress: { dropConsole: true } }
+        : true;
+
 export default defineConfig([
     {
         entry: {
@@ -263,18 +268,12 @@ export default defineConfig([
         ],
     },
     {
-        entry: {
-            components: "./src/components.ts",
-            loader: "./src/bootstrap/loader.ts",
-        },
+        entry: { loader: "./src/bootstrap/loader.ts" },
         format: "esm",
         platform: "browser",
         target: "es2022",
         clean: true,
-        minify:
-            process.env.STAGE === "production"
-                ? { compress: { dropConsole: true } }
-                : true,
+        minify: cdnMinify,
         dts: false,
         outDir: "./cdn",
         deps: { alwaysBundle: [/.*/] },
@@ -299,5 +298,22 @@ export default defineConfig([
             emptyLoaderCssPlugin(),
             assertComponentRegistrations(),
         ],
+    },
+    {
+        // A classic `<script>`: an ESM bundle's top-level names would land in the page's global scope.
+        entry: { components: "./src/components.ts" },
+        format: "iife",
+        platform: "browser",
+        target: "es2022",
+        minify: cdnMinify,
+        dts: false,
+        outDir: "./cdn",
+        deps: { alwaysBundle: [/.*/] },
+        define: {
+            "process.env.SDK_VERSION": JSON.stringify(sdkVersion),
+        },
+        outputOptions(options) {
+            return { ...options, entryFileNames: "[name].js" };
+        },
     },
 ]);

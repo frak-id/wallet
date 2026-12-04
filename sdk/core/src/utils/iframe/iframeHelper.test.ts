@@ -21,11 +21,16 @@ import { setEnvironment } from "../../config/environment";
 import type { FrakWalletSdkConfig } from "../../types";
 import type { PostHogClient } from "../analytics/postHogClient";
 import { getSdkAnalytics } from "../analytics/sdkAnalytics";
-import { getIframeBootObservation } from "./iframeBoot";
+import {
+    getIframeBootObservation,
+    observeIframeBoot,
+    SHIM_IFRAME_ATTRIBUTE,
+} from "./iframeBoot";
 import {
     changeIframeVisibility,
     createIframe,
     findIframeInOpener,
+    IFRAME_REPLACED_EVENT,
 } from "./iframeHelper";
 
 describe("iframeHelper", () => {
@@ -194,6 +199,7 @@ describe("iframeHelper", () => {
 
         it("should remove existing iframe before creating new one", async () => {
             const existingIframe = {
+                hasAttribute: vi.fn(() => false),
                 dispatchEvent: vi.fn(),
                 remove: vi.fn(),
             } as unknown as HTMLIFrameElement;
@@ -263,6 +269,128 @@ describe("iframeHelper", () => {
             expect(mockIframe.src).toBe(
                 "https://wallet.frak.id/listener?clientId=mock-client-id-for-test"
             );
+        });
+    });
+
+    describe("createIframe with a shim iframe", () => {
+        const replaced = vi.fn();
+
+        function shimIframe(src: string, observed = true) {
+            const iframe = document.createElement("iframe");
+            iframe.id = "frak-wallet";
+            iframe.setAttribute(SHIM_IFRAME_ATTRIBUTE, "");
+            if (observed) observeIframeBoot(iframe, src);
+            iframe.src = src;
+            iframe.addEventListener(IFRAME_REPLACED_EVENT, replaced);
+            document.body.appendChild(iframe);
+            return iframe;
+        }
+
+        async function loadFreshIframe(
+            creation: Promise<HTMLIFrameElement | undefined>,
+            previous: HTMLIFrameElement
+        ) {
+            const fresh = await vi.waitFor(() => {
+                const current = document.querySelector("#frak-wallet");
+                if (!current || current === previous)
+                    throw new Error("pending");
+                return current;
+            });
+            fresh.dispatchEvent(new Event("load"));
+            return creation;
+        }
+
+        beforeEach(() => {
+            setEnvironment("prod");
+            replaced.mockClear();
+        });
+
+        afterEach(() => {
+            document.querySelector("#frak-wallet")?.remove();
+        });
+
+        it("adopts a matching shim iframe once its load fires", async () => {
+            const shim = shimIframe("https://wallet.frak.id/listener");
+            const creation = createIframe({});
+            shim.dispatchEvent(new Event("load"));
+
+            expect(await creation).toBe(shim);
+            expect(shim.isConnected).toBe(true);
+            expect(shim.hasAttribute(SHIM_IFRAME_ATTRIBUTE)).toBe(false);
+            expect(replaced).not.toHaveBeenCalled();
+            expect(shim.src).toBe("https://wallet.frak.id/listener");
+        });
+
+        it("derives the client id while the adopted iframe loads", async () => {
+            vi.mocked(initClientId).mockClear();
+            const shim = shimIframe("https://wallet.frak.id/listener");
+
+            const creation = createIframe({});
+            expect(initClientId).toHaveBeenCalledTimes(1);
+
+            shim.dispatchEvent(new Event("load"));
+            expect(await creation).toBe(shim);
+        });
+
+        it("stops watching a shim iframe it replaces", async () => {
+            const shim = shimIframe("https://wallet-dev.frak.id/listener");
+            const removeListener = vi.spyOn(window, "removeEventListener");
+
+            await loadFreshIframe(createIframe({}), shim);
+
+            expect(removeListener).toHaveBeenCalledWith(
+                "message",
+                expect.any(Function)
+            );
+            removeListener.mockRestore();
+        });
+
+        it("resolves at once when the shim iframe already loaded", async () => {
+            const shim = shimIframe("https://wallet.frak.id/listener");
+            shim.dispatchEvent(new Event("load"));
+
+            expect(await createIframe({})).toBe(shim);
+        });
+
+        it("builds a fresh iframe on a second call after adopting", async () => {
+            const shim = shimIframe("https://wallet.frak.id/listener");
+            shim.dispatchEvent(new Event("load"));
+            await createIframe({});
+
+            const fresh = await loadFreshIframe(createIframe({}), shim);
+
+            expect(fresh).not.toBe(shim);
+            expect(shim.isConnected).toBe(false);
+            expect(replaced).toHaveBeenCalledTimes(1);
+        });
+
+        it("replaces a shim iframe built for another origin", async () => {
+            const shim = shimIframe("https://wallet-dev.frak.id/listener");
+
+            const fresh = await loadFreshIframe(createIframe({}), shim);
+
+            expect(fresh?.src).toContain("https://wallet.frak.id/listener");
+            expect(shim.isConnected).toBe(false);
+            expect(replaced).toHaveBeenCalledTimes(1);
+        });
+
+        it("replaces a marked iframe nobody observed", async () => {
+            const shim = shimIframe("https://wallet.frak.id/listener", false);
+
+            const fresh = await loadFreshIframe(createIframe({}), shim);
+
+            expect(fresh).not.toBe(shim);
+            expect(shim.isConnected).toBe(false);
+        });
+
+        it("replaces an unmarked iframe even when it was observed", async () => {
+            const shim = shimIframe("https://wallet.frak.id/listener");
+            shim.removeAttribute(SHIM_IFRAME_ATTRIBUTE);
+
+            const fresh = await loadFreshIframe(createIframe({}), shim);
+
+            expect(fresh).not.toBe(shim);
+            expect(shim.isConnected).toBe(false);
         });
     });
 

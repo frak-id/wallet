@@ -28,32 +28,28 @@ import {
     loggingMiddleware,
     walletContextMiddleware,
 } from "@/module/middleware";
+import { resolvingContextStore } from "@/module/stores/resolvingContextStore";
 import type {
     CombinedRpcSchema,
     WalletRpcContext,
 } from "@/module/types/context";
 import { ensureHydrated } from "@/queryClient";
 
-/**
- * Run a callback during browser idle time, falling back to a macrotask where
- * requestIdleCallback is unavailable (Safari < 17). Keeps fire-and-forget work
- * off the iframe boot critical path.
- */
-function runWhenIdle(callback: () => void): void {
-    if (typeof window === "undefined") return;
-    if ("requestIdleCallback" in window) {
-        (
-            window as Window & {
-                requestIdleCallback: (cb: () => void) => number;
-            }
-        ).requestIdleCallback(callback);
+/** Runs `callback` once, when `resolved-config` has given the listener its context. */
+function onContextResolved(callback: () => void): void {
+    if (resolvingContextStore.getState().context) {
+        callback();
         return;
     }
-    setTimeout(callback, 0);
+    const unsubscribe = resolvingContextStore.subscribe((state) => {
+        if (!state.context) return;
+        unsubscribe();
+        callback();
+    });
 }
 
 /**
- * Reads `?preload=modal,sharing` from the iframe URL hash and idle-warms the
+ * Reads `?preload=modal,sharing` from the iframe URL hash and warms the
  * matching Ring 1 + Ring 2 chunks. Each display chunk bundles its own
  * `useDisplay*.impl` handler body, so one `import()` warms both.
  */
@@ -89,8 +85,9 @@ function setupPreloadHints(): void {
         await Promise.all(promises);
     };
 
-    // No teardown — bootstrap runs once per iframe lifetime.
-    runWhenIdle(handler);
+    // Before resolved-config the page is still downloading the chunks its own
+    // button needs. A plain task: a hidden cross-origin frame gets no idle periods.
+    onContextResolved(() => setTimeout(handler, 0));
 }
 
 /**

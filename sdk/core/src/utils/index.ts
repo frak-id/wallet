@@ -38,9 +38,11 @@ export { getCurrencyAmountKey } from "./format/getCurrencyAmountKey";
 export { getSupportedCurrency } from "./format/getSupportedCurrency";
 export { getSupportedLocale } from "./format/getSupportedLocale";
 export { detectPageLanguage } from "./i18n/detectPageLanguage";
+export { observeIframeBoot, SHIM_IFRAME_ATTRIBUTE } from "./iframe/iframeBoot";
 export {
     baseIframeProps,
     buildListenerUrl,
+    createHiddenListenerIframe,
     createIframe,
     findIframeInOpener,
 } from "./iframe/iframeHelper";

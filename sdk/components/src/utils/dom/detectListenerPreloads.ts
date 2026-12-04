@@ -1,4 +1,7 @@
-import type { ListenerPreloadOption } from "@frak-labs/core-sdk";
+import type {
+    FrakWalletSdkConfig,
+    ListenerPreloadOption,
+} from "@frak-labs/core-sdk";
 
 /**
  * Tags that count as "Frak components" for the purpose of preload detection.
@@ -39,4 +42,11 @@ export function detectListenerPreloads(): ListenerPreloadOption[] {
         document.querySelector(FRAK_COMPONENT_SELECTOR) !== null;
 
     return hasFrakComponent ? ["sharing"] : [];
+}
+
+/** An explicit `config.preload`, including `[]`, wins over detection; the shim and `initFrakSdk` must agree. */
+export function resolveListenerPreload(
+    config: FrakWalletSdkConfig
+): ListenerPreloadOption[] {
+    return config.preload ?? detectListenerPreloads();
 }

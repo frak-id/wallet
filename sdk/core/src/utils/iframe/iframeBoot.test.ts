@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
     getIframeBootObservation,
     observeIframeBoot,
@@ -94,5 +94,30 @@ describe("observeIframeBoot", () => {
         iframe.dispatchEvent(new Event("load"));
 
         expect(getIframeBootObservation(iframe)?.loadedAt).toBeTypeOf("number");
+    });
+});
+
+describe("iframe boot state shared between bundles", () => {
+    it("lets a second module copy read and stop what the first wrote", async () => {
+        const first = await import("./iframeBoot");
+        vi.resetModules();
+        const second = await import("./iframeBoot");
+        expect(second).not.toBe(first);
+
+        const iframe = document.createElement("iframe");
+        document.body.appendChild(iframe);
+        first.observeIframeBoot(iframe, walletUrl);
+
+        expect(second.getIframeBootObservation(iframe)).toBe(
+            first.getIframeBootObservation(iframe)
+        );
+
+        second.stopIframeBootObservation(iframe);
+        postFromListener(iframe, { iframeLifecycle: "connected" });
+
+        expect(first.getIframeBootObservation(iframe)?.listenerSeen).toBe(
+            false
+        );
+        iframe.remove();
     });
 });
