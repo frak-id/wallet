@@ -179,6 +179,15 @@ footprint:
     "@frak-labs/react-sdk": { baseline: 2 }
   sw-js:
     wallet/sw.js: { baseline: 1042B }
+  shopify-bytes:
+    "*": { target: 3kB }
+    "theme/*": { target: 400B }
+    checkout-post-purchase: { baseline: 9637B }
+    checkout-web-pixel: { baseline: 643B, target: 400B }
+    theme/ambassador: { baseline: 122B }
+    theme/banner: { baseline: 730B }
+    theme/listener: { baseline: 1532B, target: 800B }
+    theme/referral_button: { baseline: 396B }
 
 startup:
   client-ready:

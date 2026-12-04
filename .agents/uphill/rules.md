@@ -12,6 +12,7 @@ Gzipped bytes of every shipped surface, from fresh builds with STAGE=dev.
 - Keep each CDN script and each component chunk small. Merchants pay it on every page view. At most 3 kB.
 - Keep each SDK export small for a consumer that imports only it. Do not pull the client or @noble/curves into helpers. At most 2 kB.
 - Make each SDK entry bundle to nothing when unused. Keep top-level code free of side effects.
+- Keep what Frak adds to a Shopify storefront and checkout small. Render extensions with Polaris web components, not extra libraries. At most 3 kB.
 
 ## Startup
 

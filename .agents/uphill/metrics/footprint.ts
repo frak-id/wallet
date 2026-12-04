@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { collectEagerClosure } from "../../../packages/dev-tooling/src/vite";
 import { build, quote, root, write } from "./lib.ts";
 
@@ -160,7 +160,7 @@ type Output =
     | { type: "asset" };
 type Build = {
     generate: (o: {
-        format: "esm";
+        format: "esm" | "iife";
         minify: boolean;
         comments: { legal: boolean };
     }) => Promise<{ output: Output[] }>;
@@ -320,4 +320,84 @@ for (const { dir, entries, perExport } of PACKAGES) {
             );
         });
     }
+}
+
+// Shopify storefront code, in Brotli at quality 11: the unit Shopify's 64 KB extension limit uses.
+const br = (code: Buffer | string) =>
+    brotliCompressSync(code, {
+        params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
+    }).length;
+const extensions = join(root, "apps/shopify/extensions");
+
+// The Shopify CLI bundles each extension with esbuild from a generated entry; this replays that
+// entry and esbuild's options with rolldown. It lands within 1% on the post-purchase bundle, and
+// about 300 B under on the pixel, whose async functions esbuild lowers to generators for es6.
+async function extensionBundle(dir: string, entry: string) {
+    const input = join(tmp, `${dir}.tsx`);
+    await Bun.write(input, entry);
+    const build = await rolldown({
+        input,
+        platform: "browser",
+        logLevel: "silent",
+        transform: {
+            target: "es2015",
+            jsx: { runtime: "automatic", importSource: "preact" },
+            define: { "process.env.NODE_ENV": '"production"' },
+        },
+    });
+    const { output } = await build.generate({
+        format: "iife",
+        minify: true,
+        comments: { legal: false },
+    });
+    await build.close();
+    return output.flatMap((o) => (o.type === "chunk" ? [o.code] : [])).join("");
+}
+
+type ExtensionToml = {
+    api_version: string;
+    extensions: { targeting?: { target: string; module: string }[] }[];
+};
+const postPurchase = join(extensions, "checkout-post-purchase");
+const toml = Bun.TOML.parse(
+    readFileSync(join(postPurchase, "shopify.extension.toml"), "utf8")
+) as ExtensionToml;
+// API 2025-10 and later register each target through `shopify.extend`, as the CLI's entry does.
+if (toml.api_version < "2025-10")
+    throw new Error("checkout-post-purchase predates Remote DOM");
+const targets = toml.extensions[0]?.targeting ?? [];
+write(
+    `shopify-bytes checkout-post-purchase ${br(
+        await extensionBundle(
+            "checkout-post-purchase",
+            targets
+                .map(
+                    ({ target, module }, i) =>
+                        `import Target_${i} from ${JSON.stringify(join(postPurchase, module))};shopify.extend(${JSON.stringify(target)}, (...args) => Target_${i}(...args));`
+                )
+                .join("\n")
+        )
+    )}B`
+);
+write(
+    `shopify-bytes checkout-web-pixel ${br(
+        await extensionBundle(
+            "checkout-web-pixel",
+            `import ${JSON.stringify(join(extensions, "checkout-web-pixel/src/index.ts"))};`
+        )
+    )}B`
+);
+
+// Theme blocks render into the storefront's HTML; schema and comment blocks never reach the page.
+const blocks = join(extensions, "theme-components/blocks");
+for (const file of readdirSync(blocks).filter((f) => f.endsWith(".liquid"))) {
+    const rendered = readFileSync(join(blocks, file), "utf8")
+        .replace(/\{%-?\s*schema\s*-?%\}[\s\S]*?\{%-?\s*endschema\s*-?%\}/g, "")
+        .replace(
+            /\{%-?\s*comment\s*-?%\}[\s\S]*?\{%-?\s*endcomment\s*-?%\}/g,
+            ""
+        );
+    write(
+        `shopify-bytes theme/${file.replace(/\.liquid$/, "")} ${br(rendered)}B`
+    );
 }

@@ -67,6 +67,17 @@ footprint:
   runtime-deps: {}
   # Tripwire: the wallet's service worker, which every visit installs.
   sw-js: {}
+  # Shopify storefront code in Brotli at quality 11, the unit of Shopify's
+  # 64 KB UI-extension limit: the post-purchase extension and web pixel, as
+  # the CLI's esbuild entry bundles them, and each theme block as it renders.
+  # Targets: post-purchase without a framework over Polaris web components;
+  # the pixel, one event handler and a POST; listener.liquid, the config
+  # object and one script tag.
+  shopify-bytes:
+    description: >-
+      Keep what Frak adds to a Shopify storefront and checkout small. Render
+      extensions with Polaris web components, not extra libraries.
+    poor: 10kB
 
 startup:
   run: bun .agents/uphill/metrics/startup.ts
