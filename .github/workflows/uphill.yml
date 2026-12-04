@@ -13,13 +13,11 @@ on:
       - '.agents/uphill/**'
       # startup.ts drives the listener through this skill's server and stubs.
       - '.pi/skills/verify-listener/**'
-      - 'apps/business/**'
-      - 'apps/listener/**'
-      - 'apps/wallet/**'
+      # Every workspace: correctness and hygiene score each one.
+      - 'apps/**'
+      - 'example/**'
       - 'packages/**'
-      - 'sdk/core/**'
-      - 'sdk/react/**'
-      - 'sdk/components/**'
+      - 'sdk/**'
       - 'services/**'
       - 'scripts/**'
       - 'bun.lock'
