@@ -41,7 +41,7 @@ const isProd = process.env.NODE_ENV === "production";
 const appVersion = process.env.COMMIT_HASH || businessPackage.version;
 
 // Warn-only gzip reference for the eager boot JS closure (login screen).
-const EAGER_JS_BUDGET_GZIP = 230 * 1024;
+const EAGER_JS_BUDGET_GZIP = 215 * 1024;
 
 const TANSTACK_VENDOR = /node_modules[\\/]@tanstack/;
 const UI_VENDOR =

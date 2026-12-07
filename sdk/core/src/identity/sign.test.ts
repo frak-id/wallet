@@ -18,24 +18,29 @@ import {
 
 const MERCHANT_ID = "9c8b3e2a-1d4f-4a6b-8e2d-7f3a1b5c9d0e";
 
-type WebCryptoP256 = typeof import("@noble/curves/webcrypto.js").p256;
+type SubtleSign = SubtleCrypto["sign"];
 
-/** Report WebCrypto as supported, but swap its `sign` for `makeSign`'s. */
-function mockWebCryptoSign(
-    makeSign: (actual: WebCryptoP256) => WebCryptoP256["sign"]
-) {
-    vi.doMock("@noble/curves/webcrypto.js", async () => {
-        const actual = await vi.importActual<
-            typeof import("@noble/curves/webcrypto.js")
-        >("@noble/curves/webcrypto.js");
-        return {
-            p256: {
-                ...actual.p256,
-                isSupported: async () => true,
-                sign: makeSign(actual.p256),
-            },
-        };
+/** Swap `crypto.subtle.sign` for `makeSign`'s; the signer choice is module state, so modules reset too. */
+function mockSubtleSign(makeSign: (actual: SubtleSign) => SubtleSign) {
+    const actual = crypto.subtle.sign.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "sign").mockImplementation(makeSign(actual));
+    vi.resetModules();
+}
+
+/** Any use of the pure-JS chunk throws, so a test proves the WebCrypto path never loads it. */
+function forbidPureJs() {
+    vi.doMock("./pureJs", () => {
+        throw new Error("pure-JS fallback loaded");
     });
+    vi.resetModules();
+}
+
+/** A non-secure page has no `crypto.subtle`; `restoreAllMocks` puts it back. */
+function hideSubtle() {
+    vi.spyOn(crypto, "subtle", "get").mockReturnValue(
+        undefined as unknown as SubtleCrypto
+    );
+    vi.resetModules();
 }
 
 async function signAndVerifyFreshly(ts: number) {
@@ -67,7 +72,7 @@ async function signAndVerifyFreshly(ts: number) {
         })
     ).toBe(true);
 
-    return { ...module, clientId };
+    return { ...module, clientId, proof: decoded };
 }
 
 describe("sign", () => {
@@ -79,6 +84,8 @@ describe("sign", () => {
         // `stubGlobal` survives `restoreAllMocks`; the no-entropy test stubs
         // `crypto` away and would otherwise break every subsequent test.
         vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+        vi.doUnmock("./pureJs");
         Reflect.deleteProperty(navigator, "locks");
     });
 
@@ -119,23 +126,26 @@ describe("sign", () => {
             expect(localStorage.getItem("frak-client-id")).toBe(first.clientId);
         });
 
-        it("reuses the stored public key on a return visit instead of re-deriving it", async () => {
+        it("creates the key with WebCrypto, loading no pure JS", async () => {
+            forbidPureJs();
+            const { clientId, proof } =
+                await signAndVerifyFreshly(1_700_000_005);
+
+            expect(clientId).toBe(localStorage.getItem("frak-client-id"));
+            const key = hexToBytes(
+                localStorage.getItem("frak-client-key") ?? ""
+            );
+            expect(proof?.pk).toEqual(p256.getPublicKey(key, false));
+        });
+
+        it("reuses the stored public key on a return visit, loading no pure JS", async () => {
             const first = await ensureIdentityKey();
 
-            vi.resetModules();
-            const getPublicKey = vi.fn(p256.getPublicKey);
-            vi.doMock("@noble/curves/nist.js", async () => {
-                const actual = await vi.importActual<
-                    typeof import("@noble/curves/nist.js")
-                >("@noble/curves/nist.js");
-                return { ...actual, p256: { ...actual.p256, getPublicKey } };
-            });
+            forbidPureJs();
             const returnVisit = await import("./sign");
-            vi.doUnmock("@noble/curves/nist.js");
             const second = await returnVisit.ensureIdentityKey();
 
             expect(second.clientId).toBe(first.clientId);
-            expect(getPublicKey).not.toHaveBeenCalled();
             const proof = await returnVisit.signProof({
                 op: "frak-ensure-v1",
                 merchantId: MERCHANT_ID,
@@ -146,6 +156,49 @@ describe("sign", () => {
             );
             expect(proof ? decodeProof(proof)?.pk : null).toEqual(
                 p256.getPublicKey(key, false)
+            );
+        });
+
+        it("derives the public half of a key stored without it", async () => {
+            const first = await ensureIdentityKey();
+            const stored = localStorage.getItem("frak-client-pub");
+            localStorage.removeItem("frak-client-pub");
+            vi.resetModules();
+            const fresh = await import("./sign");
+
+            const second = await fresh.ensureIdentityKey();
+
+            expect(second.clientId).toBe(first.clientId);
+            expect(localStorage.getItem("frak-client-pub")).toBe(stored);
+        });
+
+        it("keeps a key stored without its public half when the fallback cannot load", async () => {
+            const { clientId } = await ensureIdentityKey();
+            const key = localStorage.getItem("frak-client-key");
+            localStorage.removeItem("frak-client-pub");
+
+            forbidPureJs();
+            const offline = await import("./sign");
+            await expect(offline.ensureIdentityKey()).rejects.toThrow(
+                /Pure-JS crypto unavailable/
+            );
+            expect(localStorage.getItem("frak-client-key")).toBe(key);
+
+            vi.doUnmock("./pureJs");
+            vi.resetModules();
+            const online = await import("./sign");
+            expect((await online.ensureIdentityKey()).clientId).toBe(clientId);
+        });
+
+        it("creates the key in pure JS when WebCrypto refuses to export it", async () => {
+            vi.spyOn(crypto.subtle, "exportKey").mockRejectedValue(
+                new Error("NotSupportedError")
+            );
+            vi.resetModules();
+
+            await signAndVerifyFreshly(1_700_000_006);
+            expect(localStorage.getItem("frak-client-key")).toMatch(
+                /^[0-9a-f]{64}$/
             );
         });
 
@@ -272,34 +325,17 @@ describe("sign", () => {
         });
 
         it("still derives when crypto.subtle is unavailable (§2.4 pure-JS fallback)", async () => {
-            const { subtle } = crypto;
-            Object.defineProperty(crypto, "subtle", {
-                value: undefined,
-                configurable: true,
-            });
-            // The signer choice lives in a module-level promise, and the
-            // tests above already resolved it to WebCrypto. Force
-            // re-detection by resetting modules and re-importing.
-            vi.resetModules();
+            hideSubtle();
 
-            try {
-                const { ensureIdentityKey: freshEnsure } = await import(
-                    "./sign"
-                );
-                const result = await freshEnsure();
+            const { ensureIdentityKey: freshEnsure } = await import("./sign");
+            const result = await freshEnsure();
 
-                expect(localStorage.getItem("frak-client-key")).toMatch(
-                    /^[0-9a-f]{64}$/
-                );
-                expect(localStorage.getItem("frak-client-id")).toBe(
-                    result.clientId
-                );
-            } finally {
-                Object.defineProperty(crypto, "subtle", {
-                    value: subtle,
-                    configurable: true,
-                });
-            }
+            expect(localStorage.getItem("frak-client-key")).toMatch(
+                /^[0-9a-f]{64}$/
+            );
+            expect(localStorage.getItem("frak-client-id")).toBe(
+                result.clientId
+            );
         });
 
         it("generates one key when two SDK instances race a first visit", async () => {
@@ -448,82 +484,29 @@ describe("sign", () => {
         });
 
         it("signs via the pure-JS fallback when WebCrypto is unavailable", async () => {
-            // `isSupported()` caches its result inside `@noble/curves`'s own
-            // module scope, which `vi.resetModules()` won't reliably
-            // re-evaluate for an already-loaded external package. Mock it to
-            // force the fallback deterministically instead of tearing down
-            // `crypto.subtle`.
-            vi.doMock("@noble/curves/webcrypto.js", async () => {
-                const actual = await vi.importActual<
-                    typeof import("@noble/curves/webcrypto.js")
-                >("@noble/curves/webcrypto.js");
-                return {
-                    p256: { ...actual.p256, isSupported: async () => false },
-                };
-            });
-            vi.resetModules();
+            hideSubtle();
 
-            try {
-                const {
-                    ensureIdentityKey: freshEnsure,
-                    signProof: freshSignProof,
-                } = await import("./sign");
-
-                const { clientId } = await freshEnsure();
-                const ts = 1_700_000_000;
-                const proof = await freshSignProof({
-                    op: "frak-ensure-v1",
-                    merchantId: MERCHANT_ID,
-                    anonymousId: clientId,
-                    ts,
-                });
-
-                expect(proof).toBeTruthy();
-                const decoded = proof ? decodeProof(proof) : null;
-                expect(decoded).not.toBeNull();
-                if (!decoded) return;
-                expect(decoded.pk.length).toBe(65);
-                expect(decoded.sig.length).toBe(64);
-
-                const message = buildProofMessage({
-                    op: "frak-ensure-v1",
-                    merchantId: MERCHANT_ID,
-                    anonymousId: clientId,
-                    binding: new Uint8Array(0),
-                    ts,
-                });
-                expect(
-                    p256.verify(decoded.sig, message, decoded.pk, {
-                        prehash: true,
-                        lowS: false,
-                    })
-                ).toBe(true);
-            } finally {
-                vi.doUnmock("@noble/curves/webcrypto.js");
-            }
+            const { proof } = await signAndVerifyFreshly(1_700_000_000);
+            expect(proof.pk.length).toBe(65);
+            expect(proof.sig.length).toBe(64);
         });
 
         it("keeps the WebCrypto path on a host that accepts the PKCS#8 key", async () => {
             // Guards the encoding itself: a malformed blob would fail the
             // probe, demote to pure JS, and still yield a valid proof.
             let calls = 0;
-            mockWebCryptoSign((actual) => (...args) => {
+            mockSubtleSign((actual) => (...args) => {
                 calls += 1;
-                return actual.sign(...args);
+                return actual(...args);
             });
-            vi.resetModules();
 
-            try {
-                await signAndVerifyFreshly(1_700_000_004);
-                expect(calls).toBe(2);
-            } finally {
-                vi.doUnmock("@noble/curves/webcrypto.js");
-            }
+            await signAndVerifyFreshly(1_700_000_004);
+            expect(calls).toBe(2);
         });
 
-        it("still signs when WebCrypto claims support but raw signing always throws", async () => {
+        it("still signs when WebCrypto creates keys but raw signing always throws", async () => {
             // WebKit's shape: keygen and JWK export pass, raw PKCS#8 import does not.
-            mockWebCryptoSign(
+            mockSubtleSign(
                 () => () =>
                     Promise.reject(
                         new Error(
@@ -531,42 +514,54 @@ describe("sign", () => {
                         )
                     )
             );
-            vi.resetModules();
 
-            try {
-                await signAndVerifyFreshly(1_700_000_001);
-            } finally {
-                vi.doUnmock("@noble/curves/webcrypto.js");
-            }
+            await signAndVerifyFreshly(1_700_000_001);
+        });
+
+        it("signs again once a failed fallback fetch succeeds", async () => {
+            const { clientId } = await ensureIdentityKey();
+            let chunkReachable = false;
+            vi.doMock("./pureJs", async () => {
+                if (!chunkReachable) throw new Error("chunk 404");
+                return vi.importActual("./pureJs");
+            });
+            hideSubtle();
+
+            const fresh = await import("./sign");
+            const sign = () =>
+                fresh.signProof({
+                    op: "frak-ensure-v1",
+                    merchantId: MERCHANT_ID,
+                    anonymousId: clientId,
+                });
+            await expect(sign()).resolves.toBeNull();
+
+            chunkReachable = true;
+            await expect(sign()).resolves.toBeTruthy();
         });
 
         it("demotes to pure JS when WebCrypto passes the probe then fails a real sign", async () => {
             let calls = 0;
-            mockWebCryptoSign((actual) => (...args) => {
+            mockSubtleSign((actual) => (...args) => {
                 calls += 1;
-                if (calls === 1) return actual.sign(...args);
+                if (calls === 1) return actual(...args);
                 return Promise.reject(new Error("raw import unsupported"));
             });
-            vi.resetModules();
 
-            try {
-                const { signProof: freshSignProof, clientId } =
-                    await signAndVerifyFreshly(1_700_000_002);
+            const { signProof: freshSignProof, clientId } =
+                await signAndVerifyFreshly(1_700_000_002);
 
-                await expect(
-                    freshSignProof({
-                        op: "frak-ensure-v1",
-                        merchantId: MERCHANT_ID,
-                        anonymousId: clientId,
-                        ts: 1_700_000_003,
-                    })
-                ).resolves.toBeTruthy();
+            await expect(
+                freshSignProof({
+                    op: "frak-ensure-v1",
+                    merchantId: MERCHANT_ID,
+                    anonymousId: clientId,
+                    ts: 1_700_000_003,
+                })
+            ).resolves.toBeTruthy();
 
-                // Probe, then the one failed real sign: the demotion sticks.
-                expect(calls).toBe(2);
-            } finally {
-                vi.doUnmock("@noble/curves/webcrypto.js");
-            }
+            // Probe, then the one failed real sign: the demotion sticks.
+            expect(calls).toBe(2);
         });
 
         it("does not poison later calls when the stored key is corrupt: a later valid call still succeeds", async () => {
