@@ -136,6 +136,8 @@ export type FrakWalletSdkConfig = {
  *  - `{{ productOrigin }}` : The origin url of your website
  *  - `{{ estimatedReward }}` : The estimated reward for the user (based on the specific `targetInteraction` you can specify, or the max referrer reward if no target interaction is specified). For a subscription plan the SDK adds "up to" or "from" itself, so do not write it before the variable
  *
+ * Plan wording, `{{ estimatedRewardPhrase }}` and the `_plan` key variants: see "Subscription rewards" in the `@frak-labs/components` README.
+ *
  * Context of the translation [see i18n context](https://www.i18next.com/translation-function/context)
  *  - For modal display, the key of the final action (`reward` or undefined); `rewardPlan` instead of `reward` for a subscription plan
  *

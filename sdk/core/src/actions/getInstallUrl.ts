@@ -3,6 +3,7 @@ import { getWalletUrl } from "../config/environment";
 import { sdkConfigStore } from "../config/sdkConfigStore";
 import { compactUuid } from "../identity/compactId";
 import { signProof } from "../identity/sign";
+import { parseRewardKind } from "../rewards/rewardKind";
 import type { RewardKind } from "../types";
 
 /**
@@ -37,7 +38,8 @@ export async function getInstallUrl({
     const tokenParam = checkoutToken
         ? `&checkoutToken=${encodeURIComponent(checkoutToken)}`
         : "";
-    const kindParam = rewardKind ? `&rewardKind=${rewardKind}` : "";
+    const kind = parseRewardKind(rewardKind);
+    const kindParam = kind ? `&rewardKind=${encodeURIComponent(kind)}` : "";
     const base = `${walletUrl}/i?m=${merchantParam}${kindParam}`;
 
     const anonymousId = await getClientIdAsync().catch(() => undefined);

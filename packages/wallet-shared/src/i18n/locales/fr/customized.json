@@ -140,10 +140,10 @@
                 "subtitle": "Installez l'app Frak, partenaire officiel de {{ productName }}, et suivez vos gains en temps réel.",
                 "subtitle_noReward": "Installez l'app Frak, partenaire officiel de {{ productName }}.",
                 "cardPopupTitle": "Vous venez de gagner {{ estimatedReward }} ! 🎉",
-                "cardPopupTitle_plan": "Un ami vient de s'abonner ! 🎉",
+                "cardPopupTitle_plan": "Récompense débloquée ! 🎉",
                 "cardPopupTitle_noReward": "Un ami vient d'acheter ! 🎉",
                 "cardPopupDescription": "Un achat a été réalisé via votre lien. {{ estimatedReward }} ont été transférés dans votre porte-monnaie.",
-                "cardPopupDescription_plan": "Un abonnement a été souscrit via votre lien. Vous pouvez gagner {{ estimatedRewardPhrase }} au fil de l'abonnement.",
+                "cardPopupDescription_plan": "Une récompense liée à votre lien arrive : {{ estimatedRewardPhrase }}, débloquée au fil de l'abonnement.",
                 "cardPopupDescription_noReward": "Un achat a été réalisé via votre lien. Installez l'app pour suivre vos achats.",
                 "benefits": {
                     "wallet": {

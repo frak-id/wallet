@@ -111,7 +111,7 @@ export const ambassadorCopy: Record<Language, AmbassadorCopy> = {
         heroLedeReward:
             "Love our products? Tell the people around you! Earn {REWARD} as soon as someone buys thanks to you.",
         heroLedeRewardPlan:
-            "Love our products? Tell the people around you! Earn {REWARD} over the subscription of anyone who signs up thanks to you.",
+            "Love our products? Tell the people around you! Earn {REWARD} over the subscription of anyone who subscribes thanks to you.",
         heroCtaLabel: "Become an ambassador",
         heroFacesCaption:
             "No form, no waiting: anyone can become an ambassador right away.",
@@ -220,19 +220,19 @@ export const ambassadorCopy: Record<Language, AmbassadorCopy> = {
         heroLedeReward:
             "Vous aimez nos produits\u00A0? Parlez-en autour de vous\u00A0! Gagnez {REWARD} dès qu’un achat est réalisé grâce à vous.",
         heroLedeRewardPlan:
-            "Vous aimez nos produits\u00A0? Parlez-en autour de vous\u00A0! Gagnez {REWARD} au fil de l’abonnement de toute personne qui s’inscrit grâce à vous.",
+            "Vous aimez nos produits\u00A0? Parlez-en autour de vous\u00A0! Gagnez {REWARD} au fil de l’abonnement de toute personne qui s’abonne grâce à vous.",
         heroCtaLabel: "Devenir ambassadeur",
         heroFacesCaption:
             "Pas de formulaire, pas d’attente\u00A0: tout le monde peut devenir ambassadeur immédiatement.",
         heroImageAlt: "Ambassadrices et ambassadeurs {BRAND}",
         heroRewardCaption: "pour vous, à chaque vente",
-        heroRewardCaptionPlan: "pour vous, sur l’abonnement de votre filleul",
+        heroRewardCaptionPlan: "pour vous, sur l’abonnement de votre proche",
         heroRewardRefereePill: "+ {REWARD} offerts à votre filleul",
         heroRewardRefereePillNoReward: "+ un avantage pour votre filleul",
         rewardEyebrow: "Programme de parrainage",
         rewardHeadingReward: "{REWARD} pour vous à chaque vente",
         rewardHeadingRewardPlan:
-            "{REWARD} pour vous sur l’abonnement de votre filleul",
+            "{REWARD} pour vous sur l’abonnement de votre proche",
         rewardHeadingNoReward: "Une récompense pour vous à chaque vente",
         rewardEstimateCaption:
             "Estimation\u00A0: le montant dépend de la campagne et du panier de votre proche.",
@@ -265,7 +265,7 @@ export const ambassadorCopy: Record<Language, AmbassadorCopy> = {
         winWinCard1Description:
             "sur votre porte-monnaie sécurisé, à chaque vente",
         winWinCard1DescriptionPlan:
-            "sur votre porte-monnaie sécurisé, au fil de l’abonnement de votre filleul",
+            "sur votre porte-monnaie sécurisé, au fil de l’abonnement de votre proche",
         winWinCard2Title: "Votre filleul",
         winWinCard2Description:
             "en cashback sur son porte-monnaie sécurisé, à sa première commande",
