@@ -1,8 +1,9 @@
+import { relative } from "node:path";
 import process from "node:process";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin";
 import viteReact from "@vitejs/plugin-react";
-import { defineConfig, type UserConfig } from "vite";
+import { defineConfig, type Plugin, type UserConfig } from "vite";
 import removeConsole from "vite-plugin-remove-console";
 import {
     assertBundleEsVersion,
@@ -44,6 +45,93 @@ const TANSTACK_VENDOR = /node_modules[\\/]@tanstack/;
 const UI_VENDOR =
     /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|react-hook-form)/;
 
+const restrictedSection = (module: string, routes: string) =>
+    new RegExp(
+        String.raw`[\\/]src[\\/](?:module[\\/]${module}[\\/]|routes[\\/]_restricted[\\/](?:m[\\/]\$merchantId[\\/])?(?:${routes})(?:\.|[\\/]))`
+    );
+const RESTRICTED_SHARED = new RegExp(
+    [
+        String.raw`module[\\/]onboarding[\\/]`,
+        String.raw`module[\\/]merchant[\\/](?:hook|queries|utils)[\\/]`,
+        String.raw`module[\\/]merchant[\\/]component[\\/](?:ManageBudgetSheet|BankStatusBanner|EditPageLayout)[\\/]`,
+        String.raw`module[\\/]dashboard[\\/]hooks[\\/]useMyMerchants`,
+        String.raw`module[\\/]campaigns[\\/]queries[\\/]`,
+        String.raw`module[\\/]campaigns[\\/]component[\\/](?:ButtonNewCampaign|KpiCard)[\\/]`,
+        String.raw`module[\\/]campaigns[\\/]component[\\/]Creation[\\/](?:fieldError|WizardFieldCard|RewardCampaign[\\/]utils|ReferralChainCampaign[\\/]utils)`,
+        String.raw`module[\\/]members[\\/]component[\\/]ButtonSendPush[\\/]`,
+        String.raw`module[\\/]settings[\\/]security[\\/]useSecuritySettings`,
+    ].join("|")
+);
+const restrictedSections = [
+    {
+        name: "feature-dashboard",
+        // These two merchant routes render the stores page and its wizard.
+        test: restrictedSection(
+            "dashboard",
+            String.raw`dashboard|merchant[\\/](?:new|funding)`
+        ),
+    },
+    {
+        name: "feature-campaigns",
+        test: restrictedSection("campaigns", "campaigns"),
+    },
+    {
+        name: "feature-members",
+        test: restrictedSection("members", "members|push"),
+    },
+    {
+        name: "feature-merchant",
+        test: restrictedSection(
+            "merchant",
+            String.raw`merchant(?![\\/](?:new|funding)\.)`
+        ),
+    },
+    {
+        name: "feature-settings",
+        test: restrictedSection("settings", "settings"),
+    },
+];
+const SECTION_CHUNKS = new Set(restrictedSections.map(({ name }) => name));
+
+type BuiltChunk = { type: string; name?: string; modules?: object };
+
+function chunkOfModule(bundle: Record<string, BuiltChunk>) {
+    const chunkOf = new Map<string, string>();
+    for (const out of Object.values(bundle)) {
+        if (out.type !== "chunk" || !out.name || !out.modules) continue;
+        for (const id of Object.keys(out.modules)) chunkOf.set(id, out.name);
+    }
+    return chunkOf;
+}
+
+/** Fails the build when a section chunk is imported from outside its section, so pages outside it load it too. */
+function assertSectionsIsolated(): Plugin {
+    return {
+        name: "assert-sections-isolated",
+        apply: "build",
+        generateBundle(_options, bundle) {
+            const chunkOf = chunkOfModule(bundle);
+            const path = (id: string) => relative(process.cwd(), id);
+            const leaks: string[] = [];
+            for (const [id, from] of chunkOf) {
+                if (from === "feature-internal") continue;
+                for (const dep of this.getModuleInfo(id)?.importedIds ?? []) {
+                    const to = chunkOf.get(dep);
+                    if (to && to !== from && SECTION_CHUNKS.has(to)) {
+                        leaks.push(
+                            `  ${path(id)} (${from}) imports ${path(dep)} (${to})`
+                        );
+                    }
+                }
+            }
+            if (leaks.length === 0) return;
+            this.error(
+                `A section chunk is imported from outside its section, so pages outside it load it too. Add the imported module to RESTRICTED_SHARED in vite.config.ts:\n${leaks.join("\n")}`
+            );
+        },
+    };
+}
+
 // `tags: ["$initial"]` on `app-shell` limits it to modules statically
 // reachable from the entry; without it, bootstrap/lazy-shared modules leak
 // into feature chunks and force the entry to static-import them.
@@ -64,7 +152,7 @@ function buildChunkGroups() {
         // The `*-lazy` groups must stay below `app-shell`, like
         // blockchain-vendor: above it, a boot module a lazy package imports
         // lands in the lazy chunk and drags that chunk into the eager closure.
-        // And above `auth-lazy`/`common-lazy`, or those absorb the vendor code
+        // And above the app's lazy groups, or those absorb the vendor code
         // into a chunk whose hash changes with every app release.
         {
             name: "tanstack-vendor-lazy",
@@ -97,6 +185,12 @@ function buildChunkGroups() {
         {
             name: "ui-vendor-lazy",
             test: UI_VENDOR,
+            priority: 25,
+            minShareCount: 1,
+        },
+        {
+            name: "i18n-vendor-lazy",
+            test: /node_modules[\\/](?:react-i18next|i18next)/,
             priority: 25,
             minShareCount: 1,
         },
@@ -173,27 +267,52 @@ function buildChunkGroups() {
             priority: 21,
             minShareCount: 1,
         },
-        // Platform-admin tools: merchants never load them.
-        {
-            name: "feature-internal",
-            test: /[\\/]src[\\/](?:module[\\/]internal[\\/]|routes[\\/]_restricted[\\/]internal(?:\.|[\\/]))/,
-            priority: 22,
-            minShareCount: 1,
-        },
         // The image cropper, loaded on the first image drop. Above
-        // `feature-restricted`, which would otherwise take the dialog module.
+        // `feature-merchant`, which would otherwise take the dialog module.
         {
             name: "image-crop-lazy",
             test: /node_modules[\\/](?:react-easy-crop|normalize-wheel)[\\/]|[\\/]src[\\/]module[\\/]merchant[\\/]component[\\/]ImageCropDialog[\\/]/,
+            priority: 22,
+            minShareCount: 1,
+        },
+        // Above the section groups, whose recursive capture would otherwise claim shared workspace code.
+        {
+            name: "ds-lazy",
+            test: /(?:packages[\\/](?:design-system|app-essentials)|sdk[\\/][^\\/]+)[\\/]src[\\/](?!components[\\/](?:charts|FunnelChart)[\\/])/,
+            priority: 22,
+            minShareCount: 2,
+            minSize: 0,
+        },
+        {
+            name: "charts-lazy",
+            test: /node_modules[\\/](?:motion|framer-motion|motion-dom|motion-utils|d3-[^\\/]+|internmap|delaunator|robust-predicates|@visx)[\\/]|packages[\\/]design-system[\\/]src[\\/]components[\\/](?:charts|FunnelChart)[\\/]/,
             priority: 21,
             minShareCount: 1,
         },
-        // Everything behind the `_restricted` auth gate (dashboard, campaigns,
-        // members, merchant, settings).
+        {
+            name: "restricted-shared",
+            test: RESTRICTED_SHARED,
+            priority: 21,
+            minShareCount: 1,
+        },
+        ...restrictedSections.map(({ name, test }) => ({
+            name,
+            test,
+            priority: 20,
+            minShareCount: 1,
+        })),
+        // Platform-admin tools: merchants never load them. Below the shared and
+        // section groups, so it only captures code no merchant page imports.
+        {
+            name: "feature-internal",
+            test: /[\\/]src[\\/](?:module[\\/]internal[\\/]|routes[\\/]_restricted[\\/]internal(?:\.|[\\/]))/,
+            priority: 19,
+            minShareCount: 1,
+        },
         {
             name: "feature-restricted",
-            test: /[\\/]src[\\/](?:module[\\/](?:dashboard|campaigns|members|merchant|settings)[\\/]|routes[\\/]_restricted(?:\.|[\\/]))/,
-            priority: 20,
+            test: /[\\/]src[\\/]routes[\\/]_restricted(?:\.|[\\/])/,
+            priority: 18,
             minShareCount: 1,
         },
         {
@@ -240,6 +359,7 @@ export default defineConfig(async () => {
                     in: "radix-collection",
                 },
             }),
+            assertSectionsIsolated(),
             ...postHogSourceMaps({
                 stage: getSstResource("STAGE"),
                 releaseName: "frak-business",
