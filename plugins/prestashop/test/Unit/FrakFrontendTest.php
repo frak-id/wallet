@@ -78,6 +78,28 @@ final class FrakFrontendTest extends TestCase
         $this->assertStringNotContainsString('alert(1)</script>', $head);
     }
 
+    public function testShopNameIsNeverEmittedRaw(): void
+    {
+        Configuration::updateValue('FRAK_SHOP_NAME', '</script><script>alert(1)</script>');
+
+        $head = FrakFrontend::head();
+
+        $this->assertSame(1, substr_count($head, '<script>window.FrakSetup'));
+        $this->assertStringContainsString('name:"\u003C/script\u003E\u003Cscript\u003Ealert(1)\u003C/script\u003E"', $head);
+        $this->assertStringNotContainsString('alert(1)</script>', $head);
+    }
+
+    public function testLogoUrlIsNeverEmittedRaw(): void
+    {
+        Configuration::updateValue('FRAK_LOGO_URL', 'https://shop.example/logo.png</script>');
+
+        $head = FrakFrontend::head();
+
+        $this->assertSame(1, substr_count($head, '<script>window.FrakSetup'));
+        $this->assertStringContainsString('logoUrl:"https://shop.example/logo.png\u003C/script\u003E"', $head);
+        $this->assertStringNotContainsString('logo.png</script>', $head);
+    }
+
     public function testRewardReminderTurnedOffIsAddedToTheConfig(): void
     {
         Configuration::updateValue('FRAK_REWARD_REMINDER', 0);
