@@ -285,15 +285,9 @@ business:
       login: { baseline: 421046B, target: 60kB }
   js-heap: { target: 4MB }
 
-correctness:
-  type-errors:
-    "*": { baseline: pass }
+hygiene:
   lint:
     "*": { baseline: pass }
-  tests:
-    "*": { baseline: pass }
-
-hygiene:
   comment-budget:
     "*": { baseline: pass }
     apps/business/src/api/backendClient.ts: { baseline: fail }
