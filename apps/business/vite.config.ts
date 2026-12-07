@@ -49,19 +49,8 @@ const restrictedSection = (module: string, routes: string) =>
     new RegExp(
         String.raw`[\\/]src[\\/](?:module[\\/]${module}[\\/]|routes[\\/]_restricted[\\/](?:m[\\/]\$merchantId[\\/])?(?:${routes})(?:\.|[\\/]))`
     );
-const RESTRICTED_SHARED = new RegExp(
-    [
-        String.raw`module[\\/]onboarding[\\/]`,
-        String.raw`module[\\/]merchant[\\/](?:hook|queries|utils)[\\/]`,
-        String.raw`module[\\/]merchant[\\/]component[\\/](?:ManageBudgetSheet|BankStatusBanner|EditPageLayout)[\\/]`,
-        String.raw`module[\\/]dashboard[\\/]hooks[\\/]useMyMerchants`,
-        String.raw`module[\\/]campaigns[\\/]queries[\\/]`,
-        String.raw`module[\\/]campaigns[\\/]component[\\/](?:ButtonNewCampaign|KpiCard)[\\/]`,
-        String.raw`module[\\/]campaigns[\\/]component[\\/]Creation[\\/](?:fieldError|WizardFieldCard|RewardCampaign[\\/]utils|ReferralChainCampaign[\\/]utils)`,
-        String.raw`module[\\/]members[\\/]component[\\/]ButtonSendPush[\\/]`,
-        String.raw`module[\\/]settings[\\/]security[\\/]useSecuritySettings`,
-    ].join("|")
-);
+const INTERNAL =
+    /[\\/]src[\\/](?:module[\\/]internal[\\/]|routes[\\/]_restricted[\\/]internal(?:\.|[\\/]))/;
 const restrictedSections = [
     {
         name: "feature-dashboard",
@@ -92,6 +81,35 @@ const restrictedSections = [
     },
 ];
 const SECTION_CHUNKS = new Set(restrictedSections.map(({ name }) => name));
+const ANY_SECTION = new RegExp(
+    restrictedSections.map(({ test }) => test.source).join("|")
+);
+const sectionOf = (id: string) =>
+    restrictedSections.find(({ test }) => test.test(id))?.name;
+
+type ModuleGraph = {
+    getModuleInfo(id: string): {
+        isEntry: boolean;
+        importers: readonly string[];
+        dynamicImporters: readonly string[];
+    } | null;
+};
+
+/** Whether a page outside the module's section (admin aside) statically reaches it. */
+function reachedOutsideSection(id: string, graph: ModuleGraph) {
+    const owner = sectionOf(id);
+    const seen = new Set([id]);
+    for (const current of seen) {
+        const info = graph.getModuleInfo(current);
+        if (!info) continue;
+        const isRoot = info.isEntry || info.dynamicImporters.length > 0;
+        if (isRoot && sectionOf(current) !== owner && !INTERNAL.test(current)) {
+            return true;
+        }
+        for (const importer of info.importers) seen.add(importer);
+    }
+    return false;
+}
 
 type BuiltChunk = { type: string; name?: string; modules?: object };
 
@@ -126,7 +144,7 @@ function assertSectionsIsolated(): Plugin {
             }
             if (leaks.length === 0) return;
             this.error(
-                `A section chunk is imported from outside its section, so pages outside it load it too. Add the imported module to RESTRICTED_SHARED in vite.config.ts:\n${leaks.join("\n")}`
+                `A section chunk is imported from outside its section, so pages outside it load it too. reachedOutsideSection() in vite.config.ts missed these imports:\n${leaks.join("\n")}`
             );
         },
     };
@@ -290,8 +308,9 @@ function buildChunkGroups() {
             minShareCount: 1,
         },
         {
-            name: "restricted-shared",
-            test: RESTRICTED_SHARED,
+            name: (id: string, graph: ModuleGraph) =>
+                reachedOutsideSection(id, graph) ? "restricted-shared" : null,
+            test: ANY_SECTION,
             priority: 21,
             minShareCount: 1,
         },
@@ -305,7 +324,7 @@ function buildChunkGroups() {
         // section groups, so it only captures code no merchant page imports.
         {
             name: "feature-internal",
-            test: /[\\/]src[\\/](?:module[\\/]internal[\\/]|routes[\\/]_restricted[\\/]internal(?:\.|[\\/]))/,
+            test: INTERNAL,
             priority: 19,
             minShareCount: 1,
         },
