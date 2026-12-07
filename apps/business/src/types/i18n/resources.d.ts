@@ -282,8 +282,8 @@ export default interface Resources {
               "title": "Start on a date"
             }
           },
-          "subscriptionReserve": "For each new subscriber, the cost of the whole plan is set aside from this budget right away: every reward for the ambassador and the referred customer, plus Frak’s commission.",
-          "uncappedPercent": "Some plan steps pay a percentage with no maximum. Their cost depends on each payment, so it is not part of the plan cost and is not set aside for each subscriber. Leave some margin in your budget."
+          "subscriptionReserve": "For each new subscriber, the cost of the whole plan is set aside from this budget right away: every reward for the ambassador and the referred customer, plus Frak’s commission. Rewards that expire before they are paid go back to the budget.",
+          "uncappedPercent": "Some plan rewards pay a percentage with no maximum. Their cost depends on each payment, so it is not part of the plan cost and is not set aside for each subscriber. Leave some margin in your budget."
         },
         "cancel": {
           "close": "Close",
@@ -373,7 +373,7 @@ export default interface Resources {
           },
           "purchaseOnly": "Choosing products is only available for the Sales goal.",
           "removeValue": "Remove this value",
-          "saveError": "We could not save the products. Try again. If you exclude products, the reward must be a percentage or ranges. Check it in the Rewards step.",
+          "saveError": "We could not save the products. Try again. If you exclude products, the reward must be a percentage or ranges. Check it in the “Rewards” step.",
           "scope": {
             "label": "Products covered"
           },
@@ -409,7 +409,7 @@ export default interface Resources {
             "description": "When the reward is earned, it is split between the ambassador and the ambassadors above them.",
             "label": "How the reward is shared"
           },
-          "noReferrer": "To turn this on, first set an ambassador reward in the Rewards step.",
+          "noReferrer": "To turn this on, first set an ambassador reward in the “Rewards” step.",
           "preview": {
             "caption": "Shown for a full chain. If fewer ambassadors are above, the last one gets what is left.",
             "chainReward": "Multi-level reward",
@@ -539,16 +539,16 @@ export default interface Resources {
               "unit": "days"
             },
             "percentHint": "% of each payment.",
-            "percentStepHint": "% of the first payment, then of the amount paid per step.",
+            "percentStepHint": "% of the first payment, then of the amount paid per reward.",
             "periods": {
               "add": "Add a period",
               "collapse": "Collapse",
               "collapseLabel": "Collapse period: {{title}}",
-              "description": "What each person receives along the plan. Add a period to change the reward along the way.",
+              "description": "What each person receives along the plan. Select “Add a period” to change the reward along the way.",
               "expand": "Edit",
               "expandLabel": "Edit period: {{title}}",
               "hint": {
-                "amount": "The plan ends with the last period, at step {{max}} at most. Its full cost is set aside from your budget for each new subscriber.",
+                "amount": "The plan ends with the last period, at reward {{max}} at most. Its full cost is set aside from your budget for each new subscriber.",
                 "cycle": "The plan ends with the last period, at payment {{max}} at most. Its full cost is set aside from your budget for each new subscriber.",
                 "duration": "The plan ends with the last period, at reward {{max}} at most. Its full cost is set aside from your budget for each new subscriber."
               },
@@ -557,14 +557,14 @@ export default interface Resources {
                 "edgeEmpty": "The first and last periods need a reward.",
                 "firstMissing": "Everyone the plan rewards later also needs a reward in the first period: that is where their plan starts.",
                 "range": {
-                  "amount": "Each period must end on or after its first step, and the plan cannot go past step {{max}}.",
+                  "amount": "Each period must end on or after its first reward, and the plan cannot go past reward {{max}}.",
                   "cycle": "Each period must end on or after its first payment, and the plan cannot go past payment {{max}}.",
                   "duration": "Each period must end on or after its first reward, and the plan cannot go past reward {{max}}."
                 }
               },
               "lastPlaceholder": "E.g. 12",
               "range": {
-                "amount": "Steps",
+                "amount": "Rewards",
                 "cycle": "Payments",
                 "duration": "Rewards"
               },
@@ -572,9 +572,9 @@ export default interface Resources {
               "summary": "{{title}} · Ambassador: {{ambassador}} · Referred customer: {{referee}}",
               "title": {
                 "amount": {
-                  "all": "All steps",
-                  "one": "Step {{from}}",
-                  "range": "Steps {{from}} to {{to}}"
+                  "all": "All rewards",
+                  "one": "Reward {{from}}",
+                  "range": "Rewards {{from}} to {{to}}"
                 },
                 "cycle": {
                   "all": "All payments",
@@ -588,7 +588,7 @@ export default interface Resources {
                 }
               },
               "toLabel": {
-                "amount": "Last step of the period",
+                "amount": "Last reward of the period",
                 "cycle": "Last payment of the period",
                 "duration": "Last reward of the period"
               },
@@ -604,7 +604,7 @@ export default interface Resources {
             "scopeNotAllowed": "Subscription rewards do not work when you exclude products. Pick the products to include instead.",
             "stepAmount": {
               "error": "Enter an amount above 0.",
-              "hint": "Counted on the payments after the first one, across all of the subscriber's orders. Each time they have paid this much more, the next reward unlocks.",
+              "hint": "Counted on the payments after the first one, across all of the subscriber’s orders. Each time they have paid this much more, the next reward unlocks.",
               "label": "Amount paid per reward",
               "placeholder": "E.g. 30"
             },
@@ -625,7 +625,7 @@ export default interface Resources {
               "modelFallback": "Rewards switched to fixed amounts: this progression cannot pay a percentage.",
               "modelNotAllowed": "Not available with this reward progression",
               "percentEach": "Percentages now apply to each payment.",
-              "percentFirstThenStep": "Percentages now apply to the first payment, then to the amount paid per step.",
+              "percentFirstThenStep": "Percentages now apply to the first payment, then to the amount paid per reward.",
               "title": "Reward progression"
             },
             "stepDays": {
@@ -802,7 +802,7 @@ export default interface Resources {
           "products": "Products",
           "productsAdvanced": "Custom selection",
           "productsAll": "All products",
-          "publishError": "We could not publish the campaign. If the 2-step verification window opened, finish it and select Publish again. Otherwise check each step, then try again. If it keeps failing, email hello@frak-labs.com.",
+          "publishError": "We could not publish the campaign. If the 2-step verification window opened, finish it and select “Publish” again. Otherwise check each step, then try again. If it keeps failing, email hello@frak-labs.com.",
           "publishNote": "Publishing does not charge you. Rewards are paid from your budget.",
           "referee": "Referred customer: {{value}}",
           "rewardBasis": "Reward calculated on",
@@ -1042,13 +1042,13 @@ export default interface Resources {
         },
         "subscription": {
           "livePlans": "Live plans",
-          "livePlansSub": "Subscribers with steps still to pay",
+          "livePlansSub": "Subscribers with rewards still to pay",
           "paid": "Paid",
           "paidSub": "Already paid or on its way to recipients",
-          "reserved": "Reserved",
-          "reservedSub": "Held for steps not paid yet",
-          "stepsPaid": "Steps paid",
-          "stepsPaidSub": "Plan steps paid out so far",
+          "reserved": "Set aside",
+          "reservedSub": "Set aside for rewards not paid yet",
+          "stepsPaid": "Rewards paid",
+          "stepsPaidSub": "Plan rewards paid out so far",
           "title": "Subscriptions"
         },
         "subtitle": {
@@ -1343,7 +1343,7 @@ export default interface Resources {
         "preview": "Preview",
         "rewardKind": {
           "all": "All rewards",
-          "hint": "A choice here takes priority over the page’s own setting. On a subscription-only product, the subscription reward is shown, or else the regular reward such an order also earns; on a one-time-only product, a subscription reward never is. Keep “All rewards” for pages that offer both.",
+          "hint": "A choice here takes priority over the page’s own setting. A product sold only as a subscription shows its subscription reward, or the regular reward if it has none. A product sold only once never shows a subscription reward. Keep “All rewards” for pages that offer both.",
           "label": "Rewards shown",
           "purchase": "One-time purchases only",
           "subscription": "Subscriptions only"
@@ -2181,7 +2181,7 @@ export default interface Resources {
           "helpBody": "The steps depend on who manages your domain (for example Cloudflare, GoDaddy or Namecheap). Our guide explains them one by one.",
           "helpCta": "Open the guide",
           "helpQuestion": "How do I add this record?",
-          "helper": "Where you manage your domain, add a TXT record with this value. It can take time to appear. Then click Continue.",
+          "helper": "Where you manage your domain, add a TXT record with this value. It can take time to appear. Then click “Continue”.",
           "title": "Prove this domain is yours",
           "verifiedViaShopify": "Domain verified through your Shopify account. Nothing to add."
         },
@@ -2192,7 +2192,7 @@ export default interface Resources {
           },
           "domain": {
             "alreadyRegistered": "{{domain}} is already registered. If it should be yours, contact hello@frak-labs.com.",
-            "dnsNotSet": "We cannot find the TXT record yet, or the setup code is not valid. Changes to a domain can take time to appear. Check the value and the code, wait a little, then click Continue again.",
+            "dnsNotSet": "We cannot find the TXT record yet, or the setup code is not valid. Changes to a domain can take time to appear. Check the value and the code, wait a little, then click “Continue” again.",
             "hint": "The address your customers use, like myshop.com. No https://.",
             "invalid": "Enter a domain like myshop.com",
             "label": "Your store's domain",
@@ -2443,8 +2443,8 @@ export default interface Resources {
             "internal1": "Your orders already reach Frak. This usually means you use the Frak app for Shopify or the Frak plugin for WordPress. Nothing to do.",
             "internal2": "If this looks wrong, choose your shop software above to set up the connection yourself.",
             "magento": "To connect Adobe Commerce (Magento 2), ask your developer to install the <doc>frak-labs/magento2-module</doc> package. Then open <italic>Stores > Configuration > Frak > Webhook Secret</italic> in your Magento admin and paste the secret below.",
-            "shopify": "In your Shopify admin, open <italic>Settings > Notifications > Webhook</italic>. Create a webhook for the <italic>Order Updated</italic> event and paste the URL below. Shopify then shows a signing key at the bottom of the webhooks list. Paste that key in the field below, then click Connect.",
-            "woocommerce": "In your WordPress admin, open <italic>WooCommerce > Settings > Advanced > Webhooks</italic>. Create a webhook with the topic <italic>Order Updated</italic>. Paste the URL and the secret below, then click Connect."
+            "shopify": "In your Shopify admin, open <italic>Settings > Notifications > Webhook</italic>. Create a webhook for the <italic>Order Updated</italic> event and paste the URL below. Shopify then shows a signing key at the bottom of the webhooks list. Paste that key in the field below, then click “Connect”.",
+            "woocommerce": "In your WordPress admin, open <italic>WooCommerce > Settings > Advanced > Webhooks</italic>. Create a webhook with the topic <italic>Order Updated</italic>. Paste the URL and the secret below, then click “Connect”."
           },
           "platformTitle": "Shop software",
           "platforms": {
@@ -2455,7 +2455,7 @@ export default interface Resources {
             "woocommerce": "WooCommerce"
           },
           "register": "Connect",
-          "registerHint": "Once the URL and secret are in your shop, click Connect. Keep this panel open until then.",
+          "registerHint": "Once the URL and secret are in your shop, click “Connect”. Keep this panel open until then.",
           "secretLabel": "Secret",
           "shopify": {
             "keyLabel": "Signing key",
@@ -2479,7 +2479,7 @@ export default interface Resources {
       },
       "saveAll": "Save all changes",
       "saveError": "Some changes could not be saved. Check the fields and try again.",
-      "subscriptionRejected": "Frak cannot read your Recharge connection, so subscription renewals are not counted and their rewards are not paid. Reconnect your Recharge token in the “Connections” tab: orders from the last 7 days will be counted once it works again.",
+      "subscriptionRejected": "Your Recharge connection is not working, so subscription renewals are not counted and their rewards are not paid. Reconnect your Recharge token in the “Connections” tab: orders from the last 7 days will be counted once it works again.",
       "subscriptions": {
         "actions": {
           "connect": "Connect",
@@ -2494,9 +2494,9 @@ export default interface Resources {
           "messageWithOrders_other": "Your Recharge connection is not working, so subscription renewals are not counted. {{count}} orders from the last 7 days will be counted once your token works again."
         },
         "connected": "Connected",
-        "description": "Connect Recharge so Frak can recognise subscription orders and reward subscribers as they keep paying. This is optional.",
+        "description": "Connect Recharge so Frak can recognize subscription orders and reward subscribers as they keep paying. This is optional.",
         "disconnectDialog": {
-          "description": "Frak will stop recognising subscription orders, so renewals no longer count toward rewards. If you reconnect within 7 days, the orders received in between are still counted.",
+          "description": "Frak will stop recognizing subscription orders, so renewals no longer count toward rewards. If you reconnect within 7 days, the orders received in between are still counted.",
           "title": "Disconnect Recharge?"
         },
         "disconnectedNotice": "Disconnected on {{disconnectedOn}}: reconnect before {{deadline}} to count the orders received in the meantime.",
@@ -2515,7 +2515,7 @@ export default interface Resources {
         "rejectedOn": "Rejected on",
         "status": "Status",
         "title": "Subscriptions (Recharge)",
-        "tokenHint": "Create it in Recharge under Tools & apps > API tokens, with the read_orders and read_subscriptions scopes. Frak stores it encrypted and never shows it again.",
+        "tokenHint": "Create it in Recharge under “Tools & apps” > “API tokens”, with the read_orders and read_subscriptions scopes. Frak stores it encrypted and never shows it again.",
         "tokenLabel": "Recharge API token",
         "unsupportedPlatform": "Subscriptions can only be connected on Shopify stores for now."
       },
@@ -2641,7 +2641,7 @@ export default interface Resources {
           "title": "Sales goal"
         },
         "subscription": {
-          "body": "Choose “Subscriptions” to reward referred customers who subscribe, on the first payment and as they keep paying. It needs Recharge, connected in the “Connections” tab of your store.",
+          "body": "The “Subscriptions” goal rewards the ambassador and the referred customer as the subscription goes on, not only at the first payment. It needs Recharge connected in the “Connections” tab of your store.",
           "title": "Subscription campaigns"
         },
         "traffic": {
@@ -2712,6 +2712,10 @@ export default interface Resources {
           "body": "Each rewarded order costs you this share of its total. Frak keeps {{percent}}% of that cost, and you split the rest between the ambassador and the referred customer.",
           "title": "Cost as a % of the order"
         },
+        "costPercentagePlan": {
+          "body": "Each reward costs you this share of the payment. Frak keeps {{percent}}% of that cost, and you split the rest between the ambassador and the referred customer.",
+          "title": "Cost of a reward (%)"
+        },
         "costPurchase": {
           "title": "Cost of acquiring a paying customer"
         },
@@ -2730,6 +2734,7 @@ export default interface Resources {
         "model": {
           "body": "“Fixed amount” pays the same reward on every order. “% of the order total” follows the order. “Rewards by range” pays more on bigger orders.",
           "bodyFixedOnly": "Your goal rewards an action without an order total, so the reward is a fixed amount. The other types are for the Sales goal.",
+          "bodySubscription": "“Fixed amount” pays the same reward each time. “% of the order total” pays a share of each payment, and is not available with “Time subscribed”. “Rewards by range” is not available for subscriptions.",
           "title": "Reward type"
         },
         "periods": {
@@ -2737,7 +2742,7 @@ export default interface Resources {
           "title": "Plan periods"
         },
         "progression": {
-          "body": "The first payment always pays a reward. Choose what unlocks the next ones: each renewal, an amount paid, or time subscribed.",
+          "body": "The first payment always pays a reward. Choose what unlocks the next ones: “Each renewal”, “Amount paid” or “Time subscribed”.",
           "title": "Reward progression"
         },
         "qualify": {
@@ -2751,9 +2756,16 @@ export default interface Resources {
         "splitPercentage": {
           "body": "“Rewards paid” is what is left after Frak's commission. Once you enter the cost, set each person's reward as a % of the order total: together they must equal it. “Use this split” fills in our suggestion."
         },
+        "splitPercentagePlan": {
+          "body": "“Rewards paid” is what is left after Frak's commission. Once you enter the cost, set each person's reward as a % of each payment: together they must equal it. “Use this split” fills in our suggestion."
+        },
         "tiers": {
           "body": "Each range covers order totals from a start amount to an end amount, with its own cost per order and its own rewards. The last range has no end. Frak keeps {{percent}}% of each cost.",
           "title": "Order ranges"
+        },
+        "unsupported": {
+          "body": "The message above explains why these subscription rewards cannot be edited here: they stay as saved. To change them, create a new campaign.",
+          "title": "Rewards kept as saved"
         }
       },
       "campaignWizardTerritory": {
@@ -2862,11 +2874,11 @@ export default interface Resources {
       },
       "storeEdit": {
         "connections": {
-          "body": "Order tracking tells Frak about your orders, which it needs to pay rewards. If you sell subscriptions with Recharge, connect it here too. Domains, mobile apps and the newsletter link are here as well.",
+          "body": "Order tracking tells Frak about your orders, which it needs to pay rewards. The “Merchant ID” card comes first. If you sell subscriptions with Recharge on Shopify, connect it here too. Domains, mobile apps and the newsletter link are here as well.",
           "title": "Connections"
         },
         "tabs": {
-          "body": "Use the tabs to move between “Appearance”, “App listing”, “Connections” and “Team”.",
+          "body": "Use the tabs to move between “Appearance”, “Affiliation”, “Connections”, “App listing” and “Team”.",
           "title": "Edit your store"
         },
         "team": {

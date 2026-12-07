@@ -68,7 +68,7 @@ function ProgressionRow({
     );
 }
 
-/** Subscription campaigns: progression, each period, plan cost and inactivity window. */
+/** Subscription campaigns: progression, each period, plan cost and reward expiry. */
 export function SubscriptionRewardRows({
     reward,
     currencyGlyph,

@@ -55,7 +55,7 @@ describe("SubscriptionStatusBanner", () => {
         merchantState.statusQuery.mockClear();
     });
 
-    it("warns that renewals are not counted and links to the Integration tab", () => {
+    it("warns that renewals are not counted and links to the Connections tab", () => {
         merchantState.status = "rejected";
         render(<SubscriptionStatusBanner merchantId="m1" />);
 

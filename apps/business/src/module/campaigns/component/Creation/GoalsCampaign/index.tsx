@@ -71,6 +71,7 @@ function GoalOption({
     locked: boolean;
 }) {
     const { t } = useTranslation();
+    const hintId = `goal-${goal.id}-hint`;
     const dimmed = locked ? styles.dimmed : undefined;
     return (
         <label
@@ -86,6 +87,7 @@ function GoalOption({
                     value={goal.id}
                     size="l"
                     disabled={locked}
+                    aria-describedby={locked ? hintId : undefined}
                 />
                 <span className={clsx(styles.badge, dimmed)}>{goal.icon}</span>
             </span>
@@ -99,7 +101,7 @@ function GoalOption({
                     </Text>
                 </span>
                 {locked && (
-                    <Text variant="bodySmall" color="action">
+                    <Text id={hintId} variant="bodySmall" color="action">
                         {t(
                             "campaigns.create.goals.options.subscription.notConnected"
                         )}
@@ -132,7 +134,7 @@ export function GoalsCampaign() {
 
     const goal = useWatch({ control: form.control, name: "metadata.goal" });
     const tourGoal = GOALS.find((option) => option.id === goal)?.id;
-    useTourVariant("goal", tourGoal === "subscription" ? undefined : tourGoal);
+    useTourVariant("goal", tourGoal);
 
     // The goal picks the trigger, and the trigger decides which later steps
     // and reward models exist — so it's resolved here, on save.

@@ -38,6 +38,11 @@ const VARIANTS: TourVariants[] = [
     { goal: "sales", productsMode: "specific", rewardModel: "fixed" },
     { goal: "traffic", productsMode: "all", rewardModel: "percentage" },
     { goal: "registration", rewardModel: "tiered", referralChain: "enabled" },
+    {
+        goal: "subscription",
+        rewardModel: "fixed",
+        subscriptionPlan: "unsupported",
+    },
 ];
 
 function setCampaign(
@@ -130,6 +135,7 @@ describe("tour anchors", () => {
                 "campaignWizardReward.progression",
                 "campaignWizardReward.periods",
                 "campaignWizardReward.expiry",
+                "campaignWizardReward.unsupported",
                 "campaignWizardReward.lockup",
                 "campaignWizardReferralChain.preview",
             ])

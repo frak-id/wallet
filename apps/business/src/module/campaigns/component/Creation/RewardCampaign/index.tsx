@@ -85,6 +85,10 @@ export function RewardCampaign() {
         control: form.control,
         name: "unsupportedSubscription",
     });
+    useTourVariant(
+        "subscriptionPlan",
+        isUnsupported ? "unsupported" : undefined
+    );
     const stepBy = useWatch({ control: form.control, name: "stepBy" });
     const excludesSubscriptions = useWatch({
         control: form.control,
@@ -145,7 +149,7 @@ export function RewardCampaign() {
                 <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)}>
                     <Stack space="l">
                         {isUnsupported ? (
-                            <InfoBanner>
+                            <InfoBanner dataTour="campaign-reward-unsupported">
                                 {t(
                                     "campaigns.create.reward.subscription.unsupported"
                                 )}
