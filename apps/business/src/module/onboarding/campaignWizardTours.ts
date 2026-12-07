@@ -64,6 +64,13 @@ function goalTour(t: TFunction, goal: TourVariants["goal"]): TourStep[] {
             title: t("onboarding.campaignWizardGoals.registration.title"),
             body: t("onboarding.campaignWizardGoals.registration.body"),
         },
+        subscription: {
+            id: "subscription",
+            target: "goal-subscription",
+            side: "bottom",
+            title: t("onboarding.campaignWizardGoals.subscription.title"),
+            body: t("onboarding.campaignWizardGoals.subscription.body"),
+        },
     } satisfies Record<NonNullable<typeof goal>, TourStep>;
 
     return [
@@ -73,13 +80,6 @@ function goalTour(t: TFunction, goal: TourVariants["goal"]): TourStep[] {
             side: "bottom",
             title: t("onboarding.campaignWizardGoals.goal.title"),
             body: t("onboarding.campaignWizardGoals.goal.body"),
-        },
-        {
-            id: "subscription",
-            target: "goal-subscription",
-            side: "bottom",
-            title: t("onboarding.campaignWizardGoals.subscription.title"),
-            body: t("onboarding.campaignWizardGoals.subscription.body"),
         },
         ...(goal ? inPart(goal, [goalSteps[goal]]) : []),
     ];
@@ -150,6 +150,13 @@ function rewardModelSteps(
         side: "bottom",
         title: t("onboarding.campaignWizardReward.split.title"),
     } as const;
+    // A plan pays a share of each payment, not of an order.
+    const percentageCost = isSubscription
+        ? "costPercentagePlan"
+        : "costPercentage";
+    const percentageSplit = isSubscription
+        ? "splitPercentagePlan"
+        : "splitPercentage";
 
     if (model === "tiered") {
         return [
@@ -179,15 +186,18 @@ function rewardModelSteps(
                 target: "campaign-reward-cost",
                 side: "bottom",
                 title: t(
-                    "onboarding.campaignWizardReward.costPercentage.title"
+                    `onboarding.campaignWizardReward.${percentageCost}.title`
                 ),
-                body: t("onboarding.campaignWizardReward.costPercentage.body", {
-                    percent,
-                }),
+                body: t(
+                    `onboarding.campaignWizardReward.${percentageCost}.body`,
+                    { percent }
+                ),
             },
             {
                 ...split,
-                body: t("onboarding.campaignWizardReward.splitPercentage.body"),
+                body: t(
+                    `onboarding.campaignWizardReward.${percentageSplit}.body`
+                ),
             },
             ...basis,
         ];
@@ -216,12 +226,32 @@ function planPeriodsStep(t: TFunction): TourStep {
     };
 }
 
+function modelBodyKey(isPurchase: boolean, isSubscription: boolean) {
+    if (!isPurchase)
+        return "onboarding.campaignWizardReward.model.bodyFixedOnly";
+    return isSubscription
+        ? "onboarding.campaignWizardReward.model.bodySubscription"
+        : "onboarding.campaignWizardReward.model.body";
+}
+
 function rewardTour(
     t: TFunction,
     model: TourVariants["rewardModel"],
-    campaign: CampaignShape
+    campaign: CampaignShape,
+    plan: TourVariants["subscriptionPlan"]
 ): TourStep[] {
     const { isPurchase, isSubscription } = campaign;
+    if (isSubscription && plan === "unsupported") {
+        return [
+            {
+                id: "unsupported",
+                target: "campaign-reward-unsupported",
+                side: "bottom",
+                title: t("onboarding.campaignWizardReward.unsupported.title"),
+                body: t("onboarding.campaignWizardReward.unsupported.body"),
+            },
+        ];
+    }
     const progression: TourStep = {
         id: "progression",
         target: "campaign-reward-progression",
@@ -262,11 +292,7 @@ function rewardTour(
             target: "campaign-reward-model",
             side: "bottom",
             title: t("onboarding.campaignWizardReward.model.title"),
-            body: t(
-                isPurchase
-                    ? "onboarding.campaignWizardReward.model.body"
-                    : "onboarding.campaignWizardReward.model.bodyFixedOnly"
-            ),
+            body: t(modelBodyKey(isPurchase, isSubscription)),
         },
         ...(model ? inPart(model, modelSteps(model)) : []),
         // Minimum order and payout delay only exist on an order.
@@ -454,11 +480,12 @@ export function useCampaignWizardTours(): Record<
                 },
             ],
             campaignWizardProducts: productsTour(t, variants.productsMode),
-            campaignWizardReward: rewardTour(t, variants.rewardModel, {
-                isPurchase,
-                isScoped,
-                isSubscription,
-            }),
+            campaignWizardReward: rewardTour(
+                t,
+                variants.rewardModel,
+                { isPurchase, isScoped, isSubscription },
+                variants.subscriptionPlan
+            ),
             campaignWizardReferralChain: referralChainTour(
                 t,
                 variants.referralChain

@@ -21,7 +21,7 @@ export function useSubscriptionStatus({ merchantId }: { merchantId: string }) {
         queryFn: async (): Promise<SubscriptionConnectionStatus> => {
             if (isDemoMode) {
                 return {
-                    provider: null,
+                    provider: "recharge",
                     lastError: null,
                     disconnectedAt: null,
                     graceDays: 7,

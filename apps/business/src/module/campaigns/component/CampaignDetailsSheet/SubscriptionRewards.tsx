@@ -126,7 +126,7 @@ function PlanTotals({
     );
 }
 
-/** Rewards of a subscription campaign by plan step, plus its inactivity window. */
+/** Rewards of a subscription campaign by plan step, plus its reward expiry. */
 export function SubscriptionRewardsSection({
     rewards,
     subscription,

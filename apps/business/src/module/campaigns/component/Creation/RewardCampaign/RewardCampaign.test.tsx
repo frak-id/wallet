@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler } from "react";
 import { useForm } from "react-hook-form";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import type { CampaignDraft } from "@/stores/campaignStore";
 import { campaignStore } from "@/stores/campaignStore";
+import { onboardingTourStore } from "@/stores/onboardingTourStore";
 
 const merchant = vi.hoisted(() => ({
     provider: null as "recharge" | null,
@@ -378,7 +380,8 @@ describe("RewardCampaign subscriptions", () => {
     function renderStep(
         provider: "recharge" | null,
         subscription?: Record<string, never>,
-        status: "connected" | "rejected" | null = null
+        status: "connected" | "rejected" | null = null,
+        rewards?: CampaignDraft["rule"]["rewards"]
     ) {
         merchant.provider = provider;
         merchant.status = status;
@@ -391,12 +394,45 @@ describe("RewardCampaign subscriptions", () => {
             act(() =>
                 campaignStore.getState().updateDraft((d) => ({
                     ...d,
-                    rule: { ...d.rule, subscription },
+                    rule: {
+                        ...d.rule,
+                        subscription,
+                        ...(rewards ? { rewards } : {}),
+                    },
                 }))
             );
         }
         return render(<RewardCampaign />);
     }
+
+    it("tells the page tour a stored plan is unsupported, then clears it on unmount", () => {
+        const { unmount } = renderStep("recharge", {}, null, [
+            {
+                recipient: "referrer",
+                type: "token",
+                amountType: "fixed",
+                amount: 5,
+            },
+        ]);
+
+        expect(onboardingTourStore.getState().variants.subscriptionPlan).toBe(
+            "unsupported"
+        );
+
+        unmount();
+
+        expect(
+            onboardingTourStore.getState().variants.subscriptionPlan
+        ).toBeUndefined();
+    });
+
+    it("tells the page tour nothing for a supported plan", () => {
+        renderStep("recharge", {});
+
+        expect(
+            onboardingTourStore.getState().variants.subscriptionPlan
+        ).toBeUndefined();
+    });
 
     it("shows the reward progression on a subscription campaign only", () => {
         const { unmount } = renderStep("recharge");

@@ -1,6 +1,7 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { campaignStore } from "@/stores/campaignStore";
+import { onboardingTourStore } from "@/stores/onboardingTourStore";
 
 const merchant = vi.hoisted(() => ({
     provider: null as "recharge" | null | "loading",
@@ -78,6 +79,25 @@ describe("GoalsCampaign subscription goal", () => {
         ).toHaveAttribute("id", "goal-subscription");
     });
 
+    it("points the locked radio at its lock hint with aria-describedby", () => {
+        renderStep(null);
+
+        const hint = screen.getByText(NOT_CONNECTED);
+        expect(hint).toHaveAttribute("id", "goal-subscription-hint");
+        expect(document.getElementById("goal-subscription")).toHaveAttribute(
+            "aria-describedby",
+            "goal-subscription-hint"
+        );
+    });
+
+    it("leaves the unlocked radio without a description", () => {
+        renderStep("recharge");
+
+        expect(
+            document.getElementById("goal-subscription")
+        ).not.toHaveAttribute("aria-describedby");
+    });
+
     it("refetches the merchant so a provider connected elsewhere unlocks the goal", () => {
         renderStep(null);
 
@@ -143,5 +163,32 @@ describe("GoalsCampaign subscription goal", () => {
         renderStep(null);
 
         expect(document.getElementById("goal-subscription")).toBeEnabled();
+    });
+
+    it.each([
+        ["goal-sales", "sales"],
+        ["goal-subscription", "subscription"],
+        ["goal-traffic", "traffic"],
+        ["goal-registration", "registration"],
+    ])("tells the page tour the goal when %s is selected", (id, goal) => {
+        renderStep("recharge");
+
+        fireEvent.click(document.getElementById(id) as HTMLElement);
+
+        expect(onboardingTourStore.getState().variants.goal).toBe(goal);
+    });
+
+    it("clears the tour goal when the step unmounts", () => {
+        const { unmount } = renderStep("recharge");
+        fireEvent.click(
+            document.getElementById("goal-subscription") as HTMLElement
+        );
+        expect(onboardingTourStore.getState().variants.goal).toBe(
+            "subscription"
+        );
+
+        unmount();
+
+        expect(onboardingTourStore.getState().variants.goal).toBeUndefined();
     });
 });

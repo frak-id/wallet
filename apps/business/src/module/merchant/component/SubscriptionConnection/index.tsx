@@ -39,7 +39,7 @@ const connectErrorKeys = {
 >;
 
 /**
- * Recharge connection card of the Integration tab. Only Shopify stores can
+ * Recharge connection card of the Connections tab. Only Shopify stores can
  * connect: the backend refuses any other platform, so the form is replaced by
  * an explanation instead of failing on submit.
  */
@@ -278,7 +278,10 @@ function ConnectForm({
                 label={t("merchantEdit.subscriptions.tokenLabel")}
                 hint={t("merchantEdit.subscriptions.tokenHint")}
                 value={token}
-                onChange={(event) => setToken(event.target.value)}
+                onChange={(event) => {
+                    connect.reset();
+                    setToken(event.target.value);
+                }}
             />
             {errorKey && (
                 <Notice tone="error" role="alert">

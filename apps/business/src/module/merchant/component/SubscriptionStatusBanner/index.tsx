@@ -8,7 +8,7 @@ import * as styles from "./subscription-status-banner.css";
 
 /**
  * Merchant-wide warning while the Recharge token is refused: renewals are not
- * counted until the merchant reconnects it from the Integration tab.
+ * counted until the merchant reconnects it from the Connections tab.
  */
 export function SubscriptionStatusBanner({
     merchantId,

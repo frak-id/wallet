@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
         | { setup: false }
         | { setup: true; platform: string },
     connect: vi.fn(),
+    connectReset: vi.fn(),
     connectResult: {
         isPending: false,
         isError: false,
@@ -60,6 +61,7 @@ vi.mock("@/module/merchant/hook/useSubscriptionConnection", async () => ({
     >("@/module/merchant/hook/useSubscriptionConnection")),
     useConnectSubscription: () => ({
         mutate: state.connect,
+        reset: state.connectReset,
         ...state.connectResult,
     }),
     useDisconnectSubscription: () => ({
@@ -85,6 +87,7 @@ describe("SubscriptionConnection", () => {
     beforeEach(() => {
         state.status = { provider: null, lastError: null };
         state.statusError = false;
+        state.connectReset.mockClear();
         state.webhookError = false;
         state.webhook = { setup: true, platform: "shopify" };
         state.connect.mockReset();
@@ -363,6 +366,15 @@ describe("SubscriptionConnection", () => {
             expect(screen.getByRole("alert")).toHaveTextContent(
                 `${K}.errors.${key}`
             );
+        });
+
+        it("clears the previous connection error when the token changes", () => {
+            renderCard();
+            fireEvent.change(screen.getByLabelText(`${K}.tokenLabel`), {
+                target: { value: "rch-token-456" },
+            });
+
+            expect(state.connectReset).toHaveBeenCalledOnce();
         });
 
         it("reports a failed request as a generic connection failure", () => {

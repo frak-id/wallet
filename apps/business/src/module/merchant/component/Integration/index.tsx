@@ -24,7 +24,7 @@ import { NewsletterShareLink } from "./NewsletterShareLink";
 const PREVIEW_COUNT = 3;
 
 /**
- * "Integration" tab: everything describing how Frak plugs into the
+ * "Connections" tab: everything describing how Frak plugs into the
  * merchant's stack — the merchant id to paste into integrations, which
  * domains and mobile apps may resolve this merchant, how purchases and
  * subscription orders are reported back, and the ready-made sharing link for
