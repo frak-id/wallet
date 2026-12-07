@@ -866,7 +866,7 @@ describe("Ambassador", () => {
             "for you, over your friend's subscription"
         );
         expect(text(container, ".frak-ambassador__hero-lede")).toBe(
-            "Love our products? Tell the people around you! Earn from 10\u00A0€ over the subscription of anyone who signs up thanks to you."
+            "Love our products? Tell the people around you! Earn from 10\u00A0€ over the subscription of anyone who subscribes thanks to you."
         );
     });
 

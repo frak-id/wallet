@@ -9,7 +9,7 @@
                 "title_reward": "Gains",
                 "description": "You've successfully completed all the steps.",
                 "description_reward": "Check your earnings at any time on [wallet.frak.id](https://wallet.frak.id). You too can share with your friends, all your shares that lead to clicks, registrations or purchases generate new earnings!",
-                "description_rewardPlan": "Check your earnings at any time on [wallet.frak.id](https://wallet.frak.id). You too can share with your friends, all your shares that lead to clicks, registrations or purchases generate new earnings!",
+                "description_rewardPlan": "On **{{ productName }}**, you receive **{{ estimatedRewardPhrase }}** in your wallet as your subscription continues, to use wherever you like.",
                 "dismissed": {
                     "description": "All good"
                 }
@@ -17,7 +17,7 @@
             "login": {
                 "description": "Login to your Frak account to get the best experience on **{{ productName }}**",
                 "description_reward": "{{ productName }} pays you directly into your **wallets** for the value you create through actions on this site, such as clicks, registrations or purchases.",
-                "description_rewardPlan": "{{ productName }} pays you directly into your **wallets** for the value you create through actions on this site, such as clicks, registrations or purchases.",
+                "description_rewardPlan": "On **{{ productName }}**, you receive **{{ estimatedRewardPhrase }}** in your wallet as your subscription continues, to use wherever you like.",
                 "primaryAction": "Create my account in 30 sec",
                 "title": "Connection",
                 "success": "Connection successful"
@@ -139,10 +139,10 @@
                 "subtitle": "Install the Frak app, official partner of {{ productName }}, and track your earnings in real time.",
                 "subtitle_noReward": "Install the Frak app, official partner of {{ productName }}.",
                 "cardPopupTitle": "You just won {{ estimatedReward }}! 🎉",
-                "cardPopupTitle_plan": "Your friend just subscribed! 🎉",
+                "cardPopupTitle_plan": "Reward unlocked! 🎉",
                 "cardPopupTitle_noReward": "A friend just bought! 🎉",
                 "cardPopupDescription": "A purchase was made through your link. {{ estimatedReward }} has been transferred to your wallet.",
-                "cardPopupDescription_plan": "A subscription was started through your link. You can earn {{ estimatedRewardPhrase }} as it continues.",
+                "cardPopupDescription_plan": "A reward from your link is on its way: {{ estimatedRewardPhrase }}, released as the subscription continues.",
                 "cardPopupDescription_noReward": "A purchase was made through your link. Install the app to track your purchases.",
                 "benefits": {
                     "wallet": {

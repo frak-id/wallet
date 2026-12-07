@@ -203,7 +203,7 @@ export default interface Resources {
         "final": {
           "description": "You've successfully completed all the steps.",
           "description_reward": "Check your earnings at any time on [wallet.frak.id](https://wallet.frak.id). You too can share with your friends, all your shares that lead to clicks, registrations or purchases generate new earnings!",
-          "description_rewardPlan": "Check your earnings at any time on [wallet.frak.id](https://wallet.frak.id). You too can share with your friends, all your shares that lead to clicks, registrations or purchases generate new earnings!",
+          "description_rewardPlan": "On **{{productName}}**, you receive **{{estimatedRewardPhrase}}** in your wallet as your subscription continues, to use wherever you like.",
           "dismissed": {
             "description": "All good"
           },
@@ -213,7 +213,7 @@ export default interface Resources {
         "login": {
           "description": "Login to your Frak account to get the best experience on **{{productName}}**",
           "description_reward": "{{productName}} pays you directly into your **wallets** for the value you create through actions on this site, such as clicks, registrations or purchases.",
-          "description_rewardPlan": "{{productName}} pays you directly into your **wallets** for the value you create through actions on this site, such as clicks, registrations or purchases.",
+          "description_rewardPlan": "On **{{productName}}**, you receive **{{estimatedRewardPhrase}}** in your wallet as your subscription continues, to use wherever you like.",
           "primaryAction": "Create my account in 30 sec",
           "success": "Connection successful",
           "title": "Connection"
@@ -266,10 +266,10 @@ export default interface Resources {
           },
           "cardPopupDescription": "A purchase was made through your link. {{estimatedReward}} has been transferred to your wallet.",
           "cardPopupDescription_noReward": "A purchase was made through your link. Install the app to track your purchases.",
-          "cardPopupDescription_plan": "A subscription was started through your link. You can earn {{estimatedRewardPhrase}} as it continues.",
+          "cardPopupDescription_plan": "A reward from your link is on its way: {{estimatedRewardPhrase}}, released as the subscription continues.",
           "cardPopupTitle": "You just won {{estimatedReward}}! 🎉",
           "cardPopupTitle_noReward": "A friend just bought! 🎉",
-          "cardPopupTitle_plan": "Your friend just subscribed! 🎉",
+          "cardPopupTitle_plan": "Reward unlocked! 🎉",
           "close": "Close",
           "cta": "Collect my {{estimatedReward}}",
           "cta_noReward": "Install the app",
@@ -488,7 +488,7 @@ export default interface Resources {
           "availabilityImmediate": "As each reward is earned",
           "availabilityPendingDays_one": "{{count}} day after each reward is earned",
           "availabilityPendingDays_other": "{{count}} days after each reward is earned",
-          "minPurchase": "Minimum for the first purchase",
+          "minPurchase": "Minimum for the first payment",
           "paymentRange": "Payments {{from}} to {{to}}",
           "rewardRange": "Rewards {{from}} to {{to}}"
         },
@@ -505,7 +505,7 @@ export default interface Resources {
         "step1Description": "A personal link is automatically generated with each share.",
         "step1Title": "Share a product with your friends",
         "step2Description": "Every order made through your link on {{name}} earns you cash directly in your wallet.",
-        "step2DescriptionPlan": "Your reward is spread over the subscription: it starts with the first order made through your link on {{name}}, then the next ones unlock over time.",
+        "step2DescriptionPlan": "Your reward is spread over the subscription: it starts with the first payment made through your link on {{name}}, then the next ones unlock over time.",
         "step2Title": "Earn {{amount}} for every purchase you help generate",
         "step2TitlePlan": "Earn {{amount}} for every subscription you help start",
         "step2TitlePlanPercent": "Earn {{amount}} of each payment for every subscription you help start",
@@ -1302,7 +1302,7 @@ export default interface Resources {
           "upcomingReferee": "Unlocks at your next renewal"
         },
         "stopsWithSubscription": "Rewards stop when the subscription ends.",
-        "total": "Plan total"
+        "total": "Subscription total"
       },
       "status": {
         "bank_depleted": "Awaiting funding by the brand",

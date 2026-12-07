@@ -1404,7 +1404,7 @@
             "lockedOnFriendExplanation": "Se débloque dès que ton ami connecte son Instagram et suit @frak_fr, ou dès sa première récompense chez une marque partenaire."
         },
         "plan": {
-            "total": "Total du plan",
+            "total": "Total de l'abonnement",
             "paid": "Déjà versé",
             "pending": "À venir",
             "progress_one": "{{count}} paiement sur {{total}}",
@@ -1704,7 +1704,7 @@
             "step2Description": "Chaque commande réalisée grâce à toi sur {{name}} te rapporte du cash directement dans ton porte-monnaie.",
             "step2TitlePlan": "Gagne {{amount}} pour chaque abonnement souscrit grâce à toi",
             "step2TitlePlanPercent": "Gagne {{amount}} de chaque paiement pour chaque abonnement souscrit grâce à toi",
-            "step2DescriptionPlan": "Ta récompense est répartie sur la durée de l'abonnement : elle démarre avec la première commande réalisée grâce à toi sur {{name}}, puis les suivantes se débloquent au fil du temps.",
+            "step2DescriptionPlan": "Ta récompense est répartie sur la durée de l'abonnement : elle démarre avec le premier paiement réalisé grâce à toi sur {{name}}, puis les suivantes se débloquent au fil du temps.",
             "step3Title": "Récupère tes gains dans ton porte-monnaie",
             "step3Description": "En un clic, transfère tes gains vers ton compte bancaire.",
             "plan": {
@@ -1713,7 +1713,7 @@
                 "availabilityImmediate": "Dès que chaque récompense est gagnée",
                 "availabilityPendingDays_one": "{{count}} jour après chaque récompense gagnée",
                 "availabilityPendingDays_other": "{{count}} jours après chaque récompense gagnée",
-                "minPurchase": "Minimum pour le premier achat"
+                "minPurchase": "Minimum pour le premier paiement"
             }
         },
         "offer": {

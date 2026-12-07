@@ -36,6 +36,7 @@ Preact-based Web Components (Custom Elements). Hybrid Light DOM / Shadow DOM. CD
 - **The shim imports its own exact version** (`process.env.SDK_VERSION`, this package's `package.json` version, injected in `tsdown.config.ts`) from jsDelivr, not `@latest`: a browser-cached shim must always resolve a `loader.js` and chunk set that shipped together.
 - **`<frak-post-purchase token>` is load-bearing twice**: it feeds `trackPurchaseStatus` AND rides `displaySharingPage` as `checkoutToken`, which is how a buyer with no `frak-client-id` still gets an install link. Dropping it from a plugin's render path silently costs attribution on exactly the ad-blocked buyer the fallback exists for.
 - **`<frak-ambassador>` is a conversion terminus, not an SEO surface**: traffic flows `frak.id/brands/[slug]` → merchant page, never back; no FAQPage schema, no `noindex`. The copy rules live in `Ambassador.test.tsx` / `defaults.test.ts`.
+- **Any new surface that opens the sharing page must forward `rewardKind`** (`metadata.rewardKind`, then `?rewardKind=` and on to `/install`), or the page ranks different campaigns than the button that opened it. A placement's `rewardKind` always wins over the `reward-kind` attribute (`resolveRewardKind`); `estimated-rewards` takes none.
 
 ## Usage
 Merchant defaults still load the jsDelivr `@latest` shim; `https://sdk[-dev].frak.id/components.js` is the first-party pointer they move to next (`docs/plans/sdk-cdn-pointer.md`).

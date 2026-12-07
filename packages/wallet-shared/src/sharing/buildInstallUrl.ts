@@ -1,4 +1,5 @@
 import type { RewardKind } from "@frak-labs/core-sdk";
+import { parseRewardKind } from "@frak-labs/core-sdk/rewards";
 import { PLAY_STORE_URL } from "../common/utils/storeUrls";
 
 /**
@@ -41,7 +42,8 @@ export function buildInstallUrl({
         params.push(`checkoutToken=${encodeURIComponent(checkoutToken)}`);
     }
 
-    if (rewardKind) params.push(`rewardKind=${rewardKind}`);
+    const kind = parseRewardKind(rewardKind);
+    if (kind) params.push(`rewardKind=${encodeURIComponent(kind)}`);
 
     const url = `${baseUrl}/install?${params.join("&")}`;
     return installProof ? `${url}#p=${encodeURIComponent(installProof)}` : url;

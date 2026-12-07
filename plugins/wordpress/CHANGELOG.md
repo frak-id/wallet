@@ -11,6 +11,10 @@ version on dispatch.
 
 ## [Unreleased]
 
+### Added
+
+- **`reward_kind` on the banner, share button and post-purchase.** `reward_kind="subscription"` or `"purchase"` keeps the advertised reward to that kind of order. Leave it out unless the store sells subscriptions. This takes effect once the SDK release that reads it is live.
+
 ### Changed
 
 - **The plugin gives the Frak SDK your store's merchant id.** It is added to the `window.FrakSetup` config once the plugin has looked your store up, which opening Settings → Frak does. The SDK no longer has to look the store up first, so once the SDK release that uses it is live, the share button can show its reward sooner on a visitor's first page. Visitors' pages never trigger the lookup themselves, so until the first lookup the config is the same as before.

@@ -158,6 +158,7 @@ is absent. Under native the SDK owns the whole install step; the page has no sig
 
 - `?formatted=1` returns `best.formatted` from the same `selectBestReward` the web uses — one money
   source of truth.
+- `best` leaves out subscription plans unless `plans=1` is sent, which native SDKs never send.
 - `lang` is accepted by `resolve` but **not** by `estimated-rewards`; there, locale is
   currency-driven: `eur→fr-FR`, `usd→en-US`, `gbp→en-GB`.
 - **Rate limits.** `resolve` is 60/min. `estimated-rewards` declares 90/min but is charged to the

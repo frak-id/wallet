@@ -48,6 +48,27 @@ describe("modal descriptions under the plan context", () => {
         expect(plan).not.toContain("directement");
     });
 
+    it.each([
+        "sdk.modal.final.description",
+        "sdk.modal.login.description",
+    ] as const)("%s words a plan in English", async (key) => {
+        const i18n = createInstance();
+        await i18n.init({
+            lng: "en",
+            defaultNS: "customized",
+            resources: { en: { customized: enCustomized } },
+            interpolation: { escapeValue: false },
+        });
+        const plan = i18n.t(key, {
+            productName: "Shop",
+            estimatedRewardPhrase: "from €10",
+            context: "rewardPlan",
+        });
+        expect(plan).toContain("from €10");
+        expect(plan).toContain("as your subscription continues");
+        expect(plan).not.toContain("clicks, registrations or purchases");
+    });
+
     it("keeps the one-shot wording for the reward context", async () => {
         const t = await frenchT();
         expect(
