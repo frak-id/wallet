@@ -1,5 +1,5 @@
 import i18next, { type ParseKeys } from "i18next";
-import { loadEnglishBundle } from "@/i18n/loadBundle";
+import { loadBundle } from "@/i18n/loadBundle";
 
 /**
  * Title and description shown in the Frak wallet window before the merchant
@@ -13,7 +13,7 @@ export async function walletPromptMetadata({
     titleKey: ParseKeys;
     descriptionKey: ParseKeys;
 }) {
-    await loadEnglishBundle();
+    await Promise.all([loadBundle("en"), loadBundle("fr")]);
     return {
         header: { title: i18next.t(titleKey) },
         i18n: {

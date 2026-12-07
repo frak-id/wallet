@@ -1,23 +1,20 @@
 import i18next from "i18next";
 import type { SupportedLang } from "./config";
 
-/**
- * Lazy-load the English translation bundle and register it on i18next.
- * Idempotent — safe to call multiple times.
- *
- * The bundle is added via `addResourceBundle` (not the standard backend
- * mechanism) because `partialBundledLanguages: true` is set in init and
- * FR is bundled eagerly. Components re-render on the `added` event when
- * `react: { bindI18nStore: "added" }` is configured in init.
- */
-export async function loadEnglishBundle(): Promise<void> {
-    if (i18next.hasResourceBundle("en", "translation")) return;
-    const { translation } = await import("./locales/en");
-    i18next.addResourceBundle("en", "translation", translation);
+const bundles = {
+    en: () => import("./locales/en"),
+    fr: () => import("./locales/fr"),
+} satisfies Record<SupportedLang, unknown>;
+
+/** Loads and registers a language's bundle; idempotent. Components re-render through `bindI18nStore: "added"`. */
+export async function loadBundle(lang: SupportedLang): Promise<void> {
+    if (i18next.hasResourceBundle(lang, "translation")) return;
+    const { translation } = await bundles[lang]();
+    i18next.addResourceBundle(lang, "translation", translation);
 }
 
-/** Switches the UI language, loading the EN bundle first so the UI never flashes the FR fallback. */
+/** Switches the UI language, loading its bundle first so the UI never shows missing keys. */
 export async function switchLanguage(lang: SupportedLang): Promise<void> {
-    if (lang === "en") await loadEnglishBundle();
+    await loadBundle(lang);
     await i18next.changeLanguage(lang);
 }

@@ -85,7 +85,7 @@ export function TutorialGallery({
     tutorials: readonly Tutorial[];
 }) {
     const { t, i18n } = useTranslation();
-    // Not resolvedLanguage: it settles on "fr" before the lazy EN bundle lands.
+    // Not resolvedLanguage: it lags until the new language's bundle lands.
     const lang = resolveLang(i18n.language);
     const items: Item[] = tutorials.map((tutorial) => ({
         ...tutorial,
