@@ -26,7 +26,7 @@
             "general": "Général",
             "pixel": "Suivi des commandes",
             "webhook": "Mises à jour des commandes",
-            "subscriptions": "Abonnements",
+            "subscriptions": "Abonnements (Recharge)",
             "theme": "Thème"
         },
         "home": "Accueil"
@@ -242,9 +242,9 @@
         }
     },
     "subscriptions": {
-        "description": "Connectez votre application d’abonnements pour que Frak reconnaisse les commandes d’abonnement et récompense les abonnés tant qu’ils continuent de payer. Le jeton doit avoir les permissions read_orders et read_subscriptions. Cette étape est facultative.",
-        "unavailable": "Impossible de charger le statut des abonnements. Actualisez la page dans quelques secondes.",
-        "noMerchant": "Votre boutique n’est pas encore reliée à Frak. Configurez d’abord «\u00a0Mises à jour des commandes\u00a0», puis revenez connecter votre application d’abonnements.",
+        "description": "Connectez Recharge pour que Frak reconnaisse les commandes d’abonnement et récompense les abonnés tant qu’ils continuent de payer. Le jeton doit avoir les permissions read_orders et read_subscriptions. Cette étape est facultative.",
+        "unavailable": "Impossible de charger le statut des abonnements. Actualisez la page dans quelques secondes. Si le problème continue, écrivez à hello@frak-labs.com.",
+        "noMerchant": "Votre boutique n’est pas encore connectée à Frak. Terminez l’étape 1 du guide de configuration ci-dessus, puis revenez connecter Recharge.",
         "connected": "{{provider}} est connecté.",
         "connectedTokenRejected": "{{provider}} est connecté mais son jeton a été rejeté.",
         "providers": {
@@ -252,7 +252,7 @@
         },
         "fields": {
             "token": "Jeton d’API Recharge",
-            "tokenDetails": "Créez-le dans Recharge sous Tools & apps > API tokens, avec les permissions read_orders et read_subscriptions. Frak le stocke chiffré et ne l’affiche plus ensuite."
+            "tokenDetails": "Créez-le dans Recharge sous « Tools & apps » > « API tokens », avec les permissions read_orders et read_subscriptions. Frak le stocke chiffré et ne l’affiche plus ensuite."
         },
         "actions": {
             "connect": "Connecter",
@@ -260,25 +260,25 @@
             "disconnect": "Déconnecter"
         },
         "disconnectModal": {
-            "heading": "Déconnecter votre application d’abonnements ?",
+            "heading": "Déconnecter Recharge\u00a0?",
             "body": "Frak ne reconnaîtra plus les commandes d’abonnement : les renouvellements ne compteront plus pour les récompenses tant que vous ne vous reconnectez pas. Si vous vous reconnectez dans les 7 jours, les commandes reçues entre-temps seront tout de même comptabilisées.",
             "cancel": "Annuler"
         },
         "messages": {
-            "connected": "Application d’abonnements connectée",
-            "disconnected": "Application d’abonnements déconnectée"
+            "connected": "Recharge connecté",
+            "disconnected": "Recharge déconnecté"
         },
         "lastError": {
-            "heading": "Recharge a rejeté le jeton. Collez-en un nouveau.",
-            "body": "Les commandes d’abonnement ne sont pas reconnues tant que vous n’avez pas collé un jeton valide. Les commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau.",
+            "heading": "Votre connexion Recharge ne fonctionne pas. Collez un nouveau jeton.",
+            "body": "Recharge a rejeté le jeton. Les commandes d’abonnement ne sont pas reconnues tant que vous n’avez pas collé un jeton valide. Les commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau.",
             "bodyAt": "Recharge a rejeté le jeton le {{date}} (UTC). Les commandes d’abonnement ne sont pas reconnues tant que vous n’avez pas collé un jeton valide. Les commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau."
         },
         "errors": {
             "invalidToken": "Recharge a rejeté ce jeton. Vérifiez qu’il est correct et qu’il a les permissions read_orders et read_subscriptions.",
             "webhookMissing": "Configurez d’abord le suivi des commandes dans «\u00a0Mises à jour des commandes\u00a0», puis réessayez.",
             "unavailable": "Recharge est injoignable. Réessayez dans quelques secondes.",
-            "failed": "Impossible de connecter votre application d’abonnements. Réessayez.",
-            "disconnect": "Impossible de déconnecter votre application d’abonnements. Réessayez."
+            "failed": "Impossible de connecter Recharge. Réessayez. Si le problème continue, écrivez à hello@frak-labs.com.",
+            "disconnect": "Impossible de déconnecter Recharge. Réessayez. Si le problème continue, écrivez à hello@frak-labs.com."
         }
     },
     "theme": {
@@ -368,8 +368,8 @@
             "referee": "Client parrainé",
             "tiered": "Selon le montant de la commande",
             "subscription": "Abonnement",
-            "step": "étape {{from}}",
-            "steps": "étapes {{from}} à {{to}}",
+            "step": "récompense {{from}}",
+            "steps": "récompenses {{from}} à {{to}}",
             "viewDetails": "Voir les détails",
             "statusDraft": "Brouillon",
             "statusActive": "Active",

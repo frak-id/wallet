@@ -26,7 +26,7 @@ describe("rewardLine", () => {
         ).toMatch(/^status\.campaign\.referrer: .*5/);
     });
 
-    it("says which plan steps a ranged reward pays", () => {
+    it("says which plan rewards a ranged reward pays", () => {
         const line = rewardLine(fixed("referrer", 5, { from: 2, to: 5 }), {
             t,
             currency: "eur",
@@ -35,7 +35,7 @@ describe("rewardLine", () => {
         expect(line).toContain('(status.campaign.steps {"from":2,"to":5})');
     });
 
-    it("names a single step on its own", () => {
+    it("names a single reward on its own", () => {
         const line = rewardLine(fixed("referee", 4, { from: 1, to: 1 }), {
             t,
             currency: "eur",

@@ -89,6 +89,7 @@ Query parameters read by `harness/main.tsx`. Unset means the first value.
 | `distribution` | `distributing`, `depleted`, `not_deployed`, `paused`, `warning` | campaigns' bank distribution status |
 | `bank` | `open`, `paused`, `lowlimit`, `empty`, `walletless`, `undeployed`, `none` | bank status and balances |
 | `purchases` | (any), `none` | funding page purchase list |
+| `subscription` | `none`, `connected`, `rejected`, `unavailable` | Recharge connection on settings: not connected, connected, token rejected, status could not be loaded |
 | `button`, `banner` | `1` | theme already has the share button / banner |
 | `status` | `live`, `draft`, `hidden`, `oldPage`, `none` | ambassador page |
 | `state` | `confirmed`, `pending`, `processing`, `declined`, `missing` | `/purchase` page |

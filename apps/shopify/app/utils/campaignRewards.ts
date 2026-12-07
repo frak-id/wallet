@@ -8,7 +8,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 export const isSubscriptionCampaign = (rewards: readonly ListedReward[]) =>
     rewards.some((reward) => reward.cycles !== undefined);
 
-/** "Ambassador: 5 € (steps 2 to 5)"; the steps only show on a plan reward. */
+/** "Ambassador: 5 € (rewards 2 to 5)"; the range only shows on a plan reward. */
 export function rewardLine(
     reward: ListedReward,
     { t, currency }: { t: Translate; currency: Currency }
@@ -25,9 +25,9 @@ export function rewardLine(
               : t("status.campaign.tiered");
     const { cycles } = reward;
     if (!cycles) return `${who}: ${value}`;
-    const steps =
+    const range =
         cycles.from === cycles.to
             ? t("status.campaign.step", { from: cycles.from })
             : t("status.campaign.steps", { from: cycles.from, to: cycles.to });
-    return `${who}: ${value} (${steps})`;
+    return `${who}: ${value} (${range})`;
 }
