@@ -69,8 +69,8 @@ class FrakComponentRenderer
         'none' => '',
     ];
 
-    /** Shared flags for every JSON payload embedded into HTML or JS. */
-    public const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+    /** Shared flags for every JSON payload embedded into HTML or JS; `JSON_HEX_TAG` keeps a `</script>` from ending an inline script. */
+    public const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG;
 
     /**
      * Post-purchase: camelCase attr key => kebab-case HTML attribute name.
