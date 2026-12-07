@@ -160,6 +160,42 @@ describe("RewardLifecycleOrchestrator", () => {
             expect(campaignRule.restoreBudgetsBatch).not.toHaveBeenCalled();
         });
 
+        it("re-runs the expiry when a plan sync wins a deadlock", async () => {
+            const { orchestrator, assetLog } = buildOrchestrator();
+            vi.mocked(assetLog.expirePendingPastDeadline)
+                .mockRejectedValueOnce({ code: "40P01" })
+                .mockResolvedValueOnce([]);
+
+            const result = await orchestrator.expireOverdueRewards();
+
+            expect(assetLog.expirePendingPastDeadline).toHaveBeenCalledTimes(2);
+            expect(result.affectedCount).toBe(0);
+        });
+
+        it("gives up after three deadlocks", async () => {
+            const { orchestrator, assetLog } = buildOrchestrator();
+            vi.mocked(assetLog.expirePendingPastDeadline).mockRejectedValue({
+                code: "40P01",
+            });
+
+            await expect(orchestrator.expireOverdueRewards()).rejects.toEqual({
+                code: "40P01",
+            });
+            expect(assetLog.expirePendingPastDeadline).toHaveBeenCalledTimes(3);
+        });
+
+        it("does not retry another failure", async () => {
+            const { orchestrator, assetLog } = buildOrchestrator();
+            vi.mocked(assetLog.expirePendingPastDeadline).mockRejectedValue(
+                new Error("boom")
+            );
+
+            await expect(orchestrator.expireOverdueRewards()).rejects.toThrow(
+                "boom"
+            );
+            expect(assetLog.expirePendingPastDeadline).toHaveBeenCalledTimes(1);
+        });
+
         it("flips expired rewards with reason 'expired' and restores budget", async () => {
             const { orchestrator, assetLog, campaignRule } =
                 buildOrchestrator();

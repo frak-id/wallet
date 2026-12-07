@@ -497,16 +497,10 @@ export class BatchRewardOrchestrator {
         }
 
         // Left open when a merge moved the cycle to another group since the read.
-        await db
-            .update(interactionLogsTable)
-            .set({ processedAt: new Date() })
-            .where(
-                and(
-                    eq(interactionLogsTable.id, interaction.id),
-                    eq(interactionLogsTable.identityGroupId, identityGroupId),
-                    isNull(interactionLogsTable.processedAt)
-                )
-            );
+        await this.interactionLogRepository.markProcessedForGroup(
+            interaction.id,
+            identityGroupId
+        );
         return { success: true, rewardsCreated: 0 };
     }
 
@@ -726,10 +720,7 @@ export class BatchRewardOrchestrator {
         if (released) return;
 
         try {
-            await db
-                .update(interactionLogsTable)
-                .set({ processedAt: null })
-                .where(eq(interactionLogsTable.id, interactionId));
+            await this.interactionLogRepository.reopen(interactionId);
         } catch (error) {
             log.error(
                 { error, interactionLogId: interactionId },

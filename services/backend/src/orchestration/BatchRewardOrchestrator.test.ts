@@ -1,5 +1,4 @@
 import type { SQL } from "drizzle-orm";
-import { PgDialect } from "drizzle-orm/pg-core";
 import type { Address } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalculatedReward } from "../domain/campaign";
@@ -118,14 +117,18 @@ function makeOrchestrator(opts: {
         }),
     };
 
+    const interactionLogRepository = {
+        findUnprocessedForRewards: vi
+            .fn()
+            .mockResolvedValue([
+                { ...purchase, payload: opts.payload ?? purchase.payload },
+            ]),
+        markProcessedForGroup: vi.fn().mockResolvedValue(true),
+        reopen: vi.fn().mockResolvedValue(undefined),
+    };
+
     const orchestrator = new BatchRewardOrchestrator(
-        {
-            findUnprocessedForRewards: vi
-                .fn()
-                .mockResolvedValue([
-                    { ...purchase, payload: opts.payload ?? purchase.payload },
-                ]),
-        } as never,
+        interactionLogRepository as never,
         assetLogRepository as never,
         ruleEngine as never,
         { getReferralChain: vi.fn() } as never,
@@ -147,6 +150,7 @@ function makeOrchestrator(opts: {
 
     return {
         orchestrator,
+        interactionLogRepository,
         assetLogRepository,
         campaignRuleRepository,
         ruleEngine,
@@ -263,13 +267,16 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
     });
 
     it("moves the plan forward on a renewal instead of evaluating it", async () => {
-        const { orchestrator, ruleEngine, planOrchestrator } = makeOrchestrator(
-            {
-                rewards: [refereeReward],
-                referrer: null,
-                payload: resolvedPayload("renewal"),
-            }
-        );
+        const {
+            orchestrator,
+            ruleEngine,
+            planOrchestrator,
+            interactionLogRepository,
+        } = makeOrchestrator({
+            rewards: [refereeReward],
+            referrer: null,
+            payload: resolvedPayload("renewal"),
+        });
 
         const result = await orchestrator.processPendingInteractions({
             limit: 10,
@@ -278,11 +285,13 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
         expect(result).toMatchObject({ processedCount: 1, rewardsCreated: 0 });
         expect(planOrchestrator.syncPlan).toHaveBeenCalledWith(MERCHANT, USER);
         expect(ruleEngine.evaluateRules).not.toHaveBeenCalled();
-        expect(txUpdate).toHaveBeenCalledOnce();
+        expect(
+            interactionLogRepository.markProcessedForGroup
+        ).toHaveBeenCalledOnce();
     });
 
     it("only closes a renewal still in the group the plan was synced for", async () => {
-        const { orchestrator } = makeOrchestrator({
+        const { orchestrator, interactionLogRepository } = makeOrchestrator({
             rewards: [],
             referrer: null,
             payload: resolvedPayload("renewal"),
@@ -290,16 +299,13 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
 
         await orchestrator.processPendingInteractions({ limit: 10 });
 
-        const query = new PgDialect().sqlToQuery(txUpdate.mock.calls[0]?.[0]);
-        const sql = query.sql.replaceAll('"', "");
-        const { params } = query;
-        expect(sql).toContain("interaction_logs.identity_group_id =");
-        expect(sql).toContain("interaction_logs.processed_at is null");
-        expect(params).toContain(USER);
+        expect(
+            interactionLogRepository.markProcessedForGroup
+        ).toHaveBeenCalledWith("interaction-1", USER);
     });
 
     it("leaves a renewal unprocessed while a step cannot be priced", async () => {
-        const { orchestrator } = makeOrchestrator({
+        const { orchestrator, interactionLogRepository } = makeOrchestrator({
             rewards: [],
             referrer: null,
             payload: resolvedPayload("renewal"),
@@ -311,7 +317,9 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
         });
 
         expect(result).toMatchObject({ deferredCount: 1, processedCount: 0 });
-        expect(txUpdate).not.toHaveBeenCalled();
+        expect(
+            interactionLogRepository.markProcessedForGroup
+        ).not.toHaveBeenCalled();
     });
 
     it("counts the checkout of a resubscriber as a cycle, without evaluating", async () => {
@@ -332,14 +340,17 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
     });
 
     it("syncs, without evaluating, a plan's anchor checkout reopened by an identity merge", async () => {
-        const { orchestrator, ruleEngine, planOrchestrator } = makeOrchestrator(
-            {
-                rewards: [planReward(1), planReward(2)],
-                referrer: null,
-                payload: resolvedPayload("checkout"),
-                hasPlan: true,
-            }
-        );
+        const {
+            orchestrator,
+            ruleEngine,
+            planOrchestrator,
+            interactionLogRepository,
+        } = makeOrchestrator({
+            rewards: [planReward(1), planReward(2)],
+            referrer: null,
+            payload: resolvedPayload("checkout"),
+            hasPlan: true,
+        });
 
         const result = await orchestrator.processPendingInteractions({
             limit: 10,
@@ -350,7 +361,9 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
         expect(planOrchestrator.syncPlan).toHaveBeenCalledWith(MERCHANT, USER);
         expect(ruleEngine.evaluateRules).not.toHaveBeenCalled();
         expect(txInsert).not.toHaveBeenCalled();
-        expect(txUpdate).toHaveBeenCalledOnce();
+        expect(
+            interactionLogRepository.markProcessedForGroup
+        ).toHaveBeenCalledOnce();
     });
 
     it("evaluates the first checkout of a subscriber and opens the plan", async () => {
@@ -378,7 +391,7 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
     });
 
     it("leaves the checkout to the cron when its first release is deferred", async () => {
-        const { orchestrator } = makeOrchestrator({
+        const { orchestrator, interactionLogRepository } = makeOrchestrator({
             rewards: [planReward(1)],
             referrer: null,
             payload: resolvedPayload("checkout"),
@@ -387,24 +400,29 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
 
         await orchestrator.processPendingInteractions({ limit: 10 });
 
-        expect(txUpdate).toHaveBeenCalledTimes(2);
+        expect(interactionLogRepository.reopen).toHaveBeenCalledWith(
+            "interaction-1"
+        );
     });
 
     it("leaves the checkout to the cron when its first release fails", async () => {
-        const { orchestrator, planOrchestrator } = makeOrchestrator({
-            rewards: [planReward(1)],
-            referrer: null,
-            payload: resolvedPayload("checkout"),
-        });
+        const { orchestrator, planOrchestrator, interactionLogRepository } =
+            makeOrchestrator({
+                rewards: [planReward(1)],
+                referrer: null,
+                payload: resolvedPayload("checkout"),
+            });
         planOrchestrator.syncPlan.mockRejectedValue(new Error("boom"));
 
         await orchestrator.processPendingInteractions({ limit: 10 });
 
-        expect(txUpdate).toHaveBeenCalledTimes(2);
+        expect(interactionLogRepository.reopen).toHaveBeenCalledWith(
+            "interaction-1"
+        );
     });
 
     it("keeps the checkout processed when its first step was released", async () => {
-        const { orchestrator } = makeOrchestrator({
+        const { orchestrator, interactionLogRepository } = makeOrchestrator({
             rewards: [planReward(1)],
             referrer: null,
             payload: resolvedPayload("checkout"),
@@ -412,7 +430,7 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
 
         await orchestrator.processPendingInteractions({ limit: 10 });
 
-        expect(txUpdate).toHaveBeenCalledTimes(1);
+        expect(interactionLogRepository.reopen).not.toHaveBeenCalled();
     });
 
     it("evaluates a checkout that earned nothing like a plain purchase", async () => {

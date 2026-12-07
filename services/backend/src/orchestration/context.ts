@@ -109,7 +109,8 @@ const identityMergeService = new IdentityMergeService(
     AttributionContext.repositories.referralLink,
     IdentityContext.repositories.identity,
     MerchantContext.repositories.merchant,
-    new PostHogPersonLinker(getPostHog())
+    new PostHogPersonLinker(getPostHog()),
+    RewardsContext.repositories.interactionLog
 );
 
 const identityOrchestrator = new IdentityOrchestrator(

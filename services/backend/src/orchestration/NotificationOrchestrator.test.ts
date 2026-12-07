@@ -98,6 +98,48 @@ describe("NotificationOrchestrator reward events", () => {
     });
 });
 
+describe("NotificationOrchestrator unnamed merchant", () => {
+    const sendFor = async (
+        type: "reward_pending" | "reward_settled" | "reward_step_unlocked"
+    ) => {
+        const { handle, sendAndStore } = setup();
+        await handle({
+            type,
+            notifications: [
+                { wallets: ["0xabc"], merchantId: "unknown", rewardCount: 1 },
+            ],
+        });
+        return sendAndStore.mock.calls[0]?.[0].payload;
+    };
+
+    it("falls back to a store in a pending reward", async () => {
+        const payload = await sendFor("reward_pending");
+
+        expect(payload.en.title).toBe("A store rewarded you!");
+        expect(payload.fr.title).toBe("Une boutique vous a récompensé !");
+    });
+
+    it("falls back to a store in a settled reward", async () => {
+        const payload = await sendFor("reward_settled");
+
+        expect(payload.en.body).toBe(
+            "Your reward from a store is in your wallet."
+        );
+        expect(payload.fr.body).toBe(
+            "Votre récompense d'une boutique est dans votre porte-monnaie."
+        );
+    });
+
+    it("falls back to a store in a step unlock", async () => {
+        const payload = await sendFor("reward_step_unlocked");
+
+        expect(payload.en.body).toBe("A reward was unlocked at a store.");
+        expect(payload.fr.body).toBe(
+            "Une récompense a été débloquée chez une boutique."
+        );
+    });
+});
+
 describe("NotificationOrchestrator reward_step_unlocked", () => {
     const send = async (eurAmount?: number) => {
         const { handle, sendAndStore } = setup();

@@ -21,37 +21,49 @@ const walletNotificationUrl = isRunningInProd
     ? "https://wallet.frak.id/"
     : "https://wallet-dev.frak.id/";
 
+type MerchantLabel = { en: string; fr: string; frFrom: string };
+
+function merchantLabel(name: string | undefined): MerchantLabel {
+    return name
+        ? { en: name, fr: name, frFrom: `de ${name}` }
+        : { en: "a store", fr: "une boutique", frFrom: "d'une boutique" };
+}
+
+function upperFirst(value: string): string {
+    return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 const notificationMessages = {
-    reward_pending: (merchantName: string, rewardCount: number) => ({
+    reward_pending: (merchant: MerchantLabel, rewardCount: number) => ({
         en: {
-            title: `${merchantName} rewarded you!`,
+            title: `${upperFirst(merchant.en)} rewarded you!`,
             body:
                 rewardCount === 1
                     ? "Your reward is being processed."
                     : `${rewardCount} rewards are being processed.`,
         },
         fr: {
-            title: `${merchantName} vous a récompensé !`,
+            title: `${upperFirst(merchant.fr)} vous a récompensé !`,
             body:
                 rewardCount === 1
                     ? "Votre récompense est en cours de traitement."
                     : `${rewardCount} récompenses sont en cours de traitement.`,
         },
     }),
-    reward_settled: (merchantName: string, rewardCount: number) => ({
+    reward_settled: (merchant: MerchantLabel, rewardCount: number) => ({
         en: {
             title: "Reward received!",
             body:
                 rewardCount === 1
-                    ? `Your reward from ${merchantName} is in your wallet.`
-                    : `${rewardCount} rewards from ${merchantName} are in your wallet.`,
+                    ? `Your reward from ${merchant.en} is in your wallet.`
+                    : `${rewardCount} rewards from ${merchant.en} are in your wallet.`,
         },
         fr: {
             title: "Récompense reçue !",
             body:
                 rewardCount === 1
-                    ? `Votre récompense de ${merchantName} est dans votre porte-monnaie.`
-                    : `${rewardCount} récompenses de ${merchantName} sont dans votre porte-monnaie.`,
+                    ? `Votre récompense ${merchant.frFrom} est dans votre porte-monnaie.`
+                    : `${rewardCount} récompenses ${merchant.frFrom} sont dans votre porte-monnaie.`,
         },
     }),
 } as const;
@@ -67,7 +79,7 @@ function formatEuros(amount: number, locale: string) {
 }
 
 function stepUnlockedMessage(
-    merchantName: string,
+    merchant: MerchantLabel,
     eurAmount: number | undefined
 ) {
     const data = { url: walletNotificationUrl };
@@ -76,16 +88,16 @@ function stepUnlockedMessage(
             title: "Reward unlocked!",
             body:
                 eurAmount === undefined
-                    ? `A reward was unlocked at ${merchantName}.`
-                    : `+${formatEuros(eurAmount, "en")} unlocked at ${merchantName}.`,
+                    ? `A reward was unlocked at ${merchant.en}.`
+                    : `+${formatEuros(eurAmount, "en")} unlocked at ${merchant.en}.`,
             data,
         },
         fr: {
             title: "Récompense débloquée !",
             body:
                 eurAmount === undefined
-                    ? `Une récompense a été débloquée chez ${merchantName}.`
-                    : `Vous avez débloqué ${formatEuros(eurAmount, "fr")} chez ${merchantName}.`,
+                    ? `Une récompense a été débloquée chez ${merchant.fr}.`
+                    : `Vous avez débloqué ${formatEuros(eurAmount, "fr")} chez ${merchant.fr}.`,
             data,
         },
     };
@@ -280,29 +292,27 @@ export class NotificationOrchestrator {
         for (const notification of event.notifications) {
             if (notification.wallets.length === 0) continue;
 
-            const merchantName =
-                merchantNames[notification.merchantId] ?? "a merchant";
+            const merchant = merchantLabel(
+                merchantNames[notification.merchantId]
+            );
             const eurAmount =
                 "eurAmount" in notification
                     ? notification.eurAmount
                     : undefined;
             const payload =
                 event.type === "reward_step_unlocked"
-                    ? stepUnlockedMessage(merchantName, eurAmount)
-                    : this.pushMessage(event.type, merchantName, notification);
+                    ? stepUnlockedMessage(merchant, eurAmount)
+                    : this.pushMessage(event.type, merchant, notification);
             await this.send(notification.wallets, payload, event.type);
         }
     }
 
     private pushMessage(
         type: "reward_pending" | "reward_settled",
-        merchantName: string,
+        merchant: MerchantLabel,
         notification: NotificationEventItem
     ) {
-        return notificationMessages[type](
-            merchantName,
-            notification.rewardCount
-        );
+        return notificationMessages[type](merchant, notification.rewardCount);
     }
 
     private async send(

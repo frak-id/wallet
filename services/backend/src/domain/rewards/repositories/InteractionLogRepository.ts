@@ -4,11 +4,12 @@ import {
     type PgRunner,
 } from "../../../infrastructure/persistence/postgres";
 import {
+    assetLogsTable,
     type InteractionLogInsert,
     type InteractionLogSelect,
     interactionLogsTable,
 } from "../db/schema";
-import { interactionTypes } from "../schemas";
+import { interactionTypes, PLAN_ROW_STATUSES } from "../schemas";
 import type {
     CreateReferralLinkPayload,
     InteractionSubscription,
@@ -248,6 +249,72 @@ export class InteractionLogRepository {
             )
             .returning({ id: interactionLogsTable.id });
         return rows.length > 0;
+    }
+
+    /** Closes an unprocessed interaction that still belongs to the group; false once a merge moved it elsewhere. */
+    async markProcessedForGroup(
+        interactionLogId: string,
+        identityGroupId: string
+    ): Promise<boolean> {
+        const rows = await db
+            .update(interactionLogsTable)
+            .set({ processedAt: new Date() })
+            .where(
+                and(
+                    eq(interactionLogsTable.id, interactionLogId),
+                    eq(interactionLogsTable.identityGroupId, identityGroupId),
+                    isNull(interactionLogsTable.processedAt)
+                )
+            )
+            .returning({ id: interactionLogsTable.id });
+        return rows.length > 0;
+    }
+
+    /** Makes a processed interaction visible to the reward cron again. */
+    async reopen(interactionLogId: string): Promise<void> {
+        await db
+            .update(interactionLogsTable)
+            .set({ processedAt: null })
+            .where(eq(interactionLogsTable.id, interactionLogId));
+    }
+
+    /**
+     * Reopens the checkouts anchoring the group's subscription plans, so the
+     * reward cron syncs each plan once an identity merge has committed. Only
+     * checkouts of a plan that exists are reopened, so none is evaluated as a
+     * new purchase. Returns how many were reopened.
+     */
+    async reopenPlanCheckouts(
+        identityGroupId: string,
+        runner: PgRunner = db
+    ): Promise<number> {
+        const reopened = await runner
+            .update(interactionLogsTable)
+            .set({ processedAt: null })
+            .where(
+                and(
+                    eq(interactionLogsTable.identityGroupId, identityGroupId),
+                    isNotNull(interactionLogsTable.processedAt),
+                    isNull(interactionLogsTable.cancelledAt),
+                    inArray(
+                        interactionLogsTable.id,
+                        runner
+                            .select({ id: assetLogsTable.interactionLogId })
+                            .from(assetLogsTable)
+                            .where(
+                                and(
+                                    isNotNull(assetLogsTable.planStep),
+                                    inArray(
+                                        assetLogsTable.status,
+                                        PLAN_ROW_STATUSES
+                                    )
+                                )
+                            )
+                    )
+                )
+            )
+            .returning({ id: interactionLogsTable.id });
+        return reopened.length;
     }
 
     /**
