@@ -50,8 +50,20 @@ class FrakFrontend
             . '<script>window.FrakSetup=Object.assign(window.FrakSetup||{},{config:{metadata:{'
             . 'name:' . $shop_name_js . ','
             . 'logoUrl:' . $logo_url_js
+            . self::merchantIdMember()
             . '}' . self::configOverrides() . '}});</script>'
             . self::sdkScriptTag();
+    }
+
+    /** `,merchantId:"…"` once the merchant is cached; costs one `frak_cache` primary-key read per front-office request. */
+    private static function merchantIdMember(): string
+    {
+        $id = FrakMerchantResolver::getCachedId();
+        if ($id === null) {
+            return '';
+        }
+        $id_js = json_encode($id, FrakComponentRenderer::JSON_FLAGS | JSON_HEX_TAG);
+        return $id_js === false ? '' : ',merchantId:' . $id_js;
     }
 
     /**

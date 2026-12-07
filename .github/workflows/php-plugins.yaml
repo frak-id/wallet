@@ -78,6 +78,19 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - run: composer run analyse
 
+  wordpress-unit-tests:
+    name: "🧪 WordPress · Unit tests"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugins/wordpress
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with: { php-version: '8.4', tools: 'composer:v2' }
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer run test
+
   # ── PrestaShop ──────────────────────────────────────────
   prestashop-coding-standard:
     name: "📏 PrestaShop · Coding standard"

@@ -11,6 +11,10 @@ version on dispatch.
 
 ## [Unreleased]
 
+### Changed
+
+- **The module gives the Frak SDK your shop's merchant id.** Once your shop is connected to Frak, every page tells the SDK which merchant it is, so the share button can show its reward sooner on a visitor's first page. This takes effect once the SDK release that reads it is live. Your pages make no extra call to Frak for it.
+
 ## [1.1.3] - 2026-12-02
 
 ### Changed
