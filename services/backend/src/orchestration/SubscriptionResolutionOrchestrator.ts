@@ -565,7 +565,10 @@ export class SubscriptionResolutionOrchestrator {
         retryAfterMs: number,
         context: RunContext
     ): Promise<void> {
-        const delayMs = Math.max(retryAfterMs, BACKOFF_BASE_MS);
+        const delayMs = Math.min(
+            Math.max(retryAfterMs, BACKOFF_BASE_MS),
+            BACKOFF_CAP_MS
+        );
         const others = context.remaining.get(purchase.webhookId) ?? [];
         context.remaining.set(purchase.webhookId, []);
         for (const order of [purchase, ...others]) {

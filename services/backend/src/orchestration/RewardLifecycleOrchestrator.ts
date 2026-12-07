@@ -1,5 +1,5 @@
 import { log, productEvents } from "@backend-infrastructure";
-import { sumAmountsBy } from "@backend-utils";
+import { isDeadlock, sumAmountsBy } from "@backend-utils";
 import type { CampaignRuleRepository } from "../domain/campaign/repositories/CampaignRuleRepository";
 import type { PromotionRepository } from "../domain/promotion/repositories/PromotionRepository";
 import type {
@@ -25,6 +25,8 @@ type LifecycleResult = {
     /** Total amount restored to each promotion budget, keyed by `promotionId`. */
     budgetRestoredByPromotion: Record<string, number>;
 };
+
+const EXPIRY_DEADLOCK_ATTEMPTS = 3;
 
 const emptyResult = (): LifecycleResult => ({
     affectedCount: 0,
@@ -114,10 +116,23 @@ export class RewardLifecycleOrchestrator {
      * restore their campaigns' budget. Driven by the daily expiration cron.
      */
     async expireOverdueRewards(): Promise<LifecycleResult> {
-        const terminated =
-            await this.assetLogRepository.expirePendingPastDeadline();
+        const terminated = await this.expirePastDeadline();
         this.trackExpiredPlans(terminated);
         return this.finalize(terminated, "expired", { scope: "expiration" });
+    }
+
+    /** The expiry UPDATE can lose a lock-order race with a plan sync; the aborted statement changed nothing, so it re-runs. */
+    private async expirePastDeadline() {
+        for (let attempt = 1; ; attempt++) {
+            try {
+                return await this.assetLogRepository.expirePendingPastDeadline();
+            } catch (err) {
+                if (!isDeadlock(err) || attempt >= EXPIRY_DEADLOCK_ATTEMPTS) {
+                    throw err;
+                }
+                log.warn({ attempt }, "Reward expiry hit a deadlock, retrying");
+            }
+        }
     }
 
     /** A refunded cycle takes its step back while the step is unpaid. */

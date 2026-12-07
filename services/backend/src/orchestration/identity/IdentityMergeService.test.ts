@@ -10,7 +10,6 @@ import {
 } from "../../domain/rewards/db/schema";
 import { IdentityMergeService } from "./IdentityMergeService";
 import { PostHogPersonLinker } from "./PostHogPersonLinker";
-import { reopenPlanCheckouts } from "./planCheckouts";
 
 type NodeRow = {
     groupId: string;
@@ -59,7 +58,7 @@ vi.mock("./purchaseRequeue", () => ({
     requeueReferredPurchases: vi.fn(async () => 0),
 }));
 
-vi.mock("./planCheckouts", () => ({ reopenPlanCheckouts: vi.fn() }));
+const reopenPlanCheckouts = vi.fn();
 
 function makeService() {
     const posthog = {
@@ -75,7 +74,8 @@ function makeService() {
         { clearChainCache: vi.fn() } as never,
         identityRepository as never,
         { invalidateCachesById: vi.fn() } as never,
-        new PostHogPersonLinker(posthog)
+        new PostHogPersonLinker(posthog),
+        { reopenPlanCheckouts } as never
     );
     return { service, posthog };
 }
@@ -215,8 +215,8 @@ const renderParams = (condition: SQL | undefined): unknown[] =>
 describe("IdentityMergeService.mergeGroups — subscription plans", () => {
     beforeEach(() => {
         vi.mocked(eventEmitter.emit).mockClear();
-        vi.mocked(reopenPlanCheckouts).mockReset();
-        vi.mocked(reopenPlanCheckouts).mockResolvedValue(0);
+        reopenPlanCheckouts.mockReset();
+        reopenPlanCheckouts.mockResolvedValue(0);
     });
 
     it("moves the purchases, checkouts and plan rows of both recipient sides onto the anchor", async () => {
@@ -244,7 +244,7 @@ describe("IdentityMergeService.mergeGroups — subscription plans", () => {
         const { trx } = fakeTrx(
             new Map([[interactionLogsTable, [{ id: "i-1" }]]])
         );
-        vi.mocked(reopenPlanCheckouts).mockResolvedValue(2);
+        reopenPlanCheckouts.mockResolvedValue(2);
         const { service } = makeService();
 
         const result = await service.mergeGroups({
@@ -253,7 +253,7 @@ describe("IdentityMergeService.mergeGroups — subscription plans", () => {
             tx: trx,
         });
 
-        expect(reopenPlanCheckouts).toHaveBeenCalledWith(trx, ANCHOR);
+        expect(reopenPlanCheckouts).toHaveBeenCalledWith(ANCHOR, trx);
         expect(result.reopenedPlanCheckouts).toBe(2);
     });
 
@@ -278,7 +278,7 @@ describe("IdentityMergeService.mergeGroups — subscription plans", () => {
         runTransaction.mockImplementation(async (fn: (t: PgTx) => unknown) =>
             fn(trx)
         );
-        vi.mocked(reopenPlanCheckouts).mockResolvedValue(1);
+        reopenPlanCheckouts.mockResolvedValue(1);
         const { service } = makeService();
 
         await service.mergeGroups({
@@ -293,7 +293,7 @@ describe("IdentityMergeService.mergeGroups — subscription plans", () => {
         const { trx } = fakeTrx(
             new Map([[interactionLogsTable, [{ id: "i-1" }]]])
         );
-        vi.mocked(reopenPlanCheckouts).mockResolvedValue(1);
+        reopenPlanCheckouts.mockResolvedValue(1);
         const { service } = makeService();
 
         await service.mergeGroups({

@@ -715,6 +715,23 @@ describe("SubscriptionResolutionOrchestrator: rate limits", () => {
         }
     });
 
+    it("caps a Retry-After of hours at the backoff cap", async () => {
+        const s = setup({
+            answer: new SubscriptionRateLimitError(10 * 60 * 60 * 1000),
+        });
+
+        await run(s);
+
+        expect(s.purchaseRepository.updateSubscription).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.objectContaining({
+                nextAttemptAt: new Date(
+                    NOW.getTime() + 2 * 60 * 60 * 1000
+                ).toISOString(),
+            })
+        );
+    });
+
     it("waits at least the base backoff when Retry-After is shorter", async () => {
         const s = setup({ answer: new SubscriptionRateLimitError(2000) });
 

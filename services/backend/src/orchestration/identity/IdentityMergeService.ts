@@ -35,13 +35,13 @@ import {
     assetLogsTable,
     interactionLogsTable,
 } from "../../domain/rewards/db/schema";
+import type { InteractionLogRepository } from "../../domain/rewards/repositories/InteractionLogRepository";
 import {
     emptyPersonLinks,
     type PersonLinks,
     type PostHogPersonLinker,
     planMergePersonLinks,
 } from "./PostHogPersonLinker";
-import { reopenPlanCheckouts } from "./planCheckouts";
 import {
     findUnreferredPurchases,
     requeueReferredPurchases,
@@ -109,7 +109,8 @@ export class IdentityMergeService {
         private readonly referralLinkRepository: ReferralLinkRepository,
         private readonly identityRepository: IdentityRepository,
         private readonly merchantRepository: MerchantRepository,
-        private readonly postHogPersonLinker: PostHogPersonLinker
+        private readonly postHogPersonLinker: PostHogPersonLinker,
+        private readonly interactionLogRepository: InteractionLogRepository
     ) {}
 
     /**
@@ -316,7 +317,10 @@ export class IdentityMergeService {
         // saw only half of them.
         const reopenedPlanCheckouts =
             migratedInteractionLogsResult.length > 0
-                ? await reopenPlanCheckouts(trx, anchorGroupId)
+                ? await this.interactionLogRepository.reopenPlanCheckouts(
+                      anchorGroupId,
+                      trx
+                  )
                 : 0;
 
         // Self-loop guard: any referral_links row where BOTH endpoints

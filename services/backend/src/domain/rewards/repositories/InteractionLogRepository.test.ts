@@ -66,4 +66,58 @@ describe("InteractionLogRepository", () => {
         ]);
         expect(cycles[1]?.paidAt).toEqual(new Date(`${orderDate}+0000`));
     });
+
+    it("closes an interaction only while it is unprocessed and still in the group", async () => {
+        unsafe.mockReturnValue({ values: async () => [["interaction-1"]] });
+
+        const closed = await repository.markProcessedForGroup(
+            "interaction-1",
+            "group-1"
+        );
+
+        expect(closed).toBe(true);
+        expect(lastSql()).toContain('"identity_group_id" = $');
+        expect(lastSql()).toContain('"processed_at" is null');
+    });
+
+    it("reports an interaction a merge moved to another group as not closed", async () => {
+        const closed = await repository.markProcessedForGroup(
+            "interaction-1",
+            "group-1"
+        );
+
+        expect(closed).toBe(false);
+    });
+
+    it("clears processed_at to reopen an interaction", async () => {
+        await repository.reopen("interaction-1");
+
+        expect(lastSql()).toContain('set "processed_at" = $1');
+        expect(unsafe.mock.calls.at(-1)?.[1]).toEqual([null, "interaction-1"]);
+    });
+
+    it("reopens only processed, uncancelled checkouts of the group and reports how many", async () => {
+        unsafe.mockReturnValue({ values: async () => [["a"], ["b"]] });
+
+        const count = await repository.reopenPlanCheckouts("anchor");
+
+        expect(count).toBe(2);
+        expect(lastSql()).toContain(
+            '"interaction_logs"."identity_group_id" = $'
+        );
+        expect(lastSql()).toContain(
+            '"interaction_logs"."processed_at" is not null'
+        );
+        expect(lastSql()).toContain(
+            '"interaction_logs"."cancelled_at" is null'
+        );
+    });
+
+    it("reopens only checkouts that anchor a plan row still alive or expired", async () => {
+        await repository.reopenPlanCheckouts("anchor");
+
+        expect(lastSql()).toContain(
+            '"interaction_logs"."id" in (select "interaction_log_id" from "asset_logs" where ("asset_logs"."plan_step" is not null and "asset_logs"."status" in ($'
+        );
+    });
 });
