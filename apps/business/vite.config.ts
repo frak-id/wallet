@@ -19,6 +19,8 @@ import {
     reactVendorChunkGroup,
 } from "../../packages/dev-tooling/index.ts";
 import businessPackage from "./package.json" with { type: "json" };
+import type { SupportedLang } from "./src/i18n/config";
+import { localePreloadScript } from "./src/i18n/preloadScript";
 
 /** The embedded SDK reads `POSTHOG_*`: left undefined, so only the dashboard's own client sends. */
 function businessPostHogDefines(stage: string | undefined) {
@@ -39,7 +41,7 @@ const isProd = process.env.NODE_ENV === "production";
 const appVersion = process.env.COMMIT_HASH || businessPackage.version;
 
 // Warn-only gzip reference for the eager boot JS closure (login screen).
-const EAGER_JS_BUDGET_GZIP = 255 * 1024;
+const EAGER_JS_BUDGET_GZIP = 230 * 1024;
 
 const TANSTACK_VENDOR = /node_modules[\\/]@tanstack/;
 const UI_VENDOR =
@@ -146,6 +148,44 @@ function assertSectionsIsolated(): Plugin {
             this.error(
                 `A section chunk is imported from outside its section, so pages outside it load it too. reachedOutsideSection() in vite.config.ts missed these imports:\n${leaks.join("\n")}`
             );
+        },
+    };
+}
+
+/** Puts `localePreloadScript` right after index.html's charset, pointed at this build's locale chunks. */
+function preloadLocale(): Plugin {
+    return {
+        name: "preload-locale",
+        apply: "build",
+        transformIndexHtml: {
+            order: "post",
+            handler(html, ctx) {
+                const chunkOf = (lang: SupportedLang) => {
+                    const chunk = Object.values(ctx.bundle ?? {}).find(
+                        (c) =>
+                            c.type === "chunk" &&
+                            c.facadeModuleId?.endsWith(
+                                `locales/${lang}/index.ts`
+                            )
+                    );
+                    if (!chunk)
+                        throw new Error(`No chunk for the ${lang} locale`);
+                    return chunk.fileName;
+                };
+                const script = localePreloadScript({
+                    en: chunkOf("en"),
+                    fr: chunkOf("fr"),
+                });
+                // After the charset, which must stay within the first 1024 bytes.
+                const charset = '<meta charset="utf-8">';
+                if (!html.includes(charset)) {
+                    throw new Error(`index.html lost its ${charset}`);
+                }
+                return html.replace(
+                    charset,
+                    `${charset}<script>${script}</script>`
+                );
+            },
         },
     };
 }
@@ -356,6 +396,7 @@ export default defineConfig(async () => {
             viteReact(),
             vanillaExtractPlugin(),
             ...(isProd ? [removeConsole()] : []),
+            preloadLocale(),
             inlineFontFaces({
                 cssFiles: ["public/fonts/inter.css"],
                 preload: ["/fonts/inter-latin.woff2"],

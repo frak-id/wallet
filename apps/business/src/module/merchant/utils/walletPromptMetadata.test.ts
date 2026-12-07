@@ -1,34 +1,35 @@
-import { describe, expect, it, vi } from "vitest";
-
-const { loadEnglishBundle } = vi.hoisted(() => ({
-    loadEnglishBundle: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock("@/i18n/loadBundle", () => ({ loadEnglishBundle }));
-vi.mock("i18next", () => ({
-    default: {
-        t: (key: string, options?: { lng?: string }) =>
-            `${key}|${options?.lng ?? "ui"}`,
-    },
-}));
-
+import i18next from "i18next";
+import { beforeEach, describe, expect, it } from "vitest";
+import { fallbackLng, supportedLngs } from "@/i18n/config";
+import en from "@/i18n/locales/en/translation.json";
+import fr from "@/i18n/locales/fr/translation.json";
 import { walletPromptMetadata } from "./walletPromptMetadata";
 
 describe("walletPromptMetadata", () => {
-    it("titles in the dashboard language and describes in fr and en", async () => {
+    beforeEach(async () => {
+        await i18next.init({
+            lng: "en",
+            fallbackLng,
+            supportedLngs,
+            partialBundledLanguages: true,
+            resources: {},
+        });
+    });
+
+    it("describes in both languages for a visitor who loaded only one", async () => {
         const metadata = await walletPromptMetadata({
             titleKey: "funding.walletPrompt.withdraw.title",
             descriptionKey: "funding.walletPrompt.withdraw.description",
         });
 
-        expect(loadEnglishBundle).toHaveBeenCalledOnce();
         expect(metadata.header.title).toBe(
-            "funding.walletPrompt.withdraw.title|ui"
+            en.funding.walletPrompt.withdraw.title
         );
         expect(metadata.i18n.fr["sdk.modal.sendTransaction.description"]).toBe(
-            "funding.walletPrompt.withdraw.description|fr"
+            fr.funding.walletPrompt.withdraw.description
         );
         expect(metadata.i18n.en["sdk.modal.sendTransaction.description"]).toBe(
-            "funding.walletPrompt.withdraw.description|en"
+            en.funding.walletPrompt.withdraw.description
         );
     });
 });

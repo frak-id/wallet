@@ -280,9 +280,9 @@ business:
   page-bytes:
     "*": { target: 150kB }
     desktop:
-      campaigns: { baseline: 681330B }
-      dashboard: { baseline: 562367B }
-      login: { baseline: 421065B, target: 60kB }
+      campaigns: { baseline: 645567B }
+      dashboard: { baseline: 526608B }
+      login: { baseline: 385278B, target: 60kB }
   js-heap: { target: 4MB }
 
 hygiene:

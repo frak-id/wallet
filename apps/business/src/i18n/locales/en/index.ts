@@ -1,4 +1,2 @@
-// Barrel for the English locale bundle. Lazy-imported from `main.tsx`
-// so the EN payload only ships when the user actually switches to English.
-
+// Lazy-imported by `loadBundle`; index.html preloads it for English visitors.
 export { default as translation } from "./translation.json";
