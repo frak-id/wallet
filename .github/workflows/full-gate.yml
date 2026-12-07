@@ -3,23 +3,11 @@ name: "🧹 Full gate"
 # The whole quality gate, unsliced, on each push to dev. apps.yaml runs each
 # slice only when its hand-kept path filter fires, so a change to a dependency a
 # filter misses skips that slice's tests as neutral, not red. This sweep catches
-# it within one merge, and the run names the commit.
+# it within one merge, and the run names the commit. No path filter here: a
+# filter would reopen the same gap, and `biome ci .` also checks .pi/ and .agents/.
 on:
   push:
     branches: [dev]
-    paths:
-      - 'apps/**'
-      - 'example/**'
-      - 'packages/**'
-      - 'sdk/**'
-      - 'services/**'
-      - 'scripts/**'
-      - 'bun.lock'
-      - 'package.json'
-      - 'biome.json'
-      - 'tsconfig.json'
-      - 'vitest.config.ts'
-      - '.github/workflows/full-gate.yml'
   workflow_dispatch:
 
 concurrency:
