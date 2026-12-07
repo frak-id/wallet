@@ -11,6 +11,10 @@ version on dispatch.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A stored value holding `</script>` or `<!--` can no longer end the module's inline scripts.** The module now writes `<` and `>` as `\u003C` and `\u003E` in the data it prints inside its inline scripts (the shop name, the logo address, the order details sent to the tracker) and in the post-purchase product list. The configuration form already refused such values; this also covers values written another way, such as an import. Text without those characters is printed exactly as before.
+
 ### Changed
 
 - **The module gives the Frak SDK your shop's merchant id.** Once your shop is connected to Frak, every page tells the SDK which merchant it is, so the share button can show its reward sooner on a visitor's first page. This takes effect once the SDK release that reads it is live. Your pages make no extra call to Frak for it.

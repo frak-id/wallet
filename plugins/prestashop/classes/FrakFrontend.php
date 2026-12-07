@@ -23,7 +23,7 @@ class FrakFrontend
 
         // Bypass Smarty: the head fragment is 3 lines of HTML and 2 escaped
         // values, both of which `json_encode` produces JS-safe string
-        // literals for (covers `<`, `>`, `'`, `"`, control chars, unicode).
+        // literals for (`JSON_FLAGS` hex-escapes `<` and `>`).
         // Avoiding the Smarty parser/render saves a real-but-small amount of
         // CPU on every front-office request — measurable in flame graphs on
         // high-traffic shops.
@@ -62,15 +62,14 @@ class FrakFrontend
         if ($id === null) {
             return '';
         }
-        $id_js = json_encode($id, FrakComponentRenderer::JSON_FLAGS | JSON_HEX_TAG);
+        $id_js = json_encode($id, FrakComponentRenderer::JSON_FLAGS);
         return $id_js === false ? '' : ',merchantId:' . $id_js;
     }
 
     /**
      * `,rewardReminder:{enabled:false}` once the merchant turns the reminder off,
      * then `,env:"dev"` and `,domain:"…"` for the config object, only while the
-     * matching constant asks for them. The domain is the normalised override;
-     * `JSON_HEX_TAG` keeps a `</script>` in it from ending the inline script.
+     * matching constant asks for them. The domain is the normalised override.
      */
     private static function configOverrides(): string
     {
@@ -80,7 +79,7 @@ class FrakFrontend
         if ($domain === '') {
             return $extra;
         }
-        $domain_js = json_encode($domain, FrakComponentRenderer::JSON_FLAGS | JSON_HEX_TAG);
+        $domain_js = json_encode($domain, FrakComponentRenderer::JSON_FLAGS);
         return $extra . ',domain:' . ($domain_js === false ? '""' : $domain_js);
     }
 

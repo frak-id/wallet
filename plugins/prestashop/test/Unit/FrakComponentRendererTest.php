@@ -130,4 +130,30 @@ final class FrakComponentRendererTest extends TestCase
         $this->assertStringContainsString('"token":"abc_999"', $script);
         $this->assertStringContainsString('frak:client', $script);
     }
+
+    public function testPurchaseTrackerScriptNeverEmitsAClosingScriptTagFromTheContext(): void
+    {
+        $script = FrakComponentRenderer::purchaseTrackerScript([
+            'customerId' => '42',
+            'orderId' => '</script><script>alert(1)</script>',
+            'token' => 'abc_999',
+        ]);
+
+        $this->assertSame(1, substr_count($script, '</script>'));
+        $this->assertStringEndsWith('</script>', $script);
+        $this->assertStringContainsString('"orderId":"\u003C/script\u003E\u003Cscript\u003Ealert(1)\u003C/script\u003E"', $script);
+    }
+
+    public function testProductsJsonKeepsItsTagsEscapedInTheAttributeAndDecodesBack(): void
+    {
+        $products = [['name' => '</script><b>Mug & Cup</b>', 'quantity' => 2]];
+
+        $html = FrakComponentRenderer::postPurchase([
+            'products' => json_encode($products, FrakComponentRenderer::JSON_FLAGS),
+        ]);
+
+        $this->assertSame(1, preg_match('/ products="([^"]*)"/', $html, $match));
+        $this->assertStringContainsString('\u003C/script\u003E\u003Cb\u003EMug', $match[1]);
+        $this->assertSame($products, json_decode(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'), true));
+    }
 }
