@@ -225,24 +225,14 @@ business:
     poor: 13MB
     varies: true
 
-correctness:
-  run: bun .agents/uphill/metrics/quality.ts
-  timeout: 20m
-  description: Type errors, lint and tests across the workspaces.
-  # Each workspace's `typecheck` script (TS 7 tsc).
-  type-errors:
-    description: Fix every type error. Run `bun run typecheck` to check.
+# Type errors and failing tests are not scored here: `apps.yaml` gates them on
+# each PR and `full-gate.yml` sweeps the whole repo on each push to dev.
+hygiene:
+  run: bun .agents/uphill/metrics/hygiene.ts
+  description: Debt the gates let through or hold flat but do not pay down.
   # biome at info level, which shows what the error-level gate lets through.
   lint:
     description: Fix every biome diagnostic, warnings and infos included.
-  # Each vitest file of the workspace projects.
-  tests:
-    description: Keep every test file passing. Run `bun run test`.
-
-hygiene:
-  run: bun .agents/uphill/metrics/quality.ts
-  timeout: 20m
-  description: Debt the gates hold flat but do not pay down.
   # Each budgeted source file against scripts/check-comments.ts, including the
   # debt baselined in scripts/comment-budget-baseline.json.
   comment-budget:

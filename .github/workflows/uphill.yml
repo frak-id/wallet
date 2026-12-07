@@ -1,7 +1,7 @@
 name: "⛰️ Uphill"
 
 # Scores each PR against .agents/uphill and compares it with its base branch:
-# footprint, startup, wallet, business, correctness and hygiene, one sticky
+# footprint, startup, wallet, business and hygiene, one sticky
 # comment per PR. The comment links the HTML report, uploaded as a workflow
 # artifact.
 # Informational: no --require-targets (every target sits above today's code)
@@ -14,7 +14,7 @@ on:
       - '.agents/uphill/**'
       # startup.ts drives the listener through this skill's server and stubs.
       - '.pi/skills/verify-listener/**'
-      # Every workspace: correctness and hygiene score each one.
+      # Every workspace: hygiene scores each one.
       - 'apps/**'
       - 'example/**'
       - 'packages/**'

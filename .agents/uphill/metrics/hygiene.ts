@@ -1,12 +1,10 @@
 /**
- * Correctness and hygiene of the monorepo, read from the tools that own each rule: tsc, biome,
- * vitest, knip and the comment budget. Each workspace, test file or source file is an item.
+ * Debt the gates let through or hold flat, read from the tools that own each rule: biome at info level, knip and
+ * the comment budget. Each workspace or source file is an item. Needs no build.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
 import { checkFile, repoFiles } from "../../../scripts/check-comments.ts";
-import { build, quote, root, run, write } from "./lib.ts";
+import { quote, root, write } from "./lib.ts";
 
 process.chdir(root);
 const check = (metric: string, item: string, failure: string | null) =>
@@ -14,18 +12,10 @@ const check = (metric: string, item: string, failure: string | null) =>
         `${metric} ${quote(item)} ${failure === null ? "pass" : `fail note ${quote(failure)}`}`
     );
 
-const tmp = mkdtempSync(join(tmpdir(), "uphill-quality-"));
-process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
-
-async function exec(cmd: string[], cwd = root) {
-    const proc = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe" });
-    const [stdout, stderr, code] = await Promise.all([
-        new Response(proc.stdout).text(),
-        new Response(proc.stderr).text(),
-        proc.exited,
-    ]);
-    return { stdout, stderr, code };
-}
+const stdoutOf = (cmd: string[]) =>
+    new Response(
+        Bun.spawn(cmd, { cwd: root, stdout: "pipe", stderr: "ignore" }).stdout
+    ).text();
 
 const rootPkg = (await Bun.file("package.json").json()) as {
     workspaces: { packages: string[] };
@@ -38,36 +28,8 @@ const workspaceOf = (file: string) =>
     workspaces.find((w) => file.startsWith(`${w}/`)) ??
     (file.startsWith("scripts/") ? "scripts" : "(root)");
 
-// A fresh checkout lacks both: typecheck reads SDK types from dist, wallet tests import the route tree.
-build("sdk");
-run(["bun", "run", "--cwd", "apps/wallet", "generate:routes"]);
-
-// Workspaces typecheck in parallel; root `typecheck` runs the same scripts one at a time.
-const typed = workspaces.filter((w) =>
-    Boolean(
-        JSON.parse(readFileSync(join(w, "package.json"), "utf8")).scripts
-            ?.typecheck
-    )
-);
-const typechecks = Promise.all(
-    typed.map(async (w) => {
-        const { stdout, stderr, code } = await exec(
-            ["bun", "run", "typecheck"],
-            join(root, w)
-        );
-        const errors = `${stdout}\n${stderr}`
-            .split("\n")
-            .filter((l) => /error TS\d+/.test(l));
-        const failure =
-            code === 0
-                ? null
-                : `${errors.length} errors, first: ${errors[0] ?? stderr.trim().split("\n").at(-1)}`;
-        return { w, failure };
-    })
-);
-
-const knip = exec(["bunx", "knip", "--reporter", "json", "--no-progress"]);
-const biome = exec([
+const knip = stdoutOf(["bunx", "knip", "--reporter", "json", "--no-progress"]);
+const biome = stdoutOf([
     "bunx",
     "biome",
     "lint",
@@ -77,14 +39,12 @@ const biome = exec([
     ".",
 ]);
 
-for (const { w, failure } of await typechecks) check("type-errors", w, failure);
-
 type BiomeDiagnostic = {
     location?: { path?: { file?: string } | string };
     category?: string;
     description?: string;
 };
-const biomeOut = (await biome).stdout;
+const biomeOut = await biome;
 const biomeReport = JSON.parse(biomeOut.slice(biomeOut.indexOf("{"))) as {
     diagnostics?: BiomeDiagnostic[];
 };
@@ -109,44 +69,6 @@ for (const w of [...workspaces, "scripts"]) {
     );
 }
 
-// Alone, after the checkers: vitest under a loaded machine turns timeouts into false failures.
-await knip;
-const vitestJson = join(tmp, "vitest.json");
-const testRun = await exec([
-    "bun",
-    "run",
-    "test",
-    "--reporter=json",
-    `--outputFile=${vitestJson}`,
-]);
-if (!existsSync(vitestJson)) {
-    console.error(testRun.stderr.slice(-4000));
-    throw new Error(`vitest wrote no report (exit ${testRun.code})`);
-}
-type TestFile = {
-    name: string;
-    status: string;
-    message?: string;
-    assertionResults: {
-        status: string;
-        fullName: string;
-        failureMessages: string[];
-    }[];
-};
-const vitest = JSON.parse(readFileSync(vitestJson, "utf8")) as {
-    testResults: TestFile[];
-};
-for (const file of vitest.testResults) {
-    const failed = file.assertionResults.find((a) => a.status === "failed");
-    const failure =
-        file.status === "passed"
-            ? null
-            : failed
-              ? `${failed.fullName}: ${failed.failureMessages[0]?.split("\n")[0] ?? ""}`
-              : (file.message?.split("\n")[0] ?? file.status);
-    check("tests", relative(root, file.name), failure);
-}
-
 const sources = repoFiles();
 for (const file of sources) {
     const findings = checkFile(file);
@@ -161,7 +83,7 @@ for (const file of sources) {
 }
 
 type KnipIssue = { file: string } & Record<string, unknown>;
-const knipOut = (await knip).stdout;
+const knipOut = await knip;
 const knipReport = JSON.parse(knipOut.slice(knipOut.indexOf("{"))) as {
     issues: KnipIssue[];
 };

@@ -1,0 +1,55 @@
+name: "🧹 Full gate"
+
+# The whole quality gate, unsliced, on each push to dev. apps.yaml runs each
+# slice only when its hand-kept path filter fires, so a change to a dependency a
+# filter misses skips that slice's tests as neutral, not red. This sweep catches
+# it within one merge, and the run names the commit.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/**'
+      - 'example/**'
+      - 'packages/**'
+      - 'sdk/**'
+      - 'services/**'
+      - 'scripts/**'
+      - 'bun.lock'
+      - 'package.json'
+      - 'biome.json'
+      - 'tsconfig.json'
+      - 'vitest.config.ts'
+      - '.github/workflows/full-gate.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  full-gate:
+    name: "🧹 Lint, types & tests · whole repo"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: "🔨 Install dependencies"
+        run: bun install --frozen-lockfile
+      - name: "📏 Lint & format check"
+        run: bunx biome ci .
+      # Typecheck reads the SDK's types from dist, and wallet tests import the
+      # route tree: both are gitignored.
+      - name: "🔨 Build the SDK"
+        run: bun run build:sdk
+      - name: "🔨 Generate the wallet route tree"
+        run: bun run --cwd apps/wallet generate:routes
+      - name: "🔎 Typecheck"
+        run: bun run typecheck
+      - name: "🧪 Unit tests"
+        run: bun run test

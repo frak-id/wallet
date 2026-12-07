@@ -48,17 +48,10 @@ The merchant dashboard's production build, loaded cold in headless Chromium on a
 - Keep what each page downloads before it is usable small. Do not preload every sidebar route on first render. At most 150 kB.
 - Keep each page's JS heap small. At most 4 MB.
 
-## Correctness
-
-Type errors, lint and tests across the workspaces.
-
-- Fix every type error. Run `bun run typecheck` to check.
-- Fix every biome diagnostic, warnings and infos included.
-- Keep every test file passing. Run `bun run test`.
-
 ## Hygiene
 
-Debt the gates hold flat but do not pay down.
+Debt the gates let through or hold flat but do not pay down.
 
+- Fix every biome diagnostic, warnings and infos included.
 - Keep comments within the AGENTS.md budget. Pay baselined findings down, then run `bun run lint:comments -- --update-baseline`.
 - Delete the unused files, exports and types knip reports.
