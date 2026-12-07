@@ -59,13 +59,9 @@ const BASICS = [
     "campaign-save-draft",
 ];
 
-// camp_003 is a Registration draft: no Products step, a fixed reward, multi-level off.
+// camp_003 is a Registration draft: no Products step, a fixed reward.
 const WIZARD_TOURS = [
-    [
-        "goals",
-        "wizard-goals",
-        ["campaign-goal", "goal-subscription", "campaign-goal"],
-    ],
+    ["goals", "wizard-goals", ["campaign-goal", "campaign-goal"]],
     [
         "territory",
         "wizard-territory",
@@ -91,15 +87,7 @@ const WIZARD_TOURS = [
             "campaign-reward-qualify",
         ],
     ],
-    ["referral-chain", "wizard-chain", ["campaign-chain-toggle"]],
     ["validation", "wizard-review", ["campaign-summary", "campaign-publish"]],
-];
-
-const CHAIN_ON = [
-    "campaign-chain-toggle",
-    "campaign-chain-share",
-    "campaign-chain-levels",
-    "campaign-chain-preview",
 ];
 
 const PRODUCTS_SELECTED = [
@@ -249,20 +237,13 @@ export default async ({ page, step, expect }) => {
     for (const [segment, name, targets] of WIZARD_TOURS) {
         await goTo(segment, continueButton);
         await openTour(targets.length);
-        if (segment === "referral-chain") {
-            await choose(page.getByRole("switch"), CHAIN_ON.length, "chain-on");
-            await walkTour(name, CHAIN_ON, { fullTour: false });
-            await page.getByRole("switch").click();
-            continue;
-        }
         await walkTour(name, targets, { fullTour: false });
     }
 
     // Switching the draft to Sales brings the Products step and the order-based reward types.
     await goTo("goals", backButton);
-    await openTour(3);
-    await choose(page.getByRole("radio", { name: t.sales }), 3, "goal-sales");
-    await card.getByRole("button", { name: t.next }).click();
+    await openTour(2);
+    await choose(page.getByRole("radio", { name: t.sales }), 2, "goal-sales");
     await card.getByRole("button", { name: t.next }).click();
     await expect(card).toHaveAccessibleName(t.salesGoal);
     await card.getByRole("button", { name: t.done }).click();
