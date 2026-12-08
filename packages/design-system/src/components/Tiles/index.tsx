@@ -37,6 +37,7 @@ export type TilesProps = {
     children?: ReactNode;
 };
 
+/** Equal-width grid of children with a fixed or responsive column count and token-based gap. */
 export function Tiles({
     columns = 1,
     space = "none",

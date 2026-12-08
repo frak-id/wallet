@@ -1,0 +1,59 @@
+import { Button } from "@frak-labs/design-system/components/Button";
+import { ResponsiveModal } from "@frak-labs/design-system/components/ResponsiveModal";
+import { Stack } from "@frak-labs/design-system/components/Stack";
+import { Text } from "@frak-labs/design-system/components/Text";
+import { useState } from "react";
+import { fixtures, longText } from "#.storybook/fixtures";
+import { openOverlay } from "#.storybook/openOverlay";
+import preview from "#.storybook/preview";
+
+function Example({ title, body }: { title: string; body: string }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button width="auto" onClick={() => setOpen(true)}>
+                Open modal
+            </Button>
+            <ResponsiveModal
+                open={open}
+                onOpenChange={setOpen}
+                title={title}
+                description={body}
+                header={<Text variant="heading4">{title}</Text>}
+            >
+                <Stack space="m">
+                    <Text color="secondary">{body}</Text>
+                    <Button onClick={() => setOpen(false)}>Got it</Button>
+                </Stack>
+            </ResponsiveModal>
+        </>
+    );
+}
+
+const meta = preview.meta({
+    title: "Overlays/ResponsiveModal",
+    component: ResponsiveModal,
+    play: openOverlay,
+});
+
+export const Default = meta.story({
+    render: () => (
+        <Example
+            title="Nothing to transfer"
+            body="Your balance is empty for now."
+        />
+    ),
+});
+
+export const LongUnbreakable = meta.story({
+    render: () => (
+        <Example
+            title={fixtures.unbreakableEmail}
+            body={fixtures.unbreakableEmail}
+        />
+    ),
+});
+
+export const LongContent = meta.story({
+    render: () => <Example title={fixtures.longSentence} body={longText(30)} />,
+});

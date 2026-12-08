@@ -15,6 +15,7 @@ type EmptyStateProps = {
     action?: EmptyStateAction;
 };
 
+/** Centred placeholder for an empty list: title, with optional icon, description and action button. */
 export function EmptyState({
     icon,
     title,

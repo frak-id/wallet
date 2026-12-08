@@ -289,6 +289,7 @@ const AreaChartCore = memo(function AreaChartCore({
     );
 });
 
+/** Time-series area chart; compose with `Area`, `Grid`, `XAxis`, `NumericYAxis` and `ChartTooltip`. */
 export function AreaChart({
     data,
     margin,

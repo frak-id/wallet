@@ -13,6 +13,7 @@ type CardProps = HTMLAttributes<HTMLDivElement> &
         children?: ReactNode;
     };
 
+/** Surface container in elevated, muted and secondary variants; compose with `CardHeader`, `CardTitle` and `CardDescription`. */
 export function Card({
     padding,
     variant,

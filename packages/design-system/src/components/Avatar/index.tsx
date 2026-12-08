@@ -17,6 +17,7 @@ function initialsOf(name: string): string {
     return name.trim().slice(0, 2).toUpperCase();
 }
 
+/** Round avatar showing the initials of `name`. */
 export function Avatar({ name, size = "m", className }: AvatarProps) {
     return (
         <span

@@ -40,6 +40,7 @@ export type InlineProps = AriaAttributes & {
     children?: ReactNode;
 };
 
+/** Horizontal layout primitive: places children in a row with a token-based gap, wrapping by default. */
 export function Inline({
     space,
     padding,

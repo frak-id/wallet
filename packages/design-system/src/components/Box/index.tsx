@@ -51,6 +51,7 @@ type BoxProps = Sprinkles &
         ref?: Ref<HTMLElement>;
     };
 
+/** Polymorphic layout primitive that takes sprinkles props (spacing, colour, radius, display) instead of raw CSS. */
 export function Box({
     as: Tag = "div",
     className,

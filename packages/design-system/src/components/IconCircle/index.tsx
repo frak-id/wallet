@@ -14,6 +14,7 @@ type IconCircleProps = {
     className?: string;
 };
 
+/** Round tinted badge that frames an icon, in neutral and action tones and three sizes. */
 export function IconCircle({
     size = "md",
     tone = "neutral",

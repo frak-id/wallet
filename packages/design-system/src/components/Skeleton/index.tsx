@@ -12,6 +12,7 @@ type SkeletonProps = {
     className?: string;
 };
 
+/** Pulsing placeholder for content that is still loading: text line, circle or rectangle. */
 export function Skeleton({
     variant = "text",
     width,

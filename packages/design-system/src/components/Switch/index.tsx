@@ -7,6 +7,7 @@ type SwitchProps = ComponentPropsWithRef<typeof Root> & {
     className?: string;
 };
 
+/** On/off toggle switch (Radix) for settings that apply immediately. */
 export function Switch({ ref, className, ...props }: SwitchProps) {
     const combinedClassName = clsx(switchRoot, className);
 

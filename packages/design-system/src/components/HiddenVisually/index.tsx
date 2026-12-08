@@ -8,6 +8,7 @@ export type HiddenVisuallyProps = {
     className?: string;
 };
 
+/** Text that only screen readers announce. */
 export function HiddenVisually({
     children,
     id,

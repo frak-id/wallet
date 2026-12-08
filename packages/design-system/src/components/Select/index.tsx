@@ -6,6 +6,7 @@ import type { ComponentPropsWithRef } from "react";
 import { ChevronDownIcon } from "../../icons";
 import { selectStyles, triggerLength } from "./select.css";
 
+/** Dropdown select root (Radix); compose with `SelectTrigger`, `SelectValue`, `SelectContent` and `SelectItem`. */
 export const Select = SelectPrimitive.Root;
 
 export const SelectGroup = SelectPrimitive.Group;

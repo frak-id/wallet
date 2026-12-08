@@ -27,6 +27,7 @@ type TextAreaProps = Omit<
     hint?: ReactNode;
 };
 
+/** Multi-line text field with length presets, error state, resize control and optional label and hint. */
 export function TextArea({
     length,
     error,

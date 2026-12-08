@@ -107,8 +107,8 @@ describe("ErrorBoundary", () => {
         );
 
         const alert = screen.getByRole("alert");
-        expect(alert).toHaveTextContent(/reload/i);
-        expect(alert).not.toHaveTextContent(/try again/i);
+        expect(alert.textContent).toMatch(/reload/i);
+        expect(alert.textContent).not.toMatch(/try again/i);
     });
 
     it("claims nothing about what happened to work in progress", () => {
@@ -118,7 +118,7 @@ describe("ErrorBoundary", () => {
             </ErrorBoundary>
         );
 
-        expect(screen.getByRole("alert")).not.toHaveTextContent(
+        expect(screen.getByRole("alert").textContent).not.toMatch(
             /saved|lost|completed|progress|unsaved/i
         );
     });
