@@ -264,9 +264,6 @@
             "internalBank": {
                 "nav": "Bank"
             },
-            "internalCodes": {
-                "nav": "Referral codes"
-            },
             "internalLookup": {
                 "nav": "Lookup"
             },
@@ -2555,9 +2552,8 @@
             },
             "create": {
                 "title": "Open a game",
-                "noFreeCode": "Every active Frak code already has a game: issue one in Referral codes first.",
-                "code": "Frak code",
-                "codePlaceholder": "Pick a code",
+                "code": "Vanity code (optional)",
+                "codePlaceholder": "6 characters, random if empty",
                 "startsAt": "Starts",
                 "endsAt": "Ends",
                 "reward": "Join reward (EURe)",
@@ -2578,7 +2574,8 @@
                 "hours_one": "{{count}} hour",
                 "hours_other": "{{count}} hours",
                 "days_one": "{{count}} day",
-                "days_other": "{{count}} days"
+                "days_other": "{{count}} days",
+                "showQr": "Show QR"
             },
             "stats": {
                 "players": "Players",
@@ -2611,6 +2608,10 @@
                 "counts": "Counts",
                 "wouldNotCount": "Would not count",
                 "empty": "Nobody joined yet"
+            },
+            "qr": {
+                "download": "Download the QR (SVG)",
+                "link": "Link behind the QR"
             }
         },
         "draw": {
@@ -2765,42 +2766,6 @@
                 "confirmedAt": "Confirmed",
                 "payout": "Payout",
                 "empty": "No prize confirmed yet"
-            }
-        },
-        "codes": {
-            "showQr": "QR",
-            "downloadQr": "Download the QR (SVG)",
-            "issue": {
-                "title": "Issue a Frak code",
-                "description": "New users who enter it at signup get Frak as referrer. Open a game on it to make it a game code.",
-                "vanityLabel": "Vanity code (optional)",
-                "vanityPlaceholder": "6 characters, random if empty",
-                "submitRandom": "Issue a random code",
-                "submitVanity": "Issue this code",
-                "issued": "Link behind the QR"
-            },
-            "status": {
-                "active": "Active",
-                "revoked": "Revoked"
-            },
-            "table": {
-                "title_one": "{{count}} code",
-                "title_other": "{{count}} codes",
-                "code": "Code",
-                "status": "Status",
-                "redemptions": "Referees",
-                "redemptionsValue": "{{active}} / {{total}}",
-                "game": "Game",
-                "viewGame": "View game",
-                "createdAt": "Issued",
-                "empty": "No Frak code yet"
-            },
-            "revoke": {
-                "trigger": "Revoke",
-                "title": "Revoke {{code}}?",
-                "description": "Nobody can redeem it anymore. Users who already did keep Frak as referrer.",
-                "descriptionGame": "Nobody can redeem it or join its game anymore. Users who already did keep Frak as referrer.",
-                "confirm": "Revoke"
             }
         },
         "lookup": {

@@ -15,4 +15,7 @@ export {
     type ReferralCodeKind,
     ReferralCodeKindSchema,
 } from "./schemas";
-export { ReferralCodeService } from "./services/ReferralCodeService";
+export {
+    parseReferralCode,
+    ReferralCodeService,
+} from "./services/ReferralCodeService";

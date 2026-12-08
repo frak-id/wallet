@@ -1,10 +1,8 @@
 import { Input } from "@frak-labs/design-system/components/Input";
-import { Notice } from "@frak-labs/design-system/components/Notice";
-import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useMyMerchants } from "@/module/dashboard/hooks/useMyMerchants";
-import { frakCodesQueryOptions, useCreateGame } from "../api";
+import { useCreateGame } from "../api";
 import { formGrid } from "../internal.css";
 import {
     ActionForm,
@@ -15,6 +13,7 @@ import {
     useFields,
 } from "./ui";
 
+const CODE_LENGTH = 6;
 const NO_SPONSOR = "none";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -33,14 +32,12 @@ function nextHour(): Date {
 export function CreateGameForm({ onClose }: { onClose: () => void }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { data: codes } = useSuspenseQuery(frakCodesQueryOptions());
     const { merchants } = useMyMerchants();
-    const freeCodes = codes.filter((code) => !code.revokedAt && !code.gameId);
     const create = useCreateGame();
     const { values, set, bind } = useFields(() => {
         const start = nextHour();
         return {
-            code: freeCodes[0]?.code ?? "",
+            code: "",
             reward: "",
             budget: "",
             startsAt: toLocalInput(start),
@@ -55,7 +52,7 @@ export function CreateGameForm({ onClose }: { onClose: () => void }) {
     function submit() {
         create.mutate(
             {
-                code: values.code,
+                code: values.code.trim() || undefined,
                 reward: Number(values.reward),
                 budget: Number(values.budget),
                 startsAt: new Date(values.startsAt),
@@ -79,21 +76,15 @@ export function CreateGameForm({ onClose }: { onClose: () => void }) {
     return (
         <Panel title={t("internal.game.create.title")}>
             <ActionForm onSubmit={submit}>
-                {freeCodes.length === 0 && (
-                    <Notice tone="warning">
-                        {t("internal.game.create.noFreeCode")}
-                    </Notice>
-                )}
                 <div className={formGrid}>
-                    <OptionSelect
+                    <Input
                         label={t("internal.game.create.code")}
                         placeholder={t("internal.game.create.codePlaceholder")}
-                        value={values.code}
-                        onChange={set("code")}
-                        options={freeCodes.map(({ code }) => ({
-                            value: code,
-                            label: code,
-                        }))}
+                        maxLength={CODE_LENGTH}
+                        {...bind("code")}
+                        onChange={(e) =>
+                            set("code")(e.target.value.toUpperCase())
+                        }
                     />
                     <Input
                         label={t("internal.game.create.startsAt")}
@@ -150,7 +141,6 @@ export function CreateGameForm({ onClose }: { onClose: () => void }) {
                     mutation={create}
                     submitLabel={t("internal.game.create.submit")}
                     stepUp
-                    disabled={!values.code}
                     onCancel={onClose}
                 />
             </ActionForm>

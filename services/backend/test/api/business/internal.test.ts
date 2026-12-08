@@ -1,44 +1,39 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { frakCodeAdmin, frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(
-    () => ({
-        frakCodeAdmin: {
-            list: vi.fn(async () => []),
-            issue: vi.fn(async () => ({ id: "c1", code: "FRAK26" })),
-            revoke: vi.fn(async () => ({ id: "c1", code: "FRAK26" })),
-        },
-        frakGameAdmin: {
-            setup: vi.fn(async () => ({ merchant: null, signupRules: [] })),
-            seedMerchant: vi.fn(async () => ({
-                merchant: { id: "m1", domain: "frak.id" },
-                created: true,
-            })),
-            publishSignupRule: vi.fn(async () => ({ id: "r1" })),
-            listGames: vi.fn(async () => []),
-            createGame: vi.fn(async () => ({ id: "g1" })),
-            setStatus: vi.fn(async () => ({ status: "paused" })),
-            playersOf: vi.fn(async () => ({
-                source: "live",
-                computedAt: new Date(),
-                players: [],
-            })),
-            drawOf: vi.fn(async () => null),
-            verifyDraw: vi.fn(async () => []),
-            freeze: vi.fn(async () => ({ status: "frozen" })),
-        },
-        gameDraw: {
-            runDue: vi.fn(async () => ({ frozen: 0, drawn: 0, advanced: 0 })),
-            reject: vi.fn(async () => ({ status: "drawn" })),
-            confirm: vi.fn(async () => ({ status: "confirmed" })),
-        },
-        identityLookup: { lookup: vi.fn(async () => null) },
-    })
-);
+const { frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(() => ({
+    frakGameAdmin: {
+        setup: vi.fn(async () => ({ merchant: null, signupRules: [] })),
+        seedMerchant: vi.fn(async () => ({
+            merchant: { id: "m1", domain: "frak.id" },
+            created: true,
+        })),
+        publishSignupRule: vi.fn(async () => ({ id: "r1" })),
+        listGames: vi.fn(async () => []),
+        createGame: vi.fn(async () => ({
+            game: { id: "g1" },
+            code: "FRAK26",
+        })),
+        setStatus: vi.fn(async () => ({ status: "paused" })),
+        playersOf: vi.fn(async () => ({
+            source: "live",
+            computedAt: new Date(),
+            players: [],
+        })),
+        drawOf: vi.fn(async () => null),
+        verifyDraw: vi.fn(async () => []),
+        freeze: vi.fn(async () => ({ status: "frozen" })),
+    },
+    gameDraw: {
+        runDue: vi.fn(async () => ({ frozen: 0, drawn: 0, advanced: 0 })),
+        reject: vi.fn(async () => ({ status: "drawn" })),
+        confirm: vi.fn(async () => ({ status: "confirmed" })),
+    },
+    identityLookup: { lookup: vi.fn(async () => null) },
+}));
 
 vi.mock("../../../src/orchestration/context", () => ({
     OrchestrationContext: {
         orchestrators: {
-            frakCodeAdmin,
             frakGameAdmin,
             gameDraw,
             identityLookup,
@@ -96,9 +91,6 @@ const MONEY_ROUTES: Route[] = [
 ];
 
 const OTHER_ROUTES: Route[] = [
-    { method: "GET", path: "/internal/referral-codes" },
-    { method: "POST", path: "/internal/referral-codes", body: {} },
-    { method: "POST", path: "/internal/referral-codes/FRAK26/revoke" },
     { method: "GET", path: "/internal/game/setup" },
     {
         method: "POST",

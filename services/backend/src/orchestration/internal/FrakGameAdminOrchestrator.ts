@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { HttpError, isUuid } from "@backend-utils";
+import { generateCandidates, HttpError, isUuid } from "@backend-utils";
 import { currentStablecoins } from "@frak-labs/app-essentials/blockchain";
 import { LRUCache } from "lru-cache";
 import { type Address, isAddress } from "viem";
@@ -29,7 +29,10 @@ import type {
     MerchantSelect,
 } from "../../domain/merchant/repositories/MerchantRepository";
 import { FRAK_SHARED_CAMPAIGN_BANK } from "../../domain/merchant/services/MerchantRegistrationService";
+import { FRAK_REFERRAL_IDENTITY_GROUP_ID } from "../../domain/referral-code/constants";
+import type { ReferralCodeSelect } from "../../domain/referral-code/db/schema";
 import type { ReferralCodeRepository } from "../../domain/referral-code/repositories/ReferralCodeRepository";
+import { parseReferralCode } from "../../domain/referral-code/services/ReferralCodeService";
 import type { AssetLogRepository } from "../../domain/rewards/repositories/AssetLogRepository";
 import { interactionTypes } from "../../domain/rewards/schemas";
 import type { DnsCheckRepository } from "../../infrastructure/dns/DnsCheckRepository";
@@ -263,19 +266,15 @@ export class FrakGameAdminOrchestrator {
         );
     }
 
-    /** Opens a game on an active Frak code, with its own `game_join` rule; games never overlap. */
+    /** Opens a game on a Frak code issued with it (vanity when given, random otherwise), with its own `game_join` rule; games never overlap. */
     async createGame(
         input: CreateGameInput,
         now = new Date()
-    ): Promise<GameSelect> {
+    ): Promise<{ game: GameSelect; code: string }> {
         await this.requireFrakMerchant();
-        const code = await this.requireFrakCode(input.code);
-        if (await this.games.findByReferralCodeId(code.id)) {
-            throw HttpError.conflict(
-                "CODE_HAS_GAME",
-                `Code ${code.code} already has a game`
-            );
-        }
+        const vanity = input.code
+            ? parseReferralCode(input.code.trim())
+            : undefined;
         const { startsAt, endsAt } = input;
         if (endsAt <= startsAt) {
             throw HttpError.badRequest(
@@ -311,6 +310,7 @@ export class FrakGameAdminOrchestrator {
             );
         }
 
+        const code = await this.issueFrakCode(vanity);
         const gameId = randomUUID();
         const rule = await this.publishRule({
             name: `Frak Game ${code.code}`,
@@ -325,7 +325,7 @@ export class FrakGameAdminOrchestrator {
             budget: input.budget,
             unlockDays: input.unlockDays,
         });
-        return this.games.create({
+        const game = await this.games.create({
             id: gameId,
             referralCodeId: code.id,
             campaignRuleId: rule.id,
@@ -335,6 +335,7 @@ export class FrakGameAdminOrchestrator {
             startsAt,
             endsAt,
         });
+        return { game, code: code.code };
     }
 
     /** `paused` stops new joins at once; the rule keeps paying joins already recorded. */
@@ -563,6 +564,18 @@ export class FrakGameAdminOrchestrator {
         const game = await this.games.findById(gameId);
         if (!game) throw HttpError.notFound("GAME_NOT_FOUND", "No such game");
         return game;
+    }
+
+    private async issueFrakCode(vanity?: string): Promise<ReferralCodeSelect> {
+        const candidates = vanity ? [vanity] : generateCandidates();
+        await this.identities.ensureGroup(FRAK_REFERRAL_IDENTITY_GROUP_ID);
+        for (const candidate of candidates) {
+            const created = await this.referralCodes.createFrakCode(candidate);
+            if (created) return created;
+        }
+        throw vanity
+            ? HttpError.conflict("CODE_TAKEN", `${vanity} is already in use`)
+            : HttpError.conflict("NO_FREE_CODE", "No free code, try again");
     }
 
     private async requireFrakCode(raw: string) {

@@ -18,25 +18,6 @@ const Nullable = <T extends TSchema>(schema: T) => t.Union([schema, t.Null()]);
 const PositiveAmount = t.Number({ exclusiveMinimum: 0 });
 const UnlockDays = t.Optional(t.Integer({ minimum: 1, maximum: 365 }));
 
-export const FrakCodeSchema = t.Object({
-    id: t.String(),
-    code: t.String(),
-    createdAt: t.Date(),
-    revokedAt: Nullable(t.Date()),
-    /** Every redemption, including referees who later replaced Frak. */
-    redemptions: t.Number(),
-    /** Referees who still have Frak as referrer through this code. */
-    activeReferees: t.Number(),
-    gameId: Nullable(t.String()),
-});
-export type FrakCode = Static<typeof FrakCodeSchema>;
-
-export const FrakCodeListSchema = t.Object({ codes: t.Array(FrakCodeSchema) });
-
-export const IssueFrakCodeBodySchema = t.Object({
-    code: t.Optional(t.String({ minLength: 1, maxLength: 16 })),
-});
-
 export const FrakRuleSummarySchema = t.Object({
     id: t.String(),
     name: t.String(),
@@ -109,7 +90,8 @@ export const GameAdminListSchema = t.Object({
 });
 
 export const CreateGameBodySchema = t.Object({
-    code: t.String({ minLength: 1 }),
+    /** A vanity code; a random one when absent. */
+    code: t.Optional(t.String({ minLength: 1, maxLength: 16 })),
     reward: PositiveAmount,
     budget: PositiveAmount,
     startsAt: t.Date(),

@@ -24,7 +24,6 @@ function unwrap<T>({ data, error }: { data: T | null; error: unknown }): T {
 
 export const internalKeys = {
     all: ["internal"] as const,
-    codes: ["internal", "codes"] as const,
     game: ["internal", "game"] as const,
     setup: ["internal", "game", "setup"] as const,
     games: ["internal", "game", "list"] as const,
@@ -39,12 +38,6 @@ export const internalKeys = {
 
 /** How often the live player count refreshes; the backend serves one count for 30 s. */
 export const LIVE_REFRESH_MS = 30_000;
-
-export const frakCodesQueryOptions = () =>
-    queryOptions({
-        queryKey: internalKeys.codes,
-        queryFn: async () => unwrap(await api()["referral-codes"].get()).codes,
-    });
 
 export const gameSetupQueryOptions = () =>
     queryOptions({
@@ -129,22 +122,6 @@ function useInvalidating<TInput, TOutput>(
     });
 }
 
-export function useIssueFrakCode() {
-    return useInvalidating(
-        async (code?: string) =>
-            unwrap(await api()["referral-codes"].post({ code })),
-        () => [internalKeys.codes]
-    );
-}
-
-export function useRevokeFrakCode() {
-    return useInvalidating(
-        async (code: string) =>
-            unwrap(await api()["referral-codes"]({ code }).revoke.post()),
-        () => [internalKeys.codes, internalKeys.games]
-    );
-}
-
 export function useSeedFrakMerchant() {
     return useInvalidating(
         async (body: { domain: string; owner?: string }) =>
@@ -164,7 +141,7 @@ export function usePublishSignupRule() {
 export function useCreateGame() {
     return useInvalidating(
         async (body: CreateGameInput) => unwrap(await api().game.post(body)),
-        () => [internalKeys.games, internalKeys.codes]
+        () => [internalKeys.games]
     );
 }
 

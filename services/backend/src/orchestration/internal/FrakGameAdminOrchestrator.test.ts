@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GameDrawSelect, GameSelect } from "../../domain/game/db/schema";
 import { NO_TICKETS } from "../../domain/game/tickets";
 import { FRAK_MERCHANT_ID } from "../../domain/merchant/constants";
+import { FRAK_REFERRAL_IDENTITY_GROUP_ID } from "../../domain/referral-code/constants";
 import type { CreateGameInput } from "../schemas/internalSchemas";
 import { FrakGameAdminOrchestrator } from "./FrakGameAdminOrchestrator";
 
@@ -39,9 +40,8 @@ const input = (overrides: Partial<CreateGameInput> = {}): CreateGameInput => ({
 function makeOrchestrator(
     opts: {
         merchant?: object | null;
-        code?: object | null;
+        issueCode?: (candidate: string) => object | null;
         games?: GameSelect[];
-        gameOnCode?: GameSelect | null;
         activeRules?: object[];
         draw?: Partial<GameDrawSelect> | null;
         payouts?: object[];
@@ -51,6 +51,12 @@ function makeOrchestrator(
 ) {
     const merchant =
         opts.merchant === undefined ? { id: FRAK_MERCHANT_ID } : opts.merchant;
+    const createFrakCode = vi.fn(async (candidate: string) =>
+        opts.issueCode
+            ? opts.issueCode(candidate)
+            : { ...frakCode, code: candidate }
+    );
+    const ensureGroup = vi.fn();
     const createRule = vi.fn().mockResolvedValue({ id: "draft-rule" });
     const publish = vi.fn().mockResolvedValue({ id: "rule-9" });
     const createGame = vi.fn(async (values: Partial<GameSelect>) => ({
@@ -71,9 +77,7 @@ function makeOrchestrator(
         {
             list: vi.fn().mockResolvedValue(opts.games ?? []),
             findById: vi.fn(async (id: string) => game({ id, ...opts.stored })),
-            findByReferralCodeId: vi
-                .fn()
-                .mockResolvedValue(opts.gameOnCode ?? null),
+            findByReferralCodeId: vi.fn().mockResolvedValue(null),
             create: createGame,
             setStatus: vi.fn(),
             markAnnounced,
@@ -83,11 +87,8 @@ function makeOrchestrator(
             findSummaries: vi.fn().mockResolvedValue([]),
         } as never,
         {
-            findByCode: vi
-                .fn()
-                .mockResolvedValue(
-                    opts.code === undefined ? frakCode : opts.code
-                ),
+            createFrakCode,
+            findByCode: vi.fn().mockResolvedValue(frakCode),
             findById: vi.fn(),
         } as never,
         {
@@ -121,6 +122,7 @@ function makeOrchestrator(
                 .fn()
                 .mockResolvedValue(new Map([["g-buyer", "0xb0b"]])),
             getWalletForGroup: vi.fn(),
+            ensureGroup,
         } as never,
         {
             findByIdentityGroups: vi.fn().mockResolvedValue([
@@ -146,6 +148,8 @@ function makeOrchestrator(
         ticketsOf,
         markAnnounced,
         announceGameOpened,
+        createFrakCode,
+        ensureGroup,
     };
 }
 
@@ -191,16 +195,10 @@ describe("FrakGameAdminOrchestrator.createGame", () => {
             error: { status: 409, code: "FRAK_MERCHANT_MISSING" },
         },
         {
-            name: "the code is a user's",
-            opts: { code: { ...frakCode, kind: "user" } },
-            game: input(),
-            error: { status: 404, code: "CODE_NOT_FOUND" },
-        },
-        {
-            name: "the code already has a game",
-            opts: { gameOnCode: game() },
-            game: input(),
-            error: { status: 409, code: "CODE_HAS_GAME" },
+            name: "the vanity code is malformed",
+            opts: {},
+            game: input({ code: "FRAK" }),
+            error: { status: 400, code: "INVALID_CODE_LENGTH" },
         },
         {
             name: "it ends before it starts",
@@ -236,11 +234,53 @@ describe("FrakGameAdminOrchestrator.createGame", () => {
             error: { status: 404, code: "SPONSOR_NOT_FOUND" },
         },
     ])("refuses when $name", async ({ opts, game: body, error }) => {
-        const { orchestrator, createRule } = makeOrchestrator(opts);
+        const { orchestrator, createRule, createFrakCode } =
+            makeOrchestrator(opts);
         await expect(orchestrator.createGame(body, NOW)).rejects.toMatchObject(
             error
         );
+        expect(createFrakCode).not.toHaveBeenCalled();
         expect(createRule).not.toHaveBeenCalled();
+    });
+
+    it("issues the vanity code on Frak's identity group", async () => {
+        const { orchestrator, createFrakCode, ensureGroup, createGame } =
+            makeOrchestrator();
+        await orchestrator.createGame(input(), NOW);
+        expect(createFrakCode).toHaveBeenCalledExactlyOnceWith("FRAK26");
+        expect(ensureGroup).toHaveBeenCalledWith(
+            FRAK_REFERRAL_IDENTITY_GROUP_ID
+        );
+        expect(createGame).toHaveBeenCalledWith(
+            expect.objectContaining({ referralCodeId: "code-1" })
+        );
+    });
+
+    it("409s a vanity code already in use, before any rule is published", async () => {
+        const { orchestrator, createRule } = makeOrchestrator({
+            issueCode: () => null,
+        });
+        await expect(
+            orchestrator.createGame(input(), NOW)
+        ).rejects.toMatchObject({ status: 409, code: "CODE_TAKEN" });
+        expect(createRule).not.toHaveBeenCalled();
+    });
+
+    it("moves to the next random candidate on a collision", async () => {
+        let calls = 0;
+        const { orchestrator, createFrakCode } = makeOrchestrator({
+            issueCode: (candidate) =>
+                ++calls < 3 ? null : { ...frakCode, code: candidate },
+        });
+        await orchestrator.createGame(input({ code: undefined }), NOW);
+        expect(createFrakCode).toHaveBeenCalledTimes(3);
+    });
+
+    it("409s when no random candidate is free", async () => {
+        const { orchestrator } = makeOrchestrator({ issueCode: () => null });
+        await expect(
+            orchestrator.createGame(input({ code: undefined }), NOW)
+        ).rejects.toMatchObject({ status: 409, code: "NO_FREE_CODE" });
     });
 
     it("lets a game start when the previous one ends", async () => {

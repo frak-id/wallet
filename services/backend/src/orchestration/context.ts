@@ -52,7 +52,6 @@ import {
 import { InteractionSubmissionOrchestrator } from "./interaction-submission";
 import {
     FrakBankAdminOrchestrator,
-    FrakCodeAdminOrchestrator,
     FrakGameAdminOrchestrator,
     IdentityLookupOrchestrator,
 } from "./internal";
@@ -250,13 +249,6 @@ const gameDrawOrchestrator = new GameDrawOrchestrator(
     new DrandClient()
 );
 
-const frakCodeAdminOrchestrator = new FrakCodeAdminOrchestrator(
-    ReferralCodeContext.repositories.referralCode,
-    AttributionContext.repositories.referralLink,
-    GameContext.repositories.game,
-    IdentityContext.repositories.identity
-);
-
 const frakGameAdminOrchestrator = new FrakGameAdminOrchestrator(
     GameContext.repositories.game,
     GameContext.repositories.gameDraw,
@@ -390,7 +382,6 @@ export namespace OrchestrationContext {
         referralCodeRedemption: referralCodeRedemptionOrchestrator,
         frakGame: frakGameOrchestrator,
         gameDraw: gameDrawOrchestrator,
-        frakCodeAdmin: frakCodeAdminOrchestrator,
         frakGameAdmin: frakGameAdminOrchestrator,
         frakBankAdmin: frakBankAdminOrchestrator,
         identityLookup: identityLookupOrchestrator,
