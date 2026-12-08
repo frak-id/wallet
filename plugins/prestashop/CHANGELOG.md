@@ -11,6 +11,8 @@ version on dispatch.
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-08
+
 ### Fixed
 
 - **A stored value holding `</script>` or `<!--` can no longer end the module's inline scripts.** The module now writes `<` and `>` as `\u003C` and `\u003E` in the data it prints inside its inline scripts (the shop name, the logo address, the order details sent to the tracker) and in the post-purchase product list. The configuration form already refused such values; this also covers values written another way, such as an import. Text without those characters is printed exactly as before.
@@ -294,7 +296,9 @@ Release as 1.1.0 or later: `upgrade/install-1.1.0.php` only runs when the new ve
 - New `views/templates/hook/post-purchase.tpl` Smarty partial: theme-overridable wrapper for the post-purchase markup. Override path: `themes/<theme>/modules/frakintegration/views/templates/hook/post-purchase.tpl`.
 - New `FrakOrderResolver` class: single-pass extraction of customer/order/token context plus product line items from a resolved `Order`, fail-soft on missing images / deleted products. Sibling of the WordPress `Frak_WooCommerce::get_post_purchase_data()` helper.
 
-[Unreleased]: https://github.com/frak-id/wallet/compare/prestashop-1.1.3...HEAD
+[Unreleased]: https://github.com/frak-id/wallet/compare/prestashop-1.1.4...HEAD
+
+[1.1.4]: https://github.com/frak-id/wallet/compare/prestashop-1.1.3...prestashop-1.1.4
 
 [1.1.3]: https://github.com/frak-id/wallet/compare/prestashop-1.1.2...prestashop-1.1.3
 
