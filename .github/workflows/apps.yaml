@@ -758,7 +758,7 @@ jobs:
   # currently show; the job fails if one is fixed without deleting its entry.
   # One job per engine. WebKit runs on macOS: on Ubuntu it needs ~180 apt packages from
   # the Azure mirror that stalls (see `wallet-pages`), and the macOS port is closer to Safari.
-  design-system-gallery:
+  design-system-components:
     name: "🧩 Design system · Component checks (${{ matrix.browser }})"
     runs-on: ${{ matrix.os }}
     needs: changes
