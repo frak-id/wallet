@@ -48,16 +48,7 @@ const rewardInteractionsTotal = register(
 const frakWelcomeBonusesTotal = register(
     new Counter({
         name: "frak_welcome_bonuses_total",
-        help: "Welcome-bonus rewards created from a redirected Frak referrer share",
-    })
-);
-
-const frakCodeRejectedTotal = register(
-    new Counter({
-        name: "frak_referral_code_rejected_total",
-        help: "Frak referral-code redemptions refused by the onboarding gate",
-        // reason: no_onboarding_context | outside_onboarding_window | has_purchase
-        labelNames: ["reason"] as const,
+        help: "Welcome-bonus rewards created from a Frak referrer share redirected to the user",
     })
 );
 
@@ -111,14 +102,6 @@ export const businessMetrics = {
     },
     frakWelcomeBonuses(n: number) {
         if (n > 0) frakWelcomeBonusesTotal.inc(n);
-    },
-    frakCodeRejected(
-        reason:
-            | "no_onboarding_context"
-            | "outside_onboarding_window"
-            | "has_purchase"
-    ) {
-        frakCodeRejectedTotal.inc({ reason });
     },
     webhookError() {
         webhookErrorsTotal.inc();

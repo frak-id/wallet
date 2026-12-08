@@ -1,53 +1,55 @@
-import type { CalculatedReward, CampaignTrigger } from "../../domain/campaign";
+import type { CalculatedReward, RewardsFilter } from "../../domain/campaign";
 import type { AssetLogRecipientType } from "../../domain/rewards/schemas";
 
 export type PolicyReward = Omit<CalculatedReward, "recipient"> & {
     recipient: AssetLogRecipientType;
 };
 
-type FrakReferralPolicyParams = {
-    rewards: CalculatedReward[];
+type FrakShareFilterParams = {
     frakIdentityGroupId: string;
-    userIdentityGroupId: string;
-    trigger: CampaignTrigger;
-    directReferrerIsFrak: boolean;
-    bonusAlreadyClaimed: boolean;
+    isBonusPayable: () => Promise<boolean>;
 };
 
 /**
- * Frak never keeps a reward. On the first Frak-credited purchase at a merchant,
- * its first direct referrer share goes to the user as `welcome_bonus`; every
- * other reward computed for Frak is dropped.
+ * Frak never keeps a reward. Built once per interaction, the filter keeps the
+ * first direct Frak share across campaigns when the welcome bonus is payable,
+ * and drops every other Frak share. `isBonusPayable` runs at most once, and
+ * only when a campaign yields a direct Frak share.
  */
-export function applyFrakReferralPolicy({
-    rewards,
+export function createFrakShareFilter({
     frakIdentityGroupId,
-    userIdentityGroupId,
-    trigger,
-    directReferrerIsFrak,
-    bonusAlreadyClaimed,
-}: FrakReferralPolicyParams): PolicyReward[] {
-    const paysBonus =
-        trigger === "purchase" && directReferrerIsFrak && !bonusAlreadyClaimed;
-
-    let bonusPaid = false;
-    const result: PolicyReward[] = [];
-    for (const reward of rewards) {
-        if (reward.recipientIdentityGroupId !== frakIdentityGroupId) {
-            result.push(reward);
-            continue;
+    isBonusPayable,
+}: FrakShareFilterParams): RewardsFilter {
+    let firstShareSeen = false;
+    return async (rewards) => {
+        const kept: CalculatedReward[] = [];
+        for (const reward of rewards) {
+            if (reward.recipientIdentityGroupId !== frakIdentityGroupId) {
+                kept.push(reward);
+            } else if (!firstShareSeen && isDirectReferrerShare(reward)) {
+                firstShareSeen = true;
+                if (await isBonusPayable()) kept.push(reward);
+            }
         }
-        if (bonusPaid || !paysBonus || !isDirectReferrerShare(reward)) continue;
+        return kept;
+    };
+}
 
-        bonusPaid = true;
-        result.push({
-            ...reward,
-            recipient: "welcome_bonus",
-            recipientIdentityGroupId: userIdentityGroupId,
-        });
-    }
-
-    return result;
+/** Pays the Frak share kept by `createFrakShareFilter` to the user as `welcome_bonus`. */
+export function payFrakShareAsWelcomeBonus(
+    rewards: CalculatedReward[],
+    frakIdentityGroupId: string,
+    userIdentityGroupId: string
+): PolicyReward[] {
+    return rewards.map((reward) =>
+        reward.recipientIdentityGroupId === frakIdentityGroupId
+            ? {
+                  ...reward,
+                  recipient: "welcome_bonus",
+                  recipientIdentityGroupId: userIdentityGroupId,
+              }
+            : reward
+    );
 }
 
 function isDirectReferrerShare(reward: CalculatedReward): boolean {

@@ -54,6 +54,4 @@ export type GameEventMap = {
     };
     game_win_screen_viewed: { game_id: string; prize_amount: number };
     game_win_screen_closed: { game_id: string; action: "history" | "close" };
-    frak_referrer_replace_prompted: undefined;
-    frak_referrer_replace_resolved: { outcome: "confirmed" | "cancelled" };
 };

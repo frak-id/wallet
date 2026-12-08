@@ -83,8 +83,8 @@ export const RecipientTypeSchema = t.Union([
 export type RecipientType = Static<typeof RecipientTypeSchema>;
 
 /**
- * Recipient of a persisted reward. `welcome_bonus` is a Frak referrer share
- * redirected to the referee, `winner` a Frak Game prize; campaign configs
+ * Recipient of a persisted reward. `welcome_bonus` is the Frak referrer share
+ * (the implicit referrer of a user with none) paid to the user, `winner` a Frak Game prize; campaign configs
  * keep {@link RecipientTypeSchema}.
  */
 export const AssetLogRecipientTypeSchema = t.Union([

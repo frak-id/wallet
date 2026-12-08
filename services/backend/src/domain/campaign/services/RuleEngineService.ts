@@ -9,6 +9,7 @@ import type {
     EvaluationResult,
     ReferralChainFetcher,
     ReferralChainMember,
+    RewardsFilter,
     RuleConditions,
     RuleContext,
     TimeContext,
@@ -70,6 +71,8 @@ function campaignResult(
     };
 }
 
+const keepAllRewards: RewardsFilter = (rewards) => rewards;
+
 type EvaluateRulesParams = {
     merchantId: string;
     trigger: CampaignTrigger;
@@ -77,6 +80,8 @@ type EvaluateRulesParams = {
     time?: TimeContext;
     /** Fallback token for pricing percentage/tiered rewards that don't pin their own. */
     merchantDefaultToken?: Address;
+    /** Applied to each campaign's rewards before its budget is consumed. */
+    filterRewards?: RewardsFilter;
 };
 
 export function buildTimeContext(date?: Date): TimeContext {
@@ -165,7 +170,8 @@ export class RuleEngineService {
                 merchantRewardCount,
                 campaignRefereeCounts,
                 fetchReferralChain,
-                params.merchantDefaultToken
+                params.merchantDefaultToken,
+                params.filterRewards
             );
 
             collectScopeMiss(result, campaign.id, scopeMatchedNoItemCampaigns);
@@ -255,7 +261,8 @@ export class RuleEngineService {
         merchantRewardCount: number | undefined,
         campaignRefereeCounts: Map<string, number> | undefined,
         fetchReferralChain?: ReferralChainFetcher,
-        merchantDefaultToken?: Address
+        merchantDefaultToken?: Address,
+        filterRewards: RewardsFilter = keepAllRewards
     ): Promise<SingleCampaignResult> {
         const conditionsMatch = this.conditionEvaluator.evaluate(
             campaign.rule.conditions,
@@ -346,16 +353,20 @@ export class RuleEngineService {
             });
         }
 
-        const { calculated, errors, deferForUnpriceableReward, deferReason } =
-            await this.rewardCalculator.calculateAll(
-                campaign.rule.rewards,
-                scopedContext,
-                campaign.id,
-                referralChain,
-                campaign.rule.pendingRewardExpirationDays,
-                campaign.rule.defaultLockupSeconds,
-                merchantDefaultToken
-            );
+        const {
+            calculated: allCalculated,
+            errors,
+            deferForUnpriceableReward,
+            deferReason,
+        } = await this.rewardCalculator.calculateAll(
+            campaign.rule.rewards,
+            scopedContext,
+            campaign.id,
+            referralChain,
+            campaign.rule.pendingRewardExpirationDays,
+            campaign.rule.defaultLockupSeconds,
+            merchantDefaultToken
+        );
 
         // Unpriceable reward: bail before consuming budget so the
         // orchestrator can leave the interaction unprocessed for a later retry.
@@ -367,6 +378,8 @@ export class RuleEngineService {
                 deferReason,
             });
         }
+
+        const calculated = await filterRewards(allCalculated);
 
         if (calculated.length === 0) {
             return campaignResult({ matched: true, errors });

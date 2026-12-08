@@ -1,6 +1,7 @@
 export {
-    applyFrakReferralPolicy,
+    createFrakShareFilter,
     type PolicyReward,
+    payFrakShareAsWelcomeBonus,
 } from "./frakReferralPolicy";
 export { InteractionContextBuilder } from "./InteractionContextBuilder";
 export type {

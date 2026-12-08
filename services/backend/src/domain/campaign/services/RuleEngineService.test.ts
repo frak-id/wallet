@@ -258,6 +258,88 @@ describe("RuleEngineService", () => {
             expect(mockRepository.consumeBudget).not.toHaveBeenCalled();
         });
 
+        describe("filterRewards", () => {
+            const referrerReward = createMockCalculatedReward({
+                recipient: "referrer",
+                recipientIdentityGroupId: "referrer-group",
+                amount: 50,
+            });
+            const filterOutReferrer = (rewards: CalculatedReward[]) =>
+                rewards.filter((reward) => reward.recipient !== "referrer");
+
+            const setup = (
+                remainingBudget: number,
+                campaign = createMockCampaign()
+            ) => {
+                const mockRepository = createMockRepository();
+                const mockConditionEvaluator = createMockConditionEvaluator();
+                const mockRewardCalculator = createMockRewardCalculator();
+                const refereeReward = createMockCalculatedReward();
+
+                vi.mocked(
+                    mockRepository.findActiveByMerchant
+                ).mockResolvedValue([campaign]);
+                vi.mocked(mockConditionEvaluator.evaluate).mockReturnValue(
+                    true
+                );
+                vi.mocked(mockRewardCalculator.calculateAll).mockResolvedValue({
+                    calculated: [refereeReward, referrerReward],
+                    errors: [],
+                    deferForUnpriceableReward: false,
+                });
+                vi.mocked(mockRepository.consumeBudget).mockImplementation(
+                    async (_id, amount) =>
+                        amount <= remainingBudget
+                            ? { success: true, remaining: {} }
+                            : { success: false, reason: "budget_exceeded" }
+                );
+
+                const service = new RuleEngineService(
+                    mockRepository,
+                    mockConditionEvaluator,
+                    mockRewardCalculator,
+                    createMockAssetLogRepository()
+                );
+                return { service, mockRepository, refereeReward };
+            };
+
+            const evaluate = (
+                service: RuleEngineService,
+                filterRewards?: (
+                    rewards: CalculatedReward[]
+                ) => CalculatedReward[]
+            ) =>
+                service.evaluateRules({
+                    merchantId: "merchant-1",
+                    trigger: "purchase",
+                    context: createMockContext(),
+                    filterRewards,
+                });
+
+            it("keeps a campaign that fits the budget only without the filtered rewards", async () => {
+                const { service, mockRepository, refereeReward } = setup(100);
+
+                const result = await evaluate(service, filterOutReferrer);
+
+                expect(mockRepository.consumeBudget).toHaveBeenCalledWith(
+                    "campaign-1",
+                    100
+                );
+                expect(result.rewards).toEqual([refereeReward]);
+                expect(result.skippedCampaigns).toEqual([]);
+            });
+
+            it("matches the campaign without consuming budget when the filter empties its rewards", async () => {
+                const { service, mockRepository } = setup(100);
+
+                const result = await evaluate(service, () => []);
+
+                expect(result.rewards).toEqual([]);
+                expect(result.budgetExceeded).toBe(false);
+                expect(mockRepository.consumeBudget).not.toHaveBeenCalled();
+            });
+        });
+
         it("should have no cap when maxRewardsPerUser is not set", async () => {
             const mockRepository = createMockRepository();
             const mockConditionEvaluator = createMockConditionEvaluator();
