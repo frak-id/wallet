@@ -203,6 +203,7 @@ export default interface Resources {
         "final": {
           "description": "You've successfully completed all the steps.",
           "description_reward": "Check your earnings at any time on [wallet.frak.id](https://wallet.frak.id). You too can share with your friends, all your shares that lead to clicks, registrations or purchases generate new earnings!",
+          "description_rewardPlan": "On **{{productName}}**, you receive **{{estimatedRewardPhrase}}** in your wallet as your subscription continues, to use wherever you like.",
           "dismissed": {
             "description": "All good"
           },
@@ -212,6 +213,7 @@ export default interface Resources {
         "login": {
           "description": "Login to your Frak account to get the best experience on **{{productName}}**",
           "description_reward": "{{productName}} pays you directly into your **wallets** for the value you create through actions on this site, such as clicks, registrations or purchases.",
+          "description_rewardPlan": "On **{{productName}}**, you receive **{{estimatedRewardPhrase}}** in your wallet as your subscription continues, to use wherever you like.",
           "primaryAction": "Create my account in 30 sec",
           "success": "Connection successful",
           "title": "Connection"
@@ -233,14 +235,19 @@ export default interface Resources {
         "card": {
           "amount": "{{estimatedReward}}",
           "amount_noReward": "Share what you love",
+          "from": "From",
+          "fromAmount": "from {{reward}}",
           "label": "Credited to your account",
-          "tagline1": "Earn {{estimatedReward}},",
+          "tagline1": "Earn {{estimatedRewardPhrase}},",
           "tagline1_noReward": "One personal link,",
           "tagline1_tiered": "Earn up to {{estimatedReward}},",
           "tagline2": "on every purchase!",
           "tagline2_noReward": "shared in one click.",
+          "tagline2_plan": "spread over the subscription!",
           "tagline2_product": "on selected products!",
-          "upTo": "Up to"
+          "upTo": "Up to",
+          "upToAmount": "up to {{reward}}",
+          "upToPercentAmount": "up to {{reward}} of each payment"
         },
         "confirmation": {
           "benefits": {
@@ -259,26 +266,32 @@ export default interface Resources {
           },
           "cardPopupDescription": "A purchase was made through your link. {{estimatedReward}} has been transferred to your wallet.",
           "cardPopupDescription_noReward": "A purchase was made through your link. Install the app to track your purchases.",
+          "cardPopupDescription_plan": "A reward from your link is on its way: {{estimatedRewardPhrase}}, released as the subscription continues.",
           "cardPopupTitle": "You just won {{estimatedReward}}! 🎉",
           "cardPopupTitle_noReward": "A friend just bought! 🎉",
+          "cardPopupTitle_plan": "Reward unlocked! 🎉",
           "close": "Close",
           "cta": "Collect my {{estimatedReward}}",
           "cta_noReward": "Install the app",
+          "cta_plan": "Collect my rewards: {{estimatedRewardPhrase}}",
           "shareAgain": "Share again",
           "subtitle": "Install the Frak app, official partner of {{productName}}, and track your earnings in real time.",
           "subtitle_noReward": "Install the Frak app, official partner of {{productName}}.",
           "title": "Thank you for sharing!\nDon't miss out on your {{estimatedReward}}.",
-          "title_noReward": "Thank you for sharing!"
+          "title_noReward": "Thank you for sharing!",
+          "title_plan": "Thank you for sharing!\nDon't miss out on your rewards, {{estimatedRewardPhrase}}."
         },
         "dismiss": "Later",
         "faq": {
           "a1": "Anyone can become an ambassador by sharing products through their unique link.",
           "a2": "Your earnings depend on the brand's reward program and the number of purchases made through your link.",
           "a3": "Your earnings are credited as soon as a purchase is confirmed through your sharing link.",
+          "a3_plan": "Your first reward is credited once the first payment is confirmed through your sharing link, the next ones as the subscription continues.",
           "a4": "Yes, everyone can create their own sharing link and become an ambassador too.",
           "a5": "Frak enables brands to reward their community for word-of-mouth, in a transparent and decentralized way.",
           "a6": "The amount shown is the maximum reward you can earn. Depending on the brand, your reward may be a fixed amount, a percentage of the purchase, or vary by tier based on the order amount.",
           "a6_noReward": "This brand isn't offering you a reward right now, so there's no amount to show. When a brand does, it can be a fixed amount, a percentage of the purchase, or an amount that varies by tier.",
+          "a6_plan": "The amount shown covers the whole subscription. When it says \"up to\", it is the maximum you can earn; when it says \"from\", part of your reward is a share of each payment, so you can earn more. It is released step by step as the subscription continues.",
           "q1": "Who can become an \"ambassador\"?",
           "q2": "How much can I earn?",
           "q3": "When do I get paid?",
@@ -290,6 +303,17 @@ export default interface Resources {
             "percentExample": "e.g. {{reward}} for a {{basket}} order",
             "percentOfBasket": "{{percent}}% of basket",
             "percentOfEligible": "{{percent}}% of eligible products",
+            "plan": {
+              "by_amount": "Spread over the subscription: the next rewards unlock as it continues.",
+              "by_cycle": "Spread over the subscription: each renewal unlocks the next reward.",
+              "by_duration": "Spread over the subscription: the next rewards unlock after each period of subscription.",
+              "first": "First payment",
+              "payment": "Payment {{from}}",
+              "payments": "Payments {{from}} to {{to}}",
+              "percentOfPayment": "{{percent}}% of the payment",
+              "reward": "Reward {{from}}",
+              "rewards": "Rewards {{from}} to {{to}}"
+            },
             "refereeLabel": "Reward for your referee",
             "referrerLabel": "Reward as an ambassador",
             "tierAndAbove": "{{min}} and above"
@@ -307,6 +331,7 @@ export default interface Resources {
         "reward": {
           "tagline": "You earn a reward every time a friend makes a purchase through your link.",
           "tagline_noReward": "There's no reward for you on this brand right now, but your friends can still discover it through your link.",
+          "tagline_plan": "You earn a reward when a friend subscribes through your link, then as their subscription continues.",
           "title": "Share with your friends"
         },
         "steps": {
@@ -318,9 +343,15 @@ export default interface Resources {
             "description": "Every order placed through your link earns you cash.",
             "description_min": "Every order of at least {{minAmount}} placed through your link earns you cash.",
             "description_min_product": "Every qualifying order placed through your link earns you cash.",
+            "description_plan": "Your reward is spread over the subscription: the first one comes with the first payment, the next ones as it continues.",
+            "description_plan_min": "Your reward is spread over the subscription: the first one comes with the first payment of at least {{minAmount}}, the next ones as it continues.",
+            "description_plan_min_product": "Your reward is spread over a qualifying subscription: the first one comes with the first payment of at least {{minAmount}}, the next ones as it continues.",
+            "description_plan_product": "Your reward is spread over a qualifying subscription: the first one comes with the first payment, the next ones as it continues.",
             "description_product": "Every qualifying order placed through your link earns you cash.",
             "title": "Earn on every purchase.",
             "title_min_product": "Earn on every purchase of selected products of at least {{minAmount}}.",
+            "title_plan": "Earn as the subscription continues.",
+            "title_plan_product": "Earn as a subscription to selected products continues.",
             "title_product": "Earn on every purchase of selected products."
           },
           "3": {
@@ -441,6 +472,8 @@ export default interface Resources {
         "endDateBadge": "Ends {{date}} ({{days}}d)",
         "endsIn": "Ends in {{count}} day",
         "endsIn_other": "Ends in {{count}} days",
+        "from": "From {{amount}}",
+        "fromInline": "from {{amount}}",
         "immediate": "Immediate",
         "instructions": "Instructions",
         "legal": "<termsLink>{{merchantName}}'s terms and conditions</termsLink> and <termsLink>FRAK's terms and conditions</termsLink> apply.",
@@ -450,21 +483,37 @@ export default interface Resources {
         "percentExample": "e.g. {{reward}} for a {{basket}} order",
         "percentOfBasket": "{{percent}}% of basket",
         "percentOfEligible": "{{percent}}% of eligible products",
+        "percentOfPayment": "{{percent}}% of each payment",
+        "plan": {
+          "availabilityImmediate": "As each reward is earned",
+          "availabilityPendingDays_one": "{{count}} day after each reward is earned",
+          "availabilityPendingDays_other": "{{count}} days after each reward is earned",
+          "minPurchase": "Minimum for the first payment",
+          "paymentRange": "Payments {{from}} to {{to}}",
+          "rewardRange": "Rewards {{from}} to {{to}}"
+        },
         "productScopeNote": "On selected products only",
         "readMore": "Read more",
         "refereeReward": "Reward as referee",
         "referrerReward": "Reward as referrer",
         "rewardPerReferral": "{{amount}} per referral",
+        "rewardPerReferralPlan": "{{amount}} per referral, spread over the subscription",
+        "rewardPerReferralPlanPercent": "{{amount}} of each payment",
         "share": "Share",
         "shareAndEarn": "Share and earn",
         "startingOn": "Starting on {{date}}",
         "step1Description": "A personal link is automatically generated with each share.",
         "step1Title": "Share a product with your friends",
         "step2Description": "Every order made through your link on {{name}} earns you cash directly in your wallet.",
+        "step2DescriptionPlan": "Your reward is spread over the subscription: it starts with the first payment made through your link on {{name}}, then the next ones unlock over time.",
         "step2Title": "Earn {{amount}} for every purchase you help generate",
+        "step2TitlePlan": "Earn {{amount}} for every subscription you help start",
+        "step2TitlePlanPercent": "Earn {{amount}} of each payment for every subscription you help start",
         "step3Description": "In one click, transfer your earnings to your bank account.",
         "step3Title": "Collect your earnings in your wallet",
-        "tierAndAbove": "{{min}} and above"
+        "tierAndAbove": "{{min}} and above",
+        "upTo": "Up to {{amount}}",
+        "upToInline": "up to {{amount}}"
       },
       "empty": {
         "description": "New offers are coming soon. Check back later!",
@@ -474,6 +523,8 @@ export default interface Resources {
         "cashback": "Your cashback",
         "purchase": "{{amount}} cashback on your purchases",
         "purchaseFirst": "{{amount}} cashback on your first purchase",
+        "purchasePlan": "{{amount}} cashback, spread over your subscription",
+        "purchasePlanPercent": "{{amount}} cashback on each payment of your subscription",
         "purchaseTitle": "When you shop",
         "welcomeBonus": "First-purchase cashback",
         "welcomeBonusNote": "Your cashback plus a one-time bonus from your Frak invitation, paid into your wallet after your first purchase at {{name}}.",
@@ -861,8 +912,10 @@ export default interface Resources {
       "codelessDescription": "Download the app and log in to claim your rewards.",
       "codelessTitle": "Don't lose your {{estimatedReward}}!",
       "codelessTitle_noReward": "One last step!",
+      "codelessTitle_plan": "Don't lose your rewards, {{estimatedRewardPhrase}}!",
       "copyCode": "Copy the code",
       "description": "Paste it when opening the app. It will let you claim your rewards once logged in.",
+      "description_plan": "Paste it when opening the app. It will let you claim your rewards once logged in, as the subscription continues.",
       "dismiss": "Close",
       "download": "Download the app",
       "infoDescription": "When opening the app, tap <1>\"I have a reward code\"</1>.",
@@ -870,11 +923,13 @@ export default interface Resources {
       "installedCodeToggle": "Or enter this code manually",
       "installedHeadline": "You're all set. Open the app to claim {{estimatedReward}}.",
       "installedHeadline_noReward": "You're all set. Open the app to continue.",
+      "installedHeadline_plan": "You're all set. Open the app to earn {{estimatedRewardPhrase}}, spread over the subscription.",
       "installedMerchant": "Connected to {{merchantName}}",
       "loading": "Generating your reward code...",
       "openWallet": "Open Frak & claim {{estimatedReward}}",
       "openWalletCta": "Open my wallet",
       "openWallet_noReward": "Open Frak",
+      "openWallet_plan": "Open Frak & earn {{estimatedRewardPhrase}}",
       "pendingCodelessTitle": "Your {{amount}} is waiting",
       "pendingDaysLeft": "{{days}} days left",
       "pendingExpiresToday": "Expires today",
@@ -892,7 +947,8 @@ export default interface Resources {
         "title": "You're invited to Frak"
       },
       "title": "Don't lose your {{estimatedReward}}!\nCopy your reward code",
-      "title_noReward": "One last step!\nCopy your reward code"
+      "title_noReward": "One last step!\nCopy your reward code",
+      "title_plan": "Don't lose your rewards, {{estimatedRewardPhrase}}!\nCopy your reward code"
     },
     "monerium": {
       "account": "Monerium Account",
@@ -1217,6 +1273,36 @@ export default interface Resources {
         "availableOnLabel": "Available on",
         "onItsWay": "On its way",
         "onItsWayDisclaimer": "This reward is on its way to your wallet. You'll be able to collect it very soon."
+      },
+      "plan": {
+        "paid": "Paid",
+        "pending": "Still to come",
+        "progressSteps_one": "{{count}} of {{total}} rewards",
+        "progressSteps_other": "{{count}} of {{total}} rewards",
+        "progress_one": "{{count}} of {{total}} payments",
+        "progress_other": "{{count}} of {{total}} payments",
+        "status": {
+          "inProgress": "In progress"
+        },
+        "step": {
+          "expired": "Expired",
+          "label": "Payment {{step}}",
+          "labelReward": "Reward {{step}}",
+          "paid": "Paid",
+          "paidOn": "Paid on {{date}}",
+          "unlockingOn": "Unlocking on {{date}}",
+          "unlockingSoon": "Unlocking soon",
+          "upcoming": "Unlocks at the next renewal",
+          "upcomingAmount": "Unlocks as the subscription continues",
+          "upcomingAmountReferee": "Unlocks as your subscription continues",
+          "upcomingDuration_one": "Unlocks after {{count}} day of subscription",
+          "upcomingDuration_other": "Unlocks after {{count}} days of subscription",
+          "upcomingLater": "Unlocks with payment {{step}}",
+          "upcomingLaterReferee": "Unlocks with your payment {{step}}",
+          "upcomingReferee": "Unlocks at your next renewal"
+        },
+        "stopsWithSubscription": "Rewards stop when the subscription ends.",
+        "total": "Subscription total"
       },
       "status": {
         "bank_depleted": "Awaiting funding by the brand",

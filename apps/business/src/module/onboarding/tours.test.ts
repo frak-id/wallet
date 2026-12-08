@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import type { TourId } from "@/stores/onboardingTourStore";
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { campaignStore } from "@/stores/campaignStore";
+import {
+    onboardingTourStore,
+    type TourId,
+    type TourVariants,
+} from "@/stores/onboardingTourStore";
 import {
     canAutoStartOn,
     canAutoStartPageTour,
@@ -8,7 +14,16 @@ import {
     resolveTourId,
     type TourStep,
     tourKeys,
+    useTours,
 } from "./tours";
+
+vi.mock("react-i18next", () => ({
+    useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+vi.mock("@/module/common/hook/useCapabilities", () => ({
+    useCapabilities: () => ({ canOnchain: true }),
+}));
 
 describe("resolveTourId", () => {
     it.each([
@@ -177,5 +192,161 @@ describe("nextUnseenTour", () => {
                 "campaignWizardReward:fixed",
             ])
         ).toBeNull();
+    });
+});
+
+describe("useTours on a subscription campaign", () => {
+    function stepIds(
+        subscription: boolean,
+        variants: TourVariants = { rewardModel: "fixed" }
+    ) {
+        onTestFinished(() => {
+            campaignStore.getState().reset();
+            onboardingTourStore.setState({ variants: {} });
+        });
+        campaignStore.getState().updateDraft((draft) => ({
+            ...draft,
+            rule: {
+                ...draft.rule,
+                trigger: "purchase",
+                subscription: subscription ? {} : undefined,
+            },
+        }));
+        onboardingTourStore.setState({ variants });
+        const { result } = renderHook(() => useTours());
+        const rewardStep = (id: string) =>
+            result.current.campaignWizardReward.find((s) => s.id === id);
+        return {
+            rewardStep,
+            goals: result.current.campaignWizardGoals.map((s) => s.id),
+            budget: result.current.campaignWizardBudget.map((s) => s.id),
+            reward: result.current.campaignWizardReward.map((s) => s.id),
+            costTitle: result.current.campaignWizardReward.find(
+                (s) => s.id === "cost"
+            )?.title,
+        };
+    }
+
+    it("walks through the plan on the budget and reward steps", () => {
+        const { rewardStep, goals, ...steps } = stepIds(true);
+        expect(goals).toEqual(["goal"]);
+        expect(rewardStep("model")?.body).toBe(
+            "onboarding.campaignWizardReward.model.bodySubscription"
+        );
+        expect(steps).toEqual({
+            budget: ["period", "amount", "breakdown", "plan", "schedule"],
+            reward: [
+                "progression",
+                "model",
+                "cost",
+                "split",
+                "periods",
+                "eligibility",
+                "expiry",
+                "lockup",
+                "qualify",
+            ],
+            costTitle: "onboarding.campaignWizardReward.cost.title",
+        });
+    });
+
+    it("keeps the plan steps out of a one-time sales campaign", () => {
+        const { rewardStep, goals, ...steps } = stepIds(false);
+        expect(rewardStep("model")?.body).toBe(
+            "onboarding.campaignWizardReward.model.body"
+        );
+        expect(steps).toEqual({
+            budget: ["period", "amount", "breakdown", "schedule"],
+            reward: [
+                "model",
+                "cost",
+                "split",
+                "eligibility",
+                "lockup",
+                "qualify",
+            ],
+            costTitle: "onboarding.campaignWizardReward.costPurchase.title",
+        });
+    });
+
+    it("words a percentage plan per payment and adds the periods", () => {
+        const { rewardStep, reward } = stepIds(true, {
+            rewardModel: "percentage",
+        });
+
+        expect(reward).toEqual([
+            "progression",
+            "model",
+            "cost",
+            "split",
+            "periods",
+            "eligibility",
+            "expiry",
+            "lockup",
+            "qualify",
+        ]);
+        expect(rewardStep("cost")?.title).toBe(
+            "onboarding.campaignWizardReward.costPercentagePlan.title"
+        );
+        expect(rewardStep("split")?.body).toBe(
+            "onboarding.campaignWizardReward.splitPercentagePlan.body"
+        );
+    });
+
+    it("words a percentage sale per order", () => {
+        const { rewardStep } = stepIds(false, { rewardModel: "percentage" });
+
+        expect(rewardStep("cost")?.title).toBe(
+            "onboarding.campaignWizardReward.costPercentage.title"
+        );
+        expect(rewardStep("split")?.body).toBe(
+            "onboarding.campaignWizardReward.splitPercentage.body"
+        );
+    });
+
+    it("has no periods, basis or eligibility step on a tiered plan", () => {
+        const { reward } = stepIds(true, { rewardModel: "tiered" });
+
+        expect(reward).toEqual([
+            "progression",
+            "model",
+            "tiers",
+            "addTier",
+            "expiry",
+            "lockup",
+            "qualify",
+        ]);
+    });
+
+    it("shrinks the reward tour to the banner on an unsupported plan", () => {
+        const { reward, rewardStep } = stepIds(true, {
+            rewardModel: "fixed",
+            subscriptionPlan: "unsupported",
+        });
+
+        expect(reward).toEqual(["unsupported"]);
+        expect(rewardStep("unsupported")?.target).toBe(
+            "campaign-reward-unsupported"
+        );
+    });
+
+    it("keeps the full reward tour when the unsupported flag is set on a sale", () => {
+        const { reward } = stepIds(false, {
+            rewardModel: "fixed",
+            subscriptionPlan: "unsupported",
+        });
+
+        expect(reward).toContain("cost");
+    });
+
+    it("adds the Subscriptions goal card only once that goal is picked", () => {
+        expect(stepIds(true, { goal: "subscription" }).goals).toEqual([
+            "goal",
+            "subscription",
+        ]);
+        expect(stepIds(false, { goal: "sales" }).goals).toEqual([
+            "goal",
+            "sales",
+        ]);
     });
 });

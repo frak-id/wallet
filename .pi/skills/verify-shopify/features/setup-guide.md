@@ -1,13 +1,13 @@
 # Setup guide and settings
 
-The home page (`/app`) shows a 7-step setup guide until the shop is fully connected, then the dashboard. Settings (`/app/settings`) shows the shop's Frak connection, the same steps, the app pixel and the webhooks.
+The home page (`/app`) shows a 7-step setup guide until the shop is fully connected, then the dashboard. Settings (`/app/settings`) shows the shop's Frak connection, the same steps, the app pixel, the webhooks and the Recharge subscription connection.
 
 ## Sub-features
 
 - `guide-steps` the 7 steps in order: connect the shop, app pixel, Shopify webhook, Frak webhook, theme app embed, share button, banner; done steps are disabled, the next one is expanded.
 - `guide-progress` "N of 7 tasks completed" with a progress bar.
 - `legacy-install` on a theme without app blocks, a "Manual installation" section with snippets to copy.
-- `settings-status` "Your Shop on Frak", the setup steps still to do, "Application pixel" and "Active Webhooks".
+- `settings-status` "Your Shop on Frak", the setup steps still to do, "Application pixel", "Active Webhooks" and "Subscriptions (Recharge)".
 
 ## How to get to it (user POV)
 
@@ -25,6 +25,7 @@ Preconditions:
 - **Middle step.** `open("/app", { onboarding: "4" })`. `button "Register your shop in the Frak ecosystem" [disabled]` (done) and `button "Connect Frak purchase tracker"` (next).
 - **Legacy theme.** `open("/app", { theme: "legacy" })`. `heading "Manual installation" [level=2]`, `button "Copy snippet"`, `button "Edit theme.liquid"`.
 - **Settings.** `open("/app/settings", { onboarding: "2" })`. `heading "Settings" [level=1]`, `heading "Your Shop on Frak" [level=3]`, `heading "Setup guide" [level=3]`.
+- **Subscriptions.** `open("/app/settings", { subscription: "none" | "connected" | "rejected" | "unavailable" })`. Not connected shows the token form, connected shows "Recharge is connected." with `button "Disconnect"`, rejected shows the "Your Recharge connection is not working" banner with `button "Reconnect"`, unavailable shows the "We could not load the subscription status" banner.
 
 ## Gotchas
 

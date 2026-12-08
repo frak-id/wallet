@@ -11,17 +11,23 @@ version on dispatch.
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- **A stored value holding `</script>` or `<!--` can no longer end the module's inline scripts.** The module now writes `<` and `>` as `\u003C` and `\u003E` in the data it prints inside its inline scripts (the shop name, the logo address, the order details sent to the tracker) and in the post-purchase product list. The configuration form already refused such values; this also covers values written another way, such as an import. Text without those characters is printed exactly as before.
+- **`reward_kind` on the banner, share button and post-purchase.** `reward_kind="subscription"` or `"purchase"` keeps the advertised reward to that kind of order. Leave it out unless the store sells subscriptions. This takes effect once the SDK release that reads it is live.
 
 ### Changed
 
 - **The module gives the Frak SDK your shop's merchant id.** Once your shop is connected to Frak, every page tells the SDK which merchant it is, so the share button can show its reward sooner on a visitor's first page. This takes effect once the SDK release that reads it is live. Your pages make no extra call to Frak for it.
 
+### Fixed
+
+- **A stored value holding `</script>` or `<!--` can no longer end the module's inline scripts.** The module now writes `<` and `>` as `\u003C` and `\u003E` in the data it prints inside its inline scripts (the shop name, the logo address, the order details sent to the tracker) and in the post-purchase product list. The configuration form already refused such values; this also covers values written another way, such as an import. Text without those characters is printed exactly as before.
+
 ## [1.1.3] - 2026-12-02
 
 ### Changed
+
+- **`{REWARD}` of a subscription campaign reads "up to …" or "from …".** The amount is the whole plan, so the SDK words it "up to 30 €" ("jusqu’à 30 €" in French) by itself, or "from 10 €" ("à partir de 10 €") when a share of each payment comes on top of it. Text that already says "up to", "from", "jusqu'à" or "à partir de" right before `{REWARD}` is not doubled; the SDK swaps it when it is the wrong one. The README examples no longer write "up to".
 
 - **The wallet and the backend are warmed from `<head>`.** The storefront opens both connections while the page parses. On a first visit this saves about 20 ms on the wallet iframe in Firefox and Safari, and on the SDK's merchant lookup in Chrome and Firefox.
 

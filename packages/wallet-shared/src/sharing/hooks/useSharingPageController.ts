@@ -3,6 +3,7 @@ import type {
     AttributionParams,
     Currency,
     InteractionTypeKey,
+    RewardKind,
     SharingPageProduct,
 } from "@frak-labs/core-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,6 +14,10 @@ import type { SharingSource } from "../../common/analytics/events";
 import { rewardProductsForSelection } from "../../common/hook/rewardProductsForSelection";
 import { useCopyToClipboardWithState } from "../../common/hook/useCopyToClipboardWithState";
 import { useFormattedEstimatedReward } from "../../common/hook/useFormattedEstimatedReward";
+import {
+    swapRewardPrefix,
+    wordEstimatedReward,
+} from "../../common/utils/rewardPhrase";
 import { buildSharingLink } from "../buildSharingLink";
 import {
     firstRenderableIndex,
@@ -71,10 +76,11 @@ export type SharingPageControllerInput = {
     merchant: { name?: string; logoUrl?: string };
     attribution?: AttributionParams | null;
     defaultAttribution?: AttributionDefaults;
-    /** Extra inputs the listener's reward query needs; the wallet has none. */
+    /** Extra inputs of the reward query: the listener's currency and interaction, any host's reward kind. */
     rewardQuery?: {
         currency?: Currency;
         targetInteraction?: InteractionTypeKey;
+        rewardKind?: RewardKind;
         context?: string;
     };
     /** A host's cached headline, painted until the real query resolves. */
@@ -205,15 +211,30 @@ export function useSharingPageController({
         : reward?.formatted;
     const appName = merchant.name ?? "";
 
-    // Inject the reward and merchant name into every interpolation.
+    // A plan's figure is a ceiling or a floor; a seed never is, it has no plan behind it.
+    const rewardWording = useMemo(
+        () =>
+            estimatedReward && !isRewardStillResolving && reward
+                ? wordEstimatedReward(rawT, reward, estimatedReward)
+                : { phrase: estimatedReward ?? "" },
+        [rawT, estimatedReward, isRewardStillResolving, reward]
+    );
+
+    // Inject the reward and merchant name into every interpolation. A merchant text
+    // that wrote its own "up to" before the figure still gets the plan's wording.
     const t = useCallback<SharingT>(
         (key, options) =>
-            rawT(key, {
-                ...options,
-                estimatedReward: estimatedReward ?? "",
-                productName: appName,
-            }),
-        [rawT, estimatedReward, appName]
+            swapRewardPrefix(
+                rawT(key, {
+                    ...options,
+                    estimatedReward: estimatedReward ?? "",
+                    estimatedRewardPhrase: rewardWording.phrase,
+                    productName: appName,
+                }),
+                estimatedReward ?? "",
+                rewardWording.prefix
+            ),
+        [rawT, estimatedReward, rewardWording, appName]
     );
 
     // No chrome means a native host drew its own, which is the only signal
@@ -427,11 +448,19 @@ export function useSharingPageController({
     const rewardView: SharingReward = useMemo(() => {
         // A seeded headline is content, so skip the skeleton.
         if (isRewardStillResolving && !seedReward) return { status: "loading" };
-        if (isRewardStillResolving) return { status: "ready" };
+        // Skeleton taglines only while a fetch can still replace the seed: after a
+        // failed one nothing will, and they would never resolve.
+        if (isRewardStillResolving) {
+            return isRewardPending
+                ? { status: "ready", provisional: true }
+                : { status: "ready" };
+        }
         if (!reward) return { status: "empty" };
         return {
             status: "ready",
             payoutType: reward.payoutType,
+            upTo: reward.upTo,
+            from: reward.from,
             minPurchaseAmount: reward.minPurchaseAmount,
             isProductScoped: reward.isProductScoped,
             lockupDurationDays: reward.lockupDurationDays,
@@ -439,10 +468,18 @@ export function useSharingPageController({
                 referrer: reward.referrerReward,
                 referee: reward.refereeReward,
                 minPurchaseValue: reward.minPurchaseValue,
+                plan: reward.subscription,
+                currency: rewardQuery?.currency,
             },
             parts: reward.parts,
         };
-    }, [isRewardStillResolving, seedReward, reward]);
+    }, [
+        isRewardStillResolving,
+        isRewardPending,
+        seedReward,
+        reward,
+        rewardQuery?.currency,
+    ]);
 
     return {
         merchant: { name: appName, logoUrl: merchant.logoUrl },

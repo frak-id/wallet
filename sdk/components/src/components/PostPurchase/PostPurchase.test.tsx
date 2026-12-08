@@ -442,3 +442,205 @@ describe("PostPurchase referee claim", () => {
         expect(actions.getInstallUrl).not.toHaveBeenCalled();
     });
 });
+
+describe("PostPurchase subscription plan reward", () => {
+    const fixedReward = (eur: number) => ({
+        payoutType: "fixed" as const,
+        amount: { amount: eur, ...amounts(eur) },
+    });
+    const planCampaign = {
+        campaignId: "plan",
+        name: "Plan",
+        interactionTypeKey: "purchase" as const,
+        conditions: [],
+        referrer: fixedReward(10),
+        referee: fixedReward(4),
+        subscription: {
+            steps: [
+                {
+                    from: 1,
+                    to: 1,
+                    referrer: fixedReward(10),
+                    referee: fixedReward(4),
+                },
+                {
+                    from: 2,
+                    to: 5,
+                    referrer: fixedReward(5),
+                    referee: fixedReward(2),
+                },
+            ],
+        },
+    };
+    const mixedPlanCampaign = {
+        ...planCampaign,
+        campaignId: "mixed-plan",
+        subscription: {
+            steps: [
+                {
+                    from: 1,
+                    to: 1,
+                    referrer: fixedReward(10),
+                    referee: fixedReward(4),
+                },
+                {
+                    from: 2,
+                    to: 5,
+                    referrer: {
+                        payoutType: "percentage" as const,
+                        percent: 20,
+                        percentOf: "purchase_amount" as const,
+                    },
+                    referee: {
+                        payoutType: "percentage" as const,
+                        percent: 20,
+                        percentOf: "purchase_amount" as const,
+                    },
+                },
+            ],
+        },
+    };
+    const percentPlanCampaign = {
+        ...planCampaign,
+        campaignId: "percent-plan",
+        subscription: {
+            steps: [
+                {
+                    from: 1,
+                    to: 5,
+                    referrer: {
+                        payoutType: "percentage" as const,
+                        percent: 20,
+                        percentOf: "purchase_amount" as const,
+                    },
+                    referee: {
+                        payoutType: "percentage" as const,
+                        percent: 20,
+                        percentOf: "purchase_amount" as const,
+                    },
+                },
+            ],
+        },
+    };
+    const oneShotCampaign = {
+        campaignId: "one-shot",
+        name: "One shot",
+        interactionTypeKey: "purchase" as const,
+        conditions: [],
+        referrer: fixedReward(20),
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        rewardSummaryState.mockReturnValue({ status: "ready", summary: null });
+        window.FrakSetup = { client: { config: { metadata: {} } } } as never;
+        vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce({
+            id: "0x1234",
+            onChainMetadata: { name: "Acme", domain: "acme.example" },
+            rewards: [oneShotCampaign, planCampaign],
+        });
+    });
+
+    it("shows the referrer the same ceiling the share button does", async () => {
+        render(<PostPurchase />);
+
+        expect(await screen.findByText(/Earn up to/)).toHaveTextContent(
+            "Earn up to 30 € when your friends subscribe through your link!"
+        );
+        expect(screen.getByRole("button")).toHaveTextContent(
+            "Share & earn up to 30 €"
+        );
+    });
+
+    it("promises a referee a ceiling over the subscription, not a reward just earned", async () => {
+        vi.mocked(actions.getUserReferralStatus).mockResolvedValueOnce({
+            isReferred: true,
+        } as never);
+        render(<PostPurchase />);
+
+        expect(
+            await screen.findByText(/over your subscription/)
+        ).toHaveTextContent("You can earn up to 12 € over your subscription!");
+        expect(await screen.findByRole("link")).toHaveTextContent(
+            "Claim my cashback"
+        );
+    });
+
+    it("words a referee's mixed plan as a floor over the subscription, never one-shot copy", async () => {
+        vi.mocked(actions.getMerchantInformation).mockReset();
+        vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce({
+            id: "0x1234",
+            onChainMetadata: { name: "Acme", domain: "acme.example" },
+            rewards: [mixedPlanCampaign],
+        });
+        vi.mocked(actions.getUserReferralStatus).mockResolvedValueOnce({
+            isReferred: true,
+        } as never);
+        render(<PostPurchase />);
+
+        expect(
+            await screen.findByText(/over your subscription/)
+        ).toHaveTextContent("You can earn from 4 € over your subscription!");
+        expect(screen.queryByText(/just earned/)).toBeNull();
+    });
+
+    it("falls back to the no-reward text for a percent-only plan, as the share button does", async () => {
+        vi.mocked(actions.getMerchantInformation).mockReset();
+        vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce({
+            id: "0x1234",
+            onChainMetadata: { name: "Acme", domain: "acme.example" },
+            rewards: [percentPlanCampaign],
+        });
+        render(<PostPurchase />);
+
+        expect(await screen.findByText(/Share this/)).toHaveTextContent(
+            "Share this with your friends and earn rewards!"
+        );
+        expect(screen.queryByText(/%/)).toBeNull();
+    });
+
+    it("never advertises the plan on a one-time order", async () => {
+        render(<PostPurchase rewardKind="purchase" />);
+
+        expect(await screen.findByText(/Earn/)).toHaveTextContent(
+            "Earn 20 € by sharing this with your friends!"
+        );
+    });
+
+    it("advertises the plan on a subscription order, whatever a one-shot campaign pays", async () => {
+        render(<PostPurchase rewardKind="subscription" />);
+
+        expect(await screen.findByText(/Earn up to/)).toHaveTextContent(
+            "Earn up to 30 € when your friends subscribe through your link!"
+        );
+    });
+
+    it("forwards the reward kind to the sharing page", async () => {
+        render(<PostPurchase rewardKind="subscription" />);
+
+        fireEvent.click(await screen.findByRole("button"));
+
+        await waitFor(() => {
+            expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
+                "post_purchase",
+                undefined,
+                undefined,
+                expect.objectContaining({ rewardKind: "subscription" })
+            );
+        });
+    });
+
+    it("keeps one-shot wording for a campaign that is not a plan", async () => {
+        vi.mocked(actions.getMerchantInformation).mockReset();
+        vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce({
+            id: "0x1234",
+            onChainMetadata: { name: "Acme", domain: "acme.example" },
+            rewards: [oneShotCampaign],
+        });
+        render(<PostPurchase />);
+
+        expect(await screen.findByText(/Earn/)).toHaveTextContent(
+            "Earn 20 € by sharing this with your friends!"
+        );
+    });
+});

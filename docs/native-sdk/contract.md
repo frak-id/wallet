@@ -20,6 +20,7 @@ Native adds six additive params; absent, the page renders exactly as before.
 | `clientId` | required | trap 1 |
 | `products` | required for product shares | array of `SharingPageProduct` |
 | `link` | required | the URL being shared |
+| `rewardKind` | optional | `subscription` or `purchase`: keeps the advertised reward to that kind of order, and is forwarded to `/install`; native SDKs do not send it |
 | `appName`, `logoUrl` | recommended | |
 | `shareTitle` | optional | per-call OS-share override, `str` capped at 120 — trap 4 |
 | `shareText` | optional | as above, capped at 280, control chars stripped |
@@ -157,6 +158,7 @@ is absent. Under native the SDK owns the whole install step; the page has no sig
 
 - `?formatted=1` returns `best.formatted` from the same `selectBestReward` the web uses — one money
   source of truth.
+- `best` leaves out subscription plans unless `plans=1` is sent, which native SDKs never send.
 - `lang` is accepted by `resolve` but **not** by `estimated-rewards`; there, locale is
   currency-driven: `eur→fr-FR`, `usd→en-US`, `gbp→en-GB`.
 - **Rate limits.** `resolve` is 60/min. `estimated-rewards` declares 90/min but is charged to the

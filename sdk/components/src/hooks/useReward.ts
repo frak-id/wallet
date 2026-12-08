@@ -1,22 +1,34 @@
 import {
     type InteractionTypeKey,
     type ProductDetails,
+    type RewardKind,
     sdkConfigStore,
 } from "@frak-labs/core-sdk";
 import { getMerchantRewards } from "@frak-labs/core-sdk/actions";
 import {
+    type BestReward,
+    isPlanReward,
     type RewardAudience,
     selectBestReward,
 } from "@frak-labs/core-sdk/rewards";
 import { useLayoutEffect, useState } from "preact/hooks";
+import { rewardWordingCopy, wordReward } from "@/i18n/rewardWording";
+import { useLang } from "./useLang";
+
+/** Percentage rewards carry no concrete amount to advertise. */
+export function isPercentFigure(best: BestReward): boolean {
+    return best.upTo || best.from
+        ? best.parts?.unit === "%"
+        : best.payoutType === "percentage";
+}
 
 /**
  * Hook to fetch and format the best reward for a given interaction type.
  *
- * Calls `getMerchantRewards`, which needs no client, so the amount shows as
- * soon as the SDK is set up. Picks the highest-value reward across all
- * matching live campaigns for the requested `audience` side, and returns it as
- * a formatted string.
+ * Calls `getMerchantRewards`, which needs no client, so the amount shows once
+ * the SDK is set up. Returns the best live reward for the `audience` side,
+ * worded in the active language ("up to …" for a plan ceiling, "from …" for a
+ * plan floor).
  *
  * @param shouldUseReward - Whether to fetch the reward at all
  * @param targetInteraction - Optional filter by interaction type (e.g. "purchase")
@@ -24,16 +36,27 @@ import { useLayoutEffect, useState } from "preact/hooks";
  * @param products - The products currently in view, when known. Purely
  * advisory (see `matchesProductScope`): deprioritizes campaigns matching none
  * of them, and changes nothing when omitted.
- * @returns The formatted reward (undefined for percentage rewards) and
- * `hasReward`, true once any matching reward exists, percentage included.
+ * @param rewardKind - The kind of order behind the surface: `"purchase"`
+ * never advertises a subscription campaign, `"subscription"` prefers one and
+ * falls back to the purchase campaigns a subscription checkout also earns.
+ * Omit it when unknown or when the product offers both.
+ * @returns The formatted reward (undefined for percentage rewards), `upTo`
+ * (a plan ceiling), `from` (a plan floor), `plan` (the reward comes from a
+ * subscription plan) and `hasReward`, true once any matching reward exists,
+ * percentage included.
  */
 export function useReward(
     shouldUseReward: boolean,
     targetInteraction?: InteractionTypeKey,
     audience?: RewardAudience,
-    products?: ProductDetails[]
+    products?: ProductDetails[],
+    rewardKind?: RewardKind
 ) {
+    const wording = rewardWordingCopy[useLang()];
     const [reward, setReward] = useState<string | undefined>(undefined);
+    const [upTo, setUpTo] = useState(false);
+    const [from, setFrom] = useState(false);
+    const [plan, setPlan] = useState(false);
     const [hasReward, setHasReward] = useState(false);
     const [isSetUp, setIsSetUp] = useState(isSdkSetUp);
 
@@ -59,19 +82,30 @@ export function useReward(
                     targetInteraction,
                     audience,
                     products,
+                    rewardKind,
                 });
                 setHasReward(best !== undefined);
-                // Percentage rewards carry no concrete amount to advertise.
-                if (best && best.payoutType !== "percentage") {
-                    setReward(best.formatted);
+                if (best && !isPercentFigure(best)) {
+                    setReward(wordReward(best, wording));
+                    setUpTo(best.upTo === true);
+                    setFrom(best.from === true);
+                    setPlan(isPlanReward(best));
                 }
             })
             .catch(() => {
                 // Silently swallow — reward text is non-critical
             });
-    }, [shouldUseReward, isSetUp, targetInteraction, audience, products]);
+    }, [
+        shouldUseReward,
+        isSetUp,
+        targetInteraction,
+        audience,
+        products,
+        rewardKind,
+        wording,
+    ]);
 
-    return { reward, hasReward };
+    return { reward, upTo, from, plan, hasReward };
 }
 
 /** A second copy of the SDK loaded after setup skips its own, so an existing client counts too. */

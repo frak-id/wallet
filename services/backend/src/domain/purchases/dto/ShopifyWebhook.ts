@@ -6,9 +6,11 @@ export type ShopifyOrderUpdateWebhookDto = Readonly<{
     test?: boolean;
     created_at: string;
     updated_at?: string;
-    customer: {
+    source_name?: string | null;
+    // Null on a guest or point-of-sale order.
+    customer?: {
         id: number;
-    };
+    } | null;
     token: string;
     checkout_token?: string;
     // When true, `line_items[].price` already carries tax.
@@ -22,6 +24,8 @@ export type ShopifyOrderUpdateWebhookDto = Readonly<{
         sku?: string;
         discount_allocations?: { amount: string }[];
         tax_lines?: { price: string }[];
+        selling_plan_id?: number | null;
+        selling_plan_allocation?: unknown;
     }[];
     note_attributes?: { name: string; value: string }[];
 }>;

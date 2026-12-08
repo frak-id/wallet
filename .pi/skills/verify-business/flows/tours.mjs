@@ -59,7 +59,7 @@ const BASICS = [
     "campaign-save-draft",
 ];
 
-// camp_003 is a Registration draft: no Products step, a fixed reward, multi-level off.
+// camp_003 is a Registration draft: no Products step, a fixed reward.
 const WIZARD_TOURS = [
     ["goals", "wizard-goals", ["campaign-goal", "campaign-goal"]],
     [
@@ -87,15 +87,7 @@ const WIZARD_TOURS = [
             "campaign-reward-qualify",
         ],
     ],
-    ["referral-chain", "wizard-chain", ["campaign-chain-toggle"]],
     ["validation", "wizard-review", ["campaign-summary", "campaign-publish"]],
-];
-
-const CHAIN_ON = [
-    "campaign-chain-toggle",
-    "campaign-chain-share",
-    "campaign-chain-levels",
-    "campaign-chain-preview",
 ];
 
 const PRODUCTS_SELECTED = [
@@ -245,12 +237,6 @@ export default async ({ page, step, expect }) => {
     for (const [segment, name, targets] of WIZARD_TOURS) {
         await goTo(segment, continueButton);
         await openTour(targets.length);
-        if (segment === "referral-chain") {
-            await choose(page.getByRole("switch"), CHAIN_ON.length, "chain-on");
-            await walkTour(name, CHAIN_ON, { fullTour: false });
-            await page.getByRole("switch").click();
-            continue;
-        }
         await walkTour(name, targets, { fullTour: false });
     }
 

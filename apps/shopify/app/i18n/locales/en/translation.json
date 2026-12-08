@@ -26,6 +26,7 @@
             "general": "General",
             "pixel": "Order tracking",
             "webhook": "Order updates",
+            "subscriptions": "Subscriptions (Recharge)",
             "theme": "Theme"
         },
         "home": "Home"
@@ -240,6 +241,46 @@
             }
         }
     },
+    "subscriptions": {
+        "description": "Connect Recharge so Frak can recognize subscription orders and reward subscribers as they keep paying. The token needs the read_orders and read_subscriptions scopes. This is optional.",
+        "unavailable": "We could not load the subscription status. Refresh the page in a few seconds. If it keeps failing, email hello@frak-labs.com.",
+        "noMerchant": "Your store is not connected to Frak yet. Finish step 1 of the setup guide above, then come back to connect Recharge.",
+        "connected": "{{provider}} is connected.",
+        "connectedTokenRejected": "{{provider}} is connected but its token was rejected.",
+        "providers": {
+            "recharge": "Recharge"
+        },
+        "fields": {
+            "token": "Recharge API token",
+            "tokenDetails": "Create it in Recharge under “Tools & apps” > “API tokens”, with the read_orders and read_subscriptions scopes. Frak stores it encrypted and never shows it again."
+        },
+        "actions": {
+            "connect": "Connect",
+            "reconnect": "Reconnect",
+            "disconnect": "Disconnect"
+        },
+        "disconnectModal": {
+            "heading": "Disconnect Recharge?",
+            "body": "Frak will stop recognizing subscription orders, so renewals no longer count toward rewards until you reconnect. If you reconnect within 7 days, the orders received in between are still counted.",
+            "cancel": "Cancel"
+        },
+        "messages": {
+            "connected": "Recharge connected",
+            "disconnected": "Recharge disconnected"
+        },
+        "lastError": {
+            "heading": "Your Recharge connection is not working. Paste a new token.",
+            "body": "Recharge rejected the token. Subscription orders are not recognized until you paste a valid token. Orders from the last 7 days will be counted once your token works again.",
+            "bodyAt": "Recharge rejected the token on {{date}} (UTC). Subscription orders are not recognized until you paste a valid token. Orders from the last 7 days will be counted once your token works again."
+        },
+        "errors": {
+            "invalidToken": "Recharge rejected this token. Check that it is correct and has the read_orders and read_subscriptions scopes.",
+            "webhookMissing": "Set up order tracking in “Order updates” first, then connect again.",
+            "unavailable": "Recharge could not be reached. Try again in a few seconds.",
+            "failed": "We could not connect Recharge. Try again. If it keeps failing, email hello@frak-labs.com.",
+            "disconnect": "We could not disconnect Recharge. Try again. If it keeps failing, email hello@frak-labs.com."
+        }
+    },
     "theme": {
         "title": "Theme",
         "connected": "Frak is on in your theme",
@@ -326,6 +367,9 @@
             "referrer": "Ambassador",
             "referee": "Referred customer",
             "tiered": "Varies by order total",
+            "subscription": "Subscription",
+            "step": "reward {{from}}",
+            "steps": "rewards {{from}} to {{to}}",
             "viewDetails": "View details",
             "statusDraft": "Draft",
             "statusActive": "Active",

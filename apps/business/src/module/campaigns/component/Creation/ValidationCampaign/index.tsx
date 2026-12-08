@@ -12,10 +12,8 @@ import {
     isAdvancedScope,
 } from "@/module/campaigns/component/Creation/ProductsCampaign/utils";
 import { DEFAULT_PREVIEW_DEPTH } from "@/module/campaigns/component/Creation/ReferralChainCampaign/utils";
-import {
-    draftToRewardForm,
-    splitTargetCpa,
-} from "@/module/campaigns/component/Creation/RewardCampaign/utils";
+import { splitTargetCpa } from "@/module/campaigns/component/Creation/RewardCampaign/cpa";
+import { draftToRewardForm } from "@/module/campaigns/component/Creation/RewardCampaign/utils";
 import { WizardStep } from "@/module/campaigns/component/Creation/WizardStep";
 import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCurrencyGlyph";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
@@ -23,7 +21,11 @@ import { useStatusTransition } from "@/module/campaigns/hook/useStatusTransition
 import { campaignsQueryKey } from "@/module/campaigns/queries/queryKeys";
 import { getCapPeriod } from "@/module/campaigns/utils/capPeriods";
 import { useIsDemoMode } from "@/module/common/atoms/demoMode";
-import { DetailRow, DetailValue } from "@/module/common/component/DetailRow";
+import {
+    DetailRow,
+    DetailValue,
+    DetailValueWithHint,
+} from "@/module/common/component/DetailRow";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
 import { getCountryName } from "@/module/common/utils/countries";
 import { formatDate } from "@/module/common/utils/formatDate";
@@ -39,6 +41,7 @@ import {
 } from "@/stores/campaignStore";
 import { InfoBanner } from "../InfoBanner";
 import { CampaignLaunched } from "./CampaignLaunched";
+import { SubscriptionRewardRows } from "./SubscriptionRewardRows";
 
 const FORM_ID = "campaign-validation-form";
 const EMPTY = "—";
@@ -211,15 +214,10 @@ function DetailRows({ draft }: { draft: CampaignDraft }) {
                 </Inline>
             </DetailRow>
 
-            <DetailRow label={t("campaigns.create.validation.trigger")}>
-                {trigger ? (
-                    <DetailValue>
-                        {t(`campaigns.create.reward.trigger.${trigger}`)}
-                    </DetailValue>
-                ) : (
-                    <DetailValue muted>{EMPTY}</DetailValue>
-                )}
-            </DetailRow>
+            <TriggerRow
+                trigger={trigger}
+                isSubscription={reward.subscription}
+            />
 
             {isPurchase && <ProductScopeRow draft={draft} />}
 
@@ -255,15 +253,19 @@ function DetailRows({ draft }: { draft: CampaignDraft }) {
             />
 
             {/* Basis only exists for computed rewards on a scoped campaign. */}
-            {draft.rule.productScope && reward.model !== "fixed" && (
-                <DetailRow label={t("campaigns.create.validation.rewardBasis")}>
-                    <DetailValue>
-                        {t(
-                            `campaigns.create.reward.basis.${reward.rewardBasis}.title` as "campaigns.create.reward.basis.basket.title"
-                        )}
-                    </DetailValue>
-                </DetailRow>
-            )}
+            {draft.rule.productScope &&
+                !reward.subscription &&
+                reward.model !== "fixed" && (
+                    <DetailRow
+                        label={t("campaigns.create.validation.rewardBasis")}
+                    >
+                        <DetailValue>
+                            {t(
+                                `campaigns.create.reward.basis.${reward.rewardBasis}.title` as "campaigns.create.reward.basis.basket.title"
+                            )}
+                        </DetailValue>
+                    </DetailRow>
+                )}
 
             <ConditionRows
                 draft={draft}
@@ -272,6 +274,42 @@ function DetailRows({ draft }: { draft: CampaignDraft }) {
                 isPurchase={isPurchase}
             />
         </>
+    );
+}
+
+/** The rewarded action; a plan starts on the first payment of a subscription. */
+function TriggerRow({
+    trigger,
+    isSubscription,
+}: {
+    trigger: CampaignDraft["rule"]["trigger"] | undefined;
+    isSubscription: boolean;
+}) {
+    const { t } = useTranslation();
+    const label = t("campaigns.create.validation.trigger");
+    if (isSubscription) {
+        return (
+            <DetailRow label={label} tall>
+                <DetailValueWithHint
+                    hint={t(
+                        "campaigns.create.validation.subscription.triggerHint"
+                    )}
+                >
+                    {t("campaigns.create.reward.trigger.subscription")}
+                </DetailValueWithHint>
+            </DetailRow>
+        );
+    }
+    return (
+        <DetailRow label={label}>
+            {trigger ? (
+                <DetailValue>
+                    {t(`campaigns.create.reward.trigger.${trigger}`)}
+                </DetailValue>
+            ) : (
+                <DetailValue muted>{EMPTY}</DetailValue>
+            )}
+        </DetailRow>
     );
 }
 
@@ -302,11 +340,29 @@ function ConditionRows({
             </DetailRow>
 
             {isPurchase && reward.model !== "tiered" && (
-                <DetailRow label={t("campaigns.create.validation.minPurchase")}>
+                <DetailRow
+                    label={t(
+                        reward.subscription
+                            ? "campaigns.create.validation.subscription.minPurchase"
+                            : "campaigns.create.validation.minPurchase"
+                    )}
+                >
                     <DetailValue>
                         {minPurchase > 0
                             ? `${minPurchase} ${currencyGlyph}`
                             : t("campaigns.create.validation.minPurchaseNone")}
+                    </DetailValue>
+                </DetailRow>
+            )}
+
+            {reward.excludeSubscriptions && (
+                <DetailRow
+                    label={t("campaigns.create.validation.subscriptionOrders")}
+                >
+                    <DetailValue>
+                        {t(
+                            "campaigns.create.validation.subscriptionOrdersExcluded"
+                        )}
                     </DetailValue>
                 </DetailRow>
             )}
@@ -317,9 +373,12 @@ function ConditionRows({
                 >
                     {reward.lockupDays ? (
                         <DetailValue>
-                            {t("campaigns.create.validation.lockupValue", {
-                                count: Number(reward.lockupDays),
-                            })}
+                            {t(
+                                reward.subscription
+                                    ? "campaigns.create.validation.subscription.lockupValue"
+                                    : "campaigns.create.validation.lockupValue",
+                                { count: Number(reward.lockupDays) }
+                            )}
                         </DetailValue>
                     ) : (
                         <DetailValue>
@@ -419,6 +478,15 @@ function RewardRows({
             ? "campaigns.create.validation.targetCpa"
             : "campaigns.create.validation.targetCpaReward"
     );
+
+    if (reward.subscription) {
+        return (
+            <SubscriptionRewardRows
+                reward={reward}
+                currencyGlyph={currencyGlyph}
+            />
+        );
+    }
 
     if (reward.model === "tiered") {
         const tiers = reward.globalCpaTiers;

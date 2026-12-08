@@ -26,3 +26,8 @@ export function safeRatio(num: number, denom: number): number {
     const value = num / denom;
     return Number.isFinite(value) ? value : 0;
 }
+
+/** Rounds to 6 decimals, dropping sub-cent float drift from summed amounts. */
+export function roundAmount(amount: number): number {
+    return Math.round(amount * 1_000_000) / 1_000_000;
+}

@@ -47,24 +47,28 @@ function draftToCampaign(draft: CampaignDraft): Campaign {
 }
 
 function toRewardSummary(reward: RewardDefinition): CampaignListReward {
+    const cycles = reward.cycles ? { cycles: reward.cycles } : {};
     switch (reward.amountType) {
         case "fixed":
             return {
                 recipient: reward.recipient,
                 amountType: "fixed",
                 amount: reward.amount,
+                ...cycles,
             };
         case "percentage":
             return {
                 recipient: reward.recipient,
                 amountType: "percentage",
                 percent: reward.percent,
+                ...cycles,
             };
         case "tiered":
             return {
                 recipient: reward.recipient,
                 amountType: "tiered",
                 tiers: reward.tiers,
+                ...cycles,
             };
     }
 }

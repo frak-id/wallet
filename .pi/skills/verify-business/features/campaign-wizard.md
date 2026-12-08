@@ -1,6 +1,6 @@
 # Campaign wizard
 
-A full-screen, step-by-step form to create a campaign or resume a draft: basics, goals, territory, budget & schedule, products (sales goals only), reward setup, referral chain and validation, with a step list on the left and Continue/Back/Save as draft/Cancel actions.
+A full-screen, step-by-step form to create a campaign or resume a draft: basics, goal, countries, budget and schedule, products (sales goals only), rewards and review, with a step list on the left and Continue/Back/Save as draft/Cancel actions.
 
 ## Sub-features
 
@@ -9,12 +9,13 @@ A full-screen, step-by-step form to create a campaign or resume a draft: basics,
 - `wizard-resume` reopens a draft with its saved values from the detail sheet's `link "Edit campaign"`.
 - `wizard-budget` sets the budget period (`radio "Whole campaign|Per day|Per week|Per month"`), `spinbutton "Budget amount"` and the schedule (`radio "Start immediately…"`, `"Start date only…"`, `"Start + End date…"`).
 - `wizard-reward` sets the reward model and the ambassador / referee amounts.
+- `wizard-subscription` builds a subscription plan; see [Subscription plan](./subscription-plan.md).
 
 ## How to get to it (user POV)
 
 - Campaign list → `link "Create campaign"` (in the page or in the header).
 - Campaign list → a draft row → detail sheet → `link "Edit campaign"`.
-- A step's URL directly: `/m/$id/campaigns/draft/<id>/<step>` with step `goals`, `territory`, `budget`, `products`, `reward`, `referral-chain`, `validation` (empty step = basics).
+- A step's URL directly: `/m/$id/campaigns/draft/<id>/<step>` with step `goals`, `territory`, `budget`, `products`, `reward`, `validation` (empty step = basics). There is no multi-level referral step.
 
 ## Driving it with verify-business.sh
 
@@ -29,7 +30,7 @@ Preconditions:
 ## Gotchas
 
 - `Create new campaign` exists twice on the list (header and main); scope it.
-- Step numbers are not stable: a new campaign lists 8 steps (with `Products`), `camp_003` lists 7 (no `Products`). Match steps by name.
+- Step numbers are not stable: a Sales or Subscriptions campaign lists 7 steps (with `Products`), `camp_003` lists 6 (no `Products`). Match steps by name.
 - Continue in demo mode never reaches the backend: `useSaveCampaign` fakes the save after 300 ms and assigns a demo id. It proves the form and navigation, not that the API accepts the payload.
 - A draft row click opens the detail sheet, not the wizard.
 - The step list's accessible names come from `common.stepper.*` in the business translations, passed by `WizardLayout` to the design-system Stepper's `stepLabel`; the store creation wizard uses the same layout.

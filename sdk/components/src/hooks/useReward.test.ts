@@ -15,6 +15,7 @@ describe("useReward", () => {
 
     afterEach(() => {
         vi.restoreAllMocks();
+        document.documentElement.lang = "";
     });
 
     it("should return undefined reward initially", () => {
@@ -576,6 +577,228 @@ describe("useReward", () => {
 
         await waitFor(() => {
             expect(result.current.reward).toContain("5");
+        });
+    });
+
+    it.each([
+        ["en", "up to "],
+        ["fr", "jusqu’à "],
+    ] as const)(
+        "words a subscription plan as a ceiling in %s",
+        async (lang, prefix) => {
+            document.documentElement.lang = lang;
+            vi.mocked(getMerchantRewards).mockResolvedValue([
+                {
+                    campaignId: "sub",
+                    name: "Sub",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: {
+                        payoutType: "fixed",
+                        amount: {
+                            amount: 10,
+                            eurAmount: 10,
+                            usdAmount: 10,
+                            gbpAmount: 10,
+                        },
+                    },
+                    subscription: {
+                        steps: [
+                            {
+                                from: 1,
+                                to: 3,
+                                referrer: {
+                                    payoutType: "fixed",
+                                    amount: {
+                                        amount: 10,
+                                        eurAmount: 10,
+                                        usdAmount: 10,
+                                        gbpAmount: 10,
+                                    },
+                                },
+                            },
+                        ],
+                    },
+                },
+            ]);
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(
+                    new RegExp(`^${prefix}30\\u00a0€$`)
+                );
+            });
+        }
+    );
+
+    describe("subscription plans", () => {
+        const eur = (amount: number) => ({
+            amount,
+            eurAmount: amount,
+            usdAmount: amount,
+            gbpAmount: amount,
+        });
+        const fixed = (amount: number) =>
+            ({ payoutType: "fixed", amount: eur(amount) }) as const;
+        const percent = (value: number, cap?: number) =>
+            ({
+                payoutType: "percentage",
+                percent: value,
+                percentOf: "purchase_amount",
+                maxAmount: cap === undefined ? undefined : eur(cap),
+            }) as const;
+
+        function mockPlan(
+            leading: ReturnType<typeof fixed> | ReturnType<typeof percent>,
+            renewal: ReturnType<typeof fixed> | ReturnType<typeof percent>
+        ) {
+            vi.mocked(getMerchantRewards).mockResolvedValue([
+                {
+                    campaignId: "sub",
+                    name: "Sub",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: leading,
+                    subscription: {
+                        steps: [
+                            { from: 1, to: 1, referrer: leading },
+                            { from: 2, to: 4, referrer: renewal },
+                        ],
+                    },
+                },
+            ]);
+        }
+
+        it("reports a ceiling as `upTo`", async () => {
+            mockPlan(fixed(10), fixed(5));
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(/^up to 25\u00a0€$/);
+            });
+            expect(result.current.upTo).toBe(true);
+            expect(result.current.from).toBe(false);
+            expect(result.current.plan).toBe(true);
+        });
+
+        it("keeps a plan out of a one-time reward and a one-shot campaign out of a subscription one", async () => {
+            vi.mocked(getMerchantRewards).mockResolvedValue([
+                {
+                    campaignId: "one-shot",
+                    name: "One shot",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: fixed(7),
+                },
+                {
+                    campaignId: "sub",
+                    name: "Sub",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: fixed(10),
+                    subscription: {
+                        steps: [
+                            { from: 1, to: 1, referrer: fixed(10) },
+                            { from: 2, to: 4, referrer: fixed(5) },
+                        ],
+                    },
+                },
+            ]);
+
+            const oneTime = renderHook(() =>
+                useReward(true, undefined, undefined, undefined, "purchase")
+            );
+            const subscription = renderHook(() =>
+                useReward(true, undefined, undefined, undefined, "subscription")
+            );
+
+            await waitFor(() => {
+                expect(oneTime.result.current.reward).toMatch(/^7\u00a0€$/);
+                expect(subscription.result.current.reward).toMatch(
+                    /^up to 25\u00a0€$/
+                );
+            });
+            expect(oneTime.result.current.plan).toBe(false);
+            expect(subscription.result.current.plan).toBe(true);
+        });
+
+        it("shows the money ceiling of a plan whose first payment is a capped percentage", async () => {
+            mockPlan(percent(10, 4), fixed(2));
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(/^up to 10\u00a0€$/);
+            });
+        });
+
+        it("hides the figure of a percentage-per-payment plan, but reports a reward", async () => {
+            mockPlan(percent(20), percent(10));
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.hasReward).toBe(true);
+            });
+            expect(result.current.reward).toBeUndefined();
+        });
+
+        it("words a mixed plan's money floor as `from`, never as a ceiling", async () => {
+            mockPlan(fixed(10), percent(20));
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(/^from 10\u00a0€$/);
+            });
+            expect(result.current.upTo).toBe(false);
+            expect(result.current.from).toBe(true);
+            expect(result.current.plan).toBe(true);
+        });
+
+        it("words the floor in French", async () => {
+            document.documentElement.lang = "fr";
+            mockPlan(fixed(10), percent(20));
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(
+                    /^à partir de 10\u00a0€$/
+                );
+            });
+        });
+
+        it("shows the floor of a percentage-led plan that renews in money", async () => {
+            mockPlan(percent(10), fixed(3));
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(/^from 9\u00a0€$/);
+            });
+        });
+
+        it("reports no plan for a one-shot reward", async () => {
+            vi.mocked(getMerchantRewards).mockResolvedValue([
+                {
+                    campaignId: "one-shot",
+                    name: "One shot",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: fixed(8),
+                },
+            ]);
+
+            const { result } = renderHook(() => useReward(true, undefined));
+
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(/^8\u00a0€$/);
+            });
+            expect(result.current.plan).toBe(false);
+            expect(result.current.from).toBe(false);
         });
     });
 });

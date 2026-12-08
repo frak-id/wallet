@@ -16,7 +16,7 @@ import {
     expect,
     test,
 } from "@/tests/vitest-fixtures";
-import { InstallView } from "./InstallView";
+import { InstallView, installRewardContext } from "./InstallView";
 
 // `vi.hoisted` because the factory below runs while `InstallView` is being
 // imported, which is before a plain `const` would have been initialised.
@@ -1607,5 +1607,48 @@ describe("InstallView — install-code branch, unclaimed reward", () => {
         expect(
             await screen.findByRole("heading", { level: 1 })
         ).toHaveTextContent("installCode.title");
+    });
+});
+
+describe("installRewardContext", () => {
+    const pending = { amount: "12 \u20ac", daysLeft: 2 };
+
+    const subscription = { steps: [{ from: 1, to: 3 }] };
+
+    test("words a plan estimate with the plan copy", () => {
+        expect(
+            installRewardContext(undefined, {
+                formatted: "30 \u20ac",
+                subscription,
+            })
+        ).toBe("plan");
+    });
+
+    test("words a plan with no ceiling just the same", () => {
+        expect(
+            installRewardContext(undefined, {
+                formatted: "10 \u20ac",
+                subscription,
+            })
+        ).toBe("plan");
+    });
+
+    test("keeps the plain copy for a one-off estimate", () => {
+        expect(
+            installRewardContext(undefined, { formatted: "12 \u20ac" })
+        ).toBeUndefined();
+    });
+
+    test("keeps the plain copy for a pending reward, which is already earned", () => {
+        expect(
+            installRewardContext(pending, {
+                formatted: "30 \u20ac",
+                subscription,
+            })
+        ).toBeUndefined();
+    });
+
+    test("falls back to the reward-free copy without any reward", () => {
+        expect(installRewardContext(undefined, undefined)).toBe("noReward");
     });
 });

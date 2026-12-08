@@ -6,6 +6,10 @@ export const body = style({
     padding: alias.spacing.l,
 });
 
+export const notice = style({
+    marginBottom: alias.spacing.l,
+});
+
 export const tabsContent = style({
     marginTop: alias.spacing.l,
 });

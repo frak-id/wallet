@@ -4,6 +4,7 @@ import type {
     ModalRpcStepsResultType,
     ModalStepTypes,
 } from "@frak-labs/core-sdk";
+import { parseRewardKind } from "@frak-labs/core-sdk/rewards";
 import {
     Deferred,
     type ExtractReturnType,
@@ -168,6 +169,9 @@ export const handleDisplayModal = async (
         targetInteraction: normalizeTargetInteraction(
             placement?.targetInteraction ?? params[1]?.targetInteraction
         ),
+        rewardKind:
+            parseRewardKind(placement?.rewardKind) ??
+            parseRewardKind(metadata?.rewardKind),
         configMetadata,
         placement: placementId,
         i18n: {

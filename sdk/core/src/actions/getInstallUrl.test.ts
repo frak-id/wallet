@@ -66,6 +66,30 @@ describe("getInstallUrl", () => {
         expect(url).toBe(`https://wallet.frak.id/i?m=${COMPACT_MERCHANT}`);
     });
 
+    it("carries the reward kind in the query", async () => {
+        getClientIdAsync.mockRejectedValue(new Error("no id"));
+
+        const url = await getInstallUrl({
+            merchantId: MERCHANT_ID,
+            rewardKind: "subscription",
+        });
+
+        expect(url).toBe(
+            `https://wallet.frak.id/i?m=${COMPACT_MERCHANT}&rewardKind=subscription`
+        );
+    });
+
+    it("drops a reward kind that is not subscription or purchase", async () => {
+        getClientIdAsync.mockRejectedValue(new Error("no id"));
+
+        const url = await getInstallUrl({
+            merchantId: MERCHANT_ID,
+            rewardKind: "all&x=1" as never,
+        });
+
+        expect(url).toBe(`https://wallet.frak.id/i?m=${COMPACT_MERCHANT}`);
+    });
+
     it("carries checkoutToken in the query, before the fragment", async () => {
         const url = await getInstallUrl({
             merchantId: MERCHANT_ID,

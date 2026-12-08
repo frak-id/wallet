@@ -135,6 +135,10 @@ type SelectBestRewardFixture = FixtureBase & {
               lockupDurationDays: number | null;
               isProductScoped: boolean;
               matchedProductIds: (string | undefined)[] | null;
+              /** The figure is a subscription plan ceiling, not a reward as such. */
+              upTo: boolean;
+              /** The figure is a subscription plan floor: more follows. */
+              from: boolean;
           } & FormattedExpectation)
         | null;
 };
@@ -234,6 +238,7 @@ const campaign = (opts: {
     productScope?: MerchantReward["productScope"];
     expiresAt?: string | null;
     defaultLockupSeconds?: number;
+    subscription?: MerchantReward["subscription"];
 }): MerchantReward => ({
     campaignId: opts.id,
     name: opts.id,
@@ -244,6 +249,7 @@ const campaign = (opts: {
     productScope: opts.productScope,
     expiresAt: opts.expiresAt ?? null,
     defaultLockupSeconds: opts.defaultLockupSeconds,
+    subscription: opts.subscription,
 });
 
 const startsAt = (iso: string): MerchantReward["conditions"] => [
@@ -478,6 +484,8 @@ function selectBestRewardFixture(
                   lockupDurationDays: best.lockupDurationDays ?? null,
                   isProductScoped: best.isProductScoped,
                   matchedProductIds: productIds(best.matchedProducts),
+                  upTo: best.upTo === true,
+                  from: best.from === true,
               }
             : null,
     };
@@ -873,6 +881,69 @@ function buildFixtures(): Fixture[] {
                     id: "campaign-tiered",
                     referrer: tieredWithAmounts,
                     conditions: minPurchase(1500),
+                }),
+            ],
+            selectionOptions()
+        ),
+        selectBestRewardFixture(
+            "best-reward-subscription-plan",
+            "selectBestReward: a fixed plan outranks a bigger one-shot and reports its whole-plan total as a ceiling",
+            [
+                campaign({
+                    id: "campaign-one-shot",
+                    referrer: fixedReward(flat(20)),
+                }),
+                campaign({
+                    id: "campaign-plan",
+                    referrer: fixedReward(flat(10)),
+                    subscription: {
+                        steps: [
+                            { from: 1, to: 1, referrer: fixedReward(flat(10)) },
+                            { from: 2, to: 5, referrer: fixedReward(flat(5)) },
+                        ],
+                    },
+                }),
+            ],
+            selectionOptions()
+        ),
+        selectBestRewardFixture(
+            "best-reward-subscription-percentage-plan",
+            "selectBestReward: a plan of shares of each payment reports its highest percent as a ceiling",
+            [
+                campaign({
+                    id: "campaign-percent-plan",
+                    referrer: uncappedPercentage(20),
+                    subscription: {
+                        steps: [
+                            {
+                                from: 1,
+                                to: 1,
+                                referrer: uncappedPercentage(20),
+                            },
+                            {
+                                from: 2,
+                                to: 6,
+                                referrer: uncappedPercentage(10),
+                            },
+                        ],
+                    },
+                }),
+            ],
+            selectionOptions()
+        ),
+        selectBestRewardFixture(
+            "best-reward-subscription-no-ceiling",
+            "selectBestReward: money mixed with an uncapped share has no ceiling, so its money shows as a floor (from), never upTo",
+            [
+                campaign({
+                    id: "campaign-mixed-plan",
+                    referrer: fixedReward(flat(10)),
+                    subscription: {
+                        steps: [
+                            { from: 1, to: 1, referrer: fixedReward(flat(10)) },
+                            { from: 2, to: 5, referrer: uncappedPercentage(5) },
+                        ],
+                    },
                 }),
             ],
             selectionOptions()

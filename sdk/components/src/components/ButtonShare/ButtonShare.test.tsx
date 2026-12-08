@@ -41,6 +41,9 @@ describe("ButtonShare", () => {
         });
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: undefined,
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: false,
         });
         vi.mocked(useLangHook.useLang).mockReturnValue("en");
@@ -105,6 +108,9 @@ describe("ButtonShare", () => {
     it("should substitute {REWARD} placeholder when reward is available", () => {
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: "10 eur",
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: true,
         });
 
@@ -113,9 +119,104 @@ describe("ButtonShare", () => {
         expect(button).toHaveTextContent("Earn up to 10 eur!");
     });
 
+    it.each([
+        [
+            "en",
+            "Share and earn up to {REWARD}!",
+            "up to 30 €",
+            "Share and earn up to 30 €!",
+        ],
+        [
+            "en",
+            "Share and earn Up To {REWARD}!",
+            "up to 30 €",
+            "Share and earn Up To 30 €!",
+        ],
+        [
+            "en",
+            "Share and earn {REWARD}!",
+            "up to 30 €",
+            "Share and earn up to 30 €!",
+        ],
+        [
+            "fr",
+            "Partagez et gagnez jusqu'à {REWARD} !",
+            "jusqu’à 30 €",
+            "Partagez et gagnez jusqu'à 30 € !",
+        ],
+        [
+            "fr",
+            "Partagez et gagnez jusqu’à {REWARD} !",
+            "jusqu’à 30 €",
+            "Partagez et gagnez jusqu’à 30 € !",
+        ],
+        [
+            "fr",
+            "Partagez et gagnez {REWARD} !",
+            "jusqu’à 30 €",
+            "Partagez et gagnez jusqu’à 30 € !",
+        ],
+    ] as const)(
+        "words a plan ceiling once in %s: %s",
+        (lang, text, reward, expected) => {
+            vi.mocked(useLangHook.useLang).mockReturnValue(lang);
+            vi.mocked(useRewardHook.useReward).mockReturnValue({
+                reward,
+                upTo: true,
+                from: false,
+                plan: true,
+                hasReward: true,
+            });
+
+            render(<ButtonShare text={text} />);
+
+            expect(screen.getByRole("button")).toHaveTextContent(expected);
+        }
+    );
+
+    it.each([
+        [
+            "en",
+            "Share and earn {REWARD}!",
+            "from 10 €",
+            "Share and earn from 10 €!",
+        ],
+        [
+            "en",
+            "Share and earn up to {REWARD}!",
+            "from 10 €",
+            "Share and earn from 10 €!",
+        ],
+        [
+            "fr",
+            "Partagez et gagnez jusqu’à {REWARD} !",
+            "à partir de 10 €",
+            "Partagez et gagnez à partir de 10 € !",
+        ],
+    ] as const)(
+        "words a plan floor, never a ceiling, in %s: %s",
+        (lang, text, reward, expected) => {
+            vi.mocked(useLangHook.useLang).mockReturnValue(lang);
+            vi.mocked(useRewardHook.useReward).mockReturnValue({
+                reward,
+                upTo: false,
+                from: true,
+                plan: true,
+                hasReward: true,
+            });
+
+            render(<ButtonShare text={text} />);
+
+            expect(screen.getByRole("button")).toHaveTextContent(expected);
+        }
+    );
+
     it("should use noRewardText when {REWARD} placeholder is present but no reward is available", () => {
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: undefined,
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: false,
         });
 
@@ -132,6 +233,9 @@ describe("ButtonShare", () => {
     it("should strip {REWARD} placeholder when no reward and no noRewardText", () => {
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: undefined,
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: false,
         });
 
@@ -148,6 +252,9 @@ describe("ButtonShare", () => {
         });
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: "10 eur",
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: true,
         });
 
@@ -158,6 +265,7 @@ describe("ButtonShare", () => {
         );
         expect(useRewardHook.useReward).toHaveBeenCalledWith(
             true,
+            undefined,
             undefined,
             undefined,
             undefined
@@ -177,6 +285,7 @@ describe("ButtonShare", () => {
             false,
             undefined,
             undefined,
+            undefined,
             undefined
         );
     });
@@ -187,6 +296,7 @@ describe("ButtonShare", () => {
         expect(button).toHaveTextContent("Share and earn!");
         expect(useRewardHook.useReward).toHaveBeenCalledWith(
             false,
+            undefined,
             undefined,
             undefined,
             undefined
@@ -286,6 +396,7 @@ describe("ButtonShare", () => {
             true,
             "custom.customerMeeting",
             undefined,
+            undefined,
             undefined
         );
     });
@@ -329,5 +440,66 @@ describe("ButtonShare", () => {
                 { products: [{ title: "Boots", sku: "SHOE-42" }] }
             );
         });
+    });
+    it("should pass rewardKind to useReward and the sharing page", async () => {
+        render(<ButtonShare text="Earn {REWARD}!" rewardKind="subscription" />);
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            "subscription"
+        );
+
+        fireEvent.click(screen.getByRole("button"));
+
+        await waitFor(() => {
+            expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
+                "share_button",
+                undefined,
+                undefined,
+                { products: undefined, rewardKind: "subscription" }
+            );
+        });
+    });
+
+    it("should ignore a rewardKind that is not a reward kind", () => {
+        render(
+            <ButtonShare text="Earn {REWARD}!" rewardKind={"all" as never} />
+        );
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            undefined
+        );
+    });
+
+    it("should let the placement rewardKind win over the attribute", () => {
+        coreSdk.sdkConfigStore.setConfig({
+            isResolved: true,
+            merchantId: "merchant-1",
+            placements: { hero: { rewardKind: "purchase" } },
+        });
+
+        render(
+            <ButtonShare
+                placement="hero"
+                text="Earn {REWARD}!"
+                rewardKind="subscription"
+            />
+        );
+
+        expect(useRewardHook.useReward).toHaveBeenCalledWith(
+            true,
+            undefined,
+            undefined,
+            undefined,
+            "purchase"
+        );
+        coreSdk.sdkConfigStore.clearCache();
     });
 });

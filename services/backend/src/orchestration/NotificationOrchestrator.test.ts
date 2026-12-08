@@ -97,3 +97,82 @@ describe("NotificationOrchestrator reward events", () => {
         );
     });
 });
+
+describe("NotificationOrchestrator unnamed merchant", () => {
+    const sendFor = async (
+        type: "reward_pending" | "reward_settled" | "reward_step_unlocked"
+    ) => {
+        const { handle, sendAndStore } = setup();
+        await handle({
+            type,
+            notifications: [
+                { wallets: ["0xabc"], merchantId: "unknown", rewardCount: 1 },
+            ],
+        });
+        return sendAndStore.mock.calls[0]?.[0].payload;
+    };
+
+    it("falls back to a store in a pending reward", async () => {
+        const payload = await sendFor("reward_pending");
+
+        expect(payload.en.title).toBe("A store rewarded you!");
+        expect(payload.fr.title).toBe("Une boutique vous a récompensé !");
+    });
+
+    it("falls back to a store in a settled reward", async () => {
+        const payload = await sendFor("reward_settled");
+
+        expect(payload.en.body).toBe(
+            "Your reward from a store is in your wallet."
+        );
+        expect(payload.fr.body).toBe(
+            "Votre récompense d'une boutique est dans votre porte-monnaie."
+        );
+    });
+
+    it("falls back to a store in a step unlock", async () => {
+        const payload = await sendFor("reward_step_unlocked");
+
+        expect(payload.en.body).toBe("A reward was unlocked at a store.");
+        expect(payload.fr.body).toBe(
+            "Une récompense a été débloquée chez une boutique."
+        );
+    });
+});
+
+describe("NotificationOrchestrator reward_step_unlocked", () => {
+    const send = async (eurAmount?: number) => {
+        const { handle, sendAndStore } = setup();
+        await handle({
+            type: "reward_step_unlocked",
+            notifications: [
+                {
+                    wallets: ["0xabc"],
+                    merchantId: "m-1",
+                    rewardCount: 1,
+                    eurAmount,
+                },
+            ],
+        });
+        return sendAndStore.mock.calls[0]?.[0];
+    };
+
+    it("says what unlocked, and nothing about the friend", async () => {
+        const sent = await send(5);
+
+        expect(sent.type).toBe("reward_step_unlocked");
+        expect(sent.payload.en.body).toBe("+€5 unlocked at Nike.");
+        expect(sent.payload.fr.body).toMatch(
+            /^Vous avez débloqué 5\s€ chez Nike\.$/
+        );
+    });
+
+    it("still announces an unlock whose token has no price", async () => {
+        const sent = await send();
+
+        expect(sent.payload.en.body).toBe("A reward was unlocked at Nike.");
+        expect(sent.payload.fr.body).toBe(
+            "Une récompense a été débloquée chez Nike."
+        );
+    });
+});

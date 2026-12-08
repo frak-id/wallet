@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { PurchaseRepository } from "../domain/purchases";
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
 import type { PurchasePayload } from "../domain/rewards/types";
 import { PurchaseInteractionCreator } from "./PurchaseInteractionCreator";
@@ -18,11 +19,18 @@ vi.mock("@backend-infrastructure", () => ({
 const buildCreator = () => {
     const interactionLogRepository = {
         createIdempotent: vi.fn(),
+        setPurchaseSubscription: vi.fn().mockResolvedValue(true),
     } as unknown as InteractionLogRepository;
+    const purchaseRepository = {
+        findByIds: vi.fn().mockResolvedValue([]),
+    } as unknown as PurchaseRepository;
 
-    const creator = new PurchaseInteractionCreator(interactionLogRepository);
+    const creator = new PurchaseInteractionCreator(
+        interactionLogRepository,
+        purchaseRepository
+    );
 
-    return { creator, interactionLogRepository };
+    return { creator, interactionLogRepository, purchaseRepository };
 };
 
 const baseParams = {
@@ -213,5 +221,201 @@ describe("PurchaseInteractionCreator", () => {
 
             expect(lateClaim.items).toEqual(webhookFirst.items);
         });
+    });
+});
+
+describe("PurchaseInteractionCreator subscription", () => {
+    const create = async (
+        subscription: Parameters<
+            PurchaseInteractionCreator["create"]
+        >[0]["subscription"]
+    ) => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+        await creator.create({ ...baseParams, items: [], subscription });
+        return vi.mocked(interactionLogRepository.createIdempotent).mock
+            .calls[0]?.[0].payload as PurchasePayload;
+    };
+
+    it("dates a subscription order's interaction at the order it is backdated to", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+        const createdAt = new Date("2026-11-23T10:00:00Z");
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            createdAt,
+            subscription: {
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: null,
+            },
+        });
+
+        expect(interactionLogRepository.createIdempotent).toHaveBeenCalledWith(
+            expect.objectContaining({ createdAt })
+        );
+    });
+
+    it("dates an ordinary purchase's interaction at its creation, whatever date it is given", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            createdAt: new Date("2026-11-23T10:00:00Z"),
+        });
+
+        expect(
+            vi.mocked(interactionLogRepository.createIdempotent).mock
+                .calls[0]?.[0].createdAt
+        ).toBeUndefined();
+    });
+
+    it("leaves the creation date to the database when none is given", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+
+        await creator.create({ ...baseParams, items: [] });
+
+        expect(
+            vi.mocked(interactionLogRepository.createIdempotent).mock
+                .calls[0]?.[0].createdAt
+        ).toBeUndefined();
+    });
+
+    it("marks the payload pending while the provider has not answered", async () => {
+        const payload = await create({
+            state: "pending",
+            attempts: 0,
+            nextAttemptAt: null,
+        });
+
+        expect(payload.subscription).toEqual({ state: "pending" });
+    });
+
+    it("copies a resolved renewal into the payload", async () => {
+        const payload = await create({
+            state: "resolved",
+            attempts: 1,
+            nextAttemptAt: null,
+            kind: "renewal",
+            providerSubscriptionIds: ["sub-1"],
+            cyclesCovered: 1,
+            merchandiseAmount: 20,
+        });
+
+        expect(payload.subscription).toMatchObject({
+            kind: "renewal",
+            counted: true,
+        });
+    });
+
+    it("hands the interaction the answer that landed before its insert", async () => {
+        const { creator, interactionLogRepository, purchaseRepository } =
+            buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+        vi.mocked(purchaseRepository.findByIds).mockResolvedValue([
+            {
+                subscription: {
+                    state: "resolved",
+                    attempts: 1,
+                    nextAttemptAt: null,
+                    kind: "renewal",
+                    providerSubscriptionIds: ["sub-1"],
+                    cyclesCovered: 1,
+                    merchandiseAmount: 20,
+                },
+            },
+        ] as never);
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            subscription: {
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: null,
+            },
+        });
+
+        expect(
+            interactionLogRepository.setPurchaseSubscription
+        ).toHaveBeenCalledWith(
+            "interaction-1",
+            expect.objectContaining({ state: "resolved", kind: "renewal" }),
+            { close: false }
+        );
+    });
+
+    it("leaves a still-pending interaction alone", async () => {
+        const { creator, interactionLogRepository, purchaseRepository } =
+            buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+        vi.mocked(purchaseRepository.findByIds).mockResolvedValue([
+            {
+                subscription: {
+                    state: "pending",
+                    attempts: 1,
+                    nextAttemptAt: null,
+                },
+            },
+        ] as never);
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            subscription: {
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: null,
+            },
+        });
+
+        expect(
+            interactionLogRepository.setPurchaseSubscription
+        ).not.toHaveBeenCalled();
+    });
+
+    it("creates the interaction of a possible renewal the provider never classified already closed", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            subscription: {
+                state: "unresolved",
+                attempts: 4,
+                nextAttemptAt: null,
+                candidate: "possible_renewal",
+            },
+        });
+
+        expect(interactionLogRepository.createIdempotent).toHaveBeenCalledWith(
+            expect.objectContaining({ processedAt: expect.any(Date) })
+        );
+    });
+
+    it("leaves an ordinary purchase without a subscription block", async () => {
+        const payload = await create(null);
+
+        expect(payload.subscription).toBeUndefined();
     });
 });

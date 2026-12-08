@@ -151,7 +151,12 @@ const campaignItems: CampaignList["campaigns"] = [
         name: "Parrainage printemps",
         status: "active",
         rewards: [
-            { recipient: "referrer", amountType: "fixed", amount: 5 },
+            {
+                recipient: "referrer",
+                amountType: "fixed",
+                amount: 5,
+                cycles: { from: 2, to: 5 },
+            },
             { recipient: "referee", amountType: "fixed", amount: 3 },
         ],
         budgetConfig: [
@@ -301,6 +306,23 @@ const appLoader = () =>
         onboardingDataPromise: Promise.resolve(onboardingData()),
     }) satisfies LoaderData<typeof App.loader>;
 
+const SUBSCRIPTION_STATUSES = {
+    none: { provider: null, lastError: null },
+    unavailable: null,
+    connected: { provider: "recharge", lastError: null },
+    rejected: { provider: "recharge", lastError: { at: iso(1) } },
+} as const;
+
+const isSubscriptionScenario = (
+    name: string | null
+): name is keyof typeof SUBSCRIPTION_STATUSES =>
+    name !== null && Object.hasOwn(SUBSCRIPTION_STATUSES, name);
+
+const subscriptionStatus = () => {
+    const name = q.get("subscription");
+    return SUBSCRIPTION_STATUSES[isSubscriptionScenario(name) ? name : "none"];
+};
+
 const settingsLoader = () => {
     const o = onboardingData();
     return {
@@ -316,6 +338,7 @@ const settingsLoader = () => {
         merchantId: o.merchantId,
         frakWebhook: { userErrors: [], setup: o.frakWebhook.setup },
         webhooks: o.webhooks,
+        subscriptionStatus: subscriptionStatus(),
         theme: {
             isThemeHasFrakActivated: o.isThemeHasFrakActivated,
             theme: o.theme,

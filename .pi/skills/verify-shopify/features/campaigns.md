@@ -20,7 +20,7 @@ Preconditions:
 
 - `H doctor` and `H mocks` pass.
 
-- **Table.** `open("/app/campaigns")`. `heading "Campaigns" [level=1]`; `getByRole("grid")` holds 3 rows: "Parrainage printemps" (Active), "Offre fidélité" (Paused, weekly budget with a reset date), "Brouillon soldes d'été" (Draft).
+- **Table.** `open("/app/campaigns")`. `heading "Campaigns" [level=1]`; `getByRole("grid")` holds 3 rows: "Parrainage printemps" (Active, "Subscription" badge, "(rewards 2 to 5)" on the ambassador reward), "Offre fidélité" (Paused, weekly budget with a reset date), "Brouillon soldes d'été" (Draft).
 - **Actions.** In the same grid: `button "Pause"`, `button "Resume"`, `button "Delete"`, three `button "View details"`.
 - **Depleted bank.** `open("/app/campaigns", { distribution: "depleted" })`. The active row shows a second badge ("No funds").
 - **Layout.** `VERIFY_ONLY=campaigns H flow F/overflow.mjs --locale fr`. `PASS`; a failure names `s-table > s-internal-scroll-box > div.scroll` with the content and box widths.

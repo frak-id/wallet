@@ -4,7 +4,6 @@ import {
     sanitizeSharingProducts,
     trackEvent,
 } from "@frak-labs/core-sdk";
-import { applyRewardPlaceholder } from "@frak-labs/core-sdk/rewards";
 import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 import { openSharingPage } from "@/actions/sharingPage";
 import { useClientReady } from "@/hooks/useClientReady";
@@ -14,6 +13,8 @@ import { useLightDomStyles } from "@/hooks/useLightDomStyles";
 import { usePlacement } from "@/hooks/usePlacement";
 import { useReward } from "@/hooks/useReward";
 import { buttonShareCopy } from "@/i18n/buttonShare";
+import { fillRewardPlaceholder } from "@/rewards/placeholder";
+import { resolveRewardKind } from "@/rewards/rewardKind";
 import type { ButtonShareProps } from "./types";
 
 /**
@@ -44,17 +45,26 @@ import type { ButtonShareProps } from "./types";
  *
  * @example
  * Embedding the live reward amount. Include `{REWARD}` in `text` and the
- * SDK fetches + substitutes the estimated reward at render time. Provide
+ * SDK fetches + substitutes the estimated reward at render time, adding
+ * "up to" or "from" itself for a subscription plan. Provide
  * `no-reward-text` as a fallback when no reward is available:
  * ```html
- * <frak-button-share text="Share and earn up to {REWARD}!" no-reward-text="Share and earn!"></frak-button-share>
+ * <frak-button-share text="Share and earn {REWARD}!" no-reward-text="Share and earn!"></frak-button-share>
  * ```
  *
  * @example
  * Same as above, scoped to a specific interaction type so the reward
  * estimate matches that flow:
  * ```html
- * <frak-button-share text="Share and earn up to {REWARD}!" no-reward-text="Share and earn!" target-interaction="custom.customerMeeting"></frak-button-share>
+ * <frak-button-share text="Share and earn {REWARD}!" no-reward-text="Share and earn!" target-interaction="custom.customerMeeting"></frak-button-share>
+ * ```
+ *
+ * @example
+ * On a subscription-only product, set the reward kind so a subscription
+ * campaign is advertised ("purchase" for a one-time-only product, never a
+ * subscription campaign). Leave it out when the product offers both:
+ * ```html
+ * <frak-button-share text="Share and earn {REWARD}!" reward-kind="subscription"></frak-button-share>
  * ```
  *
  * @example
@@ -62,7 +72,7 @@ import type { ButtonShareProps } from "./types";
  * `productScope`d campaign is preferred and the sharing page can render product
  * cards:
  * ```html
- * <frak-button-share text="Share and earn up to {REWARD}!" products='[{"title":"Shoes","sku":"SHOE-42","unitPrice":79.90}]'></frak-button-share>
+ * <frak-button-share text="Share and earn {REWARD}!" products='[{"title":"Shoes","sku":"SHOE-42","unitPrice":79.90}]'></frak-button-share>
  * ```
  *
  * @see {@link @frak-labs/core-sdk!actions.displaySharingPage | `displaySharingPage()`} for more info about the sharing-page flow
@@ -74,6 +84,7 @@ export function ButtonShare({
     classname = "",
     noRewardText,
     targetInteraction,
+    rewardKind,
     products,
     clickAction: rawClickAction,
     preview,
@@ -91,6 +102,11 @@ export function ButtonShare({
         placement?.targetInteraction !== undefined
             ? (placement.targetInteraction as InteractionTypeKey)
             : targetInteraction;
+
+    const resolvedRewardKind = resolveRewardKind(
+        placement?.rewardKind,
+        rewardKind
+    );
 
     const resolvedText =
         componentConfig?.text ?? text ?? buttonShareCopy[lang].text;
@@ -110,15 +126,16 @@ export function ButtonShare({
         wantsReward && shouldRender,
         resolvedTargetInteraction,
         undefined,
-        parsedProducts
+        parsedProducts,
+        resolvedRewardKind
     );
 
     const btnText = useMemo(() => {
         if (!wantsReward) return resolvedText;
-        if (reward) return applyRewardPlaceholder(resolvedText, reward);
+        if (reward) return fillRewardPlaceholder(resolvedText, reward);
         return (
             resolvedNoRewardText ??
-            applyRewardPlaceholder(resolvedText, undefined)
+            fillRewardPlaceholder(resolvedText, undefined)
         );
     }, [wantsReward, resolvedText, resolvedNoRewardText, reward]);
 
@@ -160,6 +177,7 @@ export function ButtonShare({
             placementId,
             {
                 products: parsedProducts,
+                rewardKind: resolvedRewardKind,
             }
         );
     }, [
@@ -169,6 +187,7 @@ export function ButtonShare({
         placementId,
         reward,
         parsedProducts,
+        resolvedRewardKind,
     ]);
 
     if (!isPreview && (!shouldRender || isHidden)) {

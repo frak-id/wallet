@@ -3,6 +3,7 @@ import {
     decodeProductsParam,
     sanitizeSharingProducts,
 } from "@frak-labs/core-sdk";
+import { parseRewardKind } from "@frak-labs/core-sdk/rewards";
 import {
     SHARE_BUDGET,
     sanitizeShareImage,
@@ -76,6 +77,8 @@ export const SHARING_PARAMS = {
     appName: { decode: str, transport: "query" },
     logoUrl: { decode: str, transport: "both" },
     products: { decode: productList, transport: "both" },
+    /** Kind of order behind the opening surface; it keeps the advertised reward to what that order earns. */
+    rewardKind: { decode: parseRewardKind, transport: "both" },
     checkoutToken: { decode: str, transport: "query" },
     redirectUrl: { decode: sanitizeRedirectUrl, transport: "query" },
 

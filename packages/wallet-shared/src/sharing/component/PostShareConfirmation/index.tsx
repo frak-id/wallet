@@ -16,6 +16,7 @@ import { MerchantLogo } from "../MerchantLogo";
 import {
     isChromeless,
     noRewardContext,
+    rewardContext,
     type SharingChrome,
     type SharingMerchant,
     type SharingReward,
@@ -76,7 +77,7 @@ export function PostShareConfirmation({
     });
 
     const hasReward = reward.status === "ready";
-    const rewardContext = hasReward ? undefined : noRewardContext;
+    const context = hasReward ? rewardContext(reward) : noRewardContext;
     const isEmpty = reward.status === "empty";
     const visibleBenefits = benefits.filter(
         (benefit) => !(isEmpty && "rewardOnly" in benefit)
@@ -139,13 +140,13 @@ export function PostShareConfirmation({
                                     >
                                         {t(
                                             "sdk.sharingPage.confirmation.cardPopupTitle",
-                                            rewardContext
+                                            context
                                         )}
                                     </Text>
                                     <Text className={styles.phonePopupDesc}>
                                         {t(
                                             "sdk.sharingPage.confirmation.cardPopupDescription",
-                                            rewardContext
+                                            context
                                         )}
                                     </Text>
                                     <MerchantLogo
@@ -166,15 +167,12 @@ export function PostShareConfirmation({
                             variant="heading3"
                             className={styles.heroSectionTitle}
                         >
-                            {t(
-                                "sdk.sharingPage.confirmation.title",
-                                rewardContext
-                            )}
+                            {t("sdk.sharingPage.confirmation.title", context)}
                         </Text>
                         <Text variant="bodySmall">
                             {t(
                                 "sdk.sharingPage.confirmation.subtitle",
-                                rewardContext
+                                context
                             )}
                         </Text>
                     </section>
@@ -204,10 +202,7 @@ export function PostShareConfirmation({
                             className={styles.ctaButton}
                             onClick={onInstall}
                         >
-                            {t(
-                                "sdk.sharingPage.confirmation.cta",
-                                rewardContext
-                            )}
+                            {t("sdk.sharingPage.confirmation.cta", context)}
                         </Button>
                     ) : (
                         <Button
@@ -217,10 +212,7 @@ export function PostShareConfirmation({
                             className={styles.ctaButton}
                             disabled
                         >
-                            {t(
-                                "sdk.sharingPage.confirmation.cta",
-                                rewardContext
-                            )}
+                            {t("sdk.sharingPage.confirmation.cta", context)}
                         </Button>
                     )}
                     <button

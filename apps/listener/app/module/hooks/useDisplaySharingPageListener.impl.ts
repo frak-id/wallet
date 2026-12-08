@@ -2,6 +2,7 @@ import type {
     DisplaySharingPageResultType,
     IFrameRpcSchema,
 } from "@frak-labs/core-sdk";
+import { parseRewardKind } from "@frak-labs/core-sdk/rewards";
 import {
     Deferred,
     type ExtractReturnType,
@@ -91,6 +92,9 @@ export const handleDisplaySharingPage = async (
         targetInteraction: normalizeTargetInteraction(
             placement?.targetInteraction ?? request.metadata?.targetInteraction
         ),
+        rewardKind:
+            parseRewardKind(placement?.rewardKind) ??
+            parseRewardKind(request.metadata?.rewardKind),
         i18n: {
             lang: configMetadata?.lang,
             context: "sharing",

@@ -590,7 +590,7 @@
                 "frak": "Frak : {{value}}",
                 "rewardLockup": "Délai avant versement",
                 "lockupValue": "{{count}} jours",
-                "publishError": "Impossible de publier la campagne. Si la fenêtre de vérification en deux étapes s’est ouverte, terminez-la puis sélectionnez Publier à nouveau. Sinon, vérifiez chaque étape et réessayez. Si le problème continue, écrivez à hello@frak-labs.com.",
+                "publishError": "Impossible de publier la campagne. Si la fenêtre de vérification en deux étapes s’est ouverte, terminez-la puis sélectionnez « Publier » à nouveau. Sinon, vérifiez chaque étape et réessayez. Si le problème continue, écrivez à hello@frak-labs.com.",
                 "tieredTiers_one": "{{count}} palier",
                 "tieredTiers_other": "{{count}} paliers",
                 "tierRange": "De {{from}} {{currency}} à {{to}} {{currency}} : {{cost}}",
@@ -608,7 +608,34 @@
                 "multiLevelOn_other": "{{count}} niveaux, {{percent}} % par niveau",
                 "targetCpaReward": "Coût par récompense",
                 "on": "Activé",
-                "off": "Désactivé"
+                "off": "Désactivé",
+                "subscriptionOrders": "Commandes d’abonnement",
+                "subscriptionOrdersExcluded": "Exclues",
+                "subscription": {
+                    "inactivity": "Expiration des récompenses",
+                    "inactivityValue_one": "{{count}} jour sans paiement",
+                    "inactivityValue_other": "{{count}} jours sans paiement",
+                    "unchanged": "Récompenses d’abonnement personnalisées, conservées telles qu’enregistrées",
+                    "progression": {
+                        "label": "Progression des récompenses",
+                        "cycle": "Chaque renouvellement",
+                        "amount": "Tous les {{amount}} payés après le premier paiement",
+                        "duration_one": "Chaque jour d’abonnement",
+                        "duration_other": "Tous les {{count}} jours d’abonnement"
+                    },
+                    "planCpa": "Coût par abonné",
+                    "planCpaSplit": "Ambassadeur : {{referrer}} · Client parrainé : {{referee}} · Commission Frak : {{commission}}",
+                    "triggerHint": "Premier paiement d’un abonnement Recharge",
+                    "planEnd": {
+                        "cycle": "Fin du plan au paiement {{step}}",
+                        "amount": "Fin du plan à la récompense {{step}}",
+                        "duration": "Fin du plan à la récompense {{step}}"
+                    },
+                    "inactivityHint": "Les récompenses non versées reviennent au budget",
+                    "minPurchase": "Montant minimum du premier paiement",
+                    "lockupValue_one": "{{count}} jour après chaque paiement",
+                    "lockupValue_other": "{{count}} jours après chaque paiement"
+                }
             },
             "success": {
                 "title": "Campagne publiée",
@@ -642,6 +669,11 @@
                     "sales": {
                         "title": "Ventes",
                         "description": "Un client passe une commande via le lien d’un ambassadeur. Vous pouvez récompenser un pourcentage de la commande et choisir les produits."
+                    },
+                    "subscription": {
+                        "title": "Abonnements",
+                        "description": "Un client parrainé s’abonne via le lien d’un ambassadeur. Les récompenses sont versées au premier paiement, puis tant qu’il continue de payer.",
+                        "notConnected": "Les abonnements fonctionnent pour l’instant avec Recharge sur les boutiques Shopify. Connectez Recharge dans l’onglet « Connexions » de votre boutique pour utiliser cet objectif."
                     },
                     "traffic": {
                         "title": "Trafic",
@@ -770,7 +802,12 @@
                     "amount": "Saisissez un montant de budget pour continuer.",
                     "schedule": "Choisissez quand la campagne démarre pour continuer.",
                     "dates": "Vérifiez les dates pour continuer."
-                }
+                },
+                "subscriptionReserve": "Pour chaque nouvel abonné, le coût du plan complet est mis de côté sur ce budget dès le départ : chaque récompense de l’ambassadeur et du client parrainé, plus la commission Frak. Les récompenses qui expirent avant d’être versées reviennent au budget.",
+                "planCost_one": "Un plan coûte {{cost}} par abonné : ce budget couvre {{count}} nouvel abonné ({{period}}).",
+                "planCost_other": "Un plan coûte {{cost}} par abonné : ce budget couvre {{count}} nouveaux abonnés ({{period}}).",
+                "planBelowCap": "Ce budget ({{cap}}) est inférieur au coût d’un plan ({{cost}}) : aucun nouvel abonné ne peut être récompensé. Augmentez le montant du budget.",
+                "uncappedPercent": "Certaines récompenses du plan versent un pourcentage sans plafond. Leur coût dépend de chaque paiement : il n’est pas inclus dans le coût du plan ni mis de côté pour chaque abonné. Prévoyez une marge sur votre budget."
             },
             "referralChain": {
                 "enable": {
@@ -778,7 +815,7 @@
                     "description": "La récompense de l’ambassadeur est aussi partagée avec les ambassadeurs qui l’ont parrainé, niveau par niveau.",
                     "noExtraCost": "Cela ne vous coûte pas plus cher. La récompense de l’ambassadeur est partagée, pas augmentée."
                 },
-                "noReferrer": "Pour l’activer, définissez d’abord une récompense pour l’ambassadeur à l’étape Récompenses.",
+                "noReferrer": "Pour l’activer, définissez d’abord une récompense pour l’ambassadeur à l’étape « Récompenses ».",
                 "model": {
                     "label": "Comment la récompense est répartie",
                     "description": "Quand la récompense est gagnée, elle est répartie entre l’ambassadeur et les ambassadeurs qui l’ont parrainé."
@@ -810,7 +847,8 @@
                 "disabledReason": {
                     "decrease": "Saisissez un pourcentage de {{min}} à {{max}} pour continuer.",
                     "levels": "Saisissez un nombre de niveaux de 1 à {{max}}, ou laissez vide."
-                }
+                },
+                "subscription": "Le parrainage multi-niveaux n’est pas disponible sur les campagnes d’abonnement."
             },
             "products": {
                 "scope": {
@@ -871,7 +909,7 @@
                 "purchaseOnly": "Le choix des produits est disponible seulement pour l’objectif Ventes.",
                 "fieldLabel": "Information produit",
                 "operatorLabel": "Correspondance",
-                "saveError": "Impossible d’enregistrer les produits. Réessayez. Si vous excluez des produits, la récompense doit être un pourcentage ou des paliers. Vérifiez-la à l’étape Récompenses.",
+                "saveError": "Impossible d’enregistrer les produits. Réessayez. Si vous excluez des produits, la récompense doit être un pourcentage ou des paliers. Vérifiez-la à l’étape « Récompenses ».",
                 "hint": {
                     "exactText": "Saisissez-le exactement comme dans votre boutique. Les majuscules comptent.",
                     "numeric": "Vérifié sur chaque ligne de produit, pas sur toute la commande.",
@@ -992,14 +1030,144 @@
                     "create_referral_link": "Lien de parrainage créé",
                     "custom": "Inscription",
                     "referral_signup": "Inscription via un lien de parrainage",
-                    "game_join": "Participation au jeu Frak"
+                    "game_join": "Participation au jeu Frak",
+                    "subscription": "Abonnement souscrit"
                 },
                 "saveError": "Impossible d’enregistrer la récompense. Réessayez. Si vous excluez des produits, choisissez un pourcentage ou des paliers.",
                 "disabledReason": {
                     "noModel": "Choisissez un type de récompense pour continuer.",
                     "noCost": "Saisissez le coût pour continuer.",
                     "tiered": "Remplissez chaque palier.",
-                    "fixedNotAllowed": "Choisissez un pourcentage ou des paliers pour continuer."
+                    "fixedNotAllowed": "Choisissez un pourcentage ou des paliers pour continuer.",
+                    "stepAmount": "Saisissez le montant payé par récompense pour continuer.",
+                    "stepDays": "Saisissez le nombre de jours par récompense, de 1 à 365, pour continuer.",
+                    "expiry": "Saisissez le nombre de jours sans paiement, de 1 à 365, pour continuer.",
+                    "periods": "Corrigez les périodes du plan pour continuer."
+                },
+                "subscription": {
+                    "scopeNotAllowed": "Les récompenses d’abonnement ne fonctionnent pas quand vous excluez des produits. Choisissez plutôt les produits à inclure.",
+                    "unsupported": "Les récompenses d’abonnement de cette campagne utilisent un réglage que cet écran ne peut pas afficher : elles restent telles qu’enregistrées. Pour les modifier, créez une nouvelle campagne.",
+                    "exclude": {
+                        "label": "Commandes d’abonnement",
+                        "cardDescription": "Écarter les commandes d’abonnement de cette campagne",
+                        "title": "Exclure les commandes d’abonnement",
+                        "description": "Les commandes qui démarrent ou renouvellent un abonnement ne donnent aucune récompense."
+                    },
+                    "percentHint": "% de chaque paiement.",
+                    "inactivity": {
+                        "title": "Expiration des récompenses",
+                        "description": "Durée pendant laquelle un abonné peut ne pas payer avant que les récompenses restantes de son plan expirent",
+                        "label": "Jours sans paiement",
+                        "placeholder": "Ex. 90",
+                        "hint": "De 1 à 365 jours. Sans paiement pendant cette durée, les récompenses non versées expirent et leur montant revient au budget.",
+                        "unit": "jours",
+                        "error": "Saisissez un nombre entier de jours, de 1 à 365."
+                    },
+                    "totals": {
+                        "title": "Totaux du plan par abonné",
+                        "ambassador": "Ambassadeur",
+                        "referee": "Client parrainé",
+                        "cpa": "Coût par abonné",
+                        "payments_one": "{{count}} paiement",
+                        "payments_other": "{{count}} paiements"
+                    },
+                    "stepBy": {
+                        "title": "Progression des récompenses",
+                        "description": "Ce qui débloque chaque récompense après le premier paiement",
+                        "modelNotAllowed": "Indisponible avec cette progression des récompenses",
+                        "cycle": {
+                            "title": "Chaque renouvellement",
+                            "description": "Une récompense par paiement"
+                        },
+                        "amount": {
+                            "title": "Montant payé",
+                            "description": "Une récompense à chaque montant payé"
+                        },
+                        "duration": {
+                            "title": "Durée d’abonnement",
+                            "description": "Une récompense à intervalles réguliers d’abonnement actif"
+                        },
+                        "modelFallback": "Les récompenses sont passées en montants fixes : cette progression ne peut pas verser de pourcentage.",
+                        "percentFirstThenStep": "Les pourcentages s’appliquent désormais au premier paiement, puis au montant payé par récompense.",
+                        "percentEach": "Les pourcentages s’appliquent désormais à chaque paiement."
+                    },
+                    "percentStepHint": "% du premier paiement, puis du montant payé par récompense.",
+                    "stepAmount": {
+                        "label": "Montant payé par récompense",
+                        "placeholder": "Ex. 30",
+                        "hint": "Compté sur les paiements après le premier, toutes commandes de l’abonné confondues. Chaque fois qu’il a payé ce montant de plus, la récompense suivante se débloque.",
+                        "error": "Saisissez un montant supérieur à 0."
+                    },
+                    "stepDays": {
+                        "label": "Jours par récompense",
+                        "placeholder": "Ex. 30",
+                        "hint": "De 1 à 365 jours. Chaque récompense se débloque au premier paiement effectué après ce nombre de jours d’abonnement actif en plus. Un écart entre deux paiements assez long pour faire expirer les récompenses ne compte pas.",
+                        "unit": "jours",
+                        "error": "Saisissez un nombre entier de jours, de 1 à 365."
+                    },
+                    "tieredUnavailable": "Indisponible pour les campagnes d’abonnement",
+                    "periods": {
+                        "description": "Ce que chaque personne reçoit au fil du plan. Sélectionnez « Ajouter une période » pour faire évoluer la récompense.",
+                        "title": {
+                            "cycle": {
+                                "all": "Tous les paiements",
+                                "one": "Paiement {{from}}",
+                                "range": "Paiements {{from}} à {{to}}"
+                            },
+                            "amount": {
+                                "all": "Toutes les récompenses",
+                                "one": "Récompense {{from}}",
+                                "range": "Récompenses {{from}} à {{to}}"
+                            },
+                            "duration": {
+                                "all": "Toutes les récompenses",
+                                "one": "Récompense {{from}}",
+                                "range": "Récompenses {{from}} à {{to}}"
+                            }
+                        },
+                        "when": {
+                            "first": "Premier paiement",
+                            "renewal": "Renouvellement {{count}}",
+                            "paid": "{{amount}} payés",
+                            "day": "Jour {{count}}"
+                        },
+                        "range": {
+                            "cycle": "Paiements",
+                            "amount": "Récompenses",
+                            "duration": "Récompenses"
+                        },
+                        "toLabel": {
+                            "cycle": "Dernier paiement de la période",
+                            "amount": "Dernière récompense de la période",
+                            "duration": "Dernière récompense de la période"
+                        },
+                        "toPlaceholder": "Ex. 3",
+                        "lastPlaceholder": "Ex. 12",
+                        "add": "Ajouter une période",
+                        "remove": "Supprimer la période : {{title}}",
+                        "expand": "Modifier",
+                        "expandLabel": "Modifier la période : {{title}}",
+                        "collapse": "Réduire",
+                        "collapseLabel": "Réduire la période : {{title}}",
+                        "summary": "{{title}} · Ambassadeur : {{ambassador}} · Client parrainé : {{referee}}",
+                        "hint": {
+                            "cycle": "Le plan se termine avec la dernière période, au paiement {{max}} au plus. Son coût complet est mis de côté sur votre budget pour chaque nouvel abonné.",
+                            "amount": "Le plan se termine avec la dernière période, à la récompense {{max}} au plus. Son coût complet est mis de côté sur votre budget pour chaque nouvel abonné.",
+                            "duration": "Le plan se termine avec la dernière période, à la récompense {{max}} au plus. Son coût complet est mis de côté sur votre budget pour chaque nouvel abonné."
+                        },
+                        "issues": {
+                            "range": {
+                                "cycle": "Chaque période doit se terminer à son premier paiement ou après, et le plan ne peut pas dépasser le paiement {{max}}.",
+                                "amount": "Chaque période doit se terminer à sa première récompense ou après, et le plan ne peut pas dépasser la récompense {{max}}.",
+                                "duration": "Chaque période doit se terminer à sa première récompense ou après, et le plan ne peut pas dépasser la récompense {{max}}."
+                            },
+                            "bounds": "Un coût ou une récompense ne peut pas être négatif, et un pourcentage ne peut pas dépasser 100 %.",
+                            "edgeEmpty": "La première et la dernière période doivent avoir une récompense.",
+                            "firstMissing": "Toute personne récompensée plus tard dans le plan doit aussi l’être dans la première période : c’est là que son plan commence."
+                        },
+                        "untilEnd": "Jusqu’à la fin du plan ({{max}})"
+                    },
+                    "cpaLabelPercent": "Coût par récompense (%)"
                 }
             },
             "stepper": {
@@ -1179,25 +1347,27 @@
                         "referrer": "La personne qui a partagé et amené le client",
                         "referee": "Le client arrivé grâce au lien"
                     },
-                    "fixed": "{{amount}} {{currency}}",
+                    "fixed": "{{amount}} {{currency}}",
                     "percentage": "{{percent}} % de {{base}}",
                     "base": {
                         "purchase_amount": "le montant total de la commande",
                         "matched_items_amount": "le montant des produits éligibles"
                     },
-                    "bounds": "Entre {{min}} et {{max}} {{currency}}",
-                    "boundsMin": "Au moins {{min}} {{currency}}",
-                    "boundsMax": "Jusqu'à {{max}} {{currency}}",
+                    "bounds": "Entre {{min}} et {{max}} {{currency}}",
+                    "boundsMin": "Au moins {{min}} {{currency}}",
+                    "boundsMax": "Jusqu'à {{max}} {{currency}}",
                     "tiered": "Récompense par palier, selon {{field}}",
                     "tierField": {
                         "purchase.amount": "le montant de la commande",
                         "purchase.matchedAmount": "le montant des produits éligibles",
                         "purchase.matchedQuantity": "la quantité de produits éligibles"
                     },
-                    "tierRow": "{{range}} → {{amount}} {{currency}}",
+                    "tierRow": "{{range}} → {{amount}} {{currency}}",
                     "chaining": "Parrainage multi-niveaux",
                     "chainingDetail": "Chaque niveau reçoit {{decay}} % du montant restant, jusqu'à {{depth}} niveaux.",
                     "chainingDetailNoDepth": "Chaque niveau reçoit {{decay}} % du montant restant, sans limite de niveaux.",
+                    "percentageOfStep": "{{percent}} % de {{amount}} payés",
+                    "percentageThenStep": "{{percent}} % du premier paiement, puis de {{amount}} payés",
                     "tierPercent": "{{percent}} %"
                 },
                 "conditions": {
@@ -1230,7 +1400,9 @@
                         "purchase_amount": "Montant de la commande",
                         "purchase_matchedAmount": "Montant des produits éligibles",
                         "purchase_matchedQuantity": "Quantité de produits éligibles"
-                    }
+                    },
+                    "referralOnly": "Clients parrainés uniquement",
+                    "subscriptionsExcluded": "Commandes d’abonnement exclues"
                 },
                 "limits": {
                     "title": "Limites et délais",
@@ -1268,6 +1440,7 @@
                         "traffic": "Trafic",
                         "registration": "Inscription",
                         "sales": "Ventes",
+                        "subscription": "Abonnements",
                         "retention": "Fidélisation"
                     },
                     "territories": "Pays",
@@ -1294,7 +1467,44 @@
                     "endBeforeStart": "La date de fin doit être postérieure à la date de début",
                     "error": "Les dates n'ont pas été enregistrées. Réessayez.",
                     "startHint": "La date de début ne peut être que repoussée."
+                },
+                "subscription": {
+                    "title": "Récompenses d’abonnement",
+                    "inactivity": "Expiration des récompenses",
+                    "inactivityValue_one": "{{count}} jour sans paiement",
+                    "inactivityValue_other": "{{count}} jours sans paiement",
+                    "progression": {
+                        "label": "Progression des récompenses"
+                    },
+                    "trigger": "Un client souscrit un abonnement Recharge",
+                    "triggerDescription": "Chaque nouvel abonnement démarre un plan de récompenses, versées au fil des paiements.",
+                    "firstReward": "Première récompense",
+                    "firstRewardValue": "Au premier paiement",
+                    "nextRewards": "Récompenses suivantes",
+                    "planEnd": "Fin du plan",
+                    "planEndValue": {
+                        "cycle": "Au paiement {{step}}",
+                        "amount": "À la récompense {{step}}",
+                        "duration": "À la récompense {{step}}"
+                    },
+                    "countedPayments": "Paiements comptés",
+                    "countedPaymentsValue": "Plus de {{amount}}, hors remboursements",
+                    "productsAll": "Tous les produits. Chaque nouvel abonnement démarre un plan de récompenses.",
+                    "conditionsDescription": "Vérifiées au premier paiement de l’abonnement.",
+                    "firstPaymentAmount": "Montant du premier paiement",
+                    "lockupValue": "{{duration}} après chaque paiement"
                 }
+            },
+            "subscription": {
+                "title": "Abonnements",
+                "livePlans": "Plans en cours",
+                "livePlansSub": "Abonnés avec des récompenses restant à verser",
+                "stepsPaid": "Récompenses versées",
+                "stepsPaidSub": "Récompenses du plan versées à ce jour",
+                "reserved": "Mis de côté",
+                "reservedSub": "Mis de côté pour les récompenses non versées",
+                "paid": "Versé",
+                "paidSub": "Déjà versé ou en cours de versement"
             }
         },
         "overview": {
@@ -1877,7 +2087,7 @@
                     "required": "Saisissez le domaine de votre boutique",
                     "invalid": "Saisissez un domaine comme maboutique.com",
                     "alreadyRegistered": "{{domain}} est déjà enregistré. S'il devrait être à vous, écrivez à hello@frak-labs.com.",
-                    "dnsNotSet": "Nous ne trouvons pas encore l'enregistrement TXT, ou le code de configuration n'est pas valide. Une modification de domaine peut prendre du temps à apparaître. Vérifiez la valeur et le code, patientez un peu, puis cliquez à nouveau sur Continuer.",
+                    "dnsNotSet": "Nous ne trouvons pas encore l'enregistrement TXT, ou le code de configuration n'est pas valide. Une modification de domaine peut prendre du temps à apparaître. Vérifiez la valeur et le code, patientez un peu, puis cliquez à nouveau sur « Continuer ».",
                     "verifyFailed": "Nous n'avons pas pu vérifier votre domaine. Réessayez dans un instant.",
                     "placeholder": "maboutique.com",
                     "hint": "L'adresse que vos clients utilisent, comme maboutique.com. Sans https://."
@@ -1895,7 +2105,7 @@
             },
             "dns": {
                 "title": "Prouvez que ce domaine est à vous",
-                "helper": "Là où vous gérez votre domaine, ajoutez un enregistrement TXT avec cette valeur. Il peut mettre du temps à apparaître. Puis cliquez sur Continuer.",
+                "helper": "Là où vous gérez votre domaine, ajoutez un enregistrement TXT avec cette valeur. Il peut mettre du temps à apparaître. Puis cliquez sur « Continuer ».",
                 "copy": "Copier",
                 "helpQuestion": "Comment ajouter cet enregistrement ?",
                 "helpBody": "Les étapes dépendent de qui gère votre domaine (par exemple Cloudflare, GoDaddy ou Namecheap). Notre guide les explique une à une.",
@@ -2075,9 +2285,50 @@
             },
             "intro": "Votre fiche est la page de votre boutique dans l'app Frak, où vos clients peuvent la découvrir."
         },
+        "subscriptionRejected": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés et leurs récompenses ne sont pas versées. Reconnectez votre jeton Recharge dans l’onglet « Connexions » : les commandes des 7 derniers jours seront comptabilisées dès qu’il fonctionnera de nouveau.",
+        "subscriptions": {
+            "title": "Abonnements (Recharge)",
+            "description": "Connectez Recharge pour que Frak reconnaisse les commandes d’abonnement et récompense les abonnés tant qu’ils continuent de payer. Cette étape est facultative.",
+            "status": "Statut",
+            "connected": "Connecté",
+            "rejected": "Jeton rejeté",
+            "notConnected": "Non connecté",
+            "rejectedOn": "Rejeté le",
+            "pendingOrders": "Commandes en attente",
+            "disconnectedNotice": "Déconnecté le {{disconnectedOn}} : reconnectez Recharge avant le {{deadline}} pour comptabiliser les commandes reçues entre-temps.",
+            "needsWebhook": "Configurez d’abord le suivi des commandes ci-dessus, puis revenez connecter Recharge.",
+            "unsupportedPlatform": "Les abonnements ne peuvent être connectés que sur les boutiques Shopify pour l’instant.",
+            "loadFailed": "Impossible de charger le statut des abonnements. Actualisez la page dans quelques secondes.",
+            "tokenLabel": "Jeton d’API Recharge",
+            "tokenHint": "Créez-le dans Recharge sous « Tools & apps » > « API tokens », avec les permissions read_orders et read_subscriptions. Frak le stocke chiffré et ne l’affiche plus ensuite.",
+            "actions": {
+                "connect": "Connecter",
+                "reconnect": "Reconnecter",
+                "replace": "Remplacer le jeton",
+                "disconnect": "Déconnecter"
+            },
+            "disconnectDialog": {
+                "title": "Déconnecter Recharge ?",
+                "description": "Frak ne reconnaîtra plus les commandes d’abonnement : les renouvellements ne compteront plus pour les récompenses. Si vous reconnectez Recharge dans les 7 jours, les commandes reçues entre-temps seront tout de même comptabilisées."
+            },
+            "errors": {
+                "invalidToken": "Recharge a rejeté ce jeton. Vérifiez qu’il est correct et qu’il a les permissions read_orders et read_subscriptions.",
+                "webhookMissing": "Configurez d’abord le suivi des commandes de votre boutique Shopify, puis connectez Recharge à nouveau.",
+                "unavailable": "Recharge est injoignable. Réessayez dans quelques secondes.",
+                "failed": "Impossible de connecter Recharge. Réessayez.",
+                "disconnect": "Impossible de déconnecter Recharge. Réessayez."
+            },
+            "banner": {
+                "message": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés. Les commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau.",
+                "messageWithOrders_one": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés. {{count}} commande des 7 derniers jours sera comptabilisée dès que votre jeton fonctionnera de nouveau.",
+                "messageWithOrders_other": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés. {{count}} commandes des 7 derniers jours seront comptabilisées dès que votre jeton fonctionnera de nouveau.",
+                "cta": "Reconnecter Recharge"
+            }
+        },
         "purchaseTracker": {
             "title": "Suivi des commandes",
             "description": "Frak doit connaître vos commandes pour verser les récompenses. Un webhook est un message que votre boutique envoie à Frak quand une commande change. Connectez votre boutique ici.",
+            "loadFailed": "Impossible de charger le statut du suivi des commandes. Actualisez la page dans quelques secondes.",
             "status": "Statut",
             "registered": "Connecté",
             "notRegistered": "Non connecté",
@@ -2096,7 +2347,7 @@
                 },
                 "urlLabel": "URL",
                 "secretLabel": "Secret",
-                "registerHint": "Une fois l'URL et le secret ajoutés dans votre boutique, cliquez sur Connecter. Gardez ce panneau ouvert jusque-là.",
+                "registerHint": "Une fois l'URL et le secret ajoutés dans votre boutique, cliquez sur « Connecter ». Gardez ce panneau ouvert jusque-là.",
                 "register": "Connecter",
                 "change": {
                     "title": "Changer de logiciel de boutique ?",
@@ -2105,8 +2356,8 @@
                     "confirm": "Changer"
                 },
                 "instructions": {
-                    "shopify": "Dans l'administration de Shopify, ouvrez <italic>Settings > Notifications > Webhook</italic>. Créez un webhook pour l'événement <italic>Order Updated</italic> et collez l'URL ci-dessous. Shopify affiche ensuite une clé de signature en bas de la liste des webhooks. Collez cette clé dans le champ ci-dessous, puis cliquez sur Connecter.",
-                    "woocommerce": "Dans l'administration de WordPress, ouvrez <italic>WooCommerce > Settings > Advanced > Webhooks</italic>. Créez un webhook avec le sujet <italic>Order Updated</italic>. Collez l'URL et le secret ci-dessous, puis cliquez sur Connecter.",
+                    "shopify": "Dans l'administration de Shopify, ouvrez <italic>Settings > Notifications > Webhook</italic>. Créez un webhook pour l'événement <italic>Order Updated</italic> et collez l'URL ci-dessous. Shopify affiche ensuite une clé de signature en bas de la liste des webhooks. Collez cette clé dans le champ ci-dessous, puis cliquez sur « Connecter ».",
+                    "woocommerce": "Dans l'administration de WordPress, ouvrez <italic>WooCommerce > Settings > Advanced > Webhooks</italic>. Créez un webhook avec le sujet <italic>Order Updated</italic>. Collez l'URL et le secret ci-dessous, puis cliquez sur « Connecter ».",
                     "magento": "Pour connecter Adobe Commerce (Magento 2), demandez à votre développeur d'installer le paquet <doc>frak-labs/magento2-module</doc>. Ouvrez ensuite <italic>Stores > Configuration > Frak > Webhook Secret</italic> dans l'administration de Magento et collez le secret ci-dessous.",
                     "custom": "Pour une boutique développée sur mesure. Donnez cette page à votre développeur, qui peut suivre la <doc>documentation</doc>.",
                     "internal1": "Vos commandes arrivent déjà chez Frak. Cela signifie généralement que vous utilisez l'application Frak pour Shopify ou le plugin Frak pour WordPress. Rien à faire.",
@@ -2365,6 +2616,13 @@
                 "label": "Action récompensée",
                 "hint": "Nom de l'action qui donne droit à une récompense sur cet emplacement, comme purchase_completed ou signup.",
                 "error": "Maximum 200 caractères"
+            },
+            "rewardKind": {
+                "label": "Récompenses affichées",
+                "hint": "Un choix ici prend le pas sur le réglage de la page elle-même. Un produit vendu uniquement en abonnement affiche sa récompense d’abonnement, ou la récompense classique s’il n’en a pas. Un produit vendu une seule fois n’affiche jamais de récompense d’abonnement. Gardez « Toutes les récompenses » pour les pages qui proposent les deux.",
+                "all": "Toutes les récompenses",
+                "subscription": "Abonnements uniquement",
+                "purchase": "Achats uniques uniquement"
             },
             "fields": {
                 "text": "Texte du bouton",
@@ -2995,7 +3253,7 @@
             },
             "connections": {
                 "title": "Connexions",
-                "body": "Le suivi des commandes informe Frak de vos commandes, nécessaires pour verser les récompenses. Les domaines, les apps mobiles et le lien de newsletter sont aussi ici."
+                "body": "Le suivi des commandes informe Frak de vos commandes, nécessaires pour verser les récompenses. La carte « Identifiant marchand » vient en premier. Si vous vendez des abonnements avec Recharge sur Shopify, connectez-le ici aussi. Les domaines, les apps mobiles et le lien de newsletter sont également ici."
             },
             "team": {
                 "title": "Équipe",
@@ -3049,7 +3307,7 @@
         "campaignWizardGoals": {
             "goal": {
                 "title": "Choisir un objectif",
-                "body": "L'objectif est l'action qui donne droit à une récompense : une commande pour Ventes, une visite pour Trafic, une inscription pour Inscription. Il détermine les étapes et les types de récompense qui suivent."
+                "body": "L'objectif est l'action qui donne droit à une récompense : une commande pour Ventes, une visite pour Trafic, une inscription pour Inscription, un abonnement pour Abonnements. Il détermine les étapes et les types de récompense qui suivent."
             },
             "sales": {
                 "title": "Objectif Ventes",
@@ -3062,6 +3320,10 @@
             "registration": {
                 "title": "Objectif Inscription",
                 "body": "Une inscription sur votre boutique donne droit à une récompense fixe. Il n'y a pas d'étape Produits : une inscription n'a pas de commande."
+            },
+            "subscription": {
+                "title": "Campagnes d'abonnement",
+                "body": "L'objectif « Abonnements » récompense l'ambassadeur et le client parrainé tout au long de l'abonnement, pas seulement au premier paiement. Il faut connecter Recharge dans l'onglet « Connexions » de votre boutique."
             }
         },
         "campaignWizardTerritory": {
@@ -3090,6 +3352,10 @@
             "schedule": {
                 "title": "Calendrier",
                 "body": "Démarrez dès la publication, ou à la date de votre choix. Ajoutez une date de fin si la campagne doit s'arrêter d'elle-même."
+            },
+            "plan": {
+                "title": "Un plan par nouvel abonné",
+                "body": "Quand quelqu'un s'abonne, le coût de tout son plan est mis de côté sur ce budget. Les récompenses qui expirent avant d'être versées reviennent au budget."
             }
         },
         "campaignWizardProducts": {
@@ -3121,7 +3387,8 @@
             "model": {
                 "title": "Type de récompense",
                 "body": "« Montant fixe » verse la même récompense à chaque commande. « % du montant de la commande » suit la commande. « Récompenses par paliers » verse plus sur les grosses commandes.",
-                "bodyFixedOnly": "Votre objectif récompense une action sans montant de commande : la récompense est donc un montant fixe. Les autres types sont réservés à l'objectif Ventes."
+                "bodyFixedOnly": "Votre objectif récompense une action sans montant de commande : la récompense est donc un montant fixe. Les autres types sont réservés à l'objectif Ventes.",
+                "bodySubscription": "« Montant fixe » verse la même récompense à chaque fois. « % du montant de la commande » verse une part de chaque paiement, et n'est pas disponible avec « Durée d'abonnement ». « Récompenses par paliers » n'est pas disponible pour les abonnements."
             },
             "costPercentage": {
                 "title": "Coût en % de la commande",
@@ -3133,6 +3400,17 @@
             },
             "splitPercentage": {
                 "body": "« Récompenses versées » est ce qui reste après la commission de Frak. Une fois le coût saisi, indiquez la récompense de chacun en % du montant de la commande : ensemble, elles doivent atteindre ce montant. « Utiliser cette répartition » remplit notre suggestion."
+            },
+            "costPercentagePlan": {
+                "title": "Coût d'une récompense (%)",
+                "body": "Chaque récompense vous coûte cette part du paiement. Frak garde {{percent}} % de ce coût, vous répartissez le reste entre l'ambassadeur et le client parrainé."
+            },
+            "splitPercentagePlan": {
+                "body": "« Récompenses versées » est ce qui reste après la commission de Frak. Une fois le coût saisi, indiquez la récompense de chacun en % de chaque paiement : ensemble, elles doivent atteindre ce montant. « Utiliser cette répartition » remplit notre suggestion."
+            },
+            "unsupported": {
+                "title": "Récompenses conservées",
+                "body": "Le message ci-dessus explique pourquoi ces récompenses d'abonnement ne peuvent pas être modifiées ici : elles restent telles qu'enregistrées. Pour les modifier, créez une nouvelle campagne."
             },
             "basis": {
                 "title": "Calculé sur",
@@ -3157,6 +3435,18 @@
             "qualify": {
                 "title": "Qui est récompensé",
                 "body": "Les récompenses vont seulement aux clients venus par le lien d'un ambassadeur, et à cet ambassadeur."
+            },
+            "progression": {
+                "title": "Progression des récompenses",
+                "body": "Le premier paiement verse toujours une récompense. Choisissez ce qui débloque les suivantes : « Chaque renouvellement », « Montant payé » ou « Durée d'abonnement »."
+            },
+            "periods": {
+                "title": "Périodes du plan",
+                "body": "Chaque période fixe ce que reçoivent l'ambassadeur et le client parrainé sur une partie du plan. Sélectionnez « Ajouter une période » pour faire évoluer la récompense. La dernière période termine le plan."
+            },
+            "expiry": {
+                "title": "Expiration des récompenses",
+                "body": "Si un abonné ne paie pas pendant ce nombre de jours, les récompenses restantes de son plan expirent et leur montant revient au budget."
             }
         },
         "campaignWizardReferralChain": {

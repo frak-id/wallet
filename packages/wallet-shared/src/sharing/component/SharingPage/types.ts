@@ -1,4 +1,9 @@
-import type { EstimatedReward, SharingPageProduct } from "@frak-labs/core-sdk";
+import type {
+    Currency,
+    EstimatedReward,
+    SharingPageProduct,
+    SubscriptionRewards,
+} from "@frak-labs/core-sdk";
 import type { RewardAmountParts } from "@frak-labs/core-sdk/rewards";
 import type { Translate } from "../../../types/i18n/translate";
 
@@ -23,6 +28,12 @@ export type SharingReward =
     | {
           status: "ready";
           payoutType?: EstimatedReward["payoutType"];
+          /** The headline is a ceiling (a subscription plan's whole value). */
+          upTo?: boolean;
+          /** The headline is a plan's floor: more follows from its uncapped steps. */
+          from?: boolean;
+          /** A host-seeded headline: the fetched reward may still replace it with another campaign's. */
+          provisional?: boolean;
           /** Already formatted with the merchant currency (e.g. `"10 €"`). */
           minPurchaseAmount?: string;
           isProductScoped?: boolean;
@@ -31,6 +42,9 @@ export type SharingReward =
               referrer?: EstimatedReward;
               referee?: EstimatedReward;
               minPurchaseValue?: number;
+              plan?: SubscriptionRewards;
+              /** Merchant currency the plan's money steps are shown in. */
+              currency?: Currency;
           };
           /**
            * Headline amount pre-split into integer / decimals / unit. Absent for a
@@ -132,6 +146,22 @@ export type SharingPageProps = {
  * the options bag is untyped, so the compiler cannot catch it.
  */
 export const noRewardContext = { context: "noReward" } as const;
+
+/** i18next context of the copy that must not promise a one-off reward on every purchase. */
+export const planContext = { context: "plan" } as const;
+
+/** Whether the headline comes from a subscription plan, whatever its figure. */
+export function hasPlanBreakdown(reward: SharingReward): boolean {
+    return reward.status === "ready" && reward.breakdown?.plan !== undefined;
+}
+
+/** The context a reward-dependent key varies on: reward-free, a subscription plan, or none. */
+export function rewardContext(
+    reward: SharingReward
+): typeof noRewardContext | typeof planContext | undefined {
+    if (reward.status === "empty") return noRewardContext;
+    return hasPlanBreakdown(reward) ? planContext : undefined;
+}
 
 /** Whether the host, rather than this page, draws the surrounding chrome. */
 export function isChromeless(chrome: SharingChrome): boolean {

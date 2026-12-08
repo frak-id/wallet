@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { extractMinPurchaseAmount, extractStartDate } from "./conditions";
+import {
+    excludesSubscriptionOrders,
+    extractMinPurchaseAmount,
+    extractStartDate,
+} from "./conditions";
 
 const unix = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
 
@@ -56,5 +60,72 @@ describe("extractStartDate", () => {
 
     it("returns undefined without a start gate", () => {
         expect(extractStartDate([])).toBeUndefined();
+    });
+});
+
+describe("excludesSubscriptionOrders", () => {
+    it("reads the toggle the business app writes", () => {
+        expect(
+            excludesSubscriptionOrders([
+                {
+                    field: "purchase.isSubscription",
+                    operator: "neq",
+                    value: true,
+                },
+            ])
+        ).toBe(true);
+    });
+
+    it("reads `eq false` and AND-ed nested groups", () => {
+        expect(
+            excludesSubscriptionOrders({
+                logic: "all",
+                conditions: [
+                    {
+                        logic: "all",
+                        conditions: [
+                            {
+                                field: "purchase.isSubscription",
+                                operator: "eq",
+                                value: false,
+                            },
+                        ],
+                    },
+                ],
+            })
+        ).toBe(true);
+    });
+
+    it("ignores an exclusion an any-group or none-group does not require", () => {
+        const condition = {
+            field: "purchase.isSubscription",
+            operator: "neq" as const,
+            value: true,
+        };
+        expect(
+            excludesSubscriptionOrders({
+                logic: "any",
+                conditions: [condition],
+            })
+        ).toBe(false);
+        expect(
+            excludesSubscriptionOrders({
+                logic: "none",
+                conditions: [condition],
+            })
+        ).toBe(false);
+    });
+
+    it("is false without the condition", () => {
+        expect(excludesSubscriptionOrders([])).toBe(false);
+        expect(
+            excludesSubscriptionOrders([
+                {
+                    field: "purchase.isSubscription",
+                    operator: "eq",
+                    value: true,
+                },
+            ])
+        ).toBe(false);
     });
 });

@@ -62,6 +62,9 @@ describe("Banner", () => {
         vi.mocked(usePlacementHook.usePlacement).mockReturnValue(undefined);
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: undefined,
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: false,
         });
     });
@@ -209,6 +212,9 @@ describe("Banner", () => {
     it("should show reward text when useReward returns a reward", async () => {
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: "10 \u20ac",
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: true,
         });
         const { container } = render(<Banner />);
@@ -278,9 +284,37 @@ describe("Banner", () => {
         });
     });
 
+    it("should word the default title for a plan, not as a per-purchase reward", async () => {
+        vi.mocked(useRewardHook.useReward).mockReturnValue({
+            reward: "from 10 €",
+            upTo: false,
+            from: true,
+            plan: true,
+            hasReward: true,
+        });
+        const { container } = render(<Banner />);
+
+        window.dispatchEvent(new Event(REFERRAL_SUCCESS_EVENT));
+
+        await waitFor(() => {
+            expect(
+                container.querySelector(".frak-banner__title")?.textContent
+            ).toBe("Earn from 10 € over your subscription");
+            expect(
+                container.querySelector(".frak-banner__description")
+                    ?.textContent
+            ).toBe(
+                "Earn rewards as your subscription continues, via the Frak partner app."
+            );
+        });
+    });
+
     it("should interpolate {REWARD} in configured referral text", async () => {
         vi.mocked(useRewardHook.useReward).mockReturnValue({
             reward: "10 €",
+            upTo: false,
+            from: false,
+            plan: false,
             hasReward: true,
         });
         vi.mocked(usePlacementHook.usePlacement).mockReturnValue({
@@ -380,6 +414,7 @@ describe("Banner", () => {
             true,
             "referral",
             "referee",
+            undefined,
             undefined
         );
     });
@@ -397,7 +432,47 @@ describe("Banner", () => {
             true,
             undefined,
             "referee",
+            undefined,
             undefined
+        );
+    });
+
+    it("should pass the rewardKind attribute to useReward", async () => {
+        const { container } = render(<Banner rewardKind="subscription" />);
+
+        window.dispatchEvent(new Event(REFERRAL_SUCCESS_EVENT));
+
+        await waitFor(() => {
+            expect(container.querySelector(".frak-banner")).toBeInTheDocument();
+        });
+
+        expect(useRewardHook.useReward).toHaveBeenLastCalledWith(
+            true,
+            undefined,
+            "referee",
+            undefined,
+            "subscription"
+        );
+    });
+
+    it("should let the placement rewardKind win over the attribute", async () => {
+        vi.mocked(usePlacementHook.usePlacement).mockReturnValue({
+            rewardKind: "purchase",
+        });
+        const { container } = render(<Banner rewardKind="subscription" />);
+
+        window.dispatchEvent(new Event(REFERRAL_SUCCESS_EVENT));
+
+        await waitFor(() => {
+            expect(container.querySelector(".frak-banner")).toBeInTheDocument();
+        });
+
+        expect(useRewardHook.useReward).toHaveBeenLastCalledWith(
+            true,
+            undefined,
+            "referee",
+            undefined,
+            "purchase"
         );
     });
 });

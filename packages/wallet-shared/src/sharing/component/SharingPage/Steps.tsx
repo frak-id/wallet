@@ -2,20 +2,28 @@ import { NumberedCircle } from "@frak-labs/design-system/components/NumberedCirc
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import * as styles from "./sharingPage.css";
-import type { SharingReward, SharingT } from "./types";
+import { hasPlanBreakdown, type SharingReward, type SharingT } from "./types";
+
+type Step2Variant = "min" | "product" | "min_product";
 
 /**
- * Step 2's i18next context key. Contexts don't compose, so the four combinations
- * are enumerated as distinct keys.
+ * Step 2's i18next context key. Contexts don't compose, so every combination is
+ * enumerated as a distinct key, a plan's own included.
  */
 export function getStep2Context(
     isProductScoped: boolean,
-    minPurchaseAmount: string | undefined
-): "min" | "product" | "min_product" | undefined {
-    if (isProductScoped) {
-        return minPurchaseAmount ? "min_product" : "product";
-    }
-    return minPurchaseAmount ? "min" : undefined;
+    minPurchaseAmount: string | undefined,
+    isPlan = false
+): Step2Variant | `plan_${Step2Variant}` | "plan" | undefined {
+    const variant: Step2Variant | undefined = isProductScoped
+        ? minPurchaseAmount
+            ? "min_product"
+            : "product"
+        : minPurchaseAmount
+          ? "min"
+          : undefined;
+    if (!isPlan) return variant;
+    return variant ? `plan_${variant}` : "plan";
 }
 
 /**
@@ -28,13 +36,20 @@ export function Steps({ reward, t }: { reward: SharingReward; t: SharingT }) {
 
     const ready = reward.status === "ready" ? reward : undefined;
     const minPurchaseAmount = ready?.minPurchaseAmount;
+    const isProductScoped = ready?.isProductScoped === true;
+    const isPlan = hasPlanBreakdown(reward);
     const step2Context = getStep2Context(
-        ready?.isProductScoped === true,
-        minPurchaseAmount
+        isProductScoped,
+        minPurchaseAmount,
+        isPlan
     );
-    const step2 = step2Context
+    const step2Description = step2Context
         ? { context: step2Context, minAmount: minPurchaseAmount }
         : undefined;
+    // A plan's title never names the minimum, so it has no `plan_min` keys.
+    const step2Title = isPlan
+        ? { context: isProductScoped ? "plan_product" : "plan" }
+        : step2Description;
 
     // appended to step 3 rather than replacing its description
     const lockupNote =
@@ -56,9 +71,12 @@ export function Steps({ reward, t }: { reward: SharingReward; t: SharingT }) {
                 <Step
                     number={2}
                     connector="default"
-                    title={t("sdk.sharingPage.steps.2.title", step2)}
+                    title={t("sdk.sharingPage.steps.2.title", step2Title)}
                     descriptions={[
-                        t("sdk.sharingPage.steps.2.description", step2),
+                        t(
+                            "sdk.sharingPage.steps.2.description",
+                            step2Description
+                        ),
                     ]}
                 />
                 <Step

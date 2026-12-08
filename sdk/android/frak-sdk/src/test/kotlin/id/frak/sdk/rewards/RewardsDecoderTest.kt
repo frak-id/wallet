@@ -384,6 +384,70 @@ class RewardsDecoderTest {
         }
     }
 
+    @Test
+    fun `a subscription plan on a campaign is ignored, the first payment reward and the campaign survive`() {
+        val body =
+            """
+            {"rewards":[{
+              "campaignId":"c1","name":"Plan","interactionTypeKey":"purchase","conditions":[],
+              "referrer":{"payoutType":"fixed",
+                "amount":{"amount":1000,"eurAmount":10,"usdAmount":11,"gbpAmount":9}},
+              "subscription":{"stepBy":"amount","steps":[
+                {"from":1,"to":1,
+                 "referrer":{"payoutType":"fixed",
+                   "amount":{"amount":1000,"eurAmount":10,"usdAmount":11,"gbpAmount":9}}},
+                {"from":2,"to":5,"referrer":{"payoutType":"quantum","somethingNew":1}}
+              ]}
+            }]}
+            """.trimIndent()
+
+        val campaign = RewardsDecoder.decode(body).campaigns.single()
+
+        assertEquals("Plan", campaign.name)
+        val referrer = campaign.referrer
+        assertTrue("expected Fixed, got $referrer", referrer is EstimatedReward.Fixed)
+        assertEquals(10.0, (referrer as EstimatedReward.Fixed).amount.eurAmount, 0.0)
+    }
+
+    @Test
+    fun `a best carrying subscription, upTo and an unknown key decodes with its fields intact`() {
+        val body =
+            """
+            {"rewards":[],"best":{
+              "formatted":"30\u00a0€","payoutType":"fixed","minPurchaseAmount":"10\u00a0€",
+              "upTo":true,"someFutureKey":{"nested":[1,2]},
+              "subscription":{"stepBy":"amount","steps":[
+                {"from":1,"to":1,"referrer":{"payoutType":"quantum"}}]}
+            }}
+            """.trimIndent()
+
+        val best = requireNotNull(RewardsDecoder.decode(body).best)
+
+        assertEquals("30\u00a0€", best.formatted)
+        assertEquals("fixed", best.payoutType)
+        assertEquals("10\u00a0€", best.minPurchaseAmount)
+    }
+
+    @Test
+    fun `an unknown payout type beside a known one keeps both campaigns`() {
+        val body =
+            """
+            {"rewards":[
+              {"campaignId":"a","name":"A","interactionTypeKey":"purchase","conditions":[],
+               "referrer":{"payoutType":"quantum"}},
+              {"campaignId":"b","name":"B","interactionTypeKey":"purchase","conditions":[],
+               "referrer":{"payoutType":"fixed",
+                 "amount":{"amount":1000,"eurAmount":10,"usdAmount":11,"gbpAmount":9}}}
+            ]}
+            """.trimIndent()
+
+        val campaigns = RewardsDecoder.decode(body).campaigns
+
+        assertEquals(2, campaigns.size)
+        assertTrue(campaigns[0].referrer is EstimatedReward.Unknown)
+        assertTrue(campaigns[1].referrer is EstimatedReward.Fixed)
+    }
+
     private companion object {
         val FIXED_RESPONSE =
             """

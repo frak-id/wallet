@@ -162,3 +162,32 @@ frak-ambassador {
 ```
 
 The accent is also the text colour of the big reward figures. If your brand colour is light (yellow, pastel), keep it for the buttons and give the figures a readable colour with `--frak-amb-accent-text` (for example `currentColor`, your text colour). On a dark page the component falls back to your text colour for the accent and darkens the card behind the hero reward; to use a brand colour there instead, set a light accent with dark ink, for example `--frak-amb-accent: #d4a017; --frak-amb-accent-ink: #111; --frak-amb-tag-bg: #222;`. No Frak change is needed to set it: use the custom CSS field of your Shopify theme editor, or Additional CSS in WordPress.
+
+## Subscription rewards
+
+A store that sells subscriptions can pay a reward over the life of a subscription instead of once per order. Five components take a `reward-kind` attribute that says which kind of order the page advertises:
+
+```html
+<frak-button-share reward-kind="subscription"></frak-button-share>
+```
+
+`<frak-button-share>`, `<frak-button-wallet>`, `<frak-banner>`, `<frak-post-purchase>` and `<frak-ambassador>` accept it. The WordPress shortcodes and the Smarty tags call it `reward_kind`.
+
+| Value | Reward shown |
+|---|---|
+| `subscription` | A subscription campaign when there is one, else the purchase campaigns a subscription checkout also earns |
+| `purchase` | Never a subscription campaign |
+| unset | The best reward of every campaign |
+
+Any other value is ignored. A `rewardKind` set on the placement in the business dashboard wins over the attribute. The sharing page and the install page the component opens receive the same kind, so they show the reward the button advertised.
+
+A subscription reward is worded as "up to 30 €" ("jusqu’à 30 €"), or "from 10 €" ("à partir de 10 €") when a share of each payment comes on top. A `{REWARD}` text that already says "up to" or "from" right before the placeholder is not doubled.
+
+### Customizing the wording
+
+Text overrides (`I18nConfig`, `sdk.sharingPage.*`, `installCode.*`) can use these variables:
+
+- `{{ estimatedReward }}` is the bare amount; for a plan the SDK adds "up to" or "from" itself, so do not write it before the variable.
+- `{{ estimatedRewardPhrase }}` is the amount with that prefix already in the page language. Use it in the plan variants of a key.
+
+A key has a plan variant per i18next context: `key_plan`, `key_plan_product` (the campaign targets given products), `key_plan_min` (a minimum amount applies) and `key_plan_min_product`. On a plan campaign the order is your `key_<context>` override, the bundled `key_<context>` text, then your plain `key` override. So the bundled plan text wins over an override of the plain `key`: to reword a plan campaign, override the `_plan` variant.
