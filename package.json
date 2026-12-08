@@ -40,6 +40,7 @@
     "check:ios-url-scheme": "bun scripts/check-ios-url-scheme.ts",
     "check:native-versions": "bun scripts/native-version.ts check",
     "check:publishable": "bun scripts/check-publishable.ts",
+    "check:packed-exports": "bun scripts/publish-sdk.ts --dry-run",
     "check:safe-area": "bun scripts/check-safe-area.ts",
     "check:shopify-api-version": "bun scripts/check-shopify-api-version.ts",
     "check:shopify-stage": "bun scripts/check-shopify-stage.ts",
