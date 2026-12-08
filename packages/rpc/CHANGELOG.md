@@ -1,5 +1,11 @@
 # @frak-labs/frame-connector
 
+## 1.8.1
+
+### Patch Changes
+
+- [#612](https://github.com/frak-id/wallet/pull/612) [`abc0cd7`](https://github.com/frak-id/wallet/commit/abc0cd7468abb466eda6865cddf150c92172377a) Thanks [@srod](https://github.com/srod)! - Production builds with webpack, Next or Vite now work with the npm packages. Their `exports` maps no longer publish the `development` and `production` conditions, which sent those bundlers to TypeScript source they could not resolve (`Can't resolve './config'`, `Failed to resolve entry for package "@frak-labs/frame-connector"`). The code entries now resolve to `dist/`, as they already did with esbuild; core-sdk's test fixtures stay JSON files under `src/`.
+
 ## 1.7.1
 
 ### Patch Changes
