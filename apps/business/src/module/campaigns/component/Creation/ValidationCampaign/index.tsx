@@ -21,7 +21,11 @@ import { useStatusTransition } from "@/module/campaigns/hook/useStatusTransition
 import { campaignsQueryKey } from "@/module/campaigns/queries/queryKeys";
 import { getCapPeriod } from "@/module/campaigns/utils/capPeriods";
 import { useIsDemoMode } from "@/module/common/atoms/demoMode";
-import { DetailRow, DetailValue } from "@/module/common/component/DetailRow";
+import {
+    DetailRow,
+    DetailValue,
+    DetailValueWithHint,
+} from "@/module/common/component/DetailRow";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
 import { getCountryName } from "@/module/common/utils/countries";
 import { formatDate } from "@/module/common/utils/formatDate";
@@ -210,15 +214,10 @@ function DetailRows({ draft }: { draft: CampaignDraft }) {
                 </Inline>
             </DetailRow>
 
-            <DetailRow label={t("campaigns.create.validation.trigger")}>
-                {trigger ? (
-                    <DetailValue>
-                        {t(`campaigns.create.reward.trigger.${trigger}`)}
-                    </DetailValue>
-                ) : (
-                    <DetailValue muted>{EMPTY}</DetailValue>
-                )}
-            </DetailRow>
+            <TriggerRow
+                trigger={trigger}
+                isSubscription={reward.subscription}
+            />
 
             {isPurchase && <ProductScopeRow draft={draft} />}
 
@@ -278,6 +277,42 @@ function DetailRows({ draft }: { draft: CampaignDraft }) {
     );
 }
 
+/** The rewarded action; a plan starts on the first payment of a subscription. */
+function TriggerRow({
+    trigger,
+    isSubscription,
+}: {
+    trigger: CampaignDraft["rule"]["trigger"] | undefined;
+    isSubscription: boolean;
+}) {
+    const { t } = useTranslation();
+    const label = t("campaigns.create.validation.trigger");
+    if (isSubscription) {
+        return (
+            <DetailRow label={label} tall>
+                <DetailValueWithHint
+                    hint={t(
+                        "campaigns.create.validation.subscription.triggerHint"
+                    )}
+                >
+                    {t("campaigns.create.reward.trigger.subscription")}
+                </DetailValueWithHint>
+            </DetailRow>
+        );
+    }
+    return (
+        <DetailRow label={label}>
+            {trigger ? (
+                <DetailValue>
+                    {t(`campaigns.create.reward.trigger.${trigger}`)}
+                </DetailValue>
+            ) : (
+                <DetailValue muted>{EMPTY}</DetailValue>
+            )}
+        </DetailRow>
+    );
+}
+
 /** Who qualifies, minimum order, payout delay and multi-level settings. */
 function ConditionRows({
     draft,
@@ -305,7 +340,13 @@ function ConditionRows({
             </DetailRow>
 
             {isPurchase && reward.model !== "tiered" && (
-                <DetailRow label={t("campaigns.create.validation.minPurchase")}>
+                <DetailRow
+                    label={t(
+                        reward.subscription
+                            ? "campaigns.create.validation.subscription.minPurchase"
+                            : "campaigns.create.validation.minPurchase"
+                    )}
+                >
                     <DetailValue>
                         {minPurchase > 0
                             ? `${minPurchase} ${currencyGlyph}`
@@ -332,9 +373,12 @@ function ConditionRows({
                 >
                     {reward.lockupDays ? (
                         <DetailValue>
-                            {t("campaigns.create.validation.lockupValue", {
-                                count: Number(reward.lockupDays),
-                            })}
+                            {t(
+                                reward.subscription
+                                    ? "campaigns.create.validation.subscription.lockupValue"
+                                    : "campaigns.create.validation.lockupValue",
+                                { count: Number(reward.lockupDays) }
+                            )}
                         </DetailValue>
                     ) : (
                         <DetailValue>

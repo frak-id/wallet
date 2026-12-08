@@ -34,13 +34,13 @@ import {
     formatMoney,
     formatPercent,
     MAX_PLAN_STEPS,
+    periodMoments,
     periodSplitMismatch,
     periodTitle,
     periodUnit,
     planTotalLabels,
     type StepBy,
     stepAfter,
-    stepMoment,
     type VisibleIssue,
     visibleIssues,
 } from "./subscription";
@@ -68,22 +68,6 @@ function issueMessage(t: TFunction, issue: VisibleIssue, stepBy: StepBy) {
         case "firstMissing":
             return t(`${key}.firstMissing`);
     }
-}
-
-/** "First payment → Renewal 4", or "Day 30" for a one-step period. */
-function momentCaption(
-    t: TFunction,
-    values: Pick<RewardFormValues, "stepBy" | "stepAmount" | "stepDays">,
-    glyph: string,
-    from: number | "",
-    to: number | ""
-): string | undefined {
-    if (from === "") return undefined;
-    const momentAt = (step: number) => stepMoment(t, values, step, glyph);
-    const start = momentAt(from);
-    const end = to === "" || to === from ? undefined : momentAt(Number(to));
-    if (!start) return undefined;
-    return end ? `${start} → ${end}` : start;
 }
 
 function PeriodRange({
@@ -212,7 +196,7 @@ const PeriodCard = memo(function PeriodCard({
     });
     const from = index === 0 ? 1 : stepAfter(previousTo);
     const title = periodTitle(t, stepBy, { from, to }, count === 1);
-    const moment = momentCaption(
+    const moment = periodMoments(
         t,
         { stepBy, stepAmount, stepDays },
         glyph,

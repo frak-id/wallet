@@ -56,7 +56,9 @@ export function RecoBar({ onApply }: { onApply: () => void }) {
 
 export function TriggeredRow() {
     const { t } = useTranslation();
-    const trigger = campaignStore((s) => s.draft.rule.trigger);
+    const trigger = campaignStore((s) =>
+        s.draft.rule.subscription ? "subscription" : s.draft.rule.trigger
+    );
     return (
         <Inline space="xs" alignY="center">
             <CheckFilledIcon

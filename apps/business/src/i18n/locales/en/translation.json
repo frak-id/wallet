@@ -624,7 +624,17 @@
                         "duration_other": "Every {{count}} days subscribed"
                     },
                     "planCpa": "Cost per subscriber",
-                    "planCpaSplit": "Ambassador: {{referrer}} · Referred customer: {{referee}} · Frak commission: {{commission}}"
+                    "planCpaSplit": "Ambassador: {{referrer}} · Referred customer: {{referee}} · Frak commission: {{commission}}",
+                    "triggerHint": "First payment of a Recharge subscription",
+                    "planEnd": {
+                        "cycle": "Plan ends at payment {{step}}",
+                        "amount": "Plan ends at reward {{step}}",
+                        "duration": "Plan ends at reward {{step}}"
+                    },
+                    "inactivityHint": "Unpaid rewards go back to the budget",
+                    "minPurchase": "Minimum first payment",
+                    "lockupValue_one": "{{count}} day after each payment",
+                    "lockupValue_other": "{{count}} days after each payment"
                 }
             },
             "success": {
@@ -1020,7 +1030,8 @@
                     "create_referral_link": "Referral link created",
                     "custom": "Registration",
                     "referral_signup": "Sign-up through a referral link",
-                    "game_join": "Game joined"
+                    "game_join": "Game joined",
+                    "subscription": "Subscription started"
                 },
                 "saveError": "We could not save the reward. Try again. If you exclude products, choose a percentage or ranges.",
                 "disabledReason": {
@@ -1389,7 +1400,9 @@
                         "purchase_amount": "Order total",
                         "purchase_matchedAmount": "Eligible products total",
                         "purchase_matchedQuantity": "Eligible products quantity"
-                    }
+                    },
+                    "referralOnly": "Referred customers only",
+                    "subscriptionsExcluded": "Subscription orders excluded"
                 },
                 "limits": {
                     "title": "Limits and timing",
@@ -1462,7 +1475,24 @@
                     "inactivityValue_other": "{{count}} days without a payment",
                     "progression": {
                         "label": "Reward progression"
-                    }
+                    },
+                    "trigger": "A customer starts a Recharge subscription",
+                    "triggerDescription": "Each new subscription starts a reward plan, paid out as the payments come in.",
+                    "firstReward": "First reward",
+                    "firstRewardValue": "At the first payment",
+                    "nextRewards": "Next rewards",
+                    "planEnd": "Plan end",
+                    "planEndValue": {
+                        "cycle": "At payment {{step}}",
+                        "amount": "At reward {{step}}",
+                        "duration": "At reward {{step}}"
+                    },
+                    "countedPayments": "Payments counted",
+                    "countedPaymentsValue": "Over {{amount}}, refunds excluded",
+                    "productsAll": "All products. Each new subscription starts a reward plan.",
+                    "conditionsDescription": "Checked on the first payment of the subscription.",
+                    "firstPaymentAmount": "First payment amount",
+                    "lockupValue": "{{duration}} after each payment"
                 }
             },
             "subscription": {

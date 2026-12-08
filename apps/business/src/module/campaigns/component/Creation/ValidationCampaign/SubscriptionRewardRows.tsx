@@ -1,16 +1,24 @@
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { useTranslation } from "react-i18next";
 import {
+    periodMoments,
     periodStart,
     periodTitle,
     periodValues,
+    planLastStep,
     planTotalLabels,
     progressionLabel,
 } from "@/module/campaigns/component/Creation/RewardCampaign/subscription";
 import type { RewardFormValues } from "@/module/campaigns/component/Creation/RewardCampaign/utils";
-import { DetailRow, DetailValue } from "@/module/common/component/DetailRow";
+import {
+    DetailRow,
+    DetailValue,
+    DetailValueWithHint,
+} from "@/module/common/component/DetailRow";
 
-/** One row per plan period: who gets what on each of its steps. */
+const KEY = "campaigns.create.validation.subscription";
+
+/** One row per plan period: who gets what on each of its steps, and when those steps unlock. */
 function PeriodRows({
     reward,
     glyph,
@@ -30,7 +38,12 @@ function PeriodRows({
         );
         const own = periodValues(period, reward.model);
         return (
-            <DetailRow key={`${from}-${period.to}`} label={title} tall>
+            <DetailRow
+                key={`${from}-${period.to}`}
+                label={title}
+                hint={periodMoments(t, reward, glyph, from, period.to)}
+                tall
+            >
                 <Stack space="xxs" align="right">
                     <DetailValue>
                         {t("campaigns.create.validation.ambassador", {
@@ -48,7 +61,7 @@ function PeriodRows({
     });
 }
 
-/** How rewards after the first payment unlock, with the progression's step size. */
+/** How rewards after the first payment unlock, and the step the plan ends on. */
 function ProgressionRow({
     reward,
     glyph,
@@ -57,13 +70,23 @@ function ProgressionRow({
     glyph: string;
 }) {
     const { t } = useTranslation();
+    const label = t(`${KEY}.progression.label`);
+    const value = progressionLabel(t, reward, glyph);
+    const lastStep = planLastStep(reward.periods.map((period) => period.to));
+    if (lastStep === undefined) {
+        return (
+            <DetailRow label={label}>
+                <DetailValue>{value}</DetailValue>
+            </DetailRow>
+        );
+    }
     return (
-        <DetailRow
-            label={t(
-                "campaigns.create.validation.subscription.progression.label"
-            )}
-        >
-            <DetailValue>{progressionLabel(t, reward, glyph)}</DetailValue>
+        <DetailRow label={label} tall>
+            <DetailValueWithHint
+                hint={t(`${KEY}.planEnd.${reward.stepBy}`, { step: lastStep })}
+            >
+                {value}
+            </DetailValueWithHint>
         </DetailRow>
     );
 }
@@ -81,9 +104,7 @@ export function SubscriptionRewardRows({
     if (reward.unsupportedSubscription) {
         return (
             <DetailRow label={t("campaigns.create.validation.rewards")}>
-                <DetailValue>
-                    {t("campaigns.create.validation.subscription.unchanged")}
-                </DetailValue>
+                <DetailValue>{t(`${KEY}.unchanged`)}</DetailValue>
             </DetailRow>
         );
     }
@@ -97,33 +118,24 @@ export function SubscriptionRewardRows({
         <>
             <ProgressionRow reward={reward} glyph={currencyGlyph} />
             <PeriodRows reward={reward} glyph={currencyGlyph} />
-            <DetailRow
-                label={t("campaigns.create.validation.subscription.planCpa")}
-                tall
-            >
+            <DetailRow label={t(`${KEY}.planCpa`)} tall>
                 <Stack space="xxs" align="right">
                     <DetailValue>{totals.cpa}</DetailValue>
                     <DetailValue muted>
-                        {t(
-                            "campaigns.create.validation.subscription.planCpaSplit",
-                            {
-                                referrer: totals.referrer,
-                                referee: totals.referee,
-                                commission: totals.commission,
-                            }
-                        )}
+                        {t(`${KEY}.planCpaSplit`, {
+                            referrer: totals.referrer,
+                            referee: totals.referee,
+                            commission: totals.commission,
+                        })}
                     </DetailValue>
                 </Stack>
             </DetailRow>
-            <DetailRow
-                label={t("campaigns.create.validation.subscription.inactivity")}
-            >
-                <DetailValue>
-                    {t(
-                        "campaigns.create.validation.subscription.inactivityValue",
-                        { count: Number(reward.inactivityDays) }
-                    )}
-                </DetailValue>
+            <DetailRow label={t(`${KEY}.inactivity`)} tall>
+                <DetailValueWithHint hint={t(`${KEY}.inactivityHint`)}>
+                    {t(`${KEY}.inactivityValue`, {
+                        count: Number(reward.inactivityDays),
+                    })}
+                </DetailValueWithHint>
             </DetailRow>
         </>
     );

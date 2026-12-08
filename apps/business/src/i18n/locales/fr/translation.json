@@ -624,7 +624,17 @@
                         "duration_other": "Tous les {{count}} jours d’abonnement"
                     },
                     "planCpa": "Coût par abonné",
-                    "planCpaSplit": "Ambassadeur : {{referrer}} · Client parrainé : {{referee}} · Commission Frak : {{commission}}"
+                    "planCpaSplit": "Ambassadeur : {{referrer}} · Client parrainé : {{referee}} · Commission Frak : {{commission}}",
+                    "triggerHint": "Premier paiement d’un abonnement Recharge",
+                    "planEnd": {
+                        "cycle": "Fin du plan au paiement {{step}}",
+                        "amount": "Fin du plan à la récompense {{step}}",
+                        "duration": "Fin du plan à la récompense {{step}}"
+                    },
+                    "inactivityHint": "Les récompenses non versées reviennent au budget",
+                    "minPurchase": "Montant minimum du premier paiement",
+                    "lockupValue_one": "{{count}} jour après chaque paiement",
+                    "lockupValue_other": "{{count}} jours après chaque paiement"
                 }
             },
             "success": {
@@ -1020,7 +1030,8 @@
                     "create_referral_link": "Lien de parrainage créé",
                     "custom": "Inscription",
                     "referral_signup": "Inscription via un lien de parrainage",
-                    "game_join": "Participation au jeu Frak"
+                    "game_join": "Participation au jeu Frak",
+                    "subscription": "Abonnement souscrit"
                 },
                 "saveError": "Impossible d’enregistrer la récompense. Réessayez. Si vous excluez des produits, choisissez un pourcentage ou des paliers.",
                 "disabledReason": {
@@ -1389,7 +1400,9 @@
                         "purchase_amount": "Montant de la commande",
                         "purchase_matchedAmount": "Montant des produits éligibles",
                         "purchase_matchedQuantity": "Quantité de produits éligibles"
-                    }
+                    },
+                    "referralOnly": "Clients parrainés uniquement",
+                    "subscriptionsExcluded": "Commandes d’abonnement exclues"
                 },
                 "limits": {
                     "title": "Limites et délais",
@@ -1462,7 +1475,24 @@
                     "inactivityValue_other": "{{count}} jours sans paiement",
                     "progression": {
                         "label": "Progression des récompenses"
-                    }
+                    },
+                    "trigger": "Un client souscrit un abonnement Recharge",
+                    "triggerDescription": "Chaque nouvel abonnement démarre un plan de récompenses, versées au fil des paiements.",
+                    "firstReward": "Première récompense",
+                    "firstRewardValue": "Au premier paiement",
+                    "nextRewards": "Récompenses suivantes",
+                    "planEnd": "Fin du plan",
+                    "planEndValue": {
+                        "cycle": "Au paiement {{step}}",
+                        "amount": "À la récompense {{step}}",
+                        "duration": "À la récompense {{step}}"
+                    },
+                    "countedPayments": "Paiements comptés",
+                    "countedPaymentsValue": "Plus de {{amount}}, hors remboursements",
+                    "productsAll": "Tous les produits. Chaque nouvel abonnement démarre un plan de récompenses.",
+                    "conditionsDescription": "Vérifiées au premier paiement de l’abonnement.",
+                    "firstPaymentAmount": "Montant du premier paiement",
+                    "lockupValue": "{{duration}} après chaque paiement"
                 }
             },
             "subscription": {

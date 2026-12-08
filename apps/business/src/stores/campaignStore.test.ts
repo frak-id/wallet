@@ -20,6 +20,7 @@ import {
     setProductScope,
     setReferralOnly,
     setStartDate,
+    toggleCondition,
     triggerForGoal,
 } from "./campaignStore";
 
@@ -178,6 +179,31 @@ describe("campaignStore", () => {
 });
 
 describe("rule condition helpers", () => {
+    test("toggleCondition names the conditions the wizard toggles write, and nothing else", () => {
+        expect(toggleCondition(REFERRAL_CONDITION)).toBe("referralOnly");
+        expect(
+            toggleCondition({
+                field: "purchase.isSubscription",
+                operator: "neq",
+                value: true,
+            })
+        ).toBe("subscriptionsExcluded");
+        expect(
+            toggleCondition({
+                field: "purchase.amount",
+                operator: "gte",
+                value: 20,
+            })
+        ).toBeUndefined();
+        expect(
+            toggleCondition({
+                field: "purchase.isSubscription",
+                operator: "eq",
+                value: true,
+            })
+        ).toBeUndefined();
+    });
+
     test("getReferralOnly reflects the referral condition", () => {
         expect(getReferralOnly(mockCampaignDraft.rule)).toBe(true);
         const without = setReferralOnly(mockCampaignDraft.rule, false);

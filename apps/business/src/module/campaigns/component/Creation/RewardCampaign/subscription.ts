@@ -587,6 +587,32 @@ export function stepMoment(
         : t(`${key}.day`, { count: (step - 1) * size });
 }
 
+type StepSize = Pick<RewardFormValues, "stepBy" | "stepAmount" | "stepDays">;
+
+/** "First payment → Renewal 4", or "Day 30" for a one-step period. */
+export function periodMoments(
+    t: TFunction,
+    values: StepSize,
+    glyph: string,
+    from: number | "",
+    to: number | ""
+): string | undefined {
+    if (from === "") return undefined;
+    const momentAt = (step: number) => stepMoment(t, values, step, glyph);
+    const start = momentAt(from);
+    const end = to === "" || to === from ? undefined : momentAt(Number(to));
+    if (!start) return undefined;
+    return end ? `${start} → ${end}` : start;
+}
+
+/** The step a plan ends on, from its period or range ends; `undefined` while none is set. */
+export function planLastStep(
+    ends: readonly (number | "" | undefined)[]
+): number | undefined {
+    const last = Math.max(0, ...ends.map((end) => Number(end) || 0));
+    return last > 0 ? last : undefined;
+}
+
 /** What unlocks the rewards after the first payment, with its step size. */
 export function progressionLabel(
     t: TFunction,

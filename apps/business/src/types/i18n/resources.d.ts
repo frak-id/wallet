@@ -254,8 +254,8 @@ export default interface Resources {
             "weekly": "Per week"
           },
           "planBelowCap": "This budget ({{cap}}) is below the cost of one plan ({{cost}}), so no new subscriber can be rewarded. Raise the budget amount.",
-          "planCost_one": "A plan costs {{cost}} per subscriber: this {{period}} budget covers {{count}} new subscriber.",
-          "planCost_other": "A plan costs {{cost}} per subscriber: this {{period}} budget covers {{count}} new subscribers.",
+          "planCost_one": "A plan costs {{cost}} per subscriber: this budget covers {{count}} new subscriber ({{period}}).",
+          "planCost_other": "A plan costs {{cost}} per subscriber: this budget covers {{count}} new subscribers ({{period}}).",
           "schedule": {
             "datePlaceholder": "dd/mm/yyyy",
             "description": "Choose when the campaign starts. You can also set an end date.",
@@ -668,7 +668,8 @@ export default interface Resources {
             "game_join": "Game joined",
             "purchase": "Order placed",
             "referral": "Visit through a referral link",
-            "referral_signup": "Sign-up through a referral link"
+            "referral_signup": "Sign-up through a referral link",
+            "subscription": "Subscription started"
           },
           "triggeredOn": "Rewarded action: {{trigger}}",
           "value": {
@@ -814,10 +815,19 @@ export default interface Resources {
           "store": "Store",
           "subscription": {
             "inactivity": "Reward expiry",
+            "inactivityHint": "Unpaid rewards go back to the budget",
             "inactivityValue_one": "{{count}} day without a payment",
             "inactivityValue_other": "{{count}} days without a payment",
+            "lockupValue_one": "{{count}} day after each payment",
+            "lockupValue_other": "{{count}} days after each payment",
+            "minPurchase": "Minimum first payment",
             "planCpa": "Cost per subscriber",
             "planCpaSplit": "Ambassador: {{referrer}} · Referred customer: {{referee}} · Frak commission: {{commission}}",
+            "planEnd": {
+              "amount": "Plan ends at reward {{step}}",
+              "cycle": "Plan ends at payment {{step}}",
+              "duration": "Plan ends at reward {{step}}"
+            },
             "progression": {
               "amount": "Every {{amount}} paid after the first payment",
               "cycle": "Each renewal",
@@ -825,6 +835,7 @@ export default interface Resources {
               "duration_other": "Every {{count}} days subscribed",
               "label": "Reward progression"
             },
+            "triggerHint": "First payment of a Recharge subscription",
             "unchanged": "Custom subscription rewards, kept as saved"
           },
           "subscriptionOrders": "Subscription orders",
@@ -889,6 +900,8 @@ export default interface Resources {
               "not_in": "is not one of",
               "starts_with": "starts with"
             },
+            "referralOnly": "Referred customers only",
+            "subscriptionsExcluded": "Subscription orders excluded",
             "title": "Conditions",
             "yes": "Yes"
           },
@@ -959,13 +972,30 @@ export default interface Resources {
             "title": "Dates"
           },
           "subscription": {
+            "conditionsDescription": "Checked on the first payment of the subscription.",
+            "countedPayments": "Payments counted",
+            "countedPaymentsValue": "Over {{amount}}, refunds excluded",
+            "firstPaymentAmount": "First payment amount",
+            "firstReward": "First reward",
+            "firstRewardValue": "At the first payment",
             "inactivity": "Reward expiry",
             "inactivityValue_one": "{{count}} day without a payment",
             "inactivityValue_other": "{{count}} days without a payment",
+            "lockupValue": "{{duration}} after each payment",
+            "nextRewards": "Next rewards",
+            "planEnd": "Plan end",
+            "planEndValue": {
+              "amount": "At reward {{step}}",
+              "cycle": "At payment {{step}}",
+              "duration": "At reward {{step}}"
+            },
+            "productsAll": "All products. Each new subscription starts a reward plan.",
             "progression": {
               "label": "Reward progression"
             },
-            "title": "Subscription rewards"
+            "title": "Subscription rewards",
+            "trigger": "A customer starts a Recharge subscription",
+            "triggerDescription": "Each new subscription starts a reward plan, paid out as the payments come in."
           },
           "targeting": {
             "allTerritories": "All countries",
@@ -2629,7 +2659,7 @@ export default interface Resources {
       },
       "campaignWizardGoals": {
         "goal": {
-          "body": "The goal is the action that earns a reward: an order for Sales, a visit for Traffic, a sign-up for Registration. It decides which steps and reward types come next.",
+          "body": "The goal is the action that earns a reward: an order for Sales, a visit for Traffic, a sign-up for Registration, a subscription for Subscriptions. It decides which steps and reward types come next.",
           "title": "Choose a goal"
         },
         "registration": {
@@ -2878,7 +2908,7 @@ export default interface Resources {
           "title": "Connections"
         },
         "tabs": {
-          "body": "Use the tabs to move between “Appearance”, “Affiliation”, “Connections”, “App listing” and “Team”.",
+          "body": "Use the tabs to move between “Appearance”, “App listing”, “Connections” and “Team”.",
           "title": "Edit your store"
         },
         "team": {

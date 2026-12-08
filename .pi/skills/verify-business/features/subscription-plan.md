@@ -9,13 +9,15 @@ A campaign with the Subscriptions goal rewards the ambassador and the referred c
 - `plan-progression` offers `radiogroup "Reward progression"` with `Each renewal`, `Amount paid` (adds `spinbutton "Amount paid per reward"`) and `Time subscribed` (adds `spinbutton "Days per reward"`).
 - `plan-periods` starts with one period, `button "Add a period"` splits the last one, each period has `spinbutton "Cost per reward"`, a `Use this split` recommendation and `spinbutton "Last payment of the period"`.
 - `plan-expiry` sets `spinbutton "Days without a payment"` (1 to 365, default 90) in the "Reward expiry" card.
-- `plan-review` lists "Cost per subscriber" and the reward expiry.
+- `plan-review` names the rewarded action "Subscription started" (first payment of a Recharge subscription), puts the plan end under the progression ("Plan ends at payment 24"), says when each period's rewards unlock ("First payment → Renewal 2"), and lists "Cost per subscriber", the reward expiry, "Minimum first payment" and the payout delay "after each payment".
+- `plan-config` is the "Configuration" tab of a live subscription campaign's detail sheet: what triggers it ("A customer starts a Recharge subscription", first reward, next rewards, plan end, payments counted, reward expiry), each recipient's ranges with when they unlock, the plan totals, conditions "Checked on the first payment of the subscription", and the payout delay after each payment.
 - `plan-tours` opens `button "Help"` on the goal (2 cards), budget (5) and reward (9) steps; every card sits on a visible, on-screen element.
 
 ## How to get to it (user POV)
 
 - Campaign list → `link "Create campaign"` → title → Continue → radio `Subscriptions` on the Goal step → Countries → Budget and schedule → Products → Rewards → Review.
 - A saved subscription draft reopens on the same steps from its detail sheet's `link "Edit campaign"`.
+- Campaign list → cell "Coffee Club Subscriptions" (`camp_009`) → `dialog` → `tab "Configuration"`.
 
 ## Driving it with verify-business.sh
 
@@ -28,6 +30,7 @@ Preconditions:
 - **Budget.** Fill `spinbutton "Budget amount"` with 5000 and pick `Start immediately`. The plan card is visible. Help walks 5 cards: period, amount, breakdown, plan, schedule.
 - **Reward.** Each progression radio shows its own field and `Each renewal` removes both. Fill the first `Cost per reward`, click `Use this split`, `Add a period`, fill the second cost and its split, set the first `Last payment of the period` to 3, then `Until the end of the plan (24)`. Set `Days without a payment` to 120. Help walks 9 cards, from `campaign-reward-progression` to `campaign-reward-qualify`, including `campaign-reward-add-period` and `campaign-reward-expiry`.
 - **Review.** `heading "Review"` (French `Vérification`), "Cost per subscriber" and "Reward expiry" are shown and `button "Publish"` is visible. The flow does not publish.
+- **Configuration tab.** `H flow F/subscription-config.mjs [--locale fr-FR] [--width 390]`. Verdict `PASS`, step `config-tab`. Checks the trigger card ("At the first payment", "Each renewal", "At payment 12", "60 days without a payment"), the chips "Referred customers only" and "First payment amount … 20 €", and "14 days after each payment". The window grows to the sheet's height before the shot, so one image holds the whole tab.
 - **Layout.** The flow injects `scripts/split-words.js` on the goal, budget, reward and review steps and fails on a word broken mid-word.
 - **Tour cards.** After each `Next`, `.driver-active-element` carries the expected `data-tour` and passes `toBeVisible` and `toBeInViewport`; read it with `expect.poll`.
 
