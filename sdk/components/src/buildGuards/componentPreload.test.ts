@@ -55,7 +55,15 @@ function runPreloads(
     sites: string[],
     page: { merchantId?: string; storedId?: string } = { merchantId: PAGE_ID }
 ) {
-    const hrefs: string[] = [];
+    return appendedLinks(code, sites, page).map((link) => link.href);
+}
+
+function appendedLinks(
+    code: string,
+    sites: string[],
+    page: { merchantId?: string; storedId?: string }
+) {
+    const links: { rel: string; href: string; ep?: boolean }[] = [];
     const window = {
         FrakSetup: { config: { metadata: { merchantId: page.merchantId } } },
     };
@@ -65,7 +73,7 @@ function runPreloads(
     };
     const document = {
         createElement: () => ({ rel: "", href: "" }),
-        head: { append: (link: { href: string }) => hrefs.push(link.href) },
+        head: { append: (link: (typeof links)[number]) => links.push(link) },
     };
     const source = code
         .replaceAll("import.meta.url", '"https://cdn.test/sdk/loader.js"')
@@ -75,9 +83,18 @@ function runPreloads(
         "window",
         "sessionStorage",
         "load",
+        "remember",
         `${source};${sites.join(";")}`
-    )(document, window, sessionStorage, () => Promise.resolve());
-    return hrefs;
+    )(
+        document,
+        window,
+        sessionStorage,
+        () => Promise.resolve(),
+        (id: string) => {
+            page.storedId = id;
+        }
+    );
+    return links;
 }
 
 describe("preloadFilesFor", () => {
@@ -181,6 +198,32 @@ describe("addComponentPreloads", () => {
             storedId: PAGE_ID,
         });
         expect(hrefs).toEqual(["https://cdn.test/sdk/jsx.js"]);
+    });
+
+    it("skips a chunk an earlier import requested before the merchant was known", () => {
+        const hrefs = runPreloads(
+            result,
+            [
+                '__frakPreload(["./jsx.js"])',
+                `remember("${PAGE_ID}")`,
+                '__frakPreload(["./jsx.js","./rewards.js"])',
+            ],
+            {}
+        );
+        expect(hrefs).toEqual(["https://cdn.test/sdk/rewards.js"]);
+    });
+
+    it("flags each link as processed so es-module-shims does not fetch it again", () => {
+        const links = appendedLinks(result, ['__frakPreload(["./jsx.js"])'], {
+            merchantId: PAGE_ID,
+        });
+        expect(links).toEqual([
+            {
+                rel: "modulepreload",
+                href: "https://cdn.test/sdk/jsx.js",
+                ep: true,
+            },
+        ]);
     });
 
     it("preloads nothing when the page names no merchant", () => {
