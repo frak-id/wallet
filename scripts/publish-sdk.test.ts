@@ -1,4 +1,5 @@
 import {
+    existsSync,
     mkdirSync,
     mkdtempSync,
     readFileSync,
@@ -231,7 +232,45 @@ describe("publishSdk", () => {
         expect(() => publishSdk({ root, run, log: () => {} })).toThrow(
             /core-sdk.*\.\/src\/index\.ts is TypeScript source/
         );
-        expect(published).toHaveLength(1);
+        expect(published).toHaveLength(0);
+    });
+
+    it("publishes nothing when the last package fails its check", () => {
+        const { root, calls, run } = setup({
+            packedExports: {
+                "@frak-labs/components": { ".": { import: "./src/index.ts" } },
+            },
+        });
+        expect(() => publishSdk({ root, run, log: () => {} })).toThrow(
+            /@frak-labs\/components/
+        );
+        expect(calls.filter((c) => c.cmd === "tar")).toHaveLength(5);
+        expect(publishes(calls)).toHaveLength(0);
+    });
+
+    it.each([
+        ["after publishing", {}, false],
+        [
+            "after a failed check",
+            {
+                packedExports: {
+                    "@frak-labs/components": {
+                        ".": { import: "./src/index.ts" },
+                    },
+                },
+            },
+            true,
+        ],
+    ])("removes every prepared package %s", (_, fake: Fake, fails) => {
+        const { root, calls, run } = setup(fake);
+        const publish = () => publishSdk({ root, run, log: () => {} });
+        if (fails) expect(publish).toThrow();
+        else publish();
+        const prepared = calls
+            .filter((c) => c.cmd === "bun")
+            .map((c) => c.args[c.args.indexOf("--destination") + 1]);
+        expect(prepared).toHaveLength(5);
+        for (const dest of prepared) expect(existsSync(dest)).toBe(false);
     });
 
     it("rejects an export whose file is not in the package", () => {
@@ -342,7 +381,7 @@ describe("publishSdk", () => {
             expect(() => publishSdk({ root, run, log: () => {} })).toThrow(
                 spec
             );
-            expect(publishes(calls)).toHaveLength(1);
+            expect(publishes(calls)).toHaveLength(0);
         }
     );
 
