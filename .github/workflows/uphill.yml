@@ -1,0 +1,70 @@
+name: "⛰️ Uphill"
+
+# Scores each PR against .agents/uphill and compares it with its base branch:
+# footprint, startup, wallet, business and hygiene, one sticky
+# comment per PR. The comment links the HTML report, uploaded as a workflow
+# artifact.
+# Informational: no --require-targets (every target sits above today's code)
+# and no --require-baseline (most PRs move a byte count). The job fails only
+# when a metric script fails.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.agents/uphill/**'
+      # startup.ts drives the listener through this skill's server and stubs.
+      - '.pi/skills/verify-listener/**'
+      # Every workspace: hygiene scores each one.
+      - 'apps/**'
+      - 'example/**'
+      - 'packages/**'
+      - 'sdk/**'
+      - 'services/**'
+      - 'scripts/**'
+      - 'bun.lock'
+      - 'package.json'
+      - 'biome.json'
+      - 'tsconfig.json'
+      - 'vitest.config.ts'
+      - 'knip.ts'
+      - '.github/workflows/uphill.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  uphill:
+    name: "⛰️ Uphill · Compare with base"
+    runs-on: ubuntu-latest
+    # Both revisions run every category; startup alone runs 8 interleaved pairs.
+    timeout-minutes: 60
+    # The comment is the only write. A fork's token is read-only, so its PRs get
+    # the report in the job summary instead.
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # The action fetches the public base branch without a stored credential,
+      # so the PR's scripts never see the checkout token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: "🔨 Install dependencies"
+        run: bun install --frozen-lockfile
+      # Through the workspace, not `bunx`, so the browser matches the runner's
+      # Playwright. The startup, wallet and business categories drive pages in
+      # it.
+      - name: "🌐 Install Chromium"
+        timeout-minutes: 5
+        run: bun run --cwd apps/wallet test:light:install
+      # The base branch runs in a worktree that `setup` in uphill.yaml installs.
+      - name: "⛰️ Score and compare"
+        uses: wevm/uphill@86db4167606025a07deff65b3059a3f284b2fc7b # v0.0.14
+        with:
+          # Pinned by SHA, so the action cannot infer its release from the ref.
+          version: 0.0.14

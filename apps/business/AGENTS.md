@@ -28,7 +28,7 @@ bun run videos       # tutorial videos (Playwright + demo mode) → scripts/tuto
 - **Restricted-route pattern**: `_restricted` layout centralises auth; do NOT add guards per-route.
 - **UI**: uses `@frak-labs/design-system` (Vanilla Extract) + `@frak-labs/ui-preview`.
 - **Type-safe API** via `authenticatedBackendApi` (`src/api/backendClient.ts`, Eden Treaty) — do not hand-roll fetches; the client already carries backend types.
-- **i18n location**: translations live in `src/i18n/locales/{en,fr}/translation.json`; FR is the fallback (bundled), EN is lazy-loaded. Regen types via `bun run i18n:types` after adding keys. Single `translation` namespace — no `customized` namespace (wallet-only).
+- **i18n location**: translations live in `src/i18n/locales/{en,fr}/translation.json`; FR is the fallback language. Both are lazy-loaded before first render, and `index.html` preloads the detected one alongside the boot JS (`src/i18n/preloadScript.ts`, kept in step with the detector by its test). Regen types via `bun run i18n:types` after adding keys. Single `translation` namespace — no `customized` namespace (wallet-only).
 
 ## Anti-Patterns
 

@@ -6,22 +6,22 @@
  * Raw bytes rather than a JWK: both signing backends below take the same
  * 32-byte secret, so there is nothing to translate between them.
  *
- * WebCrypto signs when usable, `@noble/curves`' pure-JS implementation
- * otherwise. Both come from the same package and agree byte-for-byte on the
- * same key.
+ * WebCrypto generates and signs when usable. `@noble/curves`' pure-JS P-256
+ * is a lazy chunk, loaded only where WebCrypto cannot do the job: a
+ * non-secure page, a host that refuses the key, or a key stored without its
+ * public half.
  */
 
-import { p256 as pureJsP256 } from "@noble/curves/nist.js";
-import { p256 as webCryptoP256 } from "@noble/curves/webcrypto.js";
-import { sha256 } from "@noble/hashes/sha2.js";
 import { withBrowserLock } from "../utils/browser/withBrowserLock";
 import {
+    base64UrlToBytes,
     buildProofMessage,
     bytesToHex,
     encodeProof,
     hexToBytes,
 } from "./canonical";
-import { deriveClientId } from "./derive";
+import { deriveClientId, sha256 } from "./derive";
+import { hasSubtle, isPureJsUnavailable, loadPureJs } from "./fallback";
 import type { ProofOp } from "./types";
 
 const IDENTITY_KEY_LOCK_NAME = "frak-identity-key";
@@ -52,7 +52,8 @@ const PKCS8_PREFIX = /* @__PURE__ */ hexToBytes(
 );
 const PKCS8_INFIX = /* @__PURE__ */ hexToBytes("a144034200");
 
-const PKCS8_FORMATS = { formatSec: "pkcs8", formatPub: "raw" } as const;
+const ECDSA_P256 = { name: "ECDSA", namedCurve: "P-256" } as const;
+const ECDSA_SHA256 = { name: "ECDSA", hash: "SHA-256" } as const;
 
 export function toPkcs8(
     privateKey: Uint8Array,
@@ -72,7 +73,63 @@ export function toPkcs8(
     return out;
 }
 
-type Signer = typeof pureJsP256 | typeof webCryptoP256;
+type PureJsP256 = typeof import("./pureJs").p256;
+type Signer = "webcrypto" | PureJsP256;
+
+const loadPureJsP256 = (): Promise<PureJsP256> =>
+    loadPureJs().then((m) => m.p256);
+
+/** Raw `r‖s`, high-S as WebCrypto returns it: the verifier accepts both. */
+async function webCryptoSign(
+    message: Uint8Array,
+    privateKey: Uint8Array,
+    publicKey: Uint8Array
+): Promise<Uint8Array> {
+    const key = await crypto.subtle.importKey(
+        "pkcs8",
+        toPkcs8(privateKey, publicKey) as BufferSource,
+        ECDSA_P256,
+        false,
+        ["sign"]
+    );
+    const sig = await crypto.subtle.sign(
+        ECDSA_SHA256,
+        key,
+        message as BufferSource
+    );
+    return new Uint8Array(sig);
+}
+
+/** A fresh keypair from WebCrypto, exported as the same raw bytes noble uses. */
+async function webCryptoKeypair(): Promise<{
+    privateKey: Uint8Array;
+    publicKey: Uint8Array;
+}> {
+    const pair = await crypto.subtle.generateKey(ECDSA_P256, true, ["sign"]);
+    const { d, x, y } = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    const [privateKey, xBytes, yBytes] = [d, x, y].map((v) =>
+        base64UrlToBytes(v ?? "")
+    );
+    if ([privateKey, xBytes, yBytes].some((b) => b.length !== SECRET_BYTES)) {
+        throw new Error("[Frak SDK] Unexpected WebCrypto P-256 JWK");
+    }
+    const publicKey = new Uint8Array(UNCOMPRESSED_PUBKEY_BYTES);
+    publicKey[0] = 0x04;
+    publicKey.set(xBytes, 1);
+    publicKey.set(yBytes, 1 + SECRET_BYTES);
+    return { privateKey, publicKey };
+}
+
+async function newKeypair(): Promise<{
+    privateKey: Uint8Array;
+    publicKey: Uint8Array;
+}> {
+    const pair = hasSubtle() && (await webCryptoKeypair().catch(() => null));
+    if (pair) return pair;
+    const p256 = await loadPureJsP256();
+    const privateKey = p256.utils.randomSecretKey();
+    return { privateKey, publicKey: p256.getPublicKey(privateKey, false) };
+}
 
 /** Throwaway scalar and digest-shaped message, for the probe below only. */
 const PROBE_SECRET_KEY = /* @__PURE__ */ new Uint8Array(SECRET_BYTES).fill(1);
@@ -87,24 +144,26 @@ let signerPromise: Promise<Signer> | null = null;
 /**
  * Sign with WebCrypto when it works, pure JS otherwise.
  *
- * `isSupported()` only probes keygen and JWK export, never the secret-key
- * import every call here goes through. So the probe signs once for real, with
- * the key encoding production uses, and any host that still refuses it falls
- * back rather than losing every proof.
+ * A host that can generate a key may still refuse to import one as PKCS#8,
+ * which every signature goes through. So the probe signs once for real, with
+ * the key encoding production uses, and any host that refuses it falls back
+ * rather than losing every proof.
  */
 async function probeSigner(): Promise<Signer> {
+    if (!hasSubtle()) return loadPureJsP256();
     try {
-        if (!(await webCryptoP256.isSupported())) return pureJsP256;
-        const probeKey = toPkcs8(PROBE_SECRET_KEY, PROBE_PUBLIC_KEY);
-        await webCryptoP256.sign(PROBE_MESSAGE, probeKey, PKCS8_FORMATS);
-        return webCryptoP256;
+        await webCryptoSign(PROBE_MESSAGE, PROBE_SECRET_KEY, PROBE_PUBLIC_KEY);
+        return "webcrypto";
     } catch {
-        return pureJsP256;
+        return loadPureJsP256();
     }
 }
 
 function getSigner(): Promise<Signer> {
-    signerPromise ??= probeSigner();
+    signerPromise ??= probeSigner().catch((error: unknown) => {
+        signerPromise = null;
+        throw error;
+    });
     return signerPromise;
 }
 
@@ -114,47 +173,46 @@ function signWith(
     privateKey: Uint8Array,
     publicKey: Uint8Array
 ): Promise<Uint8Array> {
-    if (signer === webCryptoP256) {
-        const key = toPkcs8(privateKey, publicKey);
-        return webCryptoP256.sign(message, key, PKCS8_FORMATS);
+    if (signer === "webcrypto") {
+        return webCryptoSign(message, privateKey, publicKey);
     }
-    return Promise.resolve(
-        pureJsP256.sign(message, privateKey, { prehash: true })
-    );
+    return Promise.resolve(signer.sign(message, privateKey, { prehash: true }));
 }
 
 const hasLocalStorage = (): boolean =>
     typeof window !== "undefined" && Boolean(window.localStorage);
 
 /**
- * Uncompressed public key for the stored private key.
- *
- * Deriving it is a full base-point multiplication, and every proof needs it,
- * so it is cached against the key hex it came from — a rotated or cleared key
- * misses and re-derives.
+ * Uncompressed public key for the stored private key: cached, else persisted,
+ * else derived. Deriving is a base-point multiplication WebCrypto cannot do
+ * portably, so only a key stored without its public half loads pure JS.
  */
 let publicKeyCache: { keyHex: string; publicKey: Uint8Array } | null = null;
 
-function publicKeyFor(privateKey: Uint8Array): Uint8Array {
+async function publicKeyFor(privateKey: Uint8Array): Promise<Uint8Array> {
     const keyHex = bytesToHex(privateKey);
     if (publicKeyCache?.keyHex === keyHex) return publicKeyCache.publicKey;
+    const stored = await loadPublicKey(privateKey);
+    if (stored) return stored;
 
-    const publicKey = pureJsP256.getPublicKey(privateKey, false);
+    const publicKey = (await loadPureJsP256()).getPublicKey(privateKey, false);
     publicKeyCache = { keyHex, publicKey };
     return publicKey;
 }
 
-function keyFingerprint(privateKey: Uint8Array): string {
-    return bytesToHex(sha256(privateKey)).slice(0, 16);
+async function keyFingerprint(privateKey: Uint8Array): Promise<string> {
+    return bytesToHex(await sha256(privateKey)).slice(0, 16);
 }
 
 /** The public key persisted for this exact private key, or `null`. Seeds the cache on a hit. */
-function loadPublicKey(privateKey: Uint8Array): Uint8Array | null {
+async function loadPublicKey(
+    privateKey: Uint8Array
+): Promise<Uint8Array | null> {
     const [, fingerprint, publicKeyHex] =
         localStorage
             .getItem(CLIENT_PUB_KEY)
             ?.match(/^([0-9a-f]{16}):(04[0-9a-f]{128})$/) ?? [];
-    if (!publicKeyHex || fingerprint !== keyFingerprint(privateKey)) {
+    if (!publicKeyHex || fingerprint !== (await keyFingerprint(privateKey))) {
         return null;
     }
     const publicKey = hexToBytes(publicKeyHex);
@@ -162,13 +220,13 @@ function loadPublicKey(privateKey: Uint8Array): Uint8Array | null {
     return publicKey;
 }
 
-function publicKeyEntry(
+async function publicKeyEntry(
     privateKey: Uint8Array,
     publicKey: Uint8Array
-): [string, string] {
+): Promise<[string, string]> {
     return [
         CLIENT_PUB_KEY,
-        `${keyFingerprint(privateKey)}:${bytesToHex(publicKey)}`,
+        `${await keyFingerprint(privateKey)}:${bytesToHex(publicKey)}`,
     ];
 }
 
@@ -257,6 +315,10 @@ export async function ensureIdentityKey(): Promise<IdentityKeyMaterial> {
         );
     }
 
+    // Without WebCrypto there are no Web Locks either: fetch the fallback
+    // first, so the unlocked read-keygen-write below never waits on the network.
+    if (!hasSubtle()) await loadPureJs();
+
     // Serialised across SDK instances: two copies racing a first visit would
     // each generate a key and both write, and the loser would then sign with
     // the winner's stored key — proofs for an id it never reports.
@@ -276,14 +338,22 @@ async function loadOrCreateIdentity(): Promise<IdentityKeyMaterial> {
     // must never land here.
     try {
         existingKey = loadPrivateKey();
-        privateKey = existingKey ?? pureJsP256.utils.randomSecretKey();
-        storedPublicKey = existingKey && loadPublicKey(existingKey);
-        publicKey = storedPublicKey ?? publicKeyFor(privateKey);
+        if (existingKey) {
+            privateKey = existingKey;
+            storedPublicKey = await loadPublicKey(existingKey);
+            publicKey = storedPublicKey ?? (await publicKeyFor(existingKey));
+        } else {
+            ({ privateKey, publicKey } = await newKeypair());
+            storedPublicKey = null;
+            publicKeyCache = { keyHex: bytesToHex(privateKey), publicKey };
+        }
         derivedId = await deriveClientId(publicKey);
     } catch (error) {
-        localStorage.removeItem(CLIENT_KEY_KEY);
-        localStorage.removeItem(CLIENT_PUB_KEY);
-        publicKeyCache = null;
+        if (!isPureJsUnavailable(error)) {
+            localStorage.removeItem(CLIENT_KEY_KEY);
+            localStorage.removeItem(CLIENT_PUB_KEY);
+            publicKeyCache = null;
+        }
         throw error;
     }
 
@@ -293,7 +363,7 @@ async function loadOrCreateIdentity(): Promise<IdentityKeyMaterial> {
         if (storedId !== derivedId || !storedPublicKey) {
             persistIdentity([
                 [CLIENT_ID_KEY, derivedId],
-                publicKeyEntry(privateKey, publicKey),
+                await publicKeyEntry(privateKey, publicKey),
             ]);
         }
         // Re-report a legacy id whose merge never confirmed, so the
@@ -317,7 +387,7 @@ async function loadOrCreateIdentity(): Promise<IdentityKeyMaterial> {
         // Key and id together — never one without the other.
         [CLIENT_KEY_KEY, bytesToHex(privateKey)],
         [CLIENT_ID_KEY, derivedId],
-        publicKeyEntry(privateKey, publicKey),
+        await publicKeyEntry(privateKey, publicKey),
     ]);
 
     return {
@@ -353,7 +423,7 @@ export async function signProof(params: {
             ts,
         });
 
-        const publicKey = publicKeyFor(privateKey);
+        const publicKey = await publicKeyFor(privateKey);
         const signer = await getSigner();
         let sig: Uint8Array;
         try {
@@ -361,9 +431,10 @@ export async function signProof(params: {
         } catch (error) {
             // A probe can pass and the real call still fail; pure JS is the
             // one path with no host dependency, so never retry the probe.
-            if (signer === pureJsP256) throw error;
-            signerPromise = Promise.resolve(pureJsP256);
-            sig = await signWith(pureJsP256, message, privateKey, publicKey);
+            if (signer !== "webcrypto") throw error;
+            const pureJs = await loadPureJsP256();
+            signerPromise = Promise.resolve(pureJs);
+            sig = await signWith(pureJs, message, privateKey, publicKey);
         }
 
         return encodeProof({

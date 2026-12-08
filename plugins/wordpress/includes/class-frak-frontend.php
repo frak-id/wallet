@@ -182,10 +182,12 @@ class Frak_Frontend {
 		$app_name     = '' !== $app_name_raw ? $app_name_raw : get_bloginfo( 'name' );
 		$logo_url     = Frak_Settings::get( 'logo_url' );
 
+		// merchantId is a cache read only: a page render never resolves the merchant. The SDK starts its rewards request from it.
 		$metadata = array_filter(
 			array(
-				'name'    => $app_name,
-				'logoUrl' => '' !== $logo_url ? $logo_url : null,
+				'name'       => $app_name,
+				'logoUrl'    => '' !== $logo_url ? $logo_url : null,
+				'merchantId' => Frak_Merchant::get_cached_id(),
 			),
 			static function ( $value ) {
 				return null !== $value && '' !== $value;

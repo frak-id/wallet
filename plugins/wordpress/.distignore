@@ -27,6 +27,7 @@ Makefile
 # Tests
 tests
 phpunit.xml
+phpunit.xml.dist
 .phpunit.result.cache
 .phpunit.cache
 .phpcs.cache

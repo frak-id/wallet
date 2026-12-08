@@ -65,7 +65,7 @@ function NativeFooter({ onClose }: WelcomeDetailFooterProps) {
     const navigate = useNavigate();
     const visible = useDetailSheetChromeVisible("bottom");
 
-    // `<Link>`s preload on render; nothing renders here, so preload by hand.
+    // A native button gives the router no hover or touch to preload on, so warm the route here.
     useEffect(() => {
         router.preloadRoute({ to: "/explorer" }).catch(() => {});
     }, [router]);

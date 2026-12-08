@@ -10,13 +10,13 @@ import {
 } from "@/module/common/utils/analytics";
 import {
     defaultNS,
+    detection,
     fallbackLng,
     interpolation,
     resolveLang,
     supportedLngs,
 } from "./i18n/config";
-import { loadEnglishBundle } from "./i18n/loadBundle";
-import { translation as frTranslation } from "./i18n/locales/fr";
+import { loadBundle } from "./i18n/loadBundle";
 import { getRouter } from "./router";
 
 initBusinessAnalytics();
@@ -42,45 +42,24 @@ async function main() {
             fallbackLng,
             supportedLngs,
             partialBundledLanguages: true,
-            resources: {
-                fr: {
-                    translation: frTranslation,
-                },
-            },
+            resources: {},
             debug: import.meta.env.DEV,
             interpolation,
-            detection: {
-                order: [
-                    "querystring",
-                    "cookie",
-                    "sessionStorage",
-                    "localStorage",
-                    "navigator",
-                ],
-            },
+            detection,
             react: {
-                // Re-render components when a resource bundle is added (e.g. the
-                // lazy-loaded EN bundle). Without this, react-i18next only
-                // listens to `languageChanged`, which fires BEFORE our async
-                // bundle load completes — so the UI is stuck on the FR
-                // fallback when a user switches to EN at runtime.
+                // Re-render when a lazy bundle is added: `languageChanged`
+                // fires before the bundle has loaded.
                 bindI18nStore: "added",
             },
         });
 
-    // Detector resolved a language by the time `init()` returned. If it's EN,
-    // block first render on the EN bundle so the user never sees the FR
-    // fallback flash before EN strings hydrate.
-    if (resolveLang(i18next.language) === "en") {
-        await loadEnglishBundle();
-    }
+    // First render waits for the bundle, so no raw keys show. index.html
+    // preloads it alongside the boot JS (`localePreloadScript`).
+    await loadBundle(resolveLang(i18next.language));
 
-    // Safety net: covers runtime paths that change the language WITHOUT
-    // pre-loading the EN bundle first (e.g. `?lng=en` deep links). The
-    // LanguageCard itself preloads before calling `changeLanguage`, so
-    // no flash for that path.
+    // For language changes that skip `switchLanguage`.
     i18next.on("languageChanged", (lng) => {
-        if (lng === "en") void loadEnglishBundle();
+        void loadBundle(resolveLang(lng));
     });
 
     const rootElement = document.getElementById("root");

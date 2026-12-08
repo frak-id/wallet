@@ -862,7 +862,7 @@ export const shopifySetup: ShopifyScenario = {
         finishStep(
             7,
             "banner",
-            "Step 7: theme editor on the home page, adds the Frak Banner section above the first one, saves, returns to the finished setup.",
+            "Step 7: theme editor, adds the Frak Banner section to the Header group under the store's header, saves, returns to the finished setup.",
             async (s) => {
                 await s.guidedClick(
                     s.editor.getByRole("button", {
@@ -870,8 +870,9 @@ export const shopifySetup: ShopifyScenario = {
                     })
                 );
                 await s.dismissRestoreNotice();
+                // The Header group shows on every page, where a referral link can land; the Template group is the home page only.
                 await s.guidedClick(
-                    insertionPoint(s, "imageBanner", "before", "addSection")
+                    insertionPoint(s, "header", "after", "addSection")
                 );
                 await pickAppBlock(s, "apps", s.block("banner"));
             }

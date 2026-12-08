@@ -1,6 +1,9 @@
 import type { MerchantReward } from "@frak-labs/core-sdk";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+const urlClientId = vi.hoisted(() => ({
+    value: "iframe-client-id" as string | undefined,
+}));
 const mockMergeExecutePost = vi.fn();
 const mockTrackEvent = vi.fn();
 const mockSetContext = vi.fn();
@@ -33,12 +36,6 @@ vi.mock("@frak-labs/wallet-shared/common/utils/lifecycleEvents", () => ({
     emitLifecycleEvent: vi.fn(),
 }));
 
-vi.mock("@frak-labs/wallet-shared/stores/clientIdStore", () => ({
-    clientIdStore: {
-        getState: () => ({ clientId: "store-client-id" }),
-    },
-}));
-
 vi.mock("@/i18nOverrideQueue", () => ({
     enqueueI18nOverride: vi.fn(),
     enqueueLanguageChange: vi.fn(),
@@ -53,7 +50,9 @@ vi.mock("./ssoHandler", () => ({
 }));
 
 vi.mock("@/module/stores/resolvingContextStore", () => ({
-    iframeClientId: "iframe-client-id",
+    get iframeClientId() {
+        return urlClientId.value;
+    },
     resolvingContextStore: {
         getState: () => ({
             setContext: mockSetContext,
@@ -79,6 +78,7 @@ import {
     updateGlobalProperties,
 } from "@frak-labs/wallet-shared/common/analytics";
 import { estimatedRewardsQueryOptions } from "@frak-labs/wallet-shared/common/hook/useEstimatedReward";
+import { clientIdStore } from "@frak-labs/wallet-shared/stores/clientIdStore";
 import { queryClient } from "@/queryClient";
 import { clientLifecycleHandler } from "./lifecycleHandler";
 
@@ -96,6 +96,12 @@ function baseData(overrides: Record<string, unknown> = {}) {
         ...overrides,
     };
 }
+
+beforeEach(() => {
+    urlClientId.value = "iframe-client-id";
+    clientIdStore.setState({ clientId: null });
+    localStorage.clear();
+});
 
 describe("clientLifecycleHandler — resolved-config", () => {
     beforeEach(() => {
@@ -406,6 +412,95 @@ describe("clientLifecycleHandler — resolved-config", () => {
             source: "inapp_redirect",
             error_type: "no_merge_target",
         });
+    });
+});
+
+describe("clientLifecycleHandler — client id from resolved-config", () => {
+    const SAVED_ID = "saved-client-id";
+
+    async function resolve(overrides: Record<string, unknown> = {}) {
+        await clientLifecycleHandler(
+            { clientLifecycle: "resolved-config", data: baseData(overrides) },
+            CONTEXT
+        );
+    }
+
+    function contextClientId() {
+        return mockSetContext.mock.calls[0]?.[0].clientId;
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        urlClientId.value = undefined;
+    });
+
+    test("no URL id: the proven sdkIdentity id feeds the context and the store", async () => {
+        await resolve({ sdkIdentity: { anonymousId: "proven-id" } });
+
+        expect(contextClientId()).toBe("proven-id");
+        expect(clientIdStore.getState().clientId).toBe("proven-id");
+    });
+
+    test("no URL id: the proven id wins over a different sdkAnonymousId", async () => {
+        await resolve({
+            sdkAnonymousId: "top-level-id",
+            sdkIdentity: { anonymousId: "proven-id" },
+        });
+
+        expect(contextClientId()).toBe("proven-id");
+        expect(clientIdStore.getState().clientId).toBe("proven-id");
+    });
+
+    test("no URL id: sdkAnonymousId alone is used", async () => {
+        await resolve({ sdkAnonymousId: "top-level-id" });
+
+        expect(contextClientId()).toBe("top-level-id");
+        expect(clientIdStore.getState().clientId).toBe("top-level-id");
+    });
+
+    test("no id anywhere: the saved id stays and the context has none", async () => {
+        clientIdStore.setState({ clientId: SAVED_ID });
+
+        await resolve();
+
+        expect(mockSetContext.mock.calls[0]?.[0]).not.toHaveProperty(
+            "clientId"
+        );
+        expect(clientIdStore.getState().clientId).toBe(SAVED_ID);
+    });
+
+    test("a non-string sdkAnonymousId is ignored and the saved id stays", async () => {
+        clientIdStore.setState({ clientId: SAVED_ID });
+
+        await resolve({ sdkAnonymousId: 42 });
+
+        expect(mockSetContext.mock.calls[0]?.[0]).not.toHaveProperty(
+            "clientId"
+        );
+        expect(clientIdStore.getState().clientId).toBe(SAVED_ID);
+        expect(setHostAnonymousId).not.toHaveBeenCalled();
+    });
+
+    test("an empty URL id counts as absent", async () => {
+        urlClientId.value = "";
+        clientIdStore.setState({ clientId: SAVED_ID });
+
+        await resolve({ sdkAnonymousId: "top-level-id" });
+
+        expect(contextClientId()).toBe("top-level-id");
+        expect(clientIdStore.getState().clientId).toBe("top-level-id");
+    });
+
+    test("a URL id wins over a different resolved-config id", async () => {
+        urlClientId.value = "url-id";
+
+        await resolve({
+            sdkAnonymousId: "top-level-id",
+            sdkIdentity: { anonymousId: "proven-id" },
+        });
+
+        expect(contextClientId()).toBe("url-id");
+        expect(clientIdStore.getState().clientId).toBe("url-id");
     });
 });
 

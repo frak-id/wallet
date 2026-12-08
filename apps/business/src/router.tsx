@@ -11,8 +11,8 @@ export const getRouter = () => {
     const router = createRouter({
         routeTree,
         scrollRestoration: true,
-        // Preload routes when links render for instant navigation
-        defaultPreload: "render",
+        // On hover: "render" downloaded every sidebar route and ran its loader at first paint.
+        defaultPreload: "intent",
         defaultPreloadStaleTime: 0,
         defaultPendingMinMs: 500,
         defaultPendingComponent: PendingLoader,

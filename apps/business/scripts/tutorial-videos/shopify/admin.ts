@@ -88,11 +88,7 @@ const ADMIN_STRINGS = {
         frVerified: true,
     },
     buyButtons: { en: "Buy buttons", fr: "Boutons d'achat", frVerified: true },
-    imageBanner: {
-        en: "Image banner",
-        fr: "Bannière avec image",
-        frVerified: true,
-    },
+    header: { en: "Header", fr: "En-tête" },
     openSubItems: {
         en: "Open sub items menu",
         fr: "Ouvrir le menu des sous-éléments",

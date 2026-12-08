@@ -2207,6 +2207,11 @@ export default interface Resources {
         "uploading": "Uploading...",
         "useExisting": "Use an existing image:"
       },
+      "merchantId": {
+        "copy": "Copy the merchant ID",
+        "description": "Identifies your store at Frak. Adding it to the Frak snippet on your site lets the share button show its reward sooner on a visitor's first page.",
+        "title": "Merchant ID"
+      },
       "newsletter": {
         "description": "Add this link to your newsletter or any marketing e-mail. It opens your store with the Frak sharing window, showing your current campaign rewards, so customers can share and earn right away.",
         "title": "Newsletter sharing link"
@@ -3195,7 +3200,7 @@ export default interface Resources {
         "title": "Add your logo and your store to the Frak app"
       },
       "shopifyBanner": {
-        "description": "At the top of your home page.",
+        "description": "Under your store's header, on every page.",
         "title": "Add the referral banner"
       },
       "shopifyCustomerShare": {
@@ -3219,7 +3224,7 @@ export default interface Resources {
         "title": "Add the share card to your thank-you page"
       },
       "shopifyTheme": {
-        "intro": "Two short videos: the share button on your product pages, then the referral banner on your home page.",
+        "intro": "Two short videos: the share button on your product pages, then the referral banner under your store's header.",
         "title": "Add Frak to your theme"
       },
       "title": "Discover the Frak dashboard",

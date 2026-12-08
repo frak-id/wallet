@@ -37,6 +37,17 @@ class FrakMerchantResolver
         return $record['id'] ?? null;
     }
 
+    /** The cached merchant id for this host; never resolves, so a page render cannot call the backend. */
+    public static function getCachedId(): ?string
+    {
+        $host = self::currentHost();
+        if ($host === '') {
+            return null;
+        }
+
+        return self::readCachedRecord($host)['id'] ?? null;
+    }
+
     /** @return array{id:string,name:string,domain:string,resolved_at:int}|null */
     public static function getRecord(): ?array
     {
@@ -46,7 +57,7 @@ class FrakMerchantResolver
         }
 
         $cached = self::readCachedRecord($host);
-        if ($cached !== null && ($cached['domain'] ?? '') === $host) {
+        if ($cached !== null) {
             return $cached;
         }
 
@@ -121,10 +132,11 @@ class FrakMerchantResolver
         return $record;
     }
 
+    /** @return array{id:string,name:string,domain:string,resolved_at:int}|null */
     private static function readCachedRecord(string $host): ?array
     {
         $value = FrakCache::get(self::recordKey($host));
-        if (!is_array($value) || empty($value['id'])) {
+        if (!is_array($value) || empty($value['id']) || ($value['domain'] ?? '') !== $host) {
             return null;
         }
         return $value;

@@ -177,5 +177,29 @@ describe("clientId", () => {
             expect(firstError).toBeInstanceOf(Error);
             expect(firstError).toBe(secondError);
         });
+
+        it("retries after the pure-JS chunk failed to load", async () => {
+            vi.spyOn(crypto, "subtle", "get").mockReturnValue(
+                undefined as unknown as SubtleCrypto
+            );
+            let chunkReachable = false;
+            vi.doMock("../identity/pureJs", async () => {
+                if (!chunkReachable) throw new Error("chunk 404");
+                return vi.importActual("../identity/pureJs");
+            });
+
+            try {
+                const { initClientId } = await freshClientIdModule();
+                await expect(initClientId()).rejects.toThrow(
+                    /Pure-JS crypto unavailable/
+                );
+
+                chunkReachable = true;
+                const clientId = await initClientId();
+                expect(clientId).toBe(localStorage.getItem("frak-client-id"));
+            } finally {
+                vi.doUnmock("../identity/pureJs");
+            }
+        });
     });
 });

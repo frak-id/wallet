@@ -54,9 +54,9 @@ export type FrakWalletSdkConfig = {
          */
         name?: string;
         /**
-         * Your merchant ID from the Frak dashboard (UUID format)
-         * Used for referral tracking and analytics
-         * If not provided, will be auto-fetched from the backend using your domain
+         * Your merchant ID from the Frak dashboard (UUID format). Optional: the SDK looks it up from your domain.
+         * Setting it lets rewards start loading before that lookup returns on a first visit,
+         * and is used if the lookup fails.
          */
         merchantId?: string;
         /**

@@ -15,7 +15,7 @@ vendor/bin/phpcs --standard=phpcs.xml.dist   # Style
 - `includes/` — core classes (autoload via classmap in `composer.json`)
 - `admin/` — settings pages, admin notices, meta boxes
 - `phpstan-bootstrap.php` — stubs for WordPress + WooCommerce functions (so phpstan runs without WP loaded)
-- `test/docker-compose.yaml` — manual integration env (procedure below). There is no PHPUnit suite here; CI (`.github/workflows/php-plugins.yaml`) runs `cs` + `analyse` only.
+- `test/docker-compose.yaml` — manual integration env (procedure below). `test/Unit/` is the PHPUnit suite (`composer run test`, WordPress functions doubled in `bootstrap.php`); CI (`.github/workflows/php-plugins.yaml`) runs `cs`, `analyse` and `test`.
 - `README.txt` — WordPress.org readme format (sections: Description, Installation, Changelog)
 - `dist/` — build output (packaged zip lives here)
 

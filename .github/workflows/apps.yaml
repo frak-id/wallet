@@ -572,6 +572,11 @@ jobs:
       # so this check has to follow the build rather than stand as its own job.
       - name: "🔎 Emitted ES version"
         run: bun run check:es-output
+      # Packs every public package the way the release does (needs dist/ too) and
+      # fails if a published exports map would send a bundler to TS source or to a
+      # file the tarball does not ship.
+      - name: "📦 Packed exports"
+        run: bun run check:packed-exports
       # `apps/wallet/app/routeTree.gen.ts` is gitignored and written by the
       # tanstackRouter vite plugin, so a clean checkout does not have it and
       # every wallet route fails to resolve. `apps/business` commits its

@@ -1,0 +1,64 @@
+name: "🧹 Full gate"
+
+# The whole quality gate, unsliced, on each push to dev. apps.yaml runs each
+# slice only when its hand-kept path filter fires, so a change to a dependency a
+# filter misses skips that slice's tests as neutral, not red. This sweep catches
+# it within one merge, and the run names the commit. No path filter here: a
+# filter would reopen the same gap, and `biome ci .` also checks .pi/ and .agents/.
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  lint-types:
+    name: "🧹 Lint & types · whole repo"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: "🔨 Install dependencies"
+        run: bun install --frozen-lockfile
+      - name: "📏 Lint & format check"
+        run: bunx biome ci .
+      # Typecheck reads the SDK's types from dist, and the wallet's routes from
+      # its generated tree: both are gitignored.
+      - name: "🔨 Build the SDK"
+        run: bun run build:sdk
+      - name: "🔨 Generate the wallet route tree"
+        run: bun run --cwd apps/wallet generate:routes
+      - name: "🔎 Typecheck"
+        run: bun run typecheck
+
+  # Every vitest project, split by file across runners. A shard runs whole
+  # files, so each one's result stands on its own. Vitest reads SDK source
+  # through the `development` condition, so no SDK build here.
+  tests:
+    name: "🧪 Tests · whole repo (${{ matrix.shard }}/4)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: "🔨 Install dependencies"
+        run: bun install --frozen-lockfile
+      - name: "🔨 Generate the wallet route tree"
+        run: bun run --cwd apps/wallet generate:routes
+      - name: "🧪 Unit tests"
+        run: bun run test --shard=${{ matrix.shard }}/4

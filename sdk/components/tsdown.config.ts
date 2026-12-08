@@ -12,6 +12,12 @@ import { transform as transformCss } from "lightningcss";
 import type { Plugin } from "rolldown";
 import { defineConfig } from "tsdown";
 import { LIGHTNINGCSS_TARGETS } from "../../packages/dev-tooling/src/es-version.ts";
+import { MERCHANT_ID_KEY } from "../core/src/config/merchantIdKey.ts";
+import { UUID_RE } from "../core/src/utils/uuid.ts";
+import {
+    addComponentPreloads,
+    findUnresolvedReferences,
+} from "./src/buildGuards/componentPreload.ts";
 import {
     extractExpectedTags,
     findMissingRegistrations,
@@ -199,6 +205,48 @@ function assertComponentRegistrations(): Plugin {
     };
 }
 
+/**
+ * Make the loader fetch a component chunk's static dependencies together with
+ * the chunk. Runs before the minifier; throws when an import site or a final
+ * file name does not match. See `src/buildGuards/componentPreload.ts`.
+ */
+function preloadComponentChunks(): Plugin {
+    let rewroteLoader = false;
+    return {
+        name: "frak:preload-component-chunks",
+        buildStart() {
+            rewroteLoader = false;
+        },
+        renderChunk(code, chunk, _outputOptions, meta) {
+            if (!chunk.isEntry || chunk.name !== "loader") {
+                return null;
+            }
+            rewroteLoader = true;
+            return addComponentPreloads(code, meta.chunks, chunk.fileName, {
+                uuid: UUID_RE,
+                storageKey: MERCHANT_ID_KEY,
+            });
+        },
+        generateBundle(_outputOptions, bundle) {
+            const loader = bundle["loader.js"];
+            if (!rewroteLoader || loader?.type !== "chunk") {
+                throw new Error(
+                    "[preload-component-chunks] loader.js was never rewritten, so no component preloads its dependencies."
+                );
+            }
+            const unresolved = findUnresolvedReferences(
+                loader.code,
+                Object.keys(bundle)
+            );
+            if (unresolved.length > 0) {
+                throw new Error(
+                    `[preload-component-chunks] loader.js references files that are not emitted: ${unresolved.join(", ")}.`
+                );
+            }
+        },
+    };
+}
+
 function emptyLoaderCssPlugin() {
     return {
         name: "empty-loader-css",
@@ -297,6 +345,7 @@ export default defineConfig([
             vanillaExtractInlinePlugin(),
             nodePolyfills(),
             emptyLoaderCssPlugin(),
+            preloadComponentChunks(),
             assertComponentRegistrations(),
         ],
     },

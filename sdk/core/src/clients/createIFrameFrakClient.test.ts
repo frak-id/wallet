@@ -30,7 +30,7 @@ vi.mock("./ssoUrlListener", () => ({
 }));
 
 const mockSha256 = vi.fn();
-vi.mock("@noble/hashes/sha2.js", () => ({
+vi.mock("../identity/pureJs", () => ({
     sha256: (...args: unknown[]) => mockSha256(...args),
 }));
 
@@ -105,9 +105,10 @@ describe("createIFrameFrakClient - sendLifecycleConfig ordering", () => {
         });
 
         // Real hashing by default; only the unhashable-binding case overrides it.
-        const { sha256: realSha256 } = await vi.importActual<
-            typeof import("@noble/hashes/sha2.js")
-        >("@noble/hashes/sha2.js");
+        const { sha256: realSha256 } =
+            await vi.importActual<typeof import("../identity/pureJs")>(
+                "../identity/pureJs"
+            );
         mockSha256.mockImplementation(realSha256);
 
         currentConfig = {

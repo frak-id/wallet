@@ -5,13 +5,13 @@ import {
     type RpcClient,
     RpcErrorCodes,
 } from "@frak-labs/frame-connector";
-import { sha256 } from "@noble/hashes/sha2.js";
 import { fetchRewardsEntry } from "../actions/getMerchantRewards";
 import { getClientIdAsync } from "../config/clientId";
 import { setEnvironment } from "../config/environment";
 import { loadCachedConfig } from "../config/loadCachedConfig";
 import { sdkConfigStore } from "../config/sdkConfigStore";
 import { BACKUP_KEY } from "../constants";
+import { sha256 } from "../identity/derive";
 import { signProof } from "../identity/sign";
 import type { FrakLifecycleEvent } from "../types";
 import type { FrakClient } from "../types/client";
@@ -273,21 +273,8 @@ function buildResolvedSdkConfig(resolved: SdkResolvedConfig) {
 }
 
 async function hashMergeToken(token: string): Promise<Uint8Array | undefined> {
-    const encoded = new TextEncoder().encode(token);
-    if (typeof crypto !== "undefined" && crypto.subtle) {
-        try {
-            const digest = await crypto.subtle.digest(
-                "SHA-256",
-                encoded as BufferSource
-            );
-            return new Uint8Array(digest);
-        } catch {}
-    }
-    // WebCrypto is absent on non-secure-context merchant pages, where
-    // `signProof` still signs via pure JS — so the binding must not be the
-    // thing that drops the merge proof.
     try {
-        return sha256(encoded);
+        return await sha256(new TextEncoder().encode(token));
     } catch {
         return undefined;
     }
@@ -317,9 +304,9 @@ async function buildSdkIdentity({
       }
     | undefined
 > {
-    // No binding could be produced (e.g. no WebCrypto on an HTTP merchant
-    // page) but a token is pending — omit the execute proof rather than sign
-    // over the wrong binding.
+    // No binding could be produced (the pure-JS fallback failed to load) but a
+    // token is pending — omit the execute proof rather than sign over the
+    // wrong binding.
     const mergeBinding = pendingMergeToken
         ? await hashMergeToken(pendingMergeToken)
         : undefined;

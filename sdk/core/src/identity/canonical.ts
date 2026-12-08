@@ -53,10 +53,8 @@
  *          identifier.
  */
 
+import { isUuid } from "../utils/uuid";
 import type { ProofEnvelope, ProofOp } from "./types";
-
-const UUID_RE =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Byte widths of the fixed-size fields. */
 const UUID_BYTES = 16;
@@ -69,7 +67,7 @@ const ENVELOPE_BYTES = 1 + PUBKEY_BYTES + TS_BYTES + SIG_BYTES;
 /** Current envelope version. Bump to introduce a new layout. */
 const ENVELOPE_VERSION = 1;
 
-const textEncoder = new TextEncoder();
+const textEncoder = /* @__PURE__ */ new TextEncoder();
 
 /** Fields that make up the op-specific binding, before any signing happens. */
 export type ProofMessageParams = {
@@ -95,7 +93,7 @@ export type ProofMessageParams = {
  * cannot depend on the caller's formatting.
  */
 export function uuidToBytes(value: string, label: string): Uint8Array {
-    if (!UUID_RE.test(value)) {
+    if (!isUuid(value)) {
         throw new Error(`${label} must be a UUID string, got: ${value}`);
     }
     return hexToBytes(value.replace(/-/g, ""));

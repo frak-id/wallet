@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace FrakLabs\PrestaShop\Test\Unit;
 
+use FrakHttpClient;
 use FrakInfra;
 use FrakMerchantResolver;
 use FrakTestDbRecorder;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Tools;
 
 require_once __DIR__ . '/doubles.php';
@@ -29,6 +33,14 @@ final class FrakMerchantResolverTest extends TestCase
     {
         frak_test_reset_doubles();
         FrakInfra::resetAll();
+    }
+
+    private function installCountingHttpClient(): MockHttpClient
+    {
+        $client = new MockHttpClient(new MockResponse('', ['http_code' => 500]));
+        (new ReflectionProperty(FrakHttpClient::class, 'client'))->setValue(null, $client);
+
+        return $client;
     }
 
     public function testProductionKeysAreUnchanged(): void
@@ -83,6 +95,48 @@ final class FrakMerchantResolverTest extends TestCase
         FrakTestDbRecorder::$cacheRows['dev_merchant.shop_example_com'] = self::DEV_RECORD;
 
         $this->assertSame('dev-id', FrakMerchantResolver::getId());
+    }
+
+    public function testCachedIdIsTheRecordCachedForThisHost(): void
+    {
+        FrakTestDbRecorder::$cacheRows['merchant.shop_example_com'] = self::PROD_RECORD;
+
+        $this->assertSame('prod-id', FrakMerchantResolver::getCachedId());
+    }
+
+    public function testCachedIdWithoutARecordIsNullAndNeitherCallsTheBackendNorWritesTheCache(): void
+    {
+        $client = $this->installCountingHttpClient();
+
+        $this->assertNull(FrakMerchantResolver::getCachedId());
+
+        $this->assertSame(0, $client->getRequestsCount());
+        $this->assertSame([], FrakTestDbRecorder::$executed);
+        $this->assertSame([], FrakTestDbRecorder::$deletedCacheKeys);
+    }
+
+    public function testCachedIdIgnoresARecordForAnotherDomain(): void
+    {
+        $client = $this->installCountingHttpClient();
+        FrakTestDbRecorder::$cacheRows['merchant.shop_example_com'] =
+            '{"id":"other-id","name":"Other","domain":"other.example.com","resolved_at":1}';
+
+        $this->assertNull(FrakMerchantResolver::getCachedId());
+
+        $this->assertSame(0, $client->getRequestsCount());
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testDevCachedIdNeverReadsTheProductionRecord(): void
+    {
+        define('FRAK_ENV', 'dev');
+        $client = $this->installCountingHttpClient();
+        FrakTestDbRecorder::$cacheRows['merchant.shop_example_com'] = self::PROD_RECORD;
+
+        $this->assertNull(FrakMerchantResolver::getCachedId());
+
+        $this->assertSame(0, $client->getRequestsCount());
     }
 
     #[RunInSeparateProcess]

@@ -11,9 +11,8 @@ import { forwardRef } from "react";
  * design-system free of router coupling while still letting consumers
  * trade `onClick={() => navigate(...)}` for a `<Link>`-driven button.
  *
- * The render-time preload (`defaultPreload: "render"` on the router) only
- * fires for `<Link>` elements — converting CTAs that just go to a known
- * route unlocks chunk pre-warming the moment the button mounts.
+ * The router's hover/touch preload (`defaultPreload: "intent"`) only fires
+ * for `<Link>` elements, so a CTA to a known route belongs here.
  */
 type ButtonAnchorProps = Omit<Extract<ButtonProps, { as: "a" }>, "as" | "ref">;
 

@@ -7,6 +7,7 @@ namespace FrakLabs\PrestaShop\Test\Unit;
 use Configuration;
 use FrakFrontend;
 use FrakInfra;
+use FrakTestDbRecorder;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -17,6 +18,9 @@ require_once __DIR__ . '/../../classes/FrakEnv.php';
 require_once __DIR__ . '/../../classes/FrakUrls.php';
 require_once __DIR__ . '/../../classes/FrakUtils.php';
 require_once __DIR__ . '/../../classes/FrakConfig.php';
+require_once __DIR__ . '/../../classes/FrakCache.php';
+require_once __DIR__ . '/../../classes/FrakHttpClient.php';
+require_once __DIR__ . '/../../classes/FrakMerchantResolver.php';
 require_once __DIR__ . '/../../classes/FrakComponentRenderer.php';
 require_once __DIR__ . '/../../classes/FrakFrontend.php';
 
@@ -49,6 +53,51 @@ final class FrakFrontendTest extends TestCase
     public function testNeitherConstantLeavesHeadByteIdentical(): void
     {
         $this->assertSame(self::PRODUCTION_HEAD, FrakFrontend::head());
+    }
+
+    public function testCachedMerchantIdIsAddedToTheMetadata(): void
+    {
+        FrakTestDbRecorder::$cacheRows['merchant.shop_example_com'] =
+            '{"id":"0a799880-ba54-4276-a734-db8721911bab","name":"Acme","domain":"shop.example.com","resolved_at":1}';
+
+        $this->assertStringContainsString(
+            '{name:"Acme Shop",logoUrl:"https://shop.example/logo.png",merchantId:"0a799880-ba54-4276-a734-db8721911bab"}}});',
+            FrakFrontend::head()
+        );
+    }
+
+    public function testMerchantIdIsNeverEmittedRaw(): void
+    {
+        FrakTestDbRecorder::$cacheRows['merchant.shop_example_com'] =
+            '{"id":"</script><script>alert(1)</script>","name":"Acme","domain":"shop.example.com","resolved_at":1}';
+
+        $head = FrakFrontend::head();
+
+        $this->assertSame(1, substr_count($head, '<script>window.FrakSetup'));
+        $this->assertStringContainsString('merchantId:"\u003C/script\u003E\u003Cscript\u003Ealert(1)\u003C/script\u003E"', $head);
+        $this->assertStringNotContainsString('alert(1)</script>', $head);
+    }
+
+    public function testShopNameIsNeverEmittedRaw(): void
+    {
+        Configuration::updateValue('FRAK_SHOP_NAME', '</script><script>alert(1)</script>');
+
+        $head = FrakFrontend::head();
+
+        $this->assertSame(1, substr_count($head, '<script>window.FrakSetup'));
+        $this->assertStringContainsString('name:"\u003C/script\u003E\u003Cscript\u003Ealert(1)\u003C/script\u003E"', $head);
+        $this->assertStringNotContainsString('alert(1)</script>', $head);
+    }
+
+    public function testLogoUrlIsNeverEmittedRaw(): void
+    {
+        Configuration::updateValue('FRAK_LOGO_URL', 'https://shop.example/logo.png</script>');
+
+        $head = FrakFrontend::head();
+
+        $this->assertSame(1, substr_count($head, '<script>window.FrakSetup'));
+        $this->assertStringContainsString('logoUrl:"https://shop.example/logo.png\u003C/script\u003E"', $head);
+        $this->assertStringNotContainsString('logo.png</script>', $head);
     }
 
     public function testRewardReminderTurnedOffIsAddedToTheConfig(): void

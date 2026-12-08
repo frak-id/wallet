@@ -42,8 +42,7 @@ function RootComponent() {
 
     // Pre-warm modal-only lazy chunks during browser idle so the first open
     // of Keypass / MoneriumBankFlow / ExplorerDetail / etc. resolves from a
-    // hot cache instead of a cold round-trip. Routes already preload via
-    // TanStack Router's `defaultPreload: "render"` (see `main.tsx`).
+    // hot cache instead of a cold round-trip.
     useEffect(() => scheduleIdleModalPreload(), []);
 
     return (
