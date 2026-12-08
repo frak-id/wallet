@@ -264,6 +264,9 @@
             "internalBank": {
                 "nav": "Bank"
             },
+            "internalCashback": {
+                "nav": "Cashback"
+            },
             "internalLookup": {
                 "nav": "Lookup"
             },
@@ -2721,6 +2724,28 @@
                 "expired": "Expired"
             },
             "missing": "No payout found"
+        },
+        "cashback": {
+            "title": "Cashback paid to buyers",
+            "description": "What buyers received for their purchases, per brand: the Frak welcome bonus and the referee share of campaigns.",
+            "stats": {
+                "distributed": "Total distributed",
+                "pending": "Pending",
+                "pendingHint": "Held, processing or waiting for funds. Cancelled and expired excluded.",
+                "welcomeBonuses": "Welcome bonuses"
+            },
+            "table": {
+                "title": "By brand",
+                "brand": "Brand",
+                "users": "Buyers",
+                "welcomeBonus": "Welcome bonus",
+                "referee": "Referee cashback",
+                "kindValue": "{{rewards}} · {{amount}}",
+                "pending": "Pending",
+                "total": "Total",
+                "lastReward": "Last reward",
+                "empty": "No cashback paid yet"
+            }
         },
         "bank": {
             "title": "Frak bank",

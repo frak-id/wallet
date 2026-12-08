@@ -1,3 +1,4 @@
+export { CashbackRecapOrchestrator } from "./CashbackRecapOrchestrator";
 export { FrakBankAdminOrchestrator } from "./FrakBankAdminOrchestrator";
 export {
     FrakGameAdminOrchestrator,

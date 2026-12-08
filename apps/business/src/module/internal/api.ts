@@ -34,6 +34,7 @@ export const internalKeys = {
     verify: (gameId: string) => ["internal", "game", gameId, "verify"] as const,
     lookup: (query: string) => ["internal", "lookup", query] as const,
     bank: ["internal", "bank"] as const,
+    cashback: ["internal", "cashback"] as const,
 };
 
 /** How often the live player count refreshes; the backend serves one count for 30 s. */
@@ -195,6 +196,12 @@ export const frakBankQueryOptions = () =>
         queryKey: internalKeys.bank,
         queryFn: async () => unwrap(await api().bank.get()),
         staleTime: Number.POSITIVE_INFINITY,
+    });
+
+export const cashbackRecapQueryOptions = () =>
+    queryOptions({
+        queryKey: internalKeys.cashback,
+        queryFn: async () => unwrap(await api().cashback.get()),
     });
 
 export function useRecheckBank() {

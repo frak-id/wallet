@@ -51,6 +51,7 @@ import {
 } from "./identity";
 import { InteractionSubmissionOrchestrator } from "./interaction-submission";
 import {
+    CashbackRecapOrchestrator,
     FrakBankAdminOrchestrator,
     FrakGameAdminOrchestrator,
     IdentityLookupOrchestrator,
@@ -276,6 +277,10 @@ const frakBankAdminOrchestrator = new FrakBankAdminOrchestrator(
     settlementOrchestrator
 );
 
+const cashbackRecapOrchestrator = new CashbackRecapOrchestrator(
+    pricingRepository
+);
+
 const identityLookupOrchestrator = new IdentityLookupOrchestrator(
     IdentityContext.repositories.identity,
     InstagramContext.repositories.instagramLink,
@@ -384,6 +389,7 @@ export namespace OrchestrationContext {
         gameDraw: gameDrawOrchestrator,
         frakGameAdmin: frakGameAdminOrchestrator,
         frakBankAdmin: frakBankAdminOrchestrator,
+        cashbackRecap: cashbackRecapOrchestrator,
         identityLookup: identityLookupOrchestrator,
         missionUnlock: missionUnlockOrchestrator,
         walletMerge: walletMergeOrchestrator,

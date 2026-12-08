@@ -264,6 +264,9 @@
             "internalBank": {
                 "nav": "Banque"
             },
+            "internalCashback": {
+                "nav": "Cashback"
+            },
             "internalLookup": {
                 "nav": "Recherche"
             },
@@ -2721,6 +2724,28 @@
                 "expired": "Expiré"
             },
             "missing": "Aucun versement trouvé"
+        },
+        "cashback": {
+            "title": "Cashback versé aux acheteurs",
+            "description": "Ce que les acheteurs ont reçu pour leurs achats, par marque : le bonus de bienvenue Frak et la part filleul des campagnes.",
+            "stats": {
+                "distributed": "Total distribué",
+                "pending": "En attente",
+                "pendingHint": "Retenue, en cours de traitement ou en attente de fonds. Annulées et expirées exclues.",
+                "welcomeBonuses": "Bonus de bienvenue"
+            },
+            "table": {
+                "title": "Par marque",
+                "brand": "Marque",
+                "users": "Acheteurs",
+                "welcomeBonus": "Bonus de bienvenue",
+                "referee": "Cashback filleul",
+                "kindValue": "{{rewards}} · {{amount}}",
+                "pending": "En attente",
+                "total": "Total",
+                "lastReward": "Dernière récompense",
+                "empty": "Aucun cashback versé pour l'instant"
+            }
         },
         "bank": {
             "title": "Banque Frak",

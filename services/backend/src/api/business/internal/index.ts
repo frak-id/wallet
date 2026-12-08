@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 import { internalBankRoutes } from "./bank";
+import { internalCashbackRoutes } from "./cashback";
 import { internalGameRoutes } from "./game";
 import { internalToolRoutes } from "./tools";
 
@@ -7,4 +8,5 @@ import { internalToolRoutes } from "./tools";
 export const internalRoutes = new Elysia({ prefix: "/internal" })
     .use(internalGameRoutes)
     .use(internalBankRoutes)
+    .use(internalCashbackRoutes)
     .use(internalToolRoutes);

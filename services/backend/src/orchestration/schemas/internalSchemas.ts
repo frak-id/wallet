@@ -359,3 +359,20 @@ export const SetupCodeResponseSchema = t.Object({
     domain: t.String(),
     setupCode: t.String(),
 });
+
+const CashbackBrandSchema = t.Object({
+    merchantId: t.String(),
+    name: t.Nullable(t.String()),
+    domain: t.Nullable(t.String()),
+    users: t.Number(),
+    welcomeBonusCount: t.Number(),
+    welcomeBonusEur: t.Number(),
+    refereeCount: t.Number(),
+    refereeEur: t.Number(),
+    pendingEur: t.Number(),
+    lastRewardAt: t.Date(),
+});
+export type CashbackBrand = Static<typeof CashbackBrandSchema>;
+
+/** Cashback paid to buyers for a purchase, per brand, in EUR; cancelled and expired rewards are left out. */
+export const CashbackRecapSchema = t.Array(CashbackBrandSchema);

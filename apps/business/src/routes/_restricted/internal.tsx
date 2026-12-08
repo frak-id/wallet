@@ -21,6 +21,11 @@ import { tabContent } from "./internal.css";
 const TABS = [
     { value: "game", to: "/internal/game", page: "internalGame" },
     { value: "bank", to: "/internal/bank", page: "internalBank" },
+    {
+        value: "cashback",
+        to: "/internal/cashback",
+        page: "internalCashback",
+    },
     { value: "lookup", to: "/internal/lookup", page: "internalLookup" },
     {
         value: "setup-code",

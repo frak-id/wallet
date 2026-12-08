@@ -1,39 +1,45 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(() => ({
-    frakGameAdmin: {
-        setup: vi.fn(async () => ({ merchant: null, signupRules: [] })),
-        seedMerchant: vi.fn(async () => ({
-            merchant: { id: "m1", domain: "frak.id" },
-            created: true,
-        })),
-        publishSignupRule: vi.fn(async () => ({ id: "r1" })),
-        listGames: vi.fn(async () => []),
-        createGame: vi.fn(async () => ({
-            game: { id: "g1" },
-            code: "FRAK26",
-        })),
-        setStatus: vi.fn(async () => ({ status: "paused" })),
-        playersOf: vi.fn(async () => ({
-            source: "live",
-            computedAt: new Date(),
-            players: [],
-        })),
-        drawOf: vi.fn(async () => null),
-        verifyDraw: vi.fn(async () => []),
-        freeze: vi.fn(async () => ({ status: "frozen" })),
-    },
-    gameDraw: {
-        runDue: vi.fn(async () => ({ frozen: 0, drawn: 0, advanced: 0 })),
-        reject: vi.fn(async () => ({ status: "drawn" })),
-        confirm: vi.fn(async () => ({ status: "confirmed" })),
-    },
-    identityLookup: { lookup: vi.fn(async () => null) },
-}));
+const { cashbackRecap, frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(
+    () => ({
+        cashbackRecap: {
+            recap: vi.fn(async () => []),
+        },
+        frakGameAdmin: {
+            setup: vi.fn(async () => ({ merchant: null, signupRules: [] })),
+            seedMerchant: vi.fn(async () => ({
+                merchant: { id: "m1", domain: "frak.id" },
+                created: true,
+            })),
+            publishSignupRule: vi.fn(async () => ({ id: "r1" })),
+            listGames: vi.fn(async () => []),
+            createGame: vi.fn(async () => ({
+                game: { id: "g1" },
+                code: "FRAK26",
+            })),
+            setStatus: vi.fn(async () => ({ status: "paused" })),
+            playersOf: vi.fn(async () => ({
+                source: "live",
+                computedAt: new Date(),
+                players: [],
+            })),
+            drawOf: vi.fn(async () => null),
+            verifyDraw: vi.fn(async () => []),
+            freeze: vi.fn(async () => ({ status: "frozen" })),
+        },
+        gameDraw: {
+            runDue: vi.fn(async () => ({ frozen: 0, drawn: 0, advanced: 0 })),
+            reject: vi.fn(async () => ({ status: "drawn" })),
+            confirm: vi.fn(async () => ({ status: "confirmed" })),
+        },
+        identityLookup: { lookup: vi.fn(async () => null) },
+    })
+);
 
 vi.mock("../../../src/orchestration/context", () => ({
     OrchestrationContext: {
         orchestrators: {
+            cashbackRecap,
             frakGameAdmin,
             gameDraw,
             identityLookup,
@@ -91,6 +97,7 @@ const MONEY_ROUTES: Route[] = [
 ];
 
 const OTHER_ROUTES: Route[] = [
+    { method: "GET", path: "/internal/cashback" },
     { method: "GET", path: "/internal/game/setup" },
     {
         method: "POST",

@@ -65,6 +65,8 @@ export {
 export {
     AnnounceGameResponseSchema,
     type BankOwed,
+    type CashbackBrand,
+    CashbackRecapSchema,
     CreateGameBodySchema,
     type CreateGameInput,
     DrawCandidateSchema,

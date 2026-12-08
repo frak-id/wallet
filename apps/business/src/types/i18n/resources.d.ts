@@ -1586,6 +1586,28 @@ export default interface Resources {
           "short": "Short {{amount}}"
         }
       },
+      "cashback": {
+        "description": "What buyers received for their purchases, per brand: the Frak welcome bonus and the referee share of campaigns.",
+        "stats": {
+          "distributed": "Total distributed",
+          "pending": "Pending",
+          "pendingHint": "Held, processing or waiting for funds. Cancelled and expired excluded.",
+          "welcomeBonuses": "Welcome bonuses"
+        },
+        "table": {
+          "brand": "Brand",
+          "empty": "No cashback paid yet",
+          "kindValue": "{{rewards}} · {{amount}}",
+          "lastReward": "Last reward",
+          "pending": "Pending",
+          "referee": "Referee cashback",
+          "title": "By brand",
+          "total": "Total",
+          "users": "Buyers",
+          "welcomeBonus": "Welcome bonus"
+        },
+        "title": "Cashback paid to buyers"
+      },
       "draw": {
         "algorithm": "Algorithm",
         "beacon": "Beacon",
@@ -3119,6 +3141,9 @@ export default interface Resources {
         },
         "internalBank": {
           "nav": "Bank"
+        },
+        "internalCashback": {
+          "nav": "Cashback"
         },
         "internalGame": {
           "nav": "Frak Game"
