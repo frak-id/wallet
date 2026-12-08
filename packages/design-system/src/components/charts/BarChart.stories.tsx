@@ -100,7 +100,7 @@ const meta = preview.meta({
     parameters: { layout: "padded" },
     decorators: [
         (Story) => (
-            <div style={{ width: 480 }}>
+            <div style={{ width: "min(480px, 100%)" }}>
                 <Story />
             </div>
         ),

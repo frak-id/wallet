@@ -97,8 +97,9 @@ jobs:
               - 'sdk/core/**'
               - 'bun.lock'
               - '.github/workflows/apps.yaml'
-            # The gallery builds from the design system and takes its CSS targets
-            # from dev-tooling; `bun.lock` pins the Playwright it runs on.
+            # The component checks build Storybook from the design system,
+            # which takes its CSS targets from dev-tooling; `bun.lock` pins
+            # the Playwright it runs on.
             designSystem:
               - 'packages/design-system/**'
               - 'packages/dev-tooling/**'
@@ -747,18 +748,18 @@ jobs:
             /tmp/vite.log
           retention-days: 7
 
-  # ── Design-system gallery ───────────────────────────────
-  # One page renders the core components and the business charts in every variant and
-  # worst-case state; the spec tabs through each section and checks focus rings, 320px
-  # overflow and console errors. Behaviour only, like `wallet-pages`: pixel baselines are
-  # machine-specific and gitignored, so `toHaveScreenshot` is a no-op here
-  # (`bun run --cwd packages/design-system test:gallery:pixels` runs them locally).
-  # `known-findings.ts` lists the defects the page currently shows; the job fails if one
-  # is fixed without deleting its entry.
+  # ── Design-system component checks ──────────────────────
+  # Every Storybook story is opened in a 320px viewport and checked for
+  # console errors, horizontal overflow, clipped text, focus rings and
+  # overlays that do not fit. Behaviour only, like `wallet-pages`: pixel
+  # baselines are machine-specific and gitignored, so they are skipped here
+  # (`test:components:pixels` in packages/design-system runs them locally).
+  # `storybook-checks/known-findings.ts` lists the defects the stories
+  # currently show; the job fails if one is fixed without deleting its entry.
   # One job per engine. WebKit runs on macOS: on Ubuntu it needs ~180 apt packages from
   # the Azure mirror that stalls (see `wallet-pages`), and the macOS port is closer to Safari.
   design-system-gallery:
-    name: "🧩 Design system · Gallery checks (${{ matrix.browser }})"
+    name: "🧩 Design system · Component checks (${{ matrix.browser }})"
     runs-on: ${{ matrix.os }}
     needs: changes
     if: needs.changes.outputs.designSystem == 'true'
@@ -783,19 +784,21 @@ jobs:
       - name: "⌨️ Turn on keyboard navigation"
         if: runner.os == 'macOS'
         run: defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
-      # The config builds the gallery and serves it; `GALLERY_HOST` widens the
-      # loopback-only bind for the same reason as `STANDALONE_HOST` above.
-      - name: "🧪 Gallery checks"
-        run: bun run --cwd packages/design-system test:gallery ${{ matrix.workers }}
+      # The config builds Storybook and serves it; `COMPONENT_CHECKS_HOST`
+      # widens the loopback-only bind like `STANDALONE_HOST` above.
+      - name: "🧪 Component checks"
+        run: >-
+          bun run --cwd packages/design-system test:components
+          ${{ matrix.workers }}
         env:
-          GALLERY_HOST: 0.0.0.0
-          GALLERY_BROWSERS: ${{ matrix.browser }}
+          COMPONENT_CHECKS_HOST: 0.0.0.0
+          COMPONENT_CHECKS_BROWSERS: ${{ matrix.browser }}
       - name: "📄 Upload report on failure"
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: design-system-gallery-report-${{ matrix.browser }}
-          path: packages/design-system/playwright-report/
+          name: design-system-component-checks-report-${{ matrix.browser }}
+          path: packages/design-system/storybook-checks/report/
           retention-days: 7
 
   # ── Android SDK ─────────────────────────────────────────

@@ -28,6 +28,13 @@ const meta = preview.meta({
     subcomponents: { Column },
     args: { space: "s", children: row(["1/2", "1/2"]) },
     parameters: { layout: "padded" },
+    decorators: [
+        (Story) => (
+            <div style={{ width: "100%" }}>
+                <Story />
+            </div>
+        ),
+    ],
 });
 
 export const Halves = meta.story();

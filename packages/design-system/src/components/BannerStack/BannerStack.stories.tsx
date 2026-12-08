@@ -11,7 +11,7 @@ const meta = preview.meta({
             <div
                 style={{
                     position: "relative",
-                    width: 360,
+                    width: "min(360px, 100vw)",
                     height: 400,
                     border: "1px solid #ddd",
                 }}
