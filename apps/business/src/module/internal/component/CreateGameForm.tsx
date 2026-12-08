@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useMyMerchants } from "@/module/dashboard/hooks/useMyMerchants";
 import { useCreateGame } from "../api";
+import { nextHour, toLocalInput } from "../format";
 import { formGrid } from "../internal.css";
 import {
     ActionForm,
@@ -16,18 +17,6 @@ import {
 const CODE_LENGTH = 6;
 const NO_SPONSOR = "none";
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** `YYYY-MM-DDTHH:mm` in local time, what a `datetime-local` input reads and writes. */
-function toLocalInput(date: Date): string {
-    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-    return local.toISOString().slice(0, 16);
-}
-
-function nextHour(): Date {
-    const date = new Date();
-    date.setHours(date.getHours() + 1, 0, 0, 0);
-    return date;
-}
 
 export function CreateGameForm({ onClose }: { onClose: () => void }) {
     const { t } = useTranslation();

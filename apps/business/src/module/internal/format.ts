@@ -14,6 +14,18 @@ export function toDate(value: DateLike): Date | null {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** `YYYY-MM-DDTHH:mm` in local time, what a `datetime-local` input reads and writes. */
+export function toLocalInput(date: Date): string {
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+    return local.toISOString().slice(0, 16);
+}
+
+export function nextHour(): Date {
+    const date = new Date();
+    date.setHours(date.getHours() + 1, 0, 0, 0);
+    return date;
+}
+
 export function formatDateTime(value: DateLike, locale: string): string {
     const date = toDate(value);
     if (!date) return "—";

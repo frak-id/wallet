@@ -36,6 +36,21 @@ export const qrFrame = style({
     border: `1px solid ${vars.border.subtle}`,
 });
 
+export const checkRow = style({
+    display: "flex",
+    alignItems: "center",
+    gap: alias.spacing.s,
+    padding: `${alias.spacing.xs} ${alias.spacing.s}`,
+    cursor: "pointer",
+});
+
+export const brandList = style({
+    maxHeight: 240,
+    overflowY: "auto",
+    border: `1px solid ${vars.border.subtle}`,
+    borderRadius: alias.cornerRadius.m,
+});
+
 export const qrDialog = style({
     maxWidth: 360,
 });

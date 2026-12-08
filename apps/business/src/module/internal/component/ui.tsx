@@ -1,4 +1,5 @@
 import { Card } from "@frak-labs/design-system/components/Card";
+import { Checkbox } from "@frak-labs/design-system/components/Checkbox";
 import { FieldLabel } from "@frak-labs/design-system/components/FieldLabel";
 import { Inline } from "@frak-labs/design-system/components/Inline";
 import { Input } from "@frak-labs/design-system/components/Input";
@@ -26,7 +27,7 @@ import { ConfirmDialog } from "@/module/common/component/ConfirmDialog";
 import { DetailRow, DetailValue } from "@/module/common/component/DetailRow";
 import { explorerUrl } from "../explorer";
 import { errorMessage, shortId } from "../format";
-import { linkButton, mono } from "../internal.css";
+import { checkRow, linkButton, mono } from "../internal.css";
 
 type PendingAction = { isPending: boolean; error: unknown };
 
@@ -242,6 +243,42 @@ export function FormActions({
                 </Button>
             </Inline>
         </>
+    );
+}
+
+/** A labelled checkbox row; `children` sit after the label, e.g. a badge. */
+export function CheckboxRow({
+    label,
+    detail,
+    checked,
+    onChange,
+    children,
+}: {
+    label: ReactNode;
+    detail?: ReactNode;
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+    children?: ReactNode;
+}) {
+    return (
+        // biome-ignore lint/a11y/noLabelWithoutControl: wraps the Checkbox
+        <label className={checkRow}>
+            <Checkbox
+                checked={checked}
+                onCheckedChange={(value) => onChange(value === true)}
+            />
+            <Stack space="none">
+                <Text variant="bodySmall" weight="medium">
+                    {label}
+                </Text>
+                {detail && (
+                    <Text variant="caption" color="secondary">
+                        {detail}
+                    </Text>
+                )}
+            </Stack>
+            {children}
+        </label>
     );
 }
 

@@ -4,7 +4,9 @@ import type {
 } from "@frak-labs/backend-elysia/domain/game/schemas";
 import type {
     CreateGameInput,
+    CreatePromotionInput,
     PublishSignupRuleInput,
+    UpdatePromotionInput,
 } from "@frak-labs/backend-elysia/orchestration/schemas";
 import {
     queryOptions,
@@ -35,6 +37,8 @@ export const internalKeys = {
     lookup: (query: string) => ["internal", "lookup", query] as const,
     bank: ["internal", "bank"] as const,
     cashback: ["internal", "cashback"] as const,
+    promotions: ["internal", "promotions"] as const,
+    promotionMerchants: ["internal", "promotions", "merchants"] as const,
 };
 
 /** How often the live player count refreshes; the backend serves one count for 30 s. */
@@ -208,6 +212,49 @@ export function useRecheckBank() {
     return useInvalidating(
         async () => unwrap(await api().bank.recheck.post()),
         () => [internalKeys.bank]
+    );
+}
+
+export const promotionsQueryOptions = () =>
+    queryOptions({
+        queryKey: internalKeys.promotions,
+        queryFn: async () => unwrap(await api().promotions.get()).promotions,
+    });
+
+export const promotionMerchantsQueryOptions = () =>
+    queryOptions({
+        queryKey: internalKeys.promotionMerchants,
+        queryFn: async () =>
+            unwrap(await api().promotions.merchants.get()).merchants,
+    });
+
+export function useCreatePromotion() {
+    return useInvalidating(
+        async (body: CreatePromotionInput) =>
+            unwrap(await api().promotions.post(body)),
+        () => [internalKeys.promotions]
+    );
+}
+
+export function useUpdatePromotion(promotionId: string) {
+    return useInvalidating(
+        async (body: UpdatePromotionInput) =>
+            unwrap(await api().promotions({ promotionId }).patch(body)),
+        () => [internalKeys.promotions]
+    );
+}
+
+export function useSetPromotionEnabled(promotionId: string) {
+    return useInvalidating(
+        async (enabled: boolean) => {
+            const promotion = api().promotions({ promotionId });
+            return unwrap(
+                enabled
+                    ? await promotion.enable.post()
+                    : await promotion.disable.post()
+            );
+        },
+        () => [internalKeys.promotions]
     );
 }
 
