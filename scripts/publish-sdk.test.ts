@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -91,10 +97,25 @@ const nameAt = (root: string, cwd?: string) =>
 
 const ok = (stdout = ""): CommandResult => ({ status: 0, stdout });
 
+const WORKSPACE_EXPORTS = {
+    ".": {
+        development: "./src/index.ts",
+        production: "./src/index.ts",
+        import: { types: "./dist/index.d.ts", default: "./dist/index.js" },
+    },
+};
+
 type Fake = {
     published?: string[];
     packedDeps?: Record<string, Record<string, string>>;
+    packedExports?: Record<string, unknown>;
     failPublish?: string;
+};
+
+type Published = {
+    name: string;
+    args: string[];
+    manifest: { exports?: unknown };
 };
 
 const roots: string[] = [];
@@ -113,6 +134,7 @@ function setup(fake: Fake = {}) {
         );
     }
     const calls: { cmd: string; args: string[]; cwd?: string }[] = [];
+    const published: Published[] = [];
     const handlers: Record<
         string,
         (args: string[], cwd?: string) => CommandResult
@@ -130,15 +152,32 @@ function setup(fake: Fake = {}) {
             writeFileSync(path.join(dest, `${slug(name)}.tgz`), "");
             return ok();
         },
-        "tar -xOzf": (args) => {
+        "tar -xzf": (args) => {
             const name = nameOf(path.basename(args[1], ".tgz"));
-            const dependencies = fake.packedDeps?.[name] ?? { dep: "^1" };
-            return ok(JSON.stringify({ name, dependencies }));
+            const dir = path.join(args[args.indexOf("-C") + 1], "package");
+            mkdirSync(path.join(dir, "dist"), { recursive: true });
+            writeFileSync(path.join(dir, "dist/index.js"), "");
+            writeFileSync(path.join(dir, "dist/index.d.ts"), "");
+            writeFileSync(
+                path.join(dir, "package.json"),
+                JSON.stringify({
+                    name,
+                    dependencies: fake.packedDeps?.[name] ?? { dep: "^1" },
+                    exports: fake.packedExports?.[name] ?? WORKSPACE_EXPORTS,
+                })
+            );
+            return ok();
         },
-        "npm publish": (args) =>
-            fake.failPublish && args[1].includes(slug(fake.failPublish))
-                ? { status: 1, stdout: "E403" }
-                : ok(),
+        "npm publish": (args) => {
+            const manifest = JSON.parse(
+                readFileSync(path.join(args[1], "package.json"), "utf8")
+            );
+            if (fake.failPublish === manifest.name) {
+                return { status: 1, stdout: "E403" };
+            }
+            published.push({ name: manifest.name, args, manifest });
+            return ok();
+        },
     };
     const run: Run = (cmd, args, opts) => {
         calls.push({ cmd, args, cwd: opts?.cwd });
@@ -146,7 +185,7 @@ function setup(fake: Fake = {}) {
         if (!handler) throw new Error(`unexpected command ${cmd} ${args}`);
         return handler(args, opts?.cwd);
     };
-    return { root, calls, run };
+    return { root, calls, run, published };
 }
 
 const publishes = (calls: { cmd: string; args: string[] }[]) =>
@@ -154,19 +193,123 @@ const publishes = (calls: { cmd: string; args: string[] }[]) =>
 
 describe("publishSdk", () => {
     it("publishes every package in dependency order", () => {
-        const { root, calls, run } = setup();
+        const { root, run, published } = setup();
         publishSdk({ root, run, log: () => {} });
-        expect(
-            publishes(calls).map((c) =>
-                path.basename(c.args[1]).replace(".tgz", "")
-            )
-        ).toEqual(PACKAGES.map(([, name]) => name.replace("/", "-")));
-        expect(publishes(calls)[0].args).toEqual([
+        expect(published.map((p) => p.name)).toEqual(
+            PACKAGES.map(([, name]) => name)
+        );
+        expect(published[0].args).toEqual([
             "publish",
-            expect.stringMatching(/\.tgz$/),
+            expect.stringMatching(/package$/),
             "--access",
             "public",
+            "--ignore-scripts",
         ]);
+    });
+
+    it("publishes exports without the conditions that point at workspace source", () => {
+        const { root, run, published } = setup();
+        publishSdk({ root, run, log: () => {} });
+        for (const { manifest } of published) {
+            expect(manifest.exports).toEqual({
+                ".": {
+                    import: {
+                        types: "./dist/index.d.ts",
+                        default: "./dist/index.js",
+                    },
+                },
+            });
+        }
+    });
+
+    it("rejects an export a consumer would have to compile from TypeScript", () => {
+        const { root, run, published } = setup({
+            packedExports: {
+                "@frak-labs/core-sdk": { ".": { import: "./src/index.ts" } },
+            },
+        });
+        expect(() => publishSdk({ root, run, log: () => {} })).toThrow(
+            /core-sdk.*\.\/src\/index\.ts is TypeScript source/
+        );
+        expect(published).toHaveLength(1);
+    });
+
+    it("rejects an export whose file is not in the package", () => {
+        const { root, run, published } = setup({
+            packedExports: {
+                "@frak-labs/frame-connector": {
+                    ".": { import: "./dist/missing.js" },
+                },
+            },
+        });
+        expect(() => publishSdk({ root, run, log: () => {} })).toThrow(
+            /\.\/dist\/missing\.js is not in the package/
+        );
+        expect(published).toHaveLength(0);
+    });
+
+    it("rejects a wildcard export whose folder is not in the package", () => {
+        const { root, run, published } = setup({
+            packedExports: {
+                "@frak-labs/frame-connector": { "./lib/*": "./lib/*" },
+            },
+        });
+        expect(() => publishSdk({ root, run, log: () => {} })).toThrow(
+            /\.\/lib\/\* is not in the package/
+        );
+        expect(published).toHaveLength(0);
+    });
+
+    it("accepts a wildcard export whose folder ships", () => {
+        const { root, run, published } = setup({
+            packedExports: {
+                "@frak-labs/frame-connector": { "./dist/*": "./dist/*" },
+            },
+        });
+        publishSdk({ root, run, log: () => {} });
+        expect(published).toHaveLength(5);
+    });
+
+    it("rejects an entry left with no target once the source conditions are gone", () => {
+        const { root, run, published } = setup({
+            packedExports: {
+                "@frak-labs/frame-connector": {
+                    ".": WORKSPACE_EXPORTS["."],
+                    "./src": {
+                        development: "./src/index.ts",
+                        production: "./src/index.ts",
+                    },
+                },
+            },
+        });
+        expect(() => publishSdk({ root, run, log: () => {} })).toThrow(
+            /exports\["\.\/src"\] has no target left/
+        );
+        expect(published).toHaveLength(0);
+    });
+
+    it("keeps a null target that excludes a subpath", () => {
+        const { root, run, published } = setup({
+            packedExports: {
+                "@frak-labs/frame-connector": {
+                    ".": WORKSPACE_EXPORTS["."],
+                    "./internal/*": null,
+                },
+            },
+        });
+        publishSdk({ root, run, log: () => {} });
+        expect(published[0].manifest.exports).toMatchObject({
+            "./internal/*": null,
+        });
+    });
+
+    it("checks every package on a dry run without asking the registry or publishing", () => {
+        const { root, calls, run } = setup({
+            published: ["@frak-labs/core-sdk@1.2.3"],
+        });
+        publishSdk({ root, run, dryRun: true, log: () => {} });
+        expect(calls.filter((c) => c.cmd === "npm")).toEqual([]);
+        expect(calls.filter((c) => c.cmd === "tar")).toHaveLength(5);
     });
 
     it("skips a package already on the registry without packing or publishing it", () => {
