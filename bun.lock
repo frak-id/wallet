@@ -460,7 +460,7 @@
     },
     "packages/rpc": {
       "name": "@frak-labs/frame-connector",
-      "version": "1.7.1",
+      "version": "1.8.1",
       "devDependencies": {
         "@arethetypeswrong/cli": "catalog:",
         "@frak-labs/test-foundation": "workspace:*",
@@ -576,7 +576,7 @@
     },
     "sdk/components": {
       "name": "@frak-labs/components",
-      "version": "1.6.3",
+      "version": "1.6.4",
       "dependencies": {
         "@frak-labs/core-sdk": "workspace:*",
         "@frak-labs/frame-connector": "workspace:*",
@@ -611,7 +611,7 @@
     },
     "sdk/core": {
       "name": "@frak-labs/core-sdk",
-      "version": "1.8.0",
+      "version": "1.8.1",
       "dependencies": {
         "@frak-labs/frame-connector": "workspace:*",
         "@noble/curves": "catalog:",
@@ -652,7 +652,7 @@
     },
     "sdk/react": {
       "name": "@frak-labs/react-sdk",
-      "version": "1.8.0",
+      "version": "1.8.1",
       "dependencies": {
         "@frak-labs/core-sdk": "workspace:*",
         "@frak-labs/frame-connector": "workspace:*",

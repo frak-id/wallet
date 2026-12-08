@@ -1,5 +1,19 @@
 # @frak-labs/core-sdk
 
+## 1.8.1
+
+### Patch Changes
+
+- [#610](https://github.com/frak-id/wallet/pull/610) [`f120f61`](https://github.com/frak-id/wallet/commit/f120f618b0fe855b6c26e41b60d4de766064ca87) Thanks [@srod](https://github.com/srod)! - The anonymous id's key is now created, signed with and hashed by the browser's WebCrypto, so the pure-JS crypto library is no longer in your bundle: each action that carries the id is about 15 kB gz lighter (`getClientId` 19.7 → 4.6 kB, `createIFrameFrakClient` 27.2 → 12.0 kB), and the components `loader.js` drops from 37 to 22 kB. The library still loads on its own, as a separate file, where WebCrypto is missing (pages served over plain HTTP), and once for a key stored before the SDK kept its public half. Ids and proofs are unchanged, and a key stored by an earlier version keeps its id.
+
+- [#612](https://github.com/frak-id/wallet/pull/612) [`abc0cd7`](https://github.com/frak-id/wallet/commit/abc0cd7468abb466eda6865cddf150c92172377a) Thanks [@srod](https://github.com/srod)! - Production builds with webpack, Next or Vite now work with the npm packages. Their `exports` maps no longer publish the `development` and `production` conditions, which sent those bundlers to TypeScript source they could not resolve (`Can't resolve './config'`, `Failed to resolve entry for package "@frak-labs/frame-connector"`). The code entries now resolve to `dist/`, as they already did with esbuild; core-sdk's test fixtures stay JSON files under `src/`.
+
+- [#599](https://github.com/frak-id/wallet/pull/599) [`0c7175d`](https://github.com/frak-id/wallet/commit/0c7175dd398d35da3e7cfe2385605025f8dcc349) Thanks [@srod](https://github.com/srod)! - When a page sets `metadata.merchantId` to a UUID and nothing else identifies the merchant yet, `setupClient` starts the rewards request with it instead of waiting for the merchant lookup, so the share button can show its reward sooner on the first visit. Components still show the rewards of the merchant the lookup returns.
+
+- [#598](https://github.com/frak-id/wallet/pull/598) [`bf2ddb0`](https://github.com/frak-id/wallet/commit/bf2ddb0200495db2747d7e7f6071283630b2da47) Thanks [@srod](https://github.com/srod)! - Importing the SDK without using it now leaves nothing in the bundle, even when the bundler ignores `sideEffects`. The `TextEncoder` and the React contexts are marked pure, and the default environment is read when needed instead of at module load.
+- Updated dependencies [[`abc0cd7`](https://github.com/frak-id/wallet/commit/abc0cd7468abb466eda6865cddf150c92172377a)]:
+  - @frak-labs/frame-connector@1.8.1
+
 ## 1.8.0
 
 ### Minor Changes
