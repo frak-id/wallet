@@ -5,6 +5,7 @@ import { tooltipArrow, tooltipContent } from "./tooltip.css";
 /** Wrap your app tree once. */
 export const TooltipProvider = RadixTooltip.Provider;
 
+/** Hover and focus hint (Radix); needs `TooltipProvider` above it and `TooltipTrigger` plus `TooltipContent` inside. */
 export const Tooltip = RadixTooltip.Root;
 
 export const TooltipTrigger = RadixTooltip.Trigger;

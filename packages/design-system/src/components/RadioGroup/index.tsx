@@ -8,6 +8,7 @@ import {
     radioGroupItemLarge,
 } from "./radioGroup.css";
 
+/** Radio group root (Radix); pair each `RadioGroupItem` with its own label. */
 export function RadioGroup({
     ref,
     className,

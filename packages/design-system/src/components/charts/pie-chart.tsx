@@ -22,6 +22,7 @@ export interface PieChartProps {
     children: ReactNode;
 }
 
+/** Donut chart; add a `PieSlice` per data point and optional `PieSliceLabels`. */
 export function PieChart({
     data,
     hoveredIndex,

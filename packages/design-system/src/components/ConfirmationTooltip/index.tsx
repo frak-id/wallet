@@ -23,6 +23,7 @@ type ConfirmationTooltipProps = {
     className?: string;
 };
 
+/** Dark pill with a check icon that confirms an action, such as a copied link. */
 export function ConfirmationTooltip({
     children,
     icon = <ProgressCheckIconAnimated />,

@@ -20,6 +20,7 @@ type BadgeProps = {
     className?: string;
 };
 
+/** Small status pill in success, warning, error, info, neutral and disabled variants. */
 export function Badge({
     variant = "neutral",
     size = "medium",

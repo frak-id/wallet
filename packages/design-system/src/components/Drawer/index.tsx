@@ -13,6 +13,7 @@ import {
     drawerOverlayStyle,
 } from "./drawer.css";
 
+/** Bottom drawer root (vaul); compose with `DrawerTrigger`, `DrawerContent`, `DrawerHeader` and `DrawerFooter`. */
 export function Drawer({
     shouldScaleBackground = true,
     ...props

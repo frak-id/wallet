@@ -39,6 +39,7 @@ export type SpreadProps = AriaAttributes & {
     children?: ReactNode;
 };
 
+/** Pushes two children to opposite ends of a row, or a column when `direction="vertical"`. */
 export function Spread({
     space,
     direction = "horizontal",

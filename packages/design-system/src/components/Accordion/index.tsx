@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import type { ComponentPropsWithRef } from "react";
 import { accordionStyles } from "./accordion.css";
 
+/** Expandable sections (Radix); compose with `AccordionItem`, `AccordionTrigger` and `AccordionContent`. */
 const Accordion = AccordionPrimitive.Root;
 
 function AccordionItem({

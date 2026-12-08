@@ -20,6 +20,7 @@ type InAppBannerProps = {
     };
 };
 
+/** Dismissible banner with a title, description and one call-to-action button. */
 export function InAppBanner({
     title,
     description,

@@ -10,6 +10,7 @@ type NumberedCircleProps = {
     className?: string;
 };
 
+/** Circle that shows a number, in primary, secondary, action and filled colours. */
 export function NumberedCircle({
     number,
     size = "md",

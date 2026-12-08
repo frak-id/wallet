@@ -52,6 +52,7 @@ const publicStatus = {
     completed: "completed",
 } as const satisfies Record<StepStatus, StepperStatus>;
 
+/** Horizontal progress through numbered steps; completed steps are clickable when `onStepClick` is set. */
 export function Stepper({
     steps,
     activeStep,

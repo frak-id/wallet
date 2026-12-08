@@ -91,6 +91,7 @@ type TextProps = {
     ref?: Ref<HTMLElement>;
 };
 
+/** Typography primitive: `variant` picks the type style, `color` a semantic text colour. */
 export function Text({
     variant,
     color,

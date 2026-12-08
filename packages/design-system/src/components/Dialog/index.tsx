@@ -9,6 +9,7 @@ import {
     dialogTitleStyle,
 } from "./dialog.css";
 
+/** Centred modal dialog root (Radix); compose with `DialogTrigger`, `DialogContent`, `DialogTitle` and `DialogDescription`. */
 export const Dialog = RadixDialog.Root;
 
 export const DialogTrigger = RadixDialog.Trigger;

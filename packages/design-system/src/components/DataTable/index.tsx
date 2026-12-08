@@ -131,6 +131,7 @@ export type DataTableProps<TData extends object> = {
     fixedLayout?: boolean;
 } & Omit<TableOptions<typeof features, TData>, "state" | "features">;
 
+/** Sortable table driven by TanStack Table column definitions; build columns with `createDataTableColumnHelper`. */
 export function DataTable<TData extends object>({
     data,
     columns,

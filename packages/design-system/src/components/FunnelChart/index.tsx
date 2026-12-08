@@ -130,6 +130,7 @@ function FunnelRow({
     );
 }
 
+/** Horizontal bar funnel with one row per step, its value and an optional delta against the previous period. */
 export function FunnelChart({
     steps,
     valueFormatter = defaultFormatter,

@@ -4,6 +4,14 @@
   "private": true,
   "type": "module",
   "license": "GNU GPL 3.0",
+  "imports": {
+    "#.storybook/chart.css": "./.storybook/chart.css.ts",
+    "#.storybook/fixtures": "./.storybook/fixtures.ts",
+    "#.storybook/openOverlay": "./.storybook/openOverlay.ts",
+    "#.storybook/preview": "./.storybook/preview.tsx",
+    "#.storybook/Swatch": "./.storybook/Swatch.tsx",
+    "#.storybook/toastOffset.css": "./.storybook/toastOffset.css.ts"
+  },
   "exports": {
     "./components/charts": "./src/components/charts/index.ts",
     "./components/RadioGroup/styles": "./src/components/RadioGroup/radioGroup.css.ts",
@@ -55,6 +63,10 @@
   "devDependencies": {
     "@frak-labs/test-foundation": "workspace:*",
     "@playwright/test": "^1.65.0",
+    "@storybook/addon-a11y": "^11.0.3",
+    "@storybook/addon-docs": "^11.0.3",
+    "@storybook/addon-vitest": "^11.0.3",
+    "@storybook/react-vite": "^11.0.3",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",
@@ -65,11 +77,13 @@
     "@typescript/native": "catalog:",
     "@vanilla-extract/vite-plugin": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@vitest/ui": "catalog:",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "storybook": "^11.0.3",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
@@ -88,6 +102,10 @@
     "test:gallery": "playwright test",
     "test:gallery:pixels": "GALLERY_SNAPSHOTS=1 playwright test",
     "test:gallery:update": "GALLERY_SNAPSHOTS=1 playwright test --update-snapshots",
-    "test:gallery:install": "playwright install chromium"
+    "test:gallery:install": "playwright install chromium",
+    "case-map": "bun case-map/check.ts",
+    "storybook": "storybook dev --port 6006",
+    "storybook:build": "storybook build",
+    "test:storybook": "storybook tools test run"
   }
 }

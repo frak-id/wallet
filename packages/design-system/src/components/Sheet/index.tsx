@@ -17,6 +17,7 @@ export { SheetToolbar } from "./SheetToolbar";
 export type SheetSide = "top" | "right" | "bottom" | "left";
 export type SheetSize = "default" | "wide";
 
+/** Side panel root (Radix dialog) that slides in from any edge; compose with `SheetContent`, `SheetHeader` and `SheetFooter`. */
 export const Sheet = RadixDialog.Root;
 
 export const SheetTrigger = RadixDialog.Trigger;
