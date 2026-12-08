@@ -20,6 +20,7 @@
  */
 
 import { migrateLegacyIdentity } from "../actions/migrateLegacyIdentity";
+import { isPureJsUnavailable } from "../identity/fallback";
 import { ensureIdentityKey } from "../identity/sign";
 
 let cachedClientId: string | null = null;
@@ -28,24 +29,31 @@ let initPromise: Promise<string> | null = null;
 /**
  * Generate/load the P-256 key and derive the anonymous id from it. Idempotent:
  * concurrent callers reuse the in-flight promise, and a rejection stays cached
- * so a device that cannot keygen is not retried forever (callers that must not
- * throw use {@link getClientId}). Only the keygen is awaited — a legacy-id
- * merge is fired off it and deliberately left off the critical path.
+ * so a device that cannot keygen is not retried forever, except a failed
+ * pure-JS chunk download, which is retried (callers that must not throw use
+ * {@link getClientId}). A legacy-id merge is fired off the keygen, off the critical path.
  */
 export async function initClientId(): Promise<string> {
     if (cachedClientId) return cachedClientId;
     if (initPromise) return initPromise;
 
-    initPromise = ensureIdentityKey().then(({ clientId, pendingLegacyId }) => {
-        cachedClientId = clientId;
-        if (pendingLegacyId) {
-            void migrateLegacyIdentity({
-                legacyId: pendingLegacyId,
-                derivedId: clientId,
-            });
+    initPromise = ensureIdentityKey().then(
+        ({ clientId, pendingLegacyId }) => {
+            cachedClientId = clientId;
+            if (pendingLegacyId) {
+                void migrateLegacyIdentity({
+                    legacyId: pendingLegacyId,
+                    derivedId: clientId,
+                });
+            }
+            return clientId;
+        },
+        (error: unknown) => {
+            // A failed chunk fetch is transient, unlike a device that cannot keygen.
+            if (isPureJsUnavailable(error)) initPromise = null;
+            throw error;
         }
-        return clientId;
-    });
+    );
 
     return initPromise;
 }
