@@ -5,6 +5,7 @@ import { FRAK_REFERRAL_IDENTITY_GROUP_ID } from "../domain/referral-code/constan
 import type { AssetLogInsert } from "../domain/rewards/db/schema";
 import type { CreateAssetLogParams } from "../domain/rewards/types";
 import { BatchRewardOrchestrator } from "./BatchRewardOrchestrator";
+import type { PlannedBoost } from "./promotion";
 
 const { txInsert, txUpdate } = vi.hoisted(() => ({
     txInsert: vi.fn(),
@@ -69,6 +70,19 @@ const purchase = {
     createdAt: new Date(),
 };
 
+const boost = (over: Partial<PlannedBoost>): PlannedBoost => ({
+    identityGroupId: USER,
+    merchantId: "frak",
+    campaignRuleId: null,
+    promotionId: "promo-1",
+    assetType: "token",
+    amount: 5,
+    tokenAddress: TOKEN,
+    recipientType: "referee",
+    interactionLogId: "interaction-1",
+    ...over,
+});
+
 function makeOrchestrator(opts: {
     rewards: CalculatedReward[];
     referrer: string | null;
@@ -76,6 +90,8 @@ function makeOrchestrator(opts: {
     bonusAlreadyClaimed?: boolean;
     referralLinkId?: string | null;
     chain?: { identityGroupId: string; depth: number }[];
+    boosts?: PlannedBoost[];
+    reserved?: PlannedBoost[];
 }) {
     const assetLogRepository = {
         hasLiveWelcomeBonus: vi
@@ -85,6 +101,7 @@ function makeOrchestrator(opts: {
             params.map((p) => ({
                 identityGroupId: p.identityGroupId,
                 campaignRuleId: p.campaignRuleId,
+                promotionId: p.promotionId ?? null,
                 recipientType: p.recipientType,
                 amount: p.amount.toString(),
                 held: p.held,
@@ -100,6 +117,10 @@ function makeOrchestrator(opts: {
         errors: [],
         deferForUnpriceableReward: false,
     });
+    const promotionOrchestrator = {
+        planBoosts: vi.fn().mockResolvedValue(opts.boosts ?? []),
+        reserve: vi.fn().mockResolvedValue(opts.reserved ?? opts.boosts ?? []),
+    };
 
     const orchestrator = new BatchRewardOrchestrator(
         {
@@ -123,7 +144,8 @@ function makeOrchestrator(opts: {
             }),
         } as never,
         { getDefaultRewardToken: vi.fn().mockResolvedValue(TOKEN) } as never,
-        campaignRuleRepository as never
+        campaignRuleRepository as never,
+        promotionOrchestrator as never
     );
 
     return {
@@ -132,6 +154,7 @@ function makeOrchestrator(opts: {
         campaignRuleRepository,
         evaluateRules,
         getReferralChain,
+        promotionOrchestrator,
     };
 }
 
@@ -337,5 +360,75 @@ describe("BatchRewardOrchestrator referral chain", () => {
         expect(
             await fetchChain({ referrer: "friend", referralLinkId: "link-1" })
         ).toEqual([]);
+    });
+});
+
+describe("BatchRewardOrchestrator promotion boosts", () => {
+    beforeEach(() => {
+        txInsert.mockImplementation(async (rows: AssetLogInsert[]) => rows);
+        txUpdate.mockResolvedValue(undefined);
+    });
+
+    it("inserts the reserved boosts next to the brand rewards", async () => {
+        const planned = boost({});
+        const { orchestrator, promotionOrchestrator, campaignRuleRepository } =
+            makeOrchestrator({
+                rewards: [refereeReward],
+                referrer: null,
+                boosts: [planned],
+            });
+
+        const result = await orchestrator.processPendingInteractions({
+            limit: 10,
+        });
+
+        expect(promotionOrchestrator.planBoosts).toHaveBeenCalledWith(
+            expect.objectContaining({
+                merchantId: MERCHANT,
+                at: purchase.createdAt,
+                interactionLogId: purchase.id,
+            })
+        );
+        expect(promotionOrchestrator.reserve).toHaveBeenCalledWith(
+            [planned],
+            expect.anything()
+        );
+        expect(txInsert).toHaveBeenCalledWith([
+            expect.objectContaining({ campaignRuleId: CAMPAIGN }),
+            expect.objectContaining({ promotionId: "promo-1" }),
+        ]);
+        expect(result.rewardsCreated).toBe(1);
+        expect(result.boostsCreated).toBe(1);
+        expect(campaignRuleRepository.restoreBudget).not.toHaveBeenCalled();
+    });
+
+    it("drops a boost the promotion budget cannot cover", async () => {
+        const { orchestrator } = makeOrchestrator({
+            rewards: [refereeReward],
+            referrer: null,
+            boosts: [boost({})],
+            reserved: [],
+        });
+
+        const result = await orchestrator.processPendingInteractions({
+            limit: 10,
+        });
+
+        expect(txInsert).toHaveBeenCalledWith([
+            expect.objectContaining({ campaignRuleId: CAMPAIGN }),
+        ]);
+        expect(result.boostsCreated).toBe(0);
+    });
+
+    it("plans no boost when no brand reward is created", async () => {
+        const { orchestrator, promotionOrchestrator } = makeOrchestrator({
+            rewards: [],
+            referrer: null,
+        });
+
+        await orchestrator.processPendingInteractions({ limit: 10 });
+
+        expect(promotionOrchestrator.planBoosts).not.toHaveBeenCalled();
+        expect(txInsert).not.toHaveBeenCalled();
     });
 });

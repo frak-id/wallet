@@ -58,6 +58,7 @@ export type {
     EstimatedReward,
     GetMerchantInformationReturnType,
     MerchantReward,
+    RewardPromotion,
     RewardTier,
     RuleCondition,
     RuleConditions,

@@ -114,6 +114,19 @@ export {
     ShopifyPaidPurchaseSchema,
 } from "./paymentSchemas";
 export {
+    CreatePromotionBodySchema,
+    type CreatePromotionInput,
+    type PromotionAdmin,
+    PromotionAdminListSchema,
+    PromotionAdminSchema,
+    type PromotionMerchantOption,
+    PromotionMerchantOptionListSchema,
+    PromotionMerchantOptionSchema,
+    type PromotionSpend,
+    UpdatePromotionBodySchema,
+    type UpdatePromotionInput,
+} from "./promotionSchemas";
+export {
     MergePreviewQuerySchema,
     type MergePreviewResponse,
     MergePreviewSchema,

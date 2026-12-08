@@ -11,6 +11,7 @@ import { MerchantContext } from "../domain/merchant/context";
 import { MoneriumContext } from "../domain/monerium/context";
 import { NotificationContext } from "../domain/notifications/context";
 import { PairingContext } from "../domain/pairing/context";
+import { PromotionContext } from "../domain/promotion/context";
 import { PurchasesContext } from "../domain/purchases/context";
 import { ReferralCodeContext } from "../domain/referral-code/context";
 import { RewardsContext } from "../domain/rewards/context";
@@ -55,6 +56,7 @@ import {
     FrakBankAdminOrchestrator,
     FrakGameAdminOrchestrator,
     IdentityLookupOrchestrator,
+    PromotionAdminOrchestrator,
 } from "./internal";
 import { MemberQueryOrchestrator } from "./MemberQueryOrchestrator";
 import { MoneriumSyncOrchestrator } from "./monerium";
@@ -64,6 +66,7 @@ import { PurchaseInteractionCreator } from "./PurchaseInteractionCreator";
 import { PurchaseLinkingOrchestrator } from "./PurchaseLinkingOrchestrator";
 import { PurchaseWebhookOrchestrator } from "./PurchaseWebhookOrchestrator";
 import { PairingOrchestrator, PairingRouterOrchestrator } from "./pairing";
+import { PromotionOrchestrator } from "./promotion";
 import { RewardHistoryOrchestrator } from "./RewardHistoryOrchestrator";
 import { RewardLifecycleOrchestrator } from "./RewardLifecycleOrchestrator";
 import { ReferralCodeRedemptionOrchestrator } from "./referral-code";
@@ -128,6 +131,13 @@ const notificationOrchestrator = new NotificationOrchestrator(
     memberQueryOrchestrator
 );
 
+const promotionOrchestrator = new PromotionOrchestrator(
+    PromotionContext.repositories.promotion,
+    MerchantContext.repositories.merchant,
+    pricingRepository,
+    CampaignContext.services.estimatedReward
+);
+
 const batchRewardOrchestrator = new BatchRewardOrchestrator(
     RewardsContext.repositories.interactionLog,
     RewardsContext.repositories.assetLog,
@@ -136,7 +146,8 @@ const batchRewardOrchestrator = new BatchRewardOrchestrator(
     identityOrchestrator,
     interactionContextBuilder,
     MerchantContext.repositories.merchant,
-    CampaignContext.repositories.campaignRule
+    CampaignContext.repositories.campaignRule,
+    promotionOrchestrator
 );
 
 const purchaseInteractionCreator = new PurchaseInteractionCreator(
@@ -153,7 +164,8 @@ const purchaseLinkingOrchestrator = new PurchaseLinkingOrchestrator(
 const rewardLifecycleOrchestrator = new RewardLifecycleOrchestrator(
     RewardsContext.repositories.assetLog,
     RewardsContext.repositories.interactionLog,
-    CampaignContext.repositories.campaignRule
+    CampaignContext.repositories.campaignRule,
+    PromotionContext.repositories.promotion
 );
 
 const purchaseWebhookOrchestrator = new PurchaseWebhookOrchestrator(
@@ -207,7 +219,10 @@ const campaignOverviewOrchestrator = new CampaignOverviewOrchestrator(
     pricingRepository
 );
 
-const explorerOrchestrator = new ExplorerOrchestrator(pricingRepository);
+const explorerOrchestrator = new ExplorerOrchestrator(
+    pricingRepository,
+    promotionOrchestrator
+);
 
 const interactionSubmissionOrchestrator = new InteractionSubmissionOrchestrator(
     RewardsContext.repositories.interactionLog,
@@ -279,6 +294,12 @@ const frakBankAdminOrchestrator = new FrakBankAdminOrchestrator(
 
 const cashbackRecapOrchestrator = new CashbackRecapOrchestrator(
     pricingRepository
+);
+
+const promotionAdminOrchestrator = new PromotionAdminOrchestrator(
+    PromotionContext.repositories.promotion,
+    MerchantContext.repositories.merchant,
+    RewardsContext.repositories.assetLog
 );
 
 const identityLookupOrchestrator = new IdentityLookupOrchestrator(
@@ -390,6 +411,8 @@ export namespace OrchestrationContext {
         frakGameAdmin: frakGameAdminOrchestrator,
         frakBankAdmin: frakBankAdminOrchestrator,
         cashbackRecap: cashbackRecapOrchestrator,
+        promotionAdmin: promotionAdminOrchestrator,
+        promotion: promotionOrchestrator,
         identityLookup: identityLookupOrchestrator,
         missionUnlock: missionUnlockOrchestrator,
         walletMerge: walletMergeOrchestrator,

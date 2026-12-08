@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CampaignRuleRepository } from "../domain/campaign/repositories/CampaignRuleRepository";
+import type { PromotionRepository } from "../domain/promotion/repositories/PromotionRepository";
 import type { InteractionLogSelect } from "../domain/rewards";
 import type { AssetLogRepository } from "../domain/rewards/repositories/AssetLogRepository";
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
@@ -28,13 +29,18 @@ const buildOrchestrator = () => {
         restoreBudgetsBatch: vi.fn(),
     } as unknown as CampaignRuleRepository;
 
+    const promotion = {
+        restore: vi.fn(),
+    } as unknown as PromotionRepository;
+
     const orchestrator = new RewardLifecycleOrchestrator(
         assetLog,
         interactionLog,
-        campaignRule
+        campaignRule,
+        promotion
     );
 
-    return { orchestrator, assetLog, interactionLog, campaignRule };
+    return { orchestrator, assetLog, interactionLog, campaignRule, promotion };
 };
 
 const purchaseInteraction = {
@@ -60,6 +66,7 @@ describe("RewardLifecycleOrchestrator", () => {
             expect(result).toEqual({
                 affectedCount: 0,
                 budgetRestoredByCampaign: {},
+                budgetRestoredByPromotion: {},
             });
             expect(
                 interactionLog.cancelPurchaseInteractionByExternalId
@@ -104,9 +111,24 @@ describe("RewardLifecycleOrchestrator", () => {
             vi.mocked(
                 assetLog.cancelPendingByInteractionLogs
             ).mockResolvedValue([
-                { id: "asset-1", campaignRuleId: "campaign-1", amount: "100" },
-                { id: "asset-2", campaignRuleId: "campaign-1", amount: "25" },
-                { id: "asset-3", campaignRuleId: "campaign-2", amount: "10" },
+                {
+                    id: "asset-1",
+                    campaignRuleId: "campaign-1",
+                    promotionId: null,
+                    amount: "100",
+                },
+                {
+                    id: "asset-2",
+                    campaignRuleId: "campaign-1",
+                    promotionId: null,
+                    amount: "25",
+                },
+                {
+                    id: "asset-3",
+                    campaignRuleId: "campaign-2",
+                    promotionId: null,
+                    amount: "10",
+                },
             ]);
             vi.mocked(campaignRule.restoreBudgetsBatch).mockResolvedValue({
                 "campaign-1": 125,
@@ -130,6 +152,66 @@ describe("RewardLifecycleOrchestrator", () => {
         });
     });
 
+    describe("promotion boosts", () => {
+        it("gives a refunded boost back to its promotion budget", async () => {
+            const { orchestrator, assetLog, interactionLog, promotion } =
+                buildOrchestrator();
+            vi.mocked(
+                interactionLog.cancelPurchaseInteractionByExternalId
+            ).mockResolvedValue(purchaseInteraction);
+            vi.mocked(
+                assetLog.cancelPendingByInteractionLogs
+            ).mockResolvedValue([
+                {
+                    id: "asset-1",
+                    campaignRuleId: "campaign-1",
+                    promotionId: null,
+                    amount: "5",
+                },
+                {
+                    id: "boost-1",
+                    campaignRuleId: null,
+                    promotionId: "promo-1",
+                    amount: "5",
+                },
+                {
+                    id: "boost-2",
+                    campaignRuleId: null,
+                    promotionId: "promo-1",
+                    amount: "2.5",
+                },
+            ]);
+
+            const result = await orchestrator.cancelForRefund({
+                merchantId: "m1",
+                externalId: "order-42",
+            });
+
+            expect(promotion.restore).toHaveBeenCalledWith(
+                new Map([["promo-1", 7.5]])
+            );
+            expect(result.budgetRestoredByPromotion).toEqual({
+                "promo-1": 7.5,
+            });
+        });
+
+        it("leaves promotion budgets alone without boosts", async () => {
+            const { orchestrator, assetLog, promotion } = buildOrchestrator();
+            vi.mocked(assetLog.expirePendingPastDeadline).mockResolvedValue([
+                {
+                    id: "asset-9",
+                    campaignRuleId: "campaign-3",
+                    promotionId: null,
+                    amount: "5",
+                },
+            ]);
+
+            await orchestrator.expireOverdueRewards();
+
+            expect(promotion.restore).not.toHaveBeenCalled();
+        });
+    });
+
     describe("expireOverdueRewards", () => {
         it("returns empty result when no rewards have expired", async () => {
             const { orchestrator, assetLog, campaignRule } =
@@ -146,8 +228,18 @@ describe("RewardLifecycleOrchestrator", () => {
             const { orchestrator, assetLog, campaignRule } =
                 buildOrchestrator();
             vi.mocked(assetLog.expirePendingPastDeadline).mockResolvedValue([
-                { id: "asset-9", campaignRuleId: "campaign-3", amount: "5" },
-                { id: "asset-10", campaignRuleId: "campaign-3", amount: "8" },
+                {
+                    id: "asset-9",
+                    campaignRuleId: "campaign-3",
+                    promotionId: null,
+                    amount: "5",
+                },
+                {
+                    id: "asset-10",
+                    campaignRuleId: "campaign-3",
+                    promotionId: null,
+                    amount: "8",
+                },
             ]);
             vi.mocked(campaignRule.restoreBudgetsBatch).mockResolvedValue({
                 "campaign-3": 13,

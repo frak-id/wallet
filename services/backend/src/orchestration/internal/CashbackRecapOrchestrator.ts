@@ -3,6 +3,7 @@ import {
     desc,
     eq,
     inArray,
+    isNull,
     max,
     ne,
     type SQL,
@@ -22,7 +23,7 @@ import type { PricingRepository } from "../../infrastructure/pricing/PricingRepo
 import { buildRewardsExpression, getTokenPrices } from "../campaigns/rewards";
 import type { CashbackBrand } from "../schemas/internalSchemas";
 
-/** Rewards a buyer received for a purchase: Frak's welcome bonus or a campaign's referee share. */
+/** Brand rewards a buyer received for a purchase (welcome bonus or referee share), promotion boosts aside. */
 function purchaseCashback(): SQL {
     const purchases = db
         .select({ id: interactionLogsTable.id })
@@ -33,6 +34,7 @@ function purchaseCashback(): SQL {
             inArray(assetLogsTable.recipientType, ["referee", "welcome_bonus"]),
             inArray(assetLogsTable.status, [...LIVE_ASSET_STATUSES]),
             inArray(assetLogsTable.interactionLogId, purchases),
+            isNull(assetLogsTable.promotionId),
         ],
         sql` AND `
     );
