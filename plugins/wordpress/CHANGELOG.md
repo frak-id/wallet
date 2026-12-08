@@ -11,6 +11,8 @@ version on dispatch.
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-08
+
 ### Changed
 
 - **The plugin gives the Frak SDK your store's merchant id.** It is added to the `window.FrakSetup` config once the plugin has looked your store up, which opening Settings → Frak does. The SDK no longer has to look the store up first, so once the SDK release that uses it is live, the share button can show its reward sooner on a visitor's first page. Visitors' pages never trigger the lookup themselves, so until the first lookup the config is the same as before.
@@ -245,7 +247,9 @@ version on dispatch.
 
 - Initial release of the Frak WordPress plugin.
 
-[Unreleased]: https://github.com/frak-id/wallet/compare/wordpress-1.2.2...HEAD
+[Unreleased]: https://github.com/frak-id/wallet/compare/wordpress-1.2.3...HEAD
+
+[1.2.3]: https://github.com/frak-id/wallet/compare/wordpress-1.2.2...wordpress-1.2.3
 
 [1.2.2]: https://github.com/frak-id/wallet/compare/wordpress-1.2.1...wordpress-1.2.2
 
