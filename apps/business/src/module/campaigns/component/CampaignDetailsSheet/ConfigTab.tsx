@@ -20,6 +20,7 @@ import { startOfDay } from "date-fns";
 import type { TFunction } from "i18next";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatMoney } from "@/module/campaigns/component/Creation/RewardCampaign/subscription";
 import { useUpdateCampaignConfig } from "@/module/campaigns/hook/useUpdateCampaignConfig";
 import { campaignConfigQueryOptions } from "@/module/campaigns/queries/queryOptions";
 import {
@@ -38,7 +39,11 @@ import { formatDate } from "@/module/common/utils/formatDate";
 import { getNumberFormat } from "@/module/common/utils/intlCache";
 import { Input } from "@/module/forms/Input";
 import { useReadOnlyMerchant } from "@/module/merchant/hook/useReadOnlyMerchant";
-import { getStartDate, PRODUCT_SCOPE_FIELDS } from "@/stores/campaignStore";
+import {
+    getStartDate,
+    PRODUCT_SCOPE_FIELDS,
+    toggleCondition,
+} from "@/stores/campaignStore";
 import { currencyStore } from "@/stores/currencyStore";
 import type {
     BudgetConfigItem,
@@ -56,7 +61,10 @@ import * as styles from "./campaign-details-sheet.css";
 import { DefinitionRow, ValueText } from "./DefinitionRow";
 import { Section } from "./parts";
 import { RewardValue } from "./RewardValue";
-import { SubscriptionRewardsSection } from "./SubscriptionRewards";
+import {
+    SubscriptionRewardsSection,
+    SubscriptionTriggerSection,
+} from "./SubscriptionRewards";
 
 /**
  * Read-only recap of a campaign's configuration — the trigger, rewards,
@@ -116,12 +124,25 @@ function ConfigContent({ campaign }: { campaign: Campaign }) {
     const { rule, metadata } = campaign;
     const canEdit = canEditLiveCampaign(campaign, isReadOnly);
 
+    const isPlan = rule.subscription !== undefined;
+
     return (
         <Stack space="l">
-            <TriggerSection trigger={rule.trigger} />
+            {rule.subscription ? (
+                <SubscriptionTriggerSection
+                    rewards={rule.rewards}
+                    subscription={rule.subscription}
+                    currency={currency}
+                />
+            ) : (
+                <TriggerSection trigger={rule.trigger} />
+            )}
             {/* A scope only exists on a purchase campaign. */}
             {rule.trigger === "purchase" && (
-                <ProductScopeSection productScope={rule.productScope} />
+                <ProductScopeSection
+                    productScope={rule.productScope}
+                    isPlan={isPlan}
+                />
             )}
             {rule.subscription ? (
                 <SubscriptionRewardsSection
@@ -132,7 +153,10 @@ function ConfigContent({ campaign }: { campaign: Campaign }) {
             ) : (
                 <RewardsSection rewards={rule.rewards} currency={currency} />
             )}
-            <ConditionsSection conditions={rule.conditions} />
+            <ConditionsSection
+                conditions={rule.conditions}
+                format={{ isPlan, currency }}
+            />
             <LimitsSection rule={rule} />
             <BudgetSection
                 campaign={campaign}
@@ -337,33 +361,51 @@ function formatConditionValue(
     return String(value);
 }
 
-// A field outside the translated list renders as its raw path.
-function conditionFieldLabel(field: string, t: Translate): string {
+// A field outside the translated list renders as its raw path. A plan checks its conditions on the first payment only.
+function conditionFieldLabel(
+    field: string,
+    t: Translate,
+    isPlan: boolean
+): string {
+    if (isPlan && field === "purchase.amount") {
+        return t("campaigns.details.config.subscription.firstPaymentAmount");
+    }
     return t(
         `campaigns.details.config.conditions.field.${field.replace(/\./g, "_")}` as "campaigns.details.config.conditions.field.purchase_amount",
         { defaultValue: field.replace(/\./g, " › ") }
     );
 }
 
+/** Order amounts the rule compares against, shown with the campaign's currency. */
+const MONEY_FIELDS = new Set(["purchase.amount", "purchase.matchedAmount"]);
+
+/** How a rule's conditions read: a plan checks them on its first payment. */
+type ChipFormat = { isPlan: boolean; currency: string };
+
 function conditionText(
     condition: RuleCondition,
     field: string,
-    t: Translate
+    t: Translate,
+    unit?: string
 ): string {
+    const show = (value: Parameters<typeof formatConditionValue>[0]): string =>
+        unit && typeof value === "number"
+            ? formatMoney(value, unit)
+            : formatConditionValue(value, t);
     const operator = t(
         `campaigns.details.config.conditions.operator.${condition.operator}` as "campaigns.details.config.conditions.operator.eq",
         { defaultValue: condition.operator }
     );
     let value = "";
     if (condition.operator === "between") {
-        value = `${formatConditionValue(condition.value, t)} ${t(
+        value = `${show(condition.value)} ${t(
             "campaigns.details.config.conditions.and"
-        )} ${formatConditionValue(condition.valueTo ?? null, t)}`;
+        )} ${show(condition.valueTo ?? null)}`;
     } else if (
         condition.operator !== "exists" &&
         condition.operator !== "not_exists"
     ) {
-        value = formatConditionValue(condition.value, t);
+        value = show(condition.value);
     }
     return `${field} ${operator}${value ? ` ${value}` : ""}`;
 }
@@ -371,18 +413,38 @@ function conditionText(
 /** Scope fields with a translated label; anything else renders raw. */
 const PRODUCT_SCOPE_FIELD_KEYS = new Set<string>(PRODUCT_SCOPE_FIELDS);
 
-function ConditionChip({ condition }: { condition: RuleCondition }) {
+function ConditionChip({
+    condition,
+    format,
+}: {
+    condition: RuleCondition;
+    format: ChipFormat;
+}) {
     const { t } = useTranslation();
-    const field = conditionFieldLabel(condition.field, t);
+    const toggle = toggleCondition(condition);
+    const text = toggle
+        ? t(`campaigns.details.config.conditions.${toggle}`)
+        : conditionText(
+              condition,
+              conditionFieldLabel(condition.field, t, format.isPlan),
+              t,
+              MONEY_FIELDS.has(condition.field) ? format.currency : undefined
+          );
 
     return (
         <Badge variant="neutral" size="small">
-            {conditionText(condition, field, t)}
+            {text}
         </Badge>
     );
 }
 
-function ConditionGroupDisplay({ group }: { group: ConditionGroup }) {
+function ConditionGroupDisplay({
+    group,
+    format,
+}: {
+    group: ConditionGroup;
+    format: ChipFormat;
+}) {
     const { t } = useTranslation();
     if (group.conditions.length === 0) return null;
 
@@ -404,11 +466,13 @@ function ConditionGroupDisplay({ group }: { group: ConditionGroup }) {
                         <ConditionGroupDisplay
                             key={`group-${condition.logic}-${index}`}
                             group={condition}
+                            format={format}
                         />
                     ) : (
                         <ConditionChip
                             key={`${condition.field}-${index}`}
                             condition={condition}
+                            format={format}
                         />
                     )
                 )}
@@ -475,8 +539,10 @@ function ProductScopeNodes({ scope }: { scope: RuleConditions }) {
 
 function ProductScopeSection({
     productScope,
+    isPlan,
 }: {
     productScope?: RuleConditions;
+    isPlan: boolean;
 }) {
     const { t } = useTranslation();
 
@@ -485,7 +551,11 @@ function ProductScopeSection({
             <Card radius="m">
                 {!productScope || isConditionsEmpty(productScope) ? (
                     <Text variant="bodySmall" color="secondary">
-                        {t("campaigns.details.config.productScope.all")}
+                        {t(
+                            isPlan
+                                ? "campaigns.details.config.subscription.productsAll"
+                                : "campaigns.details.config.productScope.all"
+                        )}
                     </Text>
                 ) : (
                     <Stack space="s">
@@ -502,7 +572,13 @@ function ProductScopeSection({
     );
 }
 
-function ConditionsSection({ conditions }: { conditions: RuleConditions }) {
+function ConditionsSection({
+    conditions,
+    format,
+}: {
+    conditions: RuleConditions;
+    format: ChipFormat;
+}) {
     const { t } = useTranslation();
 
     return (
@@ -516,7 +592,9 @@ function ConditionsSection({ conditions }: { conditions: RuleConditions }) {
                     <Stack space="s">
                         <Text variant="bodySmall" color="secondary">
                             {t(
-                                "campaigns.details.config.conditions.description"
+                                format.isPlan
+                                    ? "campaigns.details.config.subscription.conditionsDescription"
+                                    : "campaigns.details.config.conditions.description"
                             )}
                         </Text>
                         {Array.isArray(conditions) ? (
@@ -525,11 +603,15 @@ function ConditionsSection({ conditions }: { conditions: RuleConditions }) {
                                     <ConditionChip
                                         key={`${condition.field}-${index}`}
                                         condition={condition}
+                                        format={format}
                                     />
                                 ))}
                             </div>
                         ) : (
-                            <ConditionGroupDisplay group={conditions} />
+                            <ConditionGroupDisplay
+                                group={conditions}
+                                format={format}
+                            />
                         )}
                     </Stack>
                 )}
@@ -582,7 +664,9 @@ function LimitsSection({ rule }: { rule: CampaignRuleDefinition }) {
                         <ValueText>
                             {lockup && lockup > 0
                                 ? t(
-                                      "campaigns.details.config.limits.lockupValue",
+                                      rule.subscription
+                                          ? "campaigns.details.config.subscription.lockupValue"
+                                          : "campaigns.details.config.limits.lockupValue",
                                       {
                                           duration: formatDuration(
                                               lockup,

@@ -10,7 +10,10 @@ vi.mock("react-i18next", () => ({
     }),
 }));
 
-import { SubscriptionRewardsSection } from "./SubscriptionRewards";
+import {
+    SubscriptionRewardsSection,
+    SubscriptionTriggerSection,
+} from "./SubscriptionRewards";
 
 const fixed = (
     recipient: "referrer" | "referee",
@@ -27,6 +30,7 @@ const fixed = (
 const CONFIG = "campaigns.details.config.subscription";
 const PROGRESSION = "campaigns.create.validation.subscription.progression";
 const TITLE = "campaigns.create.reward.subscription.periods.title";
+const WHEN = "campaigns.create.reward.subscription.periods.when";
 
 describe("SubscriptionRewardsSection (ConfigTab)", () => {
     const rewards = [
@@ -83,6 +87,23 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
         ).toBeInTheDocument();
     });
 
+    it("says when each range's steps unlock, like the wizard's period cards", () => {
+        render(
+            <SubscriptionRewardsSection
+                rewards={rewards}
+                subscription={{}}
+                currency="€"
+            />
+        );
+
+        expect(screen.getAllByText(`${WHEN}.first`)).toHaveLength(2);
+        expect(
+            screen.getByText(
+                `${WHEN}.renewal {"count":1} → ${WHEN}.renewal {"count":4}`
+            )
+        ).toBeInTheDocument();
+    });
+
     it("lists the ranges in step order whatever the stored order", () => {
         render(
             <SubscriptionRewardsSection
@@ -118,34 +139,6 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
         );
     });
 
-    it("shows the inactivity window the rule stores", () => {
-        render(
-            <SubscriptionRewardsSection
-                rewards={rewards}
-                subscription={{ inactivityDays: 45 }}
-                currency="€"
-            />
-        );
-
-        expect(
-            screen.getByText(`${CONFIG}.inactivityValue {"count":45}`)
-        ).toBeInTheDocument();
-    });
-
-    it("shows the 90-day default when the rule stores no inactivity window", () => {
-        render(
-            <SubscriptionRewardsSection
-                rewards={rewards}
-                subscription={{}}
-                currency="€"
-            />
-        );
-
-        expect(
-            screen.getByText(`${CONFIG}.inactivityValue {"count":90}`)
-        ).toBeInTheDocument();
-    });
-
     it("renders a range outside the first-payment and renewal shape instead of failing", () => {
         render(
             <SubscriptionRewardsSection
@@ -166,7 +159,7 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
         ).toBeInTheDocument();
     });
 
-    it("shows the amount that unlocks each step of an amount plan", () => {
+    it("names an amount plan's ranges as rewards, with the amount paid that unlocks them", () => {
         render(
             <SubscriptionRewardsSection
                 rewards={rewards}
@@ -176,12 +169,15 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
         );
 
         expect(
-            screen.getByText(`${PROGRESSION}.amount {"amount":"30\u00a0€"}`, {
-                normalizer: (text) => text,
-            })
+            screen.getByText(`${TITLE}.amount.range {"from":2,"to":5}`)
         ).toBeInTheDocument();
         expect(
-            screen.getByText(`${TITLE}.amount.range {"from":2,"to":5}`)
+            screen.getByText(
+                `${WHEN}.paid {"amount":"30\u00a0€"} → ${WHEN}.paid {"amount":"120\u00a0€"}`,
+                {
+                    normalizer: (text) => text,
+                }
+            )
         ).toBeInTheDocument();
     });
 
@@ -226,20 +222,6 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
         ).toBeInTheDocument();
     });
 
-    it("shows the length of a duration plan's steps", () => {
-        render(
-            <SubscriptionRewardsSection
-                rewards={rewards}
-                subscription={{ stepBy: "duration", stepDays: 30 }}
-                currency="€"
-            />
-        );
-
-        expect(
-            screen.getByText(`${PROGRESSION}.duration {"count":30}`)
-        ).toBeInTheDocument();
-    });
-
     it("renders the empty notice when the campaign has no reward yet", () => {
         render(
             <SubscriptionRewardsSection
@@ -255,5 +237,133 @@ describe("SubscriptionRewardsSection (ConfigTab)", () => {
         expect(
             within(section).getByText("campaigns.details.config.rewards.empty")
         ).toBeInTheDocument();
+    });
+});
+
+describe("SubscriptionTriggerSection (ConfigTab)", () => {
+    const rewards = [
+        fixed("referrer", 10, { from: 1, to: 1 }),
+        fixed("referrer", 5, { from: 2, to: 5 }),
+        fixed("referee", 4, { from: 1, to: 1 }),
+    ];
+
+    it("says a plan starts on a subscription's first payment, not on any order", () => {
+        render(
+            <SubscriptionTriggerSection
+                rewards={rewards}
+                subscription={{}}
+                currency="€"
+            />
+        );
+
+        expect(screen.getByText(`${CONFIG}.trigger`)).toBeInTheDocument();
+        expect(
+            screen.getByText(`${CONFIG}.firstRewardValue`)
+        ).toBeInTheDocument();
+        expect(screen.getByText(`${PROGRESSION}.cycle`)).toBeInTheDocument();
+    });
+
+    it("ends the plan at the last step any recipient is paid", () => {
+        render(
+            <SubscriptionTriggerSection
+                rewards={rewards}
+                subscription={{}}
+                currency="€"
+            />
+        );
+
+        expect(
+            screen.getByText(`${CONFIG}.planEndValue.cycle {"step":5}`)
+        ).toBeInTheDocument();
+    });
+
+    it("counts rewards on an amount plan in rewards, unlocked by the amount paid", () => {
+        render(
+            <SubscriptionTriggerSection
+                rewards={rewards}
+                subscription={{ stepBy: "amount", stepAmount: 30 }}
+                currency="€"
+            />
+        );
+
+        expect(
+            screen.getByText(`${PROGRESSION}.amount {"amount":"30\u00a0€"}`, {
+                normalizer: (text) => text,
+            })
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(`${CONFIG}.planEndValue.amount {"step":5}`)
+        ).toBeInTheDocument();
+    });
+
+    it("shows the length of a duration plan's steps", () => {
+        render(
+            <SubscriptionTriggerSection
+                rewards={rewards}
+                subscription={{ stepBy: "duration", stepDays: 30 }}
+                currency="€"
+            />
+        );
+
+        expect(
+            screen.getByText(`${PROGRESSION}.duration {"count":30}`)
+        ).toBeInTheDocument();
+    });
+
+    it("shows which payments count, in the campaign's currency", () => {
+        render(
+            <SubscriptionTriggerSection
+                rewards={rewards}
+                subscription={{}}
+                currency="€"
+            />
+        );
+
+        expect(
+            screen.getByText(
+                `${CONFIG}.countedPaymentsValue {"amount":"0\u00a0€"}`,
+                { normalizer: (text) => text }
+            )
+        ).toBeInTheDocument();
+    });
+
+    it("shows the inactivity window the rule stores", () => {
+        render(
+            <SubscriptionTriggerSection
+                rewards={rewards}
+                subscription={{ inactivityDays: 45 }}
+                currency="€"
+            />
+        );
+
+        expect(
+            screen.getByText(`${CONFIG}.inactivityValue {"count":45}`)
+        ).toBeInTheDocument();
+    });
+
+    it("shows the 90-day default when the rule stores no inactivity window", () => {
+        render(
+            <SubscriptionTriggerSection
+                rewards={rewards}
+                subscription={{}}
+                currency="€"
+            />
+        );
+
+        expect(
+            screen.getByText(`${CONFIG}.inactivityValue {"count":90}`)
+        ).toBeInTheDocument();
+    });
+
+    it("leaves the plan end out while no reward has a range", () => {
+        render(
+            <SubscriptionTriggerSection
+                rewards={[]}
+                subscription={{}}
+                currency="€"
+            />
+        );
+
+        expect(screen.queryByText(`${CONFIG}.planEnd`)).toBeNull();
     });
 });

@@ -229,10 +229,22 @@ function withPlan(
     return { ...rest, rewards: [] };
 }
 
+const isReferralOnly = (c: RuleCondition) =>
+    c.field === REFERRAL_FIELD && c.operator === "exists";
+
+const isSubscriptionsExcluded = (c: RuleCondition) =>
+    c.field === SUBSCRIPTION_FIELD && c.operator === "neq" && c.value === true;
+
+/** A condition one of the wizard's toggles wrote, named by that toggle. */
+export function toggleCondition(
+    c: RuleCondition
+): "referralOnly" | "subscriptionsExcluded" | undefined {
+    if (isReferralOnly(c)) return "referralOnly";
+    return isSubscriptionsExcluded(c) ? "subscriptionsExcluded" : undefined;
+}
+
 export function getReferralOnly(rule: CampaignRuleDefinition): boolean {
-    return topLevelConditions(rule.conditions).list.some(
-        (c) => c.field === REFERRAL_FIELD && c.operator === "exists"
-    );
+    return topLevelConditions(rule.conditions).list.some(isReferralOnly);
 }
 
 export function setReferralOnly(
@@ -268,10 +280,7 @@ export function setMinPurchaseAmount(
 
 export function getExcludeSubscriptions(rule: CampaignRuleDefinition): boolean {
     return topLevelConditions(rule.conditions).list.some(
-        (c) =>
-            c.field === SUBSCRIPTION_FIELD &&
-            c.operator === "neq" &&
-            c.value === true
+        isSubscriptionsExcluded
     );
 }
 

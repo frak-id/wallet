@@ -2,13 +2,16 @@ import { Badge } from "@frak-labs/design-system/components/Badge";
 import { Card } from "@frak-labs/design-system/components/Card";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
+import { RefreshIcon } from "@frak-labs/design-system/icons";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { PlanTotalsSummary } from "@/module/campaigns/component/Creation/RewardCampaign/SubscriptionFields";
 import {
     DEFAULT_INACTIVITY_DAYS,
     formatMoney,
+    periodMoments,
     periodTitle,
+    planLastStep,
     planTotalLabels,
     progressionLabel,
     readPlan,
@@ -23,9 +26,17 @@ import { Section } from "./parts";
 import { RewardValue } from "./RewardValue";
 
 const RECIPIENTS = ["referrer", "referee"] as const;
+const CONFIG = "campaigns.details.config.subscription";
 
 type Cycles = NonNullable<RewardDefinition["cycles"]>;
 type SubscriptionRule = NonNullable<CampaignRuleDefinition["subscription"]>;
+
+/** The rule's step size in the wizard's shape, for the step captions. */
+const stepSize = (subscription: SubscriptionRule) => ({
+    stepBy: subscription.stepBy ?? ("cycle" as const),
+    stepAmount: subscription.stepAmount ?? ("" as const),
+    stepDays: subscription.stepDays ?? ("" as const),
+});
 
 /** A stored range named like the wizard's periods: "Payment 1", "Rewards 2 to 5". */
 function cycleLabel(
@@ -85,6 +96,13 @@ function RecipientPlan({
                         <DefinitionRow
                             key={`${cycles.from}-${cycles.to}`}
                             label={cycleLabel(t, cycles, subscription, planEnd)}
+                            hint={periodMoments(
+                                t,
+                                stepSize(subscription),
+                                currency,
+                                cycles.from,
+                                cycles.to
+                            )}
                         >
                             <RewardValue
                                 reward={reward}
@@ -126,7 +144,81 @@ function PlanTotals({
     );
 }
 
-/** Rewards of a subscription campaign by plan step, plus its reward expiry. */
+/** What starts a plan and what unlocks, counts toward and expires its later rewards. */
+export function SubscriptionTriggerSection({
+    rewards,
+    subscription,
+    currency,
+}: {
+    rewards: RewardDefinition[];
+    subscription: SubscriptionRule;
+    currency: string;
+}) {
+    const { t } = useTranslation();
+    const stepBy = subscription.stepBy ?? "cycle";
+    const lastStep = planLastStep(rewards.map((reward) => reward.cycles?.to));
+    return (
+        <Section title={t("campaigns.details.config.trigger.title")}>
+            <Card radius="m">
+                <Stack space="m">
+                    <div className={styles.triggerCallout}>
+                        <span className={styles.triggerIcon}>
+                            <RefreshIcon width={20} height={20} />
+                        </span>
+                        <Stack space="xxs">
+                            <Text variant="body" weight="medium">
+                                {t(`${CONFIG}.trigger`)}
+                            </Text>
+                            <Text variant="bodySmall" color="secondary">
+                                {t(`${CONFIG}.triggerDescription`)}
+                            </Text>
+                        </Stack>
+                    </div>
+                    <div className={styles.editDivider} />
+                    <div>
+                        <DefinitionRow label={t(`${CONFIG}.firstReward`)}>
+                            <ValueText>
+                                {t(`${CONFIG}.firstRewardValue`)}
+                            </ValueText>
+                        </DefinitionRow>
+                        <DefinitionRow label={t(`${CONFIG}.nextRewards`)}>
+                            <ValueText>
+                                {progressionLabel(t, subscription, currency)}
+                            </ValueText>
+                        </DefinitionRow>
+                        {lastStep !== undefined && (
+                            <DefinitionRow label={t(`${CONFIG}.planEnd`)}>
+                                <ValueText>
+                                    {t(`${CONFIG}.planEndValue.${stepBy}`, {
+                                        step: lastStep,
+                                    })}
+                                </ValueText>
+                            </DefinitionRow>
+                        )}
+                        <DefinitionRow label={t(`${CONFIG}.countedPayments`)}>
+                            <ValueText>
+                                {t(`${CONFIG}.countedPaymentsValue`, {
+                                    amount: formatMoney(0, currency),
+                                })}
+                            </ValueText>
+                        </DefinitionRow>
+                        <DefinitionRow label={t(`${CONFIG}.inactivity`)}>
+                            <ValueText>
+                                {t(`${CONFIG}.inactivityValue`, {
+                                    count:
+                                        subscription.inactivityDays ??
+                                        DEFAULT_INACTIVITY_DAYS,
+                                })}
+                            </ValueText>
+                        </DefinitionRow>
+                    </div>
+                </Stack>
+            </Card>
+        </Section>
+    );
+}
+
+/** Rewards of a subscription campaign by plan step, and what the plan costs per subscriber. */
 export function SubscriptionRewardsSection({
     rewards,
     subscription,
@@ -142,7 +234,7 @@ export function SubscriptionRewardsSection({
             ? formatMoney(subscription.stepAmount, currency)
             : undefined;
     return (
-        <Section title={t("campaigns.details.config.subscription.title")}>
+        <Section title={t(`${CONFIG}.title`)}>
             <Stack space="m">
                 {rewards.length === 0 && (
                     <Card radius="m">
@@ -171,33 +263,6 @@ export function SubscriptionRewardsSection({
                     subscription={subscription}
                     currency={currency}
                 />
-                <Card radius="m">
-                    <DefinitionRow
-                        label={t(
-                            "campaigns.details.config.subscription.progression.label"
-                        )}
-                    >
-                        <ValueText>
-                            {progressionLabel(t, subscription, currency)}
-                        </ValueText>
-                    </DefinitionRow>
-                    <DefinitionRow
-                        label={t(
-                            "campaigns.details.config.subscription.inactivity"
-                        )}
-                    >
-                        <ValueText>
-                            {t(
-                                "campaigns.details.config.subscription.inactivityValue",
-                                {
-                                    count:
-                                        subscription.inactivityDays ??
-                                        DEFAULT_INACTIVITY_DAYS,
-                                }
-                            )}
-                        </ValueText>
-                    </DefinitionRow>
-                </Card>
             </Stack>
         </Section>
     );
