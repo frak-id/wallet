@@ -43,4 +43,24 @@ describe("Drawer", () => {
         expect(screen.getByText("Drawer description")).toBeInTheDocument();
         expect(screen.getByText("Body content")).toBeInTheDocument();
     });
+
+    it.each([
+        ["draws the handle inside the panel, above the content", false, 1],
+        ["drops the handle with hideHandle", true, 0],
+    ])("%s", async (_, hideHandle, handles) => {
+        render(
+            <Drawer open>
+                <DrawerContent hideHandle={hideHandle}>
+                    <DrawerTitle>Drawer title</DrawerTitle>
+                    <DrawerDescription>Drawer description</DrawerDescription>
+                </DrawerContent>
+            </Drawer>
+        );
+        const panel = (await screen.findByText("Drawer title")).parentElement;
+        const decorative = panel?.querySelectorAll(
+            ":scope > [aria-hidden='true']"
+        );
+        expect(decorative).toHaveLength(handles);
+        if (handles) expect(panel?.firstElementChild).toBe(decorative?.[0]);
+    });
 });

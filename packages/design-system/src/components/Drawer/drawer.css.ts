@@ -69,9 +69,10 @@ export const drawerContentMutedStyle = style({
 });
 
 export const drawerHandleStyle = style({
-    margin: `${alias.spacing.m} auto 0 auto`,
-    height: "8px",
-    width: "100px",
+    display: "block",
+    margin: `0 auto ${alias.spacing.m}`,
+    height: "4px",
+    width: "40px",
     borderRadius: alias.cornerRadius.full,
     backgroundColor: vars.border.default,
 });

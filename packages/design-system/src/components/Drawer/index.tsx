@@ -56,7 +56,7 @@ export function DrawerContent({
     onOpenAutoFocus,
     ...props
 }: ComponentPropsWithRef<typeof DrawerPrimitive.Content> & {
-    /** Drops the built-in handle — the consumer must then render its own `<DrawerTitle>` for a11y. */
+    /** Drops the drag handle at the top of the panel. */
     hideHandle?: boolean;
     contentClassName?: string;
     /** Drops the side + bottom margins so the sheet sits flush against the screen edges. */
@@ -91,18 +91,15 @@ export function DrawerContent({
                 }}
                 {...props}
             >
-                {hideHandle ? (
-                    <div className={contentClass}>{children}</div>
-                ) : (
-                    <>
-                        <DrawerPrimitive.Title asChild>
-                            <div className={drawerHandleStyle} />
-                        </DrawerPrimitive.Title>
-                        <DrawerPrimitive.Description asChild>
-                            <div className={contentClass}>{children}</div>
-                        </DrawerPrimitive.Description>
-                    </>
-                )}
+                <div className={contentClass}>
+                    {!hideHandle && (
+                        <span
+                            className={drawerHandleStyle}
+                            aria-hidden="true"
+                        />
+                    )}
+                    {children}
+                </div>
             </DrawerPrimitive.Content>
         </DrawerPrimitive.Portal>
     );
