@@ -288,7 +288,6 @@
     "infra/config.ts": 1,
     "infra/gcp/secrets.ts": 1,
     "infra/gcp/shopify.ts": 2,
-    "infra/gcp/utils.ts": 1,
     "knip.ts": 3,
     "packages/app-essentials/src/blockchain/abis/custom.ts": 2,
     "packages/app-essentials/src/blockchain/abis/kernelAccountAbis.ts": 2,

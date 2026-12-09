@@ -42,7 +42,8 @@ bun run deploy-gcp:prod     # Pulumi → GCP production (all prod apps live here
 - **Cloud SQL schema** depends on stage: `staging_v2` or `production_v2`. Local dev via `cloud-sql-proxy` tunnel.
 - **Vite `define`** injects `VITE_*` env at build time for frontends — runtime env is unused.
 - **Stage literal trap**: Shopify + SST forbid `"prod"` — use `"production"`. Check before adding new stages.
-- **`cachedImage` (`infra/gcp/utils.ts`)** wraps `dockerbuild.Image` with `cacheFrom`/`cacheTo` against in-cluster zot (`zot.zot.svc.cluster.local:5000`). Per-image cache repo + branch tag with `branch-dev` / `branch-main` fallback. The buildkit daemon already treats that hostname as HTTP via its `buildkitd.toml` — no insecure flag needed here.
+- **Images set no `cacheFrom`/`cacheTo`**: the in-cluster BuildKit (infra-core `infra/hetzner/buildkit.ts`) is one replica with an 80 GB persistent local cache, so a registry cache adds nothing on a hit. Exporting one (`mode: max`) recompresses every intermediate layer, `node_modules` included, on the daemon's 4 CPUs and keeps the `dockerbuild.Image` open after its push, which delays every rollout behind it. Do not add one back. Losing the PVC costs one cold build.
+- **Keep `tooling` → `sdk-builder` byte-identical** across the five SDK-consuming Dockerfiles (`apps/{wallet,listener,business,shopify}`, `services/backend`): BuildKit then runs `bun install` and `build:sdk` once for all concurrent builds. One extra apt package in one file splits that into two lineages.
 
 ## CI/CD (.github/workflows)
 - `deploy.yml` — path-based triggers; `main` → prod, `dev` → staging

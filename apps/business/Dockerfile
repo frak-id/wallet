@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1-labs
 #
 # Business dashboard — self-contained multi-stage build. See apps/wallet/Dockerfile
-# for the full caching-strategy commentary; the structure is intentionally identical
-# so the tooling/deps/sdk-builder layers dedupe at the blob level inside zot.
+# for the full caching-strategy commentary; the tooling/deps/sdk-builder stages are
+# byte-identical to it (`brotli` included) so BuildKit builds them once for both.
 
 ARG BUN_VERSION=1.4.4
 
@@ -11,7 +11,7 @@ RUN --mount=type=cache,id=apt-cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,id=apt-lib,target=/var/lib/apt,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean \
     && apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg brotli \
     && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get install -y --no-install-recommends nodejs
 
