@@ -84,7 +84,7 @@ async function renderSection() {
             </Suspense>
         </QueryClientProvider>
     );
-    await screen.findByText("internal.promotions.list.title");
+    await screen.findByText("internal.promotions.list.description");
 }
 
 const label = (key: string) => screen.getByLabelText(new RegExp(key));
@@ -134,8 +134,9 @@ describe("PromotionsSection list", () => {
     it("shows the budget used, the spend and the rewards count in euros", async () => {
         await renderSection();
         expect(screen.getByText(/€250\.00.*€1,000\.00/)).toBeInTheDocument();
-        expect(screen.getAllByText(/€11\.11.*€22\.22/)).toHaveLength(2);
-        expect(screen.getAllByText("42")).toHaveLength(2);
+        expect(
+            screen.getAllByText(/€11\.11.*€22\.22.*"rewards":"42"/)
+        ).toHaveLength(2);
     });
 
     it("asks before disabling a live promotion", async () => {

@@ -17,7 +17,7 @@ import { useMyMerchants } from "@/module/dashboard/hooks/useMyMerchants";
 import { InputSearch } from "@/module/forms/InputSearch";
 import { identityLookupQueryOptions } from "../api";
 import { formatDateTime, shortId } from "../format";
-import { mono, payload } from "../internal.css";
+import { mono, payload, searchRow } from "../internal.css";
 import { PlayerLink } from "./PlayersTable";
 import { InstagramBadges } from "./StatusBadges";
 import { ActionForm, ErrorNotice, Panel } from "./ui";
@@ -43,8 +43,9 @@ export function IdentityLookup({
         <Stack space="l">
             <Panel description={t("internal.lookup.description")}>
                 <ActionForm onSubmit={() => onSearch(draft.trim())}>
-                    <Inline space="s" alignY="center" wrap>
+                    <div className={searchRow}>
                         <InputSearch
+                            variant="default"
                             aria-label={t("internal.lookup.placeholder")}
                             placeholder={t("internal.lookup.placeholder")}
                             value={draft}
@@ -53,7 +54,7 @@ export function IdentityLookup({
                         <Button type="submit" loading={isFetching}>
                             {t("internal.lookup.submit")}
                         </Button>
-                    </Inline>
+                    </div>
                 </ActionForm>
             </Panel>
             {isFetching && !data && <Skeleton height={200} />}

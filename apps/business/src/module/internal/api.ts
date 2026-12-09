@@ -60,23 +60,27 @@ export const gamesQueryOptions = () =>
 export const gamePlayersQueryOptions = (gameId: string) =>
     queryOptions({
         queryKey: internalKeys.players(gameId),
-        queryFn: async () =>
-            unwrap(await api().game({ gameId }).players.get({ query: {} })),
+        // Polling reads the backend's 30 s count; an invalidation (refresh, a draw move) recounts.
+        queryFn: async ({ client, queryKey }) => {
+            const fresh = client.getQueryState(queryKey)?.isInvalidated;
+            return unwrap(
+                await api()
+                    .game({ gameId })
+                    .players.get({ query: fresh ? { fresh: true } : {} })
+            );
+        },
         refetchInterval: LIVE_REFRESH_MS,
     });
 
-/** Recounts now instead of reading the backend's 30 s cache. */
-export function useRefreshPlayers(gameId: string) {
+/** Refetches every Internal query on screen; the others refetch when next shown. */
+export function useRefreshInternal() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async () =>
-            unwrap(
-                await api()
-                    .game({ gameId })
-                    .players.get({ query: { fresh: true } })
+        mutationFn: () =>
+            queryClient.invalidateQueries(
+                { queryKey: internalKeys.all },
+                { throwOnError: true }
             ),
-        onSuccess: (players) =>
-            queryClient.setQueryData(internalKeys.players(gameId), players),
     });
 }
 

@@ -60,14 +60,16 @@ export function GameDetail({ gameId }: { gameId: string }) {
     const { data: games } = useSuspenseQuery(gamesQueryOptions());
     const game = games.find((candidate) => candidate.id === gameId);
     const back = (
-        <LinkButton
-            to="/internal/game"
-            variant="ghost"
-            size="small"
-            icon={<ArrowLeftIcon width={16} height={16} />}
-        >
-            {t("internal.game.back")}
-        </LinkButton>
+        <Inline space="s">
+            <LinkButton
+                to="/internal/game"
+                variant="ghost"
+                size="none"
+                icon={<ArrowLeftIcon width={16} height={16} />}
+            >
+                {t("internal.game.back")}
+            </LinkButton>
+        </Inline>
     );
 
     if (!game) {

@@ -1,11 +1,9 @@
 import type { PromotionAdmin } from "@frak-labs/backend-elysia/orchestration/schemas";
-import { Card } from "@frak-labs/design-system/components/Card";
 import {
     createDataTableColumnHelper,
     DataTable,
 } from "@frak-labs/design-system/components/DataTable";
 import { Inline } from "@frak-labs/design-system/components/Inline";
-import { Spread } from "@frak-labs/design-system/components/Spread";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { PlusIcon } from "@frak-labs/design-system/icons";
@@ -15,12 +13,19 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/module/common/component/Button";
 import { promotionsQueryOptions, useSetPromotionEnabled } from "../api";
-import { formatCount, formatDateTime, formatEur } from "../format";
-import { codeCell } from "../internal.css";
+import { formatCount, formatEur } from "../format";
+import { budgetCell, codeCell, wideCell } from "../internal.css";
 import { BudgetBar } from "./GameSetup";
 import { PromotionForm } from "./PromotionForm";
 import { PromotionStatusBadge } from "./StatusBadges";
-import { ConfirmAction, ErrorNotice } from "./ui";
+import {
+    ConfirmAction,
+    ErrorNotice,
+    PeriodCell,
+    RevealOnMount,
+    Section,
+    TableCard,
+} from "./ui";
 
 type Editing = string | null;
 
@@ -41,38 +46,60 @@ export function PromotionsSection() {
     }, [editing, editedPromotion]);
 
     return (
-        <Stack space="m">
-            <Spread space="m">
-                <Text as="h2" variant="heading3">
-                    {t("internal.promotions.list.title")}
-                </Text>
-                {editing === null && (
+        <Section
+            description={t("internal.promotions.list.description")}
+            actions={
+                editing === null && (
                     <Button
                         icon={<PlusIcon width={16} height={16} />}
                         onClick={() => setEditing("new")}
                     >
                         {t("internal.promotions.list.create")}
                     </Button>
+                )
+            }
+        >
+            <Stack space="m">
+                {(editing === "new" || editedPromotion) && (
+                    <RevealOnMount key={editing}>
+                        <PromotionForm
+                            promotion={editedPromotion}
+                            onClose={close}
+                        />
+                    </RevealOnMount>
                 )}
-            </Spread>
-            {(editing === "new" || editedPromotion) && (
-                <PromotionForm
-                    key={editing}
-                    promotion={editedPromotion}
-                    onClose={close}
+                <PromotionsTable
+                    promotions={promotions}
+                    editing={editing}
+                    onEdit={setEditing}
                 />
-            )}
-            <PromotionsTable promotions={promotions} onEdit={setEditing} />
-        </Stack>
+            </Stack>
+        </Section>
     );
 }
 
 const columnHelper = createDataTableColumnHelper<PromotionAdmin>();
 
-function scopeLabel(promotion: PromotionAdmin, t: TFunction): string {
-    return promotion.merchants === null
-        ? t("internal.promotions.scope.all")
-        : promotion.merchants.map(({ name }) => name).join(", ");
+const LISTED_BRANDS = 2;
+
+function ScopeCell({ promotion }: { promotion: PromotionAdmin }) {
+    const { t } = useTranslation();
+    if (promotion.merchants === null) {
+        return (
+            <Text variant="bodySmall" className={wideCell}>
+                {t("internal.promotions.scope.all")}
+            </Text>
+        );
+    }
+    const names = promotion.merchants.map(({ name }) => name);
+    const hidden = names.length - LISTED_BRANDS;
+    return (
+        <Text variant="bodySmall" className={wideCell} title={names.join(", ")}>
+            {names.slice(0, LISTED_BRANDS).join(", ")}
+            {hidden > 0 &&
+                ` ${t("internal.promotions.table.moreBrands", { count: hidden })}`}
+        </Text>
+    );
 }
 
 function recipientsLabel(promotion: PromotionAdmin, t: TFunction): string {
@@ -83,9 +110,11 @@ function recipientsLabel(promotion: PromotionAdmin, t: TFunction): string {
 
 function PromotionsTable({
     promotions,
+    editing,
     onEdit,
 }: {
     promotions: PromotionAdmin[];
+    editing: Editing;
     onEdit: (promotionId: string) => void;
 }) {
     const { t, i18n } = useTranslation();
@@ -97,10 +126,15 @@ function PromotionsTable({
                 columnHelper.accessor("code", {
                     header: t("internal.promotions.table.promotion"),
                     cell: ({ row }) => (
-                        <Stack space="none">
-                            <span className={codeCell}>
-                                {row.original.code}
-                            </span>
+                        <Stack space="xxs">
+                            <Inline space="xs" alignY="center" wrap={false}>
+                                <span className={codeCell}>
+                                    {row.original.code}
+                                </span>
+                                <PromotionStatusBadge
+                                    status={row.original.status}
+                                />
+                            </Inline>
                             <Text variant="caption" color="secondary">
                                 {row.original.name}
                             </Text>
@@ -109,15 +143,10 @@ function PromotionsTable({
                 }),
                 columnHelper.accessor("multiplier", {
                     header: t("internal.promotions.table.multiplier"),
-                    cell: ({ getValue }) => `×${getValue()}`,
-                }),
-                columnHelper.display({
-                    id: "scope",
-                    header: t("internal.promotions.table.scope"),
                     cell: ({ row }) => (
-                        <Stack space="none">
-                            <Text variant="bodySmall">
-                                {scopeLabel(row.original, t)}
+                        <Stack space="none" className={wideCell}>
+                            <Text variant="bodySmall" weight="semiBold">
+                                ×{row.original.multiplier}
                             </Text>
                             <Text variant="caption" color="secondary">
                                 {recipientsLabel(row.original, t)}
@@ -125,54 +154,51 @@ function PromotionsTable({
                         </Stack>
                     ),
                 }),
+                columnHelper.display({
+                    id: "scope",
+                    header: t("internal.promotions.table.scope"),
+                    cell: ({ row }) => <ScopeCell promotion={row.original} />,
+                }),
                 columnHelper.accessor("startsAt", {
                     header: t("internal.promotions.table.period"),
                     cell: ({ row }) => (
-                        <Stack space="none">
-                            <Text variant="bodySmall">
-                                {formatDateTime(row.original.startsAt, locale)}
-                            </Text>
-                            <Text variant="caption" color="secondary">
-                                → {formatDateTime(row.original.endsAt, locale)}
-                            </Text>
-                        </Stack>
+                        <PeriodCell
+                            start={row.original.startsAt}
+                            end={row.original.endsAt}
+                        />
                     ),
                     sortFn: "datetime",
-                }),
-                columnHelper.accessor("status", {
-                    header: t("internal.promotions.table.status"),
-                    cell: ({ getValue }) => (
-                        <PromotionStatusBadge status={getValue()} />
-                    ),
-                    enableSorting: false,
                 }),
                 columnHelper.display({
                     id: "budget",
                     header: t("internal.promotions.table.budget"),
-                    cell: ({ row }) => (
-                        <BudgetBar
-                            budget={{
-                                total: row.original.budget,
-                                used: row.original.budgetUsed,
-                            }}
-                        />
+                    cell: ({ row: { original } }) => (
+                        <Stack space="xxs" className={budgetCell}>
+                            <BudgetBar
+                                budget={{
+                                    total: original.budget,
+                                    used: original.budgetUsed,
+                                }}
+                            />
+                            <Text variant="caption" color="tertiary">
+                                {t("internal.promotions.table.spendValue", {
+                                    owed: formatEur(
+                                        original.spend.owed,
+                                        locale
+                                    ),
+                                    paid: formatEur(
+                                        original.spend.paid,
+                                        locale
+                                    ),
+                                    count: original.spend.rewards,
+                                    rewards: formatCount(
+                                        original.spend.rewards,
+                                        locale
+                                    ),
+                                })}
+                            </Text>
+                        </Stack>
                     ),
-                }),
-                columnHelper.display({
-                    id: "spend",
-                    header: t("internal.promotions.table.spend"),
-                    cell: ({ row }) =>
-                        t("internal.promotions.table.spendValue", {
-                            owed: formatEur(row.original.spend.owed, locale),
-                            paid: formatEur(row.original.spend.paid, locale),
-                        }),
-                }),
-                columnHelper.display({
-                    id: "rewards",
-                    header: t("internal.promotions.table.rewards"),
-                    cell: ({ row }) =>
-                        formatCount(row.original.spend.rewards, locale),
-                    meta: { align: "right" },
                 }),
                 columnHelper.display({
                     id: "actions",
@@ -189,13 +215,17 @@ function PromotionsTable({
     );
 
     return (
-        <Card radius="m" padding="none">
+        <TableCard>
             <DataTable
                 data={promotions}
                 columns={columns}
                 emptyMessage={t("internal.promotions.list.empty")}
+                rowDataAttributes={{
+                    "data-selected": (row) =>
+                        row.original.id === editing ? "true" : undefined,
+                }}
             />
-        </Card>
+        </TableCard>
     );
 }
 
@@ -212,10 +242,10 @@ function PromotionActions({
 
     return (
         <Stack space="xs" align="right">
-            <Inline space="xs" align="right">
+            <Stack space="xs" align="right">
                 <Button
                     variant="ghost"
-                    size="small"
+                    size="none"
                     onClick={() => onEdit(promotion.id)}
                 >
                     {t("internal.promotions.actions.edit")}
@@ -223,8 +253,8 @@ function PromotionActions({
                 {promotion.status !== "ended" &&
                     (disabled ? (
                         <Button
-                            variant="secondary"
-                            size="small"
+                            variant="ghost"
+                            size="none"
                             loading={setEnabled.isPending}
                             onClick={() => setEnabled.mutate(true)}
                         >
@@ -233,7 +263,7 @@ function PromotionActions({
                     ) : (
                         <ConfirmAction
                             trigger={
-                                <Button variant="secondary" size="small">
+                                <Button variant="ghost" size="none">
                                     {t("internal.promotions.actions.disable")}
                                 </Button>
                             }
@@ -251,7 +281,7 @@ function PromotionActions({
                             variables={false}
                         />
                     ))}
-            </Inline>
+            </Stack>
             <ErrorNotice error={setEnabled.error} />
         </Stack>
     );

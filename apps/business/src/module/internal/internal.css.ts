@@ -14,7 +14,54 @@ export const formGrid = style({
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
     gap: alias.spacing.m,
-    alignItems: "end",
+    alignItems: "start",
+});
+
+/** Two fields a row inside `actionForm`, one on a narrow screen. */
+export const pairGrid = style({
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
+    gap: alias.spacing.m,
+    alignItems: "start",
+});
+
+export const actionForm = style({
+    maxWidth: 800,
+});
+
+export const headerActions = style({
+    flexShrink: 0,
+});
+
+/** Keeps a table cell's dates and buttons on one line each. */
+export const nowrap = style({
+    whiteSpace: "nowrap",
+});
+
+/** Room above and below a table cell that runs over several lines. */
+const tallCell = style({
+    paddingBlock: alias.spacing.xs,
+});
+
+export const budgetCell = style([tallCell, { minWidth: 200 }]);
+
+export const ticketsCell = style([tallCell, { minWidth: 240 }]);
+
+export const wideCell = style({
+    minWidth: 150,
+});
+
+/** Clears the fixed header when scrolled into view. */
+export const scrollTarget = style({
+    scrollMarginTop: 96,
+});
+
+export const searchRow = style({
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    gap: alias.spacing.s,
+    alignItems: "center",
+    maxWidth: 640,
 });
 
 export const twoColumns = style({

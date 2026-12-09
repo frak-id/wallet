@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frakCodeUrl, gamePhase, shortId } from "./format";
+import { formatShortDateTime, frakCodeUrl, gamePhase, shortId } from "./format";
 
 const NOW = new Date("2026-11-01T12:00:00Z").getTime();
 const HOUR = 60 * 60 * 1000;
@@ -45,6 +45,22 @@ describe("shortId", () => {
 
     it("leaves a short value whole", () => {
         expect(shortId("0x12345")).toBe("0x12345");
+    });
+});
+
+describe("formatShortDateTime", () => {
+    const now = new Date("2026-12-10T12:00:00");
+
+    it("leaves the year out for this year", () => {
+        expect(formatShortDateTime("2026-12-24T18:30:00", "en-GB", now)).toBe(
+            "24 Dec, 18:30"
+        );
+    });
+
+    it("shows the year of another one", () => {
+        expect(formatShortDateTime("2027-01-02T09:05:00", "en-GB", now)).toBe(
+            "2 Jan 2027, 09:05"
+        );
     });
 });
 

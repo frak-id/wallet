@@ -1,8 +1,11 @@
+import { Spread } from "@frak-labs/design-system/components/Spread";
+import { Stack } from "@frak-labs/design-system/components/Stack";
 import {
     Tabs,
     TabsList,
     TabsTrigger,
 } from "@frak-labs/design-system/components/Tabs";
+import { RefreshIcon } from "@frak-labs/design-system/icons";
 import {
     createFileRoute,
     Link,
@@ -12,11 +15,13 @@ import {
 } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { isDemoMode } from "@/config/auth";
+import { Button } from "@/module/common/component/Button";
 import { PageShell } from "@/module/common/component/PageShell";
 import { pageNav } from "@/module/common/i18n/pageLabel";
 import { queryClient } from "@/module/common/provider/RootProvider";
+import { useRefreshInternal } from "@/module/internal/api";
+import { ErrorNotice } from "@/module/internal/component/ui";
 import { myMerchantsQueryOptions } from "@/module/merchant/queries/queryOptions";
-import { tabContent } from "./internal.css";
 
 const TABS = [
     { value: "game", to: "/internal/game", page: "internalGame" },
@@ -55,28 +60,43 @@ export const Route = createFileRoute("/_restricted/internal")({
 function InternalLayout() {
     const { t } = useTranslation();
     const { pathname } = useLocation();
+    const refresh = useRefreshInternal();
     const active =
         TABS.find((tab) => pathname.startsWith(tab.to))?.value ?? "game";
 
     return (
         <PageShell page="internal" space="l">
-            <Tabs value={active}>
-                <TabsList variant="navigation">
-                    {TABS.map((tab) => (
-                        <TabsTrigger
-                            key={tab.value}
-                            value={tab.value}
-                            variant="navigation"
-                            asChild
-                        >
-                            <Link to={tab.to}>{pageNav(t, tab.page)}</Link>
-                        </TabsTrigger>
-                    ))}
-                </TabsList>
-            </Tabs>
-            <div className={tabContent}>
-                <Outlet />
-            </div>
+            <Stack space="s">
+                <Spread space="m" align="top">
+                    <Tabs value={active}>
+                        <TabsList variant="navigation">
+                            {TABS.map((tab) => (
+                                <TabsTrigger
+                                    key={tab.value}
+                                    value={tab.value}
+                                    variant="navigation"
+                                    asChild
+                                >
+                                    <Link to={tab.to}>
+                                        {pageNav(t, tab.page)}
+                                    </Link>
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
+                    <Button
+                        variant="secondary"
+                        size="small"
+                        icon={<RefreshIcon width={16} height={16} />}
+                        loading={refresh.isPending}
+                        onClick={() => refresh.mutate()}
+                    >
+                        {t("internal.refresh")}
+                    </Button>
+                </Spread>
+                <ErrorNotice error={refresh.error} />
+            </Stack>
+            <Outlet />
         </PageShell>
     );
 }

@@ -6,7 +6,7 @@ import {
     getNumberFormat,
 } from "@/module/common/utils/intlCache";
 
-type DateLike = Date | string | null | undefined;
+export type DateLike = Date | string | null | undefined;
 
 export function toDate(value: DateLike): Date | null {
     if (!value) return null;
@@ -33,6 +33,24 @@ export function formatDateTime(value: DateLike, locale: string): string {
         dateStyle: "medium",
         timeStyle: "short",
     }).format(date);
+}
+
+/** `7 Dec, 17:52` in a table cell; the year only shows when it is not this one. */
+export function formatShortDateTime(
+    value: DateLike,
+    locale: string,
+    now = new Date()
+): string {
+    const date = toDate(value);
+    if (!date) return "—";
+    const otherYear = date.getFullYear() !== now.getFullYear();
+    const day = getDateTimeFormat(locale, {
+        day: "numeric",
+        month: "short",
+        ...(otherYear && { year: "numeric" }),
+    }).format(date);
+    const time = getDateTimeFormat(locale, { timeStyle: "short" });
+    return `${day}, ${time.format(date)}`;
 }
 
 export function formatEur(amount: number, locale: string): string {

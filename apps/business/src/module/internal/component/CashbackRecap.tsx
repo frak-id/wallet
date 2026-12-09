@@ -1,5 +1,4 @@
 import type { CashbackBrand } from "@frak-labs/backend-elysia/orchestration/schemas";
-import { Card } from "@frak-labs/design-system/components/Card";
 import {
     createDataTableColumnHelper,
     DataTable,
@@ -12,8 +11,9 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { KpiCard } from "@/module/campaigns/component/KpiCard";
 import { cashbackRecapQueryOptions } from "../api";
-import { formatCount, formatDateTime, formatEur } from "../format";
-import { Panel } from "./ui";
+import { formatCount, formatEur, formatShortDateTime } from "../format";
+import { nowrap, wideCell } from "../internal.css";
+import { Section, TableCard } from "./ui";
 
 const columnHelper = createDataTableColumnHelper<CashbackBrand>();
 
@@ -38,7 +38,7 @@ export function CashbackRecap() {
             columnHelper.accessor("name", {
                 header: t("internal.cashback.table.brand"),
                 cell: ({ row }) => (
-                    <Stack space="none">
+                    <Stack space="none" className={wideCell}>
                         <Text variant="bodySmall" weight="medium">
                             {row.original.name ?? row.original.merchantId}
                         </Text>
@@ -83,7 +83,11 @@ export function CashbackRecap() {
             }),
             columnHelper.accessor("lastRewardAt", {
                 header: t("internal.cashback.table.lastReward"),
-                cell: ({ getValue }) => formatDateTime(getValue(), locale),
+                cell: ({ getValue }) => (
+                    <span className={nowrap}>
+                        {formatShortDateTime(getValue(), locale)}
+                    </span>
+                ),
                 sortFn: "datetime",
             }),
         ]);
@@ -113,7 +117,7 @@ export function CashbackRecap() {
 
     return (
         <Stack space="xl">
-            <Panel
+            <Section
                 title={t("internal.cashback.title")}
                 description={t("internal.cashback.description")}
             >
@@ -122,19 +126,16 @@ export function CashbackRecap() {
                         <KpiCard key={kpi.label} {...kpi} />
                     ))}
                 </Tiles>
-            </Panel>
-            <Stack space="s">
-                <Text as="h2" variant="heading3">
-                    {t("internal.cashback.table.title")}
-                </Text>
-                <Card radius="m" padding="none">
+            </Section>
+            <Section title={t("internal.cashback.table.title")}>
+                <TableCard>
                     <DataTable
                         data={brands}
                         columns={columns}
                         emptyMessage={t("internal.cashback.table.empty")}
                     />
-                </Card>
-            </Stack>
+                </TableCard>
+            </Section>
         </Stack>
     );
 }

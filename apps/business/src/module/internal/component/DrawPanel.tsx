@@ -14,7 +14,6 @@ import { Text } from "@frak-labs/design-system/components/Text";
 import {
     CheckCircleFilledIcon,
     ExclamationCircleIcon,
-    RefreshIcon,
 } from "@frak-labs/design-system/icons";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -56,27 +55,12 @@ export function DrawPanel({ game }: { game: GameAdmin }) {
         data: draw,
         isPending,
         error,
-        refetch,
-        isFetching,
     } = useQuery(gameDrawQueryOptions(game.id));
 
     return (
         <Panel
             title={t("internal.draw.title")}
             badge={draw && <DrawStatusBadge status={draw.status} />}
-            actions={
-                draw && (
-                    <Button
-                        variant="secondary"
-                        size="small"
-                        icon={<RefreshIcon width={16} height={16} />}
-                        loading={isFetching}
-                        onClick={() => refetch()}
-                    >
-                        {t("internal.draw.reload")}
-                    </Button>
-                )
-            }
         >
             {isPending && <Skeleton height={120} />}
             <ErrorNotice error={error} />
