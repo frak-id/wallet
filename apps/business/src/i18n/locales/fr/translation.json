@@ -2528,6 +2528,15 @@
             },
             "pause": "Mettre en pause",
             "resume": "Reprendre",
+            "announce": {
+                "trigger": "Notifier tout le monde",
+                "title": "Envoyer la notification du nouveau jeu à tout le monde ?",
+                "description": "Chaque porte-monnaie avec les notifications activées reçoit « Nouveau Jeu Frak ! » avec le lot, qui renvoie vers la story Instagram @frak_fr. Publie d'abord la story avec le code : cette notification ne peut être envoyée qu'une fois.",
+                "confirm": "Envoyer",
+                "sentTo_one": "Notification envoyée à {{count}} porte-monnaie",
+                "sentTo_other": "Notification envoyée à {{count}} porte-monnaie",
+                "sentAt": "Notification envoyée le {{date}}"
+            },
             "back": "Tous les jeux",
             "notFound": "Ce jeu n'existe pas.",
             "list": {

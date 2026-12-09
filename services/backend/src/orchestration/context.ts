@@ -270,7 +270,8 @@ const frakGameAdminOrchestrator = new FrakGameAdminOrchestrator(
     IdentityContext.repositories.identity,
     InstagramContext.repositories.instagramLink,
     InstagramContext.repositories.instagramPendingLink,
-    RewardsContext.repositories.assetLog
+    RewardsContext.repositories.assetLog,
+    notificationOrchestrator
 );
 
 const frakBankAdminOrchestrator = new FrakBankAdminOrchestrator(

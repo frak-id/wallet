@@ -38,6 +38,8 @@ export const gamesTable = pgTable(
         startsAt: timestamp("starts_at").notNull(),
         endsAt: timestamp("ends_at").notNull(),
         status: text("status").$type<GameStatus>().notNull().default("active"),
+        /** When the "new game" push went out to every wallet; set once. */
+        announcedAt: timestamp("announced_at"),
         createdAt: timestamp("created_at").defaultNow().notNull(),
         updatedAt: timestamp("updated_at").defaultNow().notNull(),
     },

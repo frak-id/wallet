@@ -97,3 +97,38 @@ describe("NotificationOrchestrator reward events", () => {
         );
     });
 });
+
+describe("NotificationOrchestrator announceGameOpened", () => {
+    it("broadcasts the prize and the Instagram story, opening the join page", async () => {
+        const broadcastAndStore = vi.fn().mockResolvedValue(42);
+        const orchestrator = new NotificationOrchestrator(
+            { broadcastAndStore } as never,
+            {} as never,
+            {} as never,
+            {} as never
+        );
+
+        await expect(orchestrator.announceGameOpened(50)).resolves.toBe(42);
+
+        const joinUrl = expect.stringMatching(
+            /^https:\/\/wallet(-dev)?\.frak\.id\/game\/join$/
+        );
+        expect(broadcastAndStore).toHaveBeenCalledWith({
+            type: "game_opened",
+            payload: {
+                en: {
+                    title: "A new Frak Game is live!",
+                    body: "Win €50: the code to join is in our Instagram story @frak_fr.",
+                    data: { url: joinUrl },
+                },
+                fr: {
+                    title: "Nouveau Jeu Frak !",
+                    body: expect.stringMatching(
+                        /^Tente de gagner 50\s€ : le code pour participer est en story sur notre Instagram @frak_fr\.$/
+                    ),
+                    data: { url: joinUrl },
+                },
+            },
+        });
+    });
+});

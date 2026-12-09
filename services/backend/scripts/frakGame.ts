@@ -17,6 +17,7 @@ const USAGE = `Usage: bun scripts/frakGame.ts <command> [options]
               [--prize <text>] [--sponsor <merchantId>] [--unlock-days 30]
       open a game on a Frak code issued with scripts/frakReferralCode.ts
   game list | game pause <CODE> | game resume <CODE>
+  game announce <CODE>        push "new game" to every wallet with notifications on (once, open games only)
   game draw show <CODE>       the frozen list, the beacon and the candidate under review
   game draw freeze <CODE>     freeze an ended game now (the cron does it up to 7 days after the end)
   game draw run               freeze, draw and move candidate windows on, like the cron
@@ -144,6 +145,12 @@ async function setGameStatus(
     console.log(`Game ${raw.toUpperCase()} is now ${status}`);
 }
 
+async function announceGame(raw: string | undefined) {
+    const game = await gameOf(raw);
+    const { recipients } = await admin.announce(game.id);
+    console.log(`Announced game ${game.id} to ${recipients} wallet(s)`);
+}
+
 async function gameOf(raw: string | undefined) {
     if (!raw) fail(USAGE);
     return admin.findGameByCode(raw);
@@ -258,6 +265,8 @@ try {
         await setGameStatus(arg, "paused");
     else if (command === "game" && action === "resume")
         await setGameStatus(arg, "active");
+    else if (command === "game" && action === "announce")
+        await announceGame(arg);
     else if (command === "game" && action === "draw")
         await drawCommand(arg, drawArg);
     else fail(USAGE);

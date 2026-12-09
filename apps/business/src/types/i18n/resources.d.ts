@@ -1728,6 +1728,15 @@ export default interface Resources {
         "unlockDays": "Days to unlock a reward"
       },
       "game": {
+        "announce": {
+          "confirm": "Send",
+          "description": "Every wallet with notifications on gets \"A new Frak Game is live!\" with the prize, pointing to the @frak_fr Instagram story. Post the story with the code first: this push can only be sent once.",
+          "sentAt": "Push sent on {{date}}",
+          "sentTo_one": "Push sent to {{count}} wallet",
+          "sentTo_other": "Push sent to {{count}} wallets",
+          "title": "Send the new game push to everyone?",
+          "trigger": "Notify everyone"
+        },
         "back": "All games",
         "create": {
           "code": "Frak code",

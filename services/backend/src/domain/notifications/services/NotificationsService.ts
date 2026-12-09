@@ -78,7 +78,42 @@ export class NotificationsService {
         if (wallets.length === 0) return;
 
         const tokens = await this.fetchTokens(wallets);
+        await this.deliverAndStore({
+            wallets,
+            tokens,
+            payload,
+            type,
+            broadcastId,
+        });
+    }
 
+    /** Every wallet holding a push token; resolves to how many were notified. */
+    async broadcastAndStore({
+        payload,
+        type,
+    }: {
+        payload: NotificationPayload;
+        type: NotificationType;
+    }): Promise<number> {
+        const tokens = await db.query.pushTokensTable.findMany();
+        const wallets = [...new Set(tokens.map((token) => token.wallet))];
+        await this.deliverAndStore({ wallets, tokens, payload, type });
+        return wallets.length;
+    }
+
+    private async deliverAndStore({
+        wallets,
+        tokens,
+        payload,
+        type,
+        broadcastId,
+    }: {
+        wallets: Address[];
+        tokens: PushToken[];
+        payload: NotificationPayload;
+        type: NotificationType;
+        broadcastId?: string;
+    }) {
         if (tokens.length === 0) return;
 
         await this.sendToTokens(tokens, payload);
@@ -105,13 +140,16 @@ export class NotificationsService {
             };
         });
 
-        try {
-            await db.insert(notificationSentTable).values(records);
-        } catch (error) {
-            log.warn(
-                { error, count: records.length },
-                "[NotificationsService] Failed to store sent notifications"
-            );
+        // Postgres caps one statement at 65 535 bind params: a broadcast to every wallet would pass it.
+        for (const batch of this.chunk(records, 1000)) {
+            try {
+                await db.insert(notificationSentTable).values(batch);
+            } catch (error) {
+                log.warn(
+                    { error, count: batch.length },
+                    "[NotificationsService] Failed to store sent notifications"
+                );
+            }
         }
     }
 

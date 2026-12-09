@@ -15,9 +15,9 @@ The live order is `src/index.ts` — read it rather than trusting this list.
 ```bash
 bun -F @frak-labs/bootstrap start                 # Run the orchestrator from source (all steps)
 bun -F @frak-labs/bootstrap build                 # Bundle to dist/index.js (used by the Docker image)
-bun -F @frak-labs/bootstrap db:generate           # Generate Postgres migration
-bun -F @frak-labs/bootstrap db:migrate            # Apply Postgres migrations only
-bun -F @frak-labs/bootstrap db:studio             # Drizzle Studio (Postgres)
+bun -F @frak-labs/bootstrap db:generate:<env>     # Generate a Postgres migration (local | dev | prod — reads the gitignored .env.<env>)
+bun -F @frak-labs/bootstrap db:migrate:<env>      # Apply Postgres migrations only
+bun -F @frak-labs/bootstrap db:studio:<env>       # Drizzle Studio (Postgres)
 bun -F @frak-labs/bootstrap db:generate:libsql    # Generate libSQL (auth) migration
 bun -F @frak-labs/bootstrap db:migrate:libsql     # Apply libSQL migrations only
 ```
@@ -30,7 +30,8 @@ bun -F @frak-labs/bootstrap db:migrate:libsql     # Apply libSQL migrations only
 
 ## Non-Obvious Patterns
 - **Drizzle schemas live in `services/backend/`** — `drizzle.config.ts` here references them via `../backend/src/domain/*/db/schema.ts`. Migration generation reads from there; runtime migration only needs the SQL files in `./drizzle/`.
-- **DB migrations are human-generated** — never auto-generate; the DB team owns this.
+- **At most one migration per env per change.** A branch adds at most one migration to each env folder it touches (`drizzle/local/`, `drizzle/dev/`, `drizzle/libsql/`). A further schema change on the same branch, or a rebase onto a `dev` that gained a migration, means regenerating: remove the branch's migration from that env (the `.sql`, its `meta/<n>_snapshot.json`, its `_journal.json` entry) and run `db:generate:<env>` again. Never stack a second one. Run `bun run format` after generating: drizzle-kit rewrites `_journal.json` with 2-space indent and the format check rejects it.
+- **No prod migration during dev work.** Never run `db:generate:prod` or touch `drizzle/prod/` on a feature branch: the prod migration is generated once on `dev` just before the release PR, covering every schema change since the previous one (`/skill:release` Phase 0 checks for it). The only exception is a hotfix branched from `main`.
 - **Image is one-shot** — no reverse dependencies. Failures crash the Job and block backend rollout (intentional).
 
 ## See Also

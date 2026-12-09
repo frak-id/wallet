@@ -8,6 +8,7 @@ export const NotificationTypeSchema = t.Union([
     t.Literal("game_won"),
     t.Literal("game_candidate_drawn"),
     t.Literal("game_candidate_reminder"),
+    t.Literal("game_opened"),
 ]);
 export type NotificationType = Static<typeof NotificationTypeSchema>;
 

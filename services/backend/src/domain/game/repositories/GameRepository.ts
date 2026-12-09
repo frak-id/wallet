@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte } from "drizzle-orm";
 import { db } from "../../../infrastructure/persistence/postgres";
 import { type GameInsert, type GameSelect, gamesTable } from "../db/schema";
 import type { GameStatus } from "../schemas";
@@ -74,6 +74,24 @@ export class GameRepository {
             .update(gamesTable)
             .set({ status, updatedAt: new Date() })
             .where(eq(gamesTable.referralCodeId, referralCodeId))
+            .returning();
+        return game ?? null;
+    }
+
+    /** Stamps `announced_at` once, on an open game: `null` otherwise, so two clicks send one push. */
+    async markAnnounced(id: string, at: Date): Promise<GameSelect | null> {
+        const [game] = await db
+            .update(gamesTable)
+            .set({ announcedAt: at, updatedAt: at })
+            .where(
+                and(
+                    eq(gamesTable.id, id),
+                    isNull(gamesTable.announcedAt),
+                    eq(gamesTable.status, "active"),
+                    lte(gamesTable.startsAt, at),
+                    gt(gamesTable.endsAt, at)
+                )
+            )
             .returning();
         return game ?? null;
     }
