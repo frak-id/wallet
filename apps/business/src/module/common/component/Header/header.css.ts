@@ -54,19 +54,26 @@ export const breadcrumb = style({
     display: "flex",
     alignItems: "center",
     gap: alias.spacing.xs,
+    minWidth: 0,
 });
 
+// A phone header has room for the current page only; the sidebar already leads back up.
 export const breadcrumbLink = style([
     focusRingInset,
     {
-        display: "inline-flex",
+        display: "none",
         alignItems: "center",
+        flexShrink: 0,
+        whiteSpace: "nowrap",
         padding: `${alias.spacing.xxs} ${alias.spacing.s}`,
         borderRadius: alias.cornerRadius.m,
         color: vars.text.tertiary,
         textDecoration: "none",
         transition: `background ${transition.fast} ${easing.default}, color ${transition.fast} ${easing.default}`,
         "@media": {
+            [`screen and (min-width: ${tablet}px)`]: {
+                display: "inline-flex",
+            },
             "(hover: hover)": {
                 selectors: {
                     "&:hover": {
@@ -79,10 +86,22 @@ export const breadcrumbLink = style([
 ]);
 
 export const breadcrumbSeparator = style({
+    display: "none",
+    flexShrink: 0,
     color: vars.text.tertiary,
+    "@media": {
+        [`screen and (min-width: ${tablet}px)`]: {
+            display: "inline",
+        },
+    },
 });
 
+// The only crumb that shrinks: it still wraps between words, and a word too long for the header ends with an ellipsis.
 export const breadcrumbCurrent = style({
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    overflowWrap: "normal",
     color: vars.text.primary,
     padding: `${alias.spacing.xxs} ${alias.spacing.s}`,
 });

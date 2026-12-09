@@ -10,6 +10,12 @@ export const filters = style({
     alignItems: "center",
 });
 
+// Lets the search row shrink with the screen, so the field's `maxWidth` has a width to resolve against.
+export const filtersMain = style({
+    minWidth: 0,
+});
+
 export const filtersSearch = style({
     width: "343px",
+    maxWidth: "100%",
 });
