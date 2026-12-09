@@ -140,16 +140,16 @@ export class NotificationsService {
             };
         });
 
-        try {
-            // Postgres caps one statement at 65 535 bind params: a broadcast to every wallet would pass it.
-            for (const batch of this.chunk(records, 1000)) {
+        // Postgres caps one statement at 65 535 bind params: a broadcast to every wallet would pass it.
+        for (const batch of this.chunk(records, 1000)) {
+            try {
                 await db.insert(notificationSentTable).values(batch);
+            } catch (error) {
+                log.warn(
+                    { error, count: batch.length },
+                    "[NotificationsService] Failed to store sent notifications"
+                );
             }
-        } catch (error) {
-            log.warn(
-                { error, count: records.length },
-                "[NotificationsService] Failed to store sent notifications"
-            );
         }
     }
 

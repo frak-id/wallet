@@ -264,6 +264,32 @@ describe("NotificationsService", () => {
             expect(insertedRows()).toHaveLength(2500);
         });
 
+        it("keeps storing the next batches when one insert fails", async () => {
+            vi.mocked(dbMock.insert).mockClear();
+            vi.mocked(dbMock.insert).mockImplementationOnce(
+                () =>
+                    ({
+                        values: vi.fn(() => Promise.reject(new Error("boom"))),
+                    }) as never
+            );
+            const tokens = Array.from({ length: 2500 }, (_, i) => ({
+                ...mockFcmTokens[0],
+                id: i,
+                wallet: `0x${i.toString(16).padStart(40, "0")}`,
+                endpoint: `fcm-token-${i}`,
+                locale: "fr",
+            }));
+            dbMock.__setFindManyResponse(() => Promise.resolve(tokens));
+
+            await expect(
+                service.broadcastAndStore({
+                    payload: { title: "Nouveau jeu", body: "Participe" },
+                    type: "game_opened",
+                })
+            ).resolves.toBe(2500);
+            expect(dbMock.insert).toHaveBeenCalledTimes(3);
+        });
+
         it("returns 0 and stores nothing without any token", async () => {
             vi.mocked(dbMock.insert).mockClear();
             dbMock.__setFindManyResponse(() => Promise.resolve([]));
