@@ -59,6 +59,7 @@ constructor(repo?: IdentityRepository) { this.repo = repo ?? new IdentityReposit
 - **Merkle oracle** for purchase proofs. LRU cache for token metadata.
 - **Error-as-body**: some endpoints return HTTP 200 with error payload inside body (legacy plugin integrations) — check the shape, not the status.
 - **Ops scripts are thin CLIs**: `scripts/{frakGame,walletHistory,genSetupCode}.ts` and the dashboard's platform-admin Internal page (`src/api/business/internal/`, every group behind `platformAdminAuthenticated`, money moves also `requireStepUp`) call the same `src/orchestration/internal/` orchestrators. Change behaviour there, never in a script.
+- **Promotion boosts are their own `asset_logs` rows**: a Frak promotion (`domain/promotion`, applied in `orchestration/promotion/`) pays the extra share as a row on `FRAK_MERCHANT_ID` with `promotion_id` set and no `campaign_rule_id`, so the Frak bank settles it. A query counting a user's rewards on the Frak merchant (welcome bonus claimed, referee caps) must exclude `promotion_id IS NOT NULL`.
 - **Media storage via Bun.s3** (`src/domain/media/repositories/MediaStorageRepository.ts`). Bucket provisioning is NOT runtime — handled by `services/bootstrap/`. Local dev requires running `bun -F @frak-labs/bootstrap start` once before `bun dev`.
 
 ## Anti-Patterns

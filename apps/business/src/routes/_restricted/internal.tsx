@@ -26,6 +26,11 @@ const TABS = [
         to: "/internal/cashback",
         page: "internalCashback",
     },
+    {
+        value: "promotions",
+        to: "/internal/promotions",
+        page: "internalPromotions",
+    },
     { value: "lookup", to: "/internal/lookup", page: "internalLookup" },
     {
         value: "setup-code",

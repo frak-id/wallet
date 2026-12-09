@@ -172,6 +172,35 @@ export type MerchantReward = {
     merchantMaxRewardsPerUser?: number;
     /** ISO-8601 campaign end date, or `null` when open-ended. */
     expiresAt?: string | null;
+    /**
+     * Frak promotion running on this brand. When set, {@link referrer} and
+     * {@link referee} are already boosted; the brand's own rewards are in `promotion.regular`.
+     */
+    promotion?: RewardPromotion;
+};
+
+/**
+ * A Frak promotional period multiplying a brand's rewards, the extra paid by Frak.
+ * @group RPC Schema
+ */
+export type RewardPromotion = {
+    /** Stable tag to key the display on, e.g. `CHRISTMAS_26`. */
+    code: string;
+    /** Display name set by Frak, e.g. `Christmas 2026`. */
+    name: string;
+    /** `2` doubles the boosted rewards. */
+    multiplier: number;
+    /** Rewards it boosts; `welcome_bonus` is the cashback of a user referred by Frak. */
+    recipients: ("referrer" | "referee" | "welcome_bonus")[];
+    /** ISO-8601 start of the period. */
+    startsAt: string;
+    /** ISO-8601 end of the period. */
+    endsAt: string;
+    /** Unboosted reward of each side the promotion boosts; a side left out is not boosted. */
+    regular: {
+        referrer?: EstimatedReward;
+        referee?: EstimatedReward;
+    };
 };
 
 /**

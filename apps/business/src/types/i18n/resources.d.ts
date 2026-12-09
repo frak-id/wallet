@@ -1865,6 +1865,82 @@ export default interface Resources {
           "settled": "Claimable"
         }
       },
+      "promotions": {
+        "actions": {
+          "disable": "Disable",
+          "edit": "Edit",
+          "enable": "Enable"
+        },
+        "disable": {
+          "confirm": "Disable the promotion",
+          "description": "The promotion stops boosting rewards right away. You can enable it again while it has not ended.",
+          "title": "Disable {{code}}?"
+        },
+        "form": {
+          "brandSearch": "Search a brand",
+          "brandsEmpty": "No brand matches",
+          "brandsSelected_one": "{{count}} brand selected",
+          "brandsSelected_other": "{{count}} brands selected",
+          "code": "Code",
+          "codeHint": "Capital letters, digits, _ or -. Clients use it to identify the promotion and it cannot change.",
+          "create": "Create the promotion",
+          "createTitle": "New promotion",
+          "editTitle": "Edit {{code}}",
+          "endsAt": "Ends at",
+          "explorer": "Explorer",
+          "multiplier": "Multiplier",
+          "multiplierHint": "2 doubles the rewards. From 1.01 up to 10.",
+          "name": "Name",
+          "recipients": "Boosted rewards",
+          "save": "Save",
+          "scope": "Brands",
+          "startsAt": "Starts at",
+          "timeZone": "Times in {{timeZone}}"
+        },
+        "issue": {
+          "brands": "Pick at least one brand, or boost all explorer brands.",
+          "budget": "The budget must be above 0.",
+          "budgetBelowSpent": "The budget cannot go below what the promotion already used.",
+          "code": "The code needs 3 to 32 capital letters, digits, _ or -, starting with a letter or a digit.",
+          "ended": "The end is already in the past.",
+          "multiplier": "The multiplier must be between 1.01 and 10.",
+          "name": "Give the promotion a name of up to 80 characters.",
+          "recipients": "Pick at least one reward to boost.",
+          "window": "The end must come after the start."
+        },
+        "list": {
+          "create": "New promotion",
+          "empty": "No promotion yet",
+          "title": "Promotions"
+        },
+        "recipient": {
+          "referee": "Referee",
+          "referrer": "Referrer",
+          "welcome_bonus": "Welcome bonus"
+        },
+        "scope": {
+          "all": "All explorer brands",
+          "selected": "Selected brands"
+        },
+        "status": {
+          "disabled": "Disabled",
+          "ended": "Ended",
+          "exhausted": "Budget used up",
+          "live": "Live",
+          "scheduled": "Scheduled"
+        },
+        "table": {
+          "budget": "Budget",
+          "multiplier": "Multiplier",
+          "period": "Period",
+          "promotion": "Promotion",
+          "rewards": "Rewards",
+          "scope": "Brands",
+          "spend": "Spend",
+          "spendValue": "{{owed}} owed · {{paid}} paid",
+          "status": "Status"
+        }
+      },
       "rule": {
         "budget": "Budget used",
         "budgetValue": "{{used}} used of {{total}}",
@@ -3150,6 +3226,9 @@ export default interface Resources {
         },
         "internalLookup": {
           "nav": "Lookup"
+        },
+        "internalPromotions": {
+          "nav": "Promotions"
         },
         "internalSetupCode": {
           "nav": "Setup code"

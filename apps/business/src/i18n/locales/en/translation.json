@@ -267,6 +267,9 @@
             "internalCashback": {
                 "nav": "Cashback"
             },
+            "internalPromotions": {
+                "nav": "Promotions"
+            },
             "internalLookup": {
                 "nav": "Lookup"
             },
@@ -2791,6 +2794,82 @@
                 "confirmedAt": "Confirmed",
                 "payout": "Payout",
                 "empty": "No prize confirmed yet"
+            }
+        },
+        "promotions": {
+            "list": {
+                "title": "Promotions",
+                "create": "New promotion",
+                "empty": "No promotion yet"
+            },
+            "table": {
+                "promotion": "Promotion",
+                "multiplier": "Multiplier",
+                "scope": "Brands",
+                "period": "Period",
+                "status": "Status",
+                "budget": "Budget",
+                "spend": "Spend",
+                "spendValue": "{{owed}} owed · {{paid}} paid",
+                "rewards": "Rewards"
+            },
+            "status": {
+                "scheduled": "Scheduled",
+                "live": "Live",
+                "exhausted": "Budget used up",
+                "ended": "Ended",
+                "disabled": "Disabled"
+            },
+            "scope": {
+                "all": "All explorer brands",
+                "selected": "Selected brands"
+            },
+            "recipient": {
+                "referrer": "Referrer",
+                "referee": "Referee",
+                "welcome_bonus": "Welcome bonus"
+            },
+            "actions": {
+                "edit": "Edit",
+                "enable": "Enable",
+                "disable": "Disable"
+            },
+            "disable": {
+                "title": "Disable {{code}}?",
+                "description": "The promotion stops boosting rewards right away. You can enable it again while it has not ended.",
+                "confirm": "Disable the promotion"
+            },
+            "form": {
+                "createTitle": "New promotion",
+                "editTitle": "Edit {{code}}",
+                "code": "Code",
+                "codeHint": "Capital letters, digits, _ or -. Clients use it to identify the promotion and it cannot change.",
+                "name": "Name",
+                "multiplier": "Multiplier",
+                "multiplierHint": "2 doubles the rewards. From 1.01 up to 10.",
+                "startsAt": "Starts at",
+                "endsAt": "Ends at",
+                "timeZone": "Times in {{timeZone}}",
+                "recipients": "Boosted rewards",
+                "scope": "Brands",
+                "brandSearch": "Search a brand",
+                "brandsSelected_one": "{{count}} brand selected",
+                "brandsSelected_other": "{{count}} brands selected",
+                "brandsEmpty": "No brand matches",
+                "explorer": "Explorer",
+                "create": "Create the promotion",
+                "save": "Save"
+            },
+            "issue": {
+                "code": "The code needs 3 to 32 capital letters, digits, _ or -, starting with a letter or a digit.",
+                "name": "Give the promotion a name of up to 80 characters.",
+                "multiplier": "The multiplier must be between 1.01 and 10.",
+                "recipients": "Pick at least one reward to boost.",
+                "brands": "Pick at least one brand, or boost all explorer brands.",
+                "window": "The end must come after the start.",
+                "ended": "The end is already in the past.",
+                "budget": "The budget must be above 0 and at most 1,000,000,000.",
+                "budgetBelowSpent": "The budget cannot go below what the promotion already used."
             }
         },
         "lookup": {

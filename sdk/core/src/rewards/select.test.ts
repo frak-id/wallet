@@ -708,6 +708,60 @@ describe("selectBestReward", () => {
         expect(best?.refereeReward).toEqual(referee);
     });
 
+    it("pairs a promoted reward with its regular formatting", () => {
+        const promoted: MerchantReward = {
+            ...campaign({ id: "c", referee: fixedReward(10) }),
+            promotion: {
+                code: "CHRISTMAS_26",
+                name: "Christmas",
+                multiplier: 2,
+                recipients: ["referee"],
+                startsAt: "2026-12-10T00:00:00.000Z",
+                endsAt: "2026-12-24T00:00:00.000Z",
+                regular: { referee: fixedReward(5) },
+            },
+        };
+        const best = selectBestReward([promoted], {
+            now: NOW,
+            audience: "referee",
+        });
+        expect(best?.formatted).toContain("10");
+        expect(best?.regularFormatted).toContain("5");
+        expect(best?.promotion?.code).toBe("CHRISTMAS_26");
+    });
+
+    it("drops the promotion when the audience side is not boosted", () => {
+        const best = selectBestReward(
+            [
+                {
+                    ...campaign({ id: "c", referrer: fixedReward(5) }),
+                    promotion: {
+                        code: "CHRISTMAS_26",
+                        name: "Christmas",
+                        multiplier: 2,
+                        recipients: ["referee"],
+                        startsAt: "2026-12-10T00:00:00.000Z",
+                        endsAt: "2026-12-24T00:00:00.000Z",
+                        regular: { referee: fixedReward(1) },
+                    },
+                },
+            ],
+            { now: NOW, audience: "referrer" }
+        );
+        expect(best?.formatted).toContain("5");
+        expect(best?.promotion).toBeUndefined();
+        expect(best?.regularFormatted).toBeUndefined();
+    });
+
+    it("has no regular formatting without a promotion", () => {
+        const best = selectBestReward(
+            [campaign({ id: "c", referrer: fixedReward(50) })],
+            { now: NOW }
+        );
+        expect(best?.promotion).toBeUndefined();
+        expect(best?.regularFormatted).toBeUndefined();
+    });
+
     it("leaves the referee reward undefined when the campaign has none", () => {
         const best = selectBestReward(
             [campaign({ id: "c", referrer: fixedReward(50) })],

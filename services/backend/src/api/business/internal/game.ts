@@ -23,9 +23,9 @@ import {
 } from "../../../orchestration/schemas";
 import { businessSessionContext } from "../middleware/session";
 import { actorOf, ownerOf } from "./actor";
+import { IdSchema } from "./schemas";
 
 const GameIdParamSchema = t.Object({ gameId: t.String({ format: "uuid" }) });
-const IdSchema = t.Object({ id: t.String() });
 const CreatedGameSchema = t.Object({ id: t.String(), code: t.String() });
 const DrawStatusResponseSchema = t.Object({ status: DrawStatusSchema });
 

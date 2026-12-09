@@ -267,6 +267,9 @@
             "internalCashback": {
                 "nav": "Cashback"
             },
+            "internalPromotions": {
+                "nav": "Promotions"
+            },
             "internalLookup": {
                 "nav": "Recherche"
             },
@@ -2791,6 +2794,82 @@
                 "confirmedAt": "Confirmé",
                 "payout": "Versement",
                 "empty": "Aucun lot confirmé"
+            }
+        },
+        "promotions": {
+            "list": {
+                "title": "Promotions",
+                "create": "Nouvelle promotion",
+                "empty": "Aucune promotion pour le moment"
+            },
+            "table": {
+                "promotion": "Promotion",
+                "multiplier": "Multiplicateur",
+                "scope": "Marques",
+                "period": "Période",
+                "status": "Statut",
+                "budget": "Budget",
+                "spend": "Dépenses",
+                "spendValue": "{{owed}} dû · {{paid}} payé",
+                "rewards": "Récompenses"
+            },
+            "status": {
+                "scheduled": "Programmée",
+                "live": "En cours",
+                "exhausted": "Budget épuisé",
+                "ended": "Terminée",
+                "disabled": "Désactivée"
+            },
+            "scope": {
+                "all": "Toutes les marques de l'explorer",
+                "selected": "Marques choisies"
+            },
+            "recipient": {
+                "referrer": "Parrain",
+                "referee": "Filleul",
+                "welcome_bonus": "Bonus de bienvenue"
+            },
+            "actions": {
+                "edit": "Modifier",
+                "enable": "Activer",
+                "disable": "Désactiver"
+            },
+            "disable": {
+                "title": "Désactiver {{code}} ?",
+                "description": "La promotion arrête de booster les récompenses tout de suite. Tu peux la réactiver tant qu'elle n'est pas terminée.",
+                "confirm": "Désactiver la promotion"
+            },
+            "form": {
+                "createTitle": "Nouvelle promotion",
+                "editTitle": "Modifier {{code}}",
+                "code": "Code",
+                "codeHint": "Majuscules, chiffres, _ ou -. Les clients s'en servent pour identifier la promotion, il ne peut plus changer.",
+                "name": "Nom",
+                "multiplier": "Multiplicateur",
+                "multiplierHint": "2 double les récompenses. De 1,01 à 10.",
+                "startsAt": "Début",
+                "endsAt": "Fin",
+                "timeZone": "Heures en {{timeZone}}",
+                "recipients": "Récompenses boostées",
+                "scope": "Marques",
+                "brandSearch": "Rechercher une marque",
+                "brandsSelected_one": "{{count}} marque choisie",
+                "brandsSelected_other": "{{count}} marques choisies",
+                "brandsEmpty": "Aucune marque ne correspond",
+                "explorer": "Explorer",
+                "create": "Créer la promotion",
+                "save": "Enregistrer"
+            },
+            "issue": {
+                "code": "Le code doit faire 3 à 32 caractères : majuscules, chiffres, _ ou -, en commençant par une lettre ou un chiffre.",
+                "name": "Donne un nom à la promotion, 80 caractères maximum.",
+                "multiplier": "Le multiplicateur doit être compris entre 1,01 et 10.",
+                "recipients": "Choisis au moins une récompense à booster.",
+                "brands": "Choisis au moins une marque, ou booste toutes les marques de l'explorer.",
+                "window": "La fin doit être après le début.",
+                "ended": "La fin est déjà dans le passé.",
+                "budget": "Le budget doit être supérieur à 0 et ne pas dépasser 1 000 000 000.",
+                "budgetBelowSpent": "Le budget ne peut pas descendre sous ce que la promotion a déjà utilisé."
             }
         },
         "lookup": {

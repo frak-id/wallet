@@ -11,10 +11,10 @@ import {
 } from "@frak-labs/core-sdk";
 import { selectBestReward } from "@frak-labs/core-sdk/rewards";
 import { Elysia, status } from "elysia";
-import { CampaignContext } from "../../../domain/campaign/context";
 import { EstimatedRewardsResultSchema } from "../../../domain/campaign/schemas";
 import { MerchantContext } from "../../../domain/merchant/context";
 import { PlatformSchema } from "../../../domain/merchant/schemas";
+import { OrchestrationContext } from "../../../orchestration";
 import { MerchantResolveResponseSchema } from "../../schemas";
 import { exploreApi } from "./explorer";
 import { merchantReferralStatusRoute } from "./referralStatus";
@@ -170,7 +170,7 @@ export const userMerchantApi = new Elysia({ prefix: "/merchant" })
             },
         }) => {
             const result =
-                await CampaignContext.services.estimatedReward.getEstimatedRewards(
+                await OrchestrationContext.orchestrators.promotion.getEstimatedRewards(
                     merchantId
                 );
 

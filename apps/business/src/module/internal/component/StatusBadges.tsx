@@ -2,6 +2,7 @@ import type {
     GameDrawAdmin,
     GamePlayer,
     PayoutState,
+    PromotionAdmin,
 } from "@frak-labs/backend-elysia/orchestration/schemas";
 import { Badge } from "@frak-labs/design-system/components/Badge";
 import { Inline } from "@frak-labs/design-system/components/Inline";
@@ -24,6 +25,27 @@ export function GamePhaseBadge({ phase }: { phase: GamePhase }) {
     return (
         <Badge variant={PHASE_VARIANT[phase]} size="small">
             {t(`internal.game.phase.${phase}`)}
+        </Badge>
+    );
+}
+
+const PROMOTION_VARIANT: Record<PromotionAdmin["status"], BadgeVariant> = {
+    scheduled: "info",
+    live: "success",
+    exhausted: "warning",
+    ended: "neutral",
+    disabled: "error",
+};
+
+export function PromotionStatusBadge({
+    status,
+}: {
+    status: PromotionAdmin["status"];
+}) {
+    const { t } = useTranslation();
+    return (
+        <Badge variant={PROMOTION_VARIANT[status]} size="small">
+            {t(`internal.promotions.status.${status}`)}
         </Badge>
     );
 }

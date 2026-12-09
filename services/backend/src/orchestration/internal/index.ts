@@ -6,3 +6,4 @@ export {
     parseFrakMerchantOwner,
 } from "./FrakGameAdminOrchestrator";
 export { IdentityLookupOrchestrator } from "./IdentityLookupOrchestrator";
+export { PromotionAdminOrchestrator } from "./PromotionAdminOrchestrator";

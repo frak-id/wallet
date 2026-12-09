@@ -4,6 +4,7 @@ import type {
     EstimatedReward,
     MerchantReward,
     ProductDetails,
+    RewardPromotion,
     TokenAmountType,
 } from "../types";
 import { formatAmount } from "../utils/format/formatAmount";
@@ -180,6 +181,10 @@ export type BestReward = {
     isProductScoped: boolean;
     /** See {@link DisplayCampaign.matchedProducts}. */
     matchedProducts?: ProductDetails[];
+    /** Frak promotion behind {@link formatted}, see {@link MerchantReward.promotion}. */
+    promotion?: RewardPromotion;
+    /** {@link formatted} without the promotion, to show the difference. */
+    regularFormatted?: string;
 };
 
 /**
@@ -206,6 +211,13 @@ export function selectBestReward(
             ? formatAmount(minPurchase, options.currency)
             : undefined;
 
+    const regularReward =
+        selected.campaign.promotion?.regular[options.audience ?? "referrer"];
+    const promotion = regularReward ? selected.campaign.promotion : undefined;
+    const regularFormatted = regularReward
+        ? formatRewardOrHide(regularReward, options.currency)
+        : undefined;
+
     const lockupSeconds = selected.campaign.defaultLockupSeconds;
     const lockupDurationDays =
         lockupSeconds && lockupSeconds > 0
@@ -223,6 +235,8 @@ export function selectBestReward(
         minPurchaseValue: minPurchase ?? undefined,
         isProductScoped: selected.campaign.productScope != null,
         matchedProducts: selected.matchedProducts,
+        promotion,
+        regularFormatted,
     };
 }
 

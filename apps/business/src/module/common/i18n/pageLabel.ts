@@ -19,6 +19,7 @@ export type PageKey =
     | "internalGame"
     | "internalBank"
     | "internalCashback"
+    | "internalPromotions"
     | "internalLookup"
     | "internalSetupCode";
 

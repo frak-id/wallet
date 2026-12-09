@@ -1,3 +1,4 @@
+import { sumAmountsBy } from "@backend-utils";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import { db } from "../../../infrastructure/persistence/postgres";
@@ -431,15 +432,10 @@ export class CampaignRuleRepository {
     async restoreBudgetsBatch(
         rewards: { campaignRuleId: string | null; amount: string }[]
     ): Promise<Record<string, number>> {
-        const amountsByCampaign = new Map<string, number>();
-        for (const reward of rewards) {
-            if (!reward.campaignRuleId) continue;
-            const current = amountsByCampaign.get(reward.campaignRuleId) ?? 0;
-            amountsByCampaign.set(
-                reward.campaignRuleId,
-                current + Number.parseFloat(reward.amount)
-            );
-        }
+        const amountsByCampaign = sumAmountsBy(
+            rewards,
+            (reward) => reward.campaignRuleId
+        );
 
         // Chunked to bound fan-out: an unbounded `Promise.all` here could
         // open one connection per campaign and exhaust the shared pool.

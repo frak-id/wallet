@@ -4,7 +4,7 @@ export { constantTimeStringEqual, sha256Hex } from "./crypto";
 export { noContentPatch } from "./elysiaNoContentPatch";
 export { HttpError } from "./httpError";
 export { MutexCron } from "./mutexCron";
-export { safeRatio, toNumber } from "./numeric";
+export { safeRatio, sumAmountsBy, toNumber } from "./numeric";
 export { isUniqueViolation } from "./postgresError";
 export { processCss, processScopedCss } from "./processCss";
 export { matchesShopDomain } from "./shopDomainMatch";

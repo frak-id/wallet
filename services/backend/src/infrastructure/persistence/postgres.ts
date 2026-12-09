@@ -50,6 +50,7 @@ import {
     pairingSignatureRequestTable,
     pairingTable,
 } from "../../domain/pairing/db/schema";
+import { promotionsTable } from "../../domain/promotion/db/schema";
 import {
     merchantWebhooksTable,
     purchaseClaimsTable,
@@ -107,6 +108,7 @@ export const db = drizzle({
         assetLogsTable,
         gamesTable,
         gameDrawsTable,
+        promotionsTable,
         instagramLinksTable,
         instagramPendingLinksTable,
         instagramAccessTokensTable,

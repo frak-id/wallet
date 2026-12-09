@@ -74,6 +74,8 @@ export const assetLogsTable = pgTable(
         identityGroupId: uuid("identity_group_id").notNull(),
         merchantId: uuid("merchant_id").notNull(),
         campaignRuleId: uuid("campaign_rule_id"),
+        /** Set on the Frak-paid boost a promotion adds to a brand reward. */
+        promotionId: uuid("promotion_id"),
 
         assetType: text("asset_type").$type<AssetType>().notNull(),
         amount: numeric("amount", { precision: 36, scale: 18 }).notNull(),
@@ -123,6 +125,9 @@ export const assetLogsTable = pgTable(
         index("asset_logs_identity_group_idx").on(table.identityGroupId),
         index("asset_logs_merchant_idx").on(table.merchantId),
         index("asset_logs_campaign_rule_idx").on(table.campaignRuleId),
+        index("asset_logs_promotion_idx")
+            .on(table.promotionId)
+            .where(sql`"promotion_id" IS NOT NULL`),
         index("asset_logs_interaction_log_idx").on(table.interactionLogId),
         index("asset_logs_created_at_idx").on(table.createdAt),
         index("asset_logs_settlement_retry_idx").on(
@@ -151,11 +156,11 @@ export const assetLogsTable = pgTable(
                 sql`"held_at" IS NOT NULL AND "status" IN ('pending', 'bank_depleted')`
             ),
         // One live welcome bonus per (user, merchant): the claim guard across
-        // concurrent reward workers.
+        // concurrent reward workers. Boosts sit on the Frak merchant, one per brand.
         uniqueIndex("asset_logs_welcome_bonus_live_idx")
             .on(table.identityGroupId, table.merchantId)
             .where(
-                sql`"recipient_type" = 'welcome_bonus' AND "status" IN ('pending', 'processing', 'settled', 'bank_depleted')`
+                sql`"recipient_type" = 'welcome_bonus' AND "promotion_id" IS NULL AND "status" IN ('pending', 'processing', 'settled', 'bank_depleted')`
             ),
     ]
 );
