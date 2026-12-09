@@ -366,6 +366,9 @@ jobs:
         with:
           workspaces: apps/wallet/src-tauri
           prefix-key: "v1-rust-host"
+          # A PR's entry is readable by that PR only, and the repo is at the 10 GB cap:
+          # PR-written Rust and SwiftPM entries were evicting the dev/main ones.
+          save-if: ${{ github.event_name == 'push' }}
       # `generate_context!` embeds `frontendDist` at compile time; a stub is enough here.
       - name: "🧪 Unit tests"
         working-directory: apps/wallet/src-tauri
@@ -415,6 +418,8 @@ jobs:
           workspaces: apps/wallet/src-tauri
           prefix-key: "v1-rust-android"
           cache-on-failure: true
+          # PR runs restore only: see `wallet-rust`.
+          save-if: ${{ github.event_name == 'push' }}
       # Throwaway stand-ins for the release secrets: Gradle needs a keystore to
       # sign and a `google-services.json` matching the package, not real ones.
       - name: "🔑 Write CI stand-ins"
@@ -920,20 +925,36 @@ jobs:
           # `tools platform-tools` makes sdkmanager exit 1.
           packages: platform-tools
 
-      # Caches ~/.gradle (dependencies + wrapper dists), keyed off the build scripts.
       # Works with the plain `./gradlew` calls inside `run.sh` — it configures the
-      # environment, it does not need to invoke Gradle itself. Only dev/main write the
-      # cache, so a PR cannot poison it.
+      # environment, it does not need to invoke Gradle itself.
       - name: "🐘 Setup Gradle"
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
+          # The basic provider keys on every `*.gradle*` in the repo, so this job and
+          # `wallet-android` (another Gradle version, other dependencies) would share one
+          # entry holding only one of their homes. This job caches its own below.
+          cache-disabled: true
           # v6 defaults to the proprietary enhanced cache (Gradle Terms of Use); basic stays MIT.
           cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
           # `validateDistributionUrl` in gradle-wrapper.properties checks the URL is
           # well-formed, not the bytes. This checks the wrapper jar against Gradle's
           # published hashes, which matters most in the pipeline holding the signing key.
           validate-wrappers: true
+
+      # Wrapper dist, dependencies and the build cache (buildSrc, compiled modules).
+      # Keyed on this build's own scripts and nothing per-commit: the repo is at the
+      # 10 GB cache cap. Only push runs save, so a PR cannot poison it.
+      - name: "💾 Restore Gradle home"
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-sdk-${{ hashFiles('sdk/android/**/*.gradle*', 'sdk/android/**/gradle.properties', 'sdk/android/gradle/libs.versions.toml', 'sdk/android/gradle/wrapper/gradle-wrapper.properties', 'sdk/android/buildSrc/**') }}
+
+      - name: "⚡ Enable the Gradle build cache"
+        run: mkdir -p ~/.gradle && echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
@@ -964,6 +985,19 @@ jobs:
       - name: "✅ Full check (Android Lint, version drift)"
         run: bun run --cwd sdk/android check
 
+      # The daemon holds locks inside ~/.gradle/caches; stop it before archiving.
+      - name: "🐘 Stop the Gradle daemon"
+        if: github.event_name == 'push' && steps.gradle-cache.outputs.cache-hit != 'true'
+        run: ./sdk/android/gradlew --stop
+      - name: "💾 Save Gradle home"
+        if: github.event_name == 'push' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
   # ── iOS SDK ─────────────────────────────────────────────
   # macOS runner is unavoidable: `swift format` and the iphonesimulator SDK both come
   # from the Xcode toolchain. Kept to a single job so the 10× billing multiplier is paid
@@ -981,9 +1015,11 @@ jobs:
 
       # Zero SwiftPM dependencies (`Package.swift` has no `dependencies`), so the only
       # thing worth caching is compiled output — keyed on the sources, since a stale
-      # `.build` against changed sources just gets rebuilt anyway.
-      - name: "💾 Cache SwiftPM build"
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # `.build` against changed sources just gets rebuilt anyway. PR runs restore only:
+      # see `wallet-rust`.
+      - name: "💾 Restore SwiftPM build"
+        id: spm-build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sdk/ios/.build
           key: ${{ runner.os }}-spm-frak-sdk-${{ hashFiles('sdk/ios/Package.swift', 'sdk/ios/Sources/**', 'sdk/ios/Tests/**') }}
@@ -1006,6 +1042,13 @@ jobs:
       # Runs the suites on an iOS simulator, then on the macOS host.
       - name: "🧪 Tests"
         run: bun run --cwd sdk/ios test
+
+      - name: "💾 Save SwiftPM build"
+        if: github.event_name == 'push' && steps.spm-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sdk/ios/.build
+          key: ${{ steps.spm-build-cache.outputs.cache-primary-key }}
 
   # ── Wallet iOS app ──────────────────────────────────────
   # The `tauri-mobile-release.yml` device build, minus frontend, signing and upload:
@@ -1044,9 +1087,13 @@ jobs:
           workspaces: apps/wallet/src-tauri
           prefix-key: "v2-xcode27-rust-ios"
           cache-on-failure: true
+          # PR runs restore only: see `wallet-rust`.
+          save-if: ${{ github.event_name == 'push' }}
       # Same key as the release job: both hold the same global SwiftPM artifacts.
-      - name: "💾 Cache SwiftPM artifacts"
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # PR runs restore only: see `wallet-rust`.
+      - name: "💾 Restore SwiftPM artifacts"
+        id: spm-artifacts-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -1084,3 +1131,11 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "256"
           CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
+      - name: "💾 Save SwiftPM artifacts"
+        if: github.event_name == 'push' && steps.spm-artifacts-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: ${{ steps.spm-artifacts-cache.outputs.cache-primary-key }}
