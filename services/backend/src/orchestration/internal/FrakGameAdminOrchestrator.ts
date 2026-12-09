@@ -17,6 +17,7 @@ import type { GameDrawRepository } from "../../domain/game/repositories/GameDraw
 import type { GameRepository } from "../../domain/game/repositories/GameRepository";
 import type { DrawEntry, GameStatus } from "../../domain/game/schemas";
 import { type TicketBreakdown, totalTickets } from "../../domain/game/tickets";
+import { isGameOpen } from "../../domain/game/utils";
 import { type DrawCheck, verifyPublicDraw } from "../../domain/game/verify";
 import type { IdentityRepository } from "../../domain/identity/repositories/IdentityRepository";
 import type { InstagramLinkRepository } from "../../domain/instagram/repositories/InstagramLinkRepository";
@@ -34,6 +35,7 @@ import { interactionTypes } from "../../domain/rewards/schemas";
 import type { DnsCheckRepository } from "../../infrastructure/dns/DnsCheckRepository";
 import type { GameDrawOrchestrator } from "../game/GameDrawOrchestrator";
 import type { GamePlayerOrchestrator } from "../game/GamePlayerOrchestrator";
+import type { NotificationOrchestrator } from "../NotificationOrchestrator";
 import type {
     CreateGameInput,
     FrakGameSetup,
@@ -138,7 +140,8 @@ export class FrakGameAdminOrchestrator {
         private readonly identities: IdentityRepository,
         private readonly instagramLinks: InstagramLinkRepository,
         private readonly instagramPendingLinks: InstagramPendingLinkRepository,
-        private readonly assetLogs: AssetLogRepository
+        private readonly assetLogs: AssetLogRepository,
+        private readonly notifications: NotificationOrchestrator
     ) {}
 
     async setup(): Promise<FrakGameSetup> {
@@ -247,6 +250,7 @@ export class FrakGameAdminOrchestrator {
                     },
                     rule: rule && ruleSummary(rule),
                     participants: counts.get(game.id) ?? 0,
+                    announcedAt: game.announcedAt,
                     draw: draw
                         ? {
                               status: draw.status,
@@ -340,6 +344,37 @@ export class FrakGameAdminOrchestrator {
         if (!updated)
             throw HttpError.notFound("GAME_NOT_FOUND", "No such game");
         return updated;
+    }
+
+    /** Pushes the open game to every wallet, once: 409 `GAME_NOT_OPEN` or `GAME_ALREADY_ANNOUNCED` otherwise. */
+    async announce(
+        gameId: string,
+        now = new Date()
+    ): Promise<{ announcedAt: Date; recipients: number }> {
+        const game = await this.requireGame(gameId);
+        if (game.announcedAt) {
+            throw HttpError.conflict(
+                "GAME_ALREADY_ANNOUNCED",
+                "This game was already announced"
+            );
+        }
+        if (!isGameOpen(game, now)) {
+            throw HttpError.conflict(
+                "GAME_NOT_OPEN",
+                "Announce the game once it is open and active"
+            );
+        }
+        const claimed = await this.games.markAnnounced(game.id, now);
+        if (!claimed) {
+            throw HttpError.conflict(
+                "GAME_ALREADY_ANNOUNCED",
+                "This game was announced or closed meanwhile"
+            );
+        }
+        const recipients = await this.notifications.announceGameOpened(
+            game.prizeAmount
+        );
+        return { announcedAt: now, recipients };
     }
 
     async findGameByCode(raw: string): Promise<GameSelect> {

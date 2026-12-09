@@ -31,6 +31,7 @@ type CheckboxProps = ComponentPropsWithRef<typeof Root> & {
     size?: "m" | "l";
 };
 
+/** Checkbox (Radix) with checked, unchecked and indeterminate states in two sizes. */
 export function Checkbox({
     ref,
     className,

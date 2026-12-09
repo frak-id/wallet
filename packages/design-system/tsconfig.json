@@ -17,6 +17,13 @@
         "verbatimModuleSyntax": true,
         "types": ["vitest/globals", "@testing-library/jest-dom"]
     },
-    "include": ["**/*.d.ts", "**/*.ts", "**/*.tsx", "../../types/**/*.d.ts"],
+    "include": [
+        "**/*.d.ts",
+        "**/*.ts",
+        "**/*.tsx",
+        ".storybook/**/*.ts",
+        ".storybook/**/*.tsx",
+        "../../types/**/*.d.ts"
+    ],
     "exclude": ["node_modules"]
 }

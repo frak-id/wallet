@@ -194,22 +194,30 @@ export function publishSdk(options: {
     log?: (line: string) => void;
 }): void {
     const { root, run, tag, dryRun = false, log = console.log } = options;
-    for (const dir of PACKAGE_DIRS) {
-        const cwd = path.join(root, dir);
-        const { name, version }: Manifest = JSON.parse(
-            readFileSync(path.join(cwd, "package.json"), "utf8")
-        );
-        const id = `${name}@${version}`;
-        if (
-            !dryRun &&
-            isOnRegistry(version, run("npm", ["view", id, "version", "--json"]))
-        ) {
-            log(`⏭️  ${id} already on the registry, skipped`);
-            continue;
-        }
-        const dest = mkdtempSync(path.join(tmpdir(), "publish-sdk-"));
-        try {
-            const packageDir = packForRegistry(id, cwd, dest, run);
+    const work = mkdtempSync(path.join(tmpdir(), "publish-sdk-"));
+    try {
+        // Every package is packed and checked before the first publish, so a failing check leaves no partial release.
+        const ready = PACKAGE_DIRS.flatMap((dir, index) => {
+            const cwd = path.join(root, dir);
+            const { name, version }: Manifest = JSON.parse(
+                readFileSync(path.join(cwd, "package.json"), "utf8")
+            );
+            const id = `${name}@${version}`;
+            if (
+                !dryRun &&
+                isOnRegistry(
+                    version,
+                    run("npm", ["view", id, "version", "--json"])
+                )
+            ) {
+                log(`⏭️  ${id} already on the registry, skipped`);
+                return [];
+            }
+            const dest = path.join(work, String(index));
+            mkdirSync(dest);
+            return [{ id, packageDir: packForRegistry(id, cwd, dest, run) }];
+        });
+        for (const { id, packageDir } of ready) {
             if (dryRun) {
                 log(`🔎 ${id} packs with loadable exports`);
                 continue;
@@ -226,9 +234,9 @@ export function publishSdk(options: {
             succeed(`npm publish ${id}`, published);
             // npm's output carries the provenance / transparency-log URL.
             log(`✅ ${id} published\n${output(published)}`);
-        } finally {
-            rmSync(dest, { recursive: true, force: true });
         }
+    } finally {
+        rmSync(work, { recursive: true, force: true });
     }
 }
 

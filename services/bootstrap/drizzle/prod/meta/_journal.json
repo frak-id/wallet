@@ -176,6 +176,13 @@
             "when": 1793636966127,
             "tag": "0024_violet_quicksilver",
             "breakpoints": true
+        },
+        {
+            "idx": 25,
+            "version": "7",
+            "when": 1796810126362,
+            "tag": "0025_warm_nighthawk",
+            "breakpoints": true
         }
     ]
 }

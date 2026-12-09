@@ -8,6 +8,7 @@ import {
     alertDialogTitleStyle,
 } from "./alertDialog.css";
 
+/** Modal that interrupts for a confirmation, such as a destructive action (Radix); compose with `AlertDialogContent`, `AlertDialogAction` and `AlertDialogCancel`. */
 export const AlertDialog = RadixAlertDialog.Root;
 
 export const AlertDialogTrigger = RadixAlertDialog.Trigger;

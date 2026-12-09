@@ -9,6 +9,7 @@ type SpinnerProps = {
     className?: string;
 };
 
+/** Indeterminate loading indicator in three sizes. */
 export function Spinner({ size = "m", className }: SpinnerProps) {
     const combinedClassName = clsx(spinnerStyles({ size }), className);
 

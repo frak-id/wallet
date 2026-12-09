@@ -281,6 +281,7 @@ const BarChartCore = memo(function BarChartCore({
     );
 });
 
+/** Categorical bar chart; compose with `Bar`, `BarXAxis`, `NumericYAxis`, `ReferenceLine` and `ChartTooltip`. */
 export function BarChart({
     data,
     margin,

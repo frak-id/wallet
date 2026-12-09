@@ -88,6 +88,7 @@ export const GameAdminSchema = t.Object({
     ),
     rule: Nullable(FrakRuleSummarySchema),
     participants: t.Number(),
+    announcedAt: Nullable(t.Date()),
     draw: Nullable(
         t.Object({
             status: DrawStatusSchema,
@@ -97,6 +98,11 @@ export const GameAdminSchema = t.Object({
     ),
 });
 export type GameAdmin = Static<typeof GameAdminSchema>;
+
+export const AnnounceGameResponseSchema = t.Object({
+    announcedAt: t.Date(),
+    recipients: t.Number(),
+});
 
 export const GameAdminListSchema = t.Object({
     games: t.Array(GameAdminSchema),

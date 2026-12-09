@@ -10,6 +10,7 @@ type StatCardProps = {
     highlighted?: boolean;
 };
 
+/** Metric tile: a large amount with a label, optionally highlighted or with an icon. */
 export function StatCard({
     amount,
     label,

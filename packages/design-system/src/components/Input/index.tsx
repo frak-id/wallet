@@ -39,6 +39,7 @@ type InputProps = Omit<
     ref?: Ref<HTMLInputElement>;
 };
 
+/** Single-line text field in default, bare and soft variants, with optional label, hint, error state and side slots. */
 export function Input({
     variant = "default",
     length,

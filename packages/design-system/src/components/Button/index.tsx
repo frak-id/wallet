@@ -33,6 +33,7 @@ type ButtonAsAnchor = AnchorHTMLAttributes<HTMLAnchorElement> &
 
 export type ButtonProps = ButtonAsButton | ButtonAsAnchor;
 
+/** Pill-shaped action control in five variants; renders a `<button>`, or a link with `as="a"`. */
 export function Button(props: ButtonProps) {
     const {
         as = "button",

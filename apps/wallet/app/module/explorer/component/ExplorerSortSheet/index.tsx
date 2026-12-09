@@ -50,15 +50,13 @@ export function ExplorerSortSheet({
 
     return (
         <Drawer open={open} onOpenChange={onOpenChange}>
-            <DrawerContent hideHandle={true} edgeToEdge={true} surface="muted">
+            <DrawerContent edgeToEdge={true} surface="muted">
                 {/* Visually-hidden accessible name for the dialog; the visible
                     heading below carries the DS typography (ResponsiveModal
                     pattern). */}
                 <DrawerTitle className={visuallyHidden}>
                     {t("explorer.sort.title")}
                 </DrawerTitle>
-
-                <span className={styles.knobBar} aria-hidden="true" />
 
                 <div className={styles.content}>
                     <Text variant="heading2" weight="bold">

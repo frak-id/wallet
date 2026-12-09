@@ -259,11 +259,11 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                     view.daysRemaining != null &&
                     view.formattedEndDate && (
                         <Text
-                            variant="bodySmall"
+                            variant="caption"
                             weight="medium"
                             className={styles.endDate}
                         >
-                            <ClockIcon width={16} height={16} />
+                            <ClockIcon width={14} height={14} />
                             {t("explorer.detail.endDateBadge", {
                                 date: view.formattedEndDate,
                                 days: view.daysRemaining,

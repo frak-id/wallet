@@ -56,6 +56,7 @@ export type StackProps = AriaAttributes & {
     children?: ReactNode;
 };
 
+/** Vertical layout primitive: stacks children with a token-based gap and optional alignment. */
 export function Stack({
     space,
     padding,

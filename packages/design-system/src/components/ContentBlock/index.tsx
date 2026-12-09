@@ -21,6 +21,7 @@ export type ContentBlockProps = {
     className?: string;
 };
 
+/** Centres or left-aligns content inside a maximum width. */
 export function ContentBlock({
     children,
     maxWidth,

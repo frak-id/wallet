@@ -7,6 +7,7 @@ import {
 import { OrchestrationContext } from "../../../orchestration/context";
 import { parseFrakMerchantOwner } from "../../../orchestration/internal";
 import {
+    AnnounceGameResponseSchema,
     CreateGameBodySchema,
     DrawVerificationSchema,
     FrakGameSetupSchema,
@@ -99,6 +100,16 @@ export const internalGameRoutes = new Elysia({ prefix: "/game" })
             params: GameIdParamSchema,
             body: SetGameStatusBodySchema,
             response: { 200: t.Object({ status: GameStatusSchema }) },
+        }
+    )
+    .post(
+        "/:gameId/announce",
+        ({ params }) => admin().announce(params.gameId),
+        {
+            // Pushes to every wallet: sensitive like a merchant broadcast.
+            requireStepUp: true,
+            params: GameIdParamSchema,
+            response: { 200: AnnounceGameResponseSchema },
         }
     )
     .get(

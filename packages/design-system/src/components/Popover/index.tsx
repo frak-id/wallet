@@ -3,6 +3,7 @@ import clsx from "clsx";
 import type { ComponentPropsWithRef } from "react";
 import { popoverContentStyle } from "./popover.css";
 
+/** Floating panel anchored to a trigger (Radix); compose with `PopoverTrigger` and `PopoverContent`. */
 export const Popover = RadixPopover.Root;
 
 export const PopoverTrigger = RadixPopover.Trigger;
