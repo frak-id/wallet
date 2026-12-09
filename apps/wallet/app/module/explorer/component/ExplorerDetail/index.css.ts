@@ -165,37 +165,26 @@ export const heroImage = style({
     objectPosition: "center",
 });
 
-/**
- * End date — bottom-left of hero, no badge background.
- */
-export const endDate = style({
+/** Dark pill over the hero photo, readable on light and dark images alike. */
+const heroBadge = style({
     position: "absolute",
     bottom: heroBadgeBottom,
-    left: alias.spacing.m,
-    display: "inline-flex",
-    alignItems: "center",
-    gap: alias.spacing.xs,
-    color: vars.text.onAction,
-    opacity: 0.8,
-});
-
-/**
- * Image count badge — bottom-right of hero.
- */
-export const imageCountBadge = style({
-    position: "absolute",
-    bottom: heroBadgeBottom,
-    right: alias.spacing.m,
     display: "inline-flex",
     alignItems: "center",
     gap: alias.spacing.xxs,
-    padding: "6px 10px",
+    height: 28,
+    padding: "0 10px",
     borderRadius: alias.cornerRadius.full,
     backgroundColor: "rgba(0, 0, 0, 0.7)",
     backdropFilter: "blur(16px)",
     color: vars.text.onAction,
+    // `heroImage` is z-index 1 too; without it the photo paints over the badge.
     zIndex: 1,
 });
+
+export const endDate = style([heroBadge, { left: alias.spacing.m }]);
+
+export const imageCountBadge = style([heroBadge, { right: alias.spacing.m }]);
 
 /**
  * Body content area.
