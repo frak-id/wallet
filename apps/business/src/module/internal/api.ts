@@ -176,6 +176,13 @@ export function useSetGameStatus(gameId: string) {
     );
 }
 
+export function useAnnounceGame(gameId: string) {
+    return useInvalidating(
+        async () => unwrap(await api().game({ gameId }).announce.post()),
+        () => [internalKeys.games]
+    );
+}
+
 export function useRunDraws() {
     return useInvalidating(
         async () => unwrap(await api().game["run-draws"].post()),

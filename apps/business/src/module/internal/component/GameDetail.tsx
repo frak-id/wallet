@@ -17,8 +17,13 @@ import type { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { KpiCard } from "@/module/campaigns/component/KpiCard";
+import { Button } from "@/module/common/component/Button";
 import { LinkButton } from "@/module/common/component/LinkButton";
-import { gamePlayersQueryOptions, gamesQueryOptions } from "../api";
+import {
+    gamePlayersQueryOptions,
+    gamesQueryOptions,
+    useAnnounceGame,
+} from "../api";
 import {
     formatCount,
     formatDateTime,
@@ -32,7 +37,7 @@ import { DrawPanel } from "./DrawPanel";
 import { PauseToggle } from "./GamesSection";
 import { PlayersTable } from "./PlayersTable";
 import { GamePhaseBadge } from "./StatusBadges";
-import { Panel } from "./ui";
+import { ConfirmAction, Panel } from "./ui";
 
 const SOURCE_COLOR: Record<TicketSource, string> = {
     join: vars.icon.tertiary,
@@ -113,8 +118,44 @@ function GameHeader({ game }: { game: GameAdmin }) {
                         .join(" · ")}
                 </Text>
             </Stack>
-            <PauseToggle game={game} />
+            <Inline space="s" alignY="center">
+                <AnnounceGame game={game} />
+                <PauseToggle game={game} />
+            </Inline>
         </Spread>
+    );
+}
+
+export function AnnounceGame({ game }: { game: GameAdmin }) {
+    const { t, i18n } = useTranslation();
+    const announce = useAnnounceGame(game.id);
+    if (announce.data || game.announcedAt) {
+        return (
+            <Text variant="bodySmall" color="secondary">
+                {announce.data
+                    ? t("internal.game.announce.sentTo", {
+                          count: announce.data.recipients,
+                      })
+                    : t("internal.game.announce.sentAt", {
+                          date: formatDateTime(game.announcedAt, i18n.language),
+                      })}
+            </Text>
+        );
+    }
+    if (gamePhase(game) !== "live") return null;
+    return (
+        <ConfirmAction
+            trigger={
+                <Button variant="secondary" size="small">
+                    {t("internal.game.announce.trigger")}
+                </Button>
+            }
+            title={t("internal.game.announce.title")}
+            description={t("internal.game.announce.description")}
+            confirmLabel={t("internal.game.announce.confirm")}
+            mutation={announce}
+            variables={undefined}
+        />
     );
 }
 

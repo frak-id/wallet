@@ -197,6 +197,87 @@ describe("NotificationsService", () => {
         });
     });
 
+    describe("broadcastAndStore", () => {
+        const insertedRows = () =>
+            vi
+                .mocked(dbMock.insert)
+                .mock.results.flatMap(({ value }) =>
+                    value.values.mock.calls.flatMap(
+                        ([rows]: [unknown[]]) => rows
+                    )
+                );
+
+        it("sends to every token and stores one localised row per wallet", async () => {
+            vi.mocked(dbMock.insert).mockClear();
+            dbMock.__setFindManyResponse(() =>
+                Promise.resolve([
+                    { ...mockWebPushTokens[0], locale: "en" },
+                    { ...mockWebPushTokens[1], locale: "fr" },
+                    { ...mockFcmTokens[0], locale: "en" },
+                    { ...mockFcmTokens[1], locale: "fr" },
+                ])
+            );
+
+            const recipients = await service.broadcastAndStore({
+                payload: {
+                    en: { title: "New game", body: "Join" },
+                    fr: { title: "Nouveau jeu", body: "Participe" },
+                },
+                type: "game_opened",
+            });
+
+            expect(recipients).toBe(2);
+            expect(webPushMocks.sendNotification).toHaveBeenCalledTimes(2);
+            expect(fcmMocks.sendRequest).toHaveBeenCalledTimes(2);
+            expect(insertedRows()).toEqual([
+                expect.objectContaining({
+                    wallet: mockWebPushTokens[0].wallet,
+                    type: "game_opened",
+                    title: "New game",
+                }),
+                expect.objectContaining({
+                    wallet: mockWebPushTokens[1].wallet,
+                    type: "game_opened",
+                    title: "Nouveau jeu",
+                }),
+            ]);
+        });
+
+        it("stores the rows in batches of 1000", async () => {
+            vi.mocked(dbMock.insert).mockClear();
+            const tokens = Array.from({ length: 2500 }, (_, i) => ({
+                ...mockFcmTokens[0],
+                id: i,
+                wallet: `0x${i.toString(16).padStart(40, "0")}`,
+                endpoint: `fcm-token-${i}`,
+                locale: "fr",
+            }));
+            dbMock.__setFindManyResponse(() => Promise.resolve(tokens));
+
+            const recipients = await service.broadcastAndStore({
+                payload: { title: "Nouveau jeu", body: "Participe" },
+                type: "game_opened",
+            });
+
+            expect(recipients).toBe(2500);
+            expect(dbMock.insert).toHaveBeenCalledTimes(3);
+            expect(insertedRows()).toHaveLength(2500);
+        });
+
+        it("returns 0 and stores nothing without any token", async () => {
+            vi.mocked(dbMock.insert).mockClear();
+            dbMock.__setFindManyResponse(() => Promise.resolve([]));
+
+            const recipients = await service.broadcastAndStore({
+                payload: { title: "Nouveau jeu", body: "Participe" },
+                type: "game_opened",
+            });
+
+            expect(recipients).toBe(0);
+            expect(dbMock.insert).not.toHaveBeenCalled();
+        });
+    });
+
     describe("cleanupExpiredTokens", () => {
         it("should delete expired tokens", async () => {
             await service.cleanupExpiredTokens();

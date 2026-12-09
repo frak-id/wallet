@@ -82,6 +82,23 @@ function gameWonMessage(prizeAmount: number) {
     };
 }
 
+/** The code is posted in the @frak_fr Instagram story; the join page links there. */
+function gameOpenedMessage(prizeAmount: number) {
+    const data = { url: new URL("game/join", walletNotificationUrl).href };
+    return {
+        en: {
+            title: "A new Frak Game is live!",
+            body: `Win ${formatEuros(prizeAmount, "en")}: the code to join is in our Instagram story @frak_fr.`,
+            data,
+        },
+        fr: {
+            title: "Nouveau Jeu Frak !",
+            body: `Tente de gagner ${formatEuros(prizeAmount, "fr")} : le code pour participer est en story sur notre Instagram @frak_fr.`,
+            data,
+        },
+    };
+}
+
 /** Players are in France: the deadline reads in Paris time whatever the server's zone. */
 function formatDeadline(at: Date, locale: string) {
     return new Intl.DateTimeFormat(locale, {
@@ -221,6 +238,14 @@ export class NotificationOrchestrator {
                 "[NotificationOrchestrator] Failed to send promotional notification"
             );
         }
+    }
+
+    /** Pushes the new game to every wallet with notifications on; resolves to how many. */
+    async announceGameOpened(prizeAmount: number): Promise<number> {
+        return this.notificationsService.broadcastAndStore({
+            payload: gameOpenedMessage(prizeAmount),
+            type: "game_opened",
+        });
     }
 
     private async handleNotificationEvent(event: NotificationEvent) {

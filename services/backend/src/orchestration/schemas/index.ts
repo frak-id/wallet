@@ -63,6 +63,7 @@ export {
     ExplorerQueryResultSchema,
 } from "./explorerSchemas";
 export {
+    AnnounceGameResponseSchema,
     type BankOwed,
     CreateGameBodySchema,
     type CreateGameInput,

@@ -20,6 +20,7 @@ const game = (overrides: Partial<GameSelect> = {}): GameSelect => ({
     startsAt: new Date(NOW.getTime() - DAY_MS),
     endsAt: new Date(NOW.getTime() + DAY_MS),
     status: "active",
+    announcedAt: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -44,6 +45,8 @@ function makeOrchestrator(
         activeRules?: object[];
         draw?: Partial<GameDrawSelect> | null;
         payouts?: object[];
+        stored?: Partial<GameSelect>;
+        alreadyAnnounced?: boolean;
     } = {}
 ) {
     const merchant =
@@ -55,6 +58,10 @@ function makeOrchestrator(
         ...values,
     }));
     const createMerchant = vi.fn(async (values: object) => values);
+    const markAnnounced = vi.fn(async (id: string, at: Date) =>
+        opts.alreadyAnnounced ? null : game({ id, announcedAt: at })
+    );
+    const announceGameOpened = vi.fn().mockResolvedValue(3);
     const ticketsOf = vi.fn(async (_game: unknown, groupId: string) => ({
         ...NO_TICKETS,
         join: 1,
@@ -63,12 +70,13 @@ function makeOrchestrator(
     const orchestrator = new FrakGameAdminOrchestrator(
         {
             list: vi.fn().mockResolvedValue(opts.games ?? []),
-            findById: vi.fn(async (id: string) => game({ id })),
+            findById: vi.fn(async (id: string) => game({ id, ...opts.stored })),
             findByReferralCodeId: vi
                 .fn()
                 .mockResolvedValue(opts.gameOnCode ?? null),
             create: createGame,
             setStatus: vi.fn(),
+            markAnnounced,
         } as never,
         {
             findByGameId: vi.fn().mockResolvedValue(opts.draw ?? null),
@@ -126,7 +134,8 @@ function makeOrchestrator(
         { findDeclarations: vi.fn().mockResolvedValue([]) } as never,
         {
             findPayoutStates: vi.fn().mockResolvedValue(opts.payouts ?? []),
-        } as never
+        } as never,
+        { announceGameOpened } as never
     );
     return {
         orchestrator,
@@ -135,6 +144,8 @@ function makeOrchestrator(
         createGame,
         createMerchant,
         ticketsOf,
+        markAnnounced,
+        announceGameOpened,
     };
 }
 
@@ -239,6 +250,74 @@ describe("FrakGameAdminOrchestrator.createGame", () => {
         await expect(
             orchestrator.createGame(input(), NOW)
         ).resolves.toBeDefined();
+    });
+});
+
+describe("FrakGameAdminOrchestrator.announce", () => {
+    it("pushes the prize to every wallet once and stamps the game", async () => {
+        const { orchestrator, markAnnounced, announceGameOpened } =
+            makeOrchestrator({ stored: { prizeAmount: 80 } });
+
+        await expect(orchestrator.announce("game-1", NOW)).resolves.toEqual({
+            announcedAt: NOW,
+            recipients: 3,
+        });
+        expect(markAnnounced).toHaveBeenCalledWith("game-1", NOW);
+        expect(announceGameOpened).toHaveBeenCalledWith(80);
+    });
+
+    it.each([
+        {
+            name: "it has not started",
+            stored: { startsAt: new Date(NOW.getTime() + DAY_MS) },
+        },
+        {
+            name: "it ended",
+            stored: { endsAt: new Date(NOW.getTime() - 1) },
+        },
+        { name: "it is paused", stored: { status: "paused" as const } },
+    ])("409s GAME_NOT_OPEN when $name", async ({ stored }) => {
+        const { orchestrator, markAnnounced, announceGameOpened } =
+            makeOrchestrator({ stored });
+
+        await expect(
+            orchestrator.announce("game-1", NOW)
+        ).rejects.toMatchObject({ status: 409, code: "GAME_NOT_OPEN" });
+        expect(markAnnounced).not.toHaveBeenCalled();
+        expect(announceGameOpened).not.toHaveBeenCalled();
+    });
+
+    it("409s GAME_ALREADY_ANNOUNCED without claiming once the game is stamped, even after it ended", async () => {
+        const { orchestrator, markAnnounced, announceGameOpened } =
+            makeOrchestrator({
+                stored: {
+                    announcedAt: NOW,
+                    endsAt: new Date(NOW.getTime() - 1),
+                },
+            });
+
+        await expect(
+            orchestrator.announce("game-1", NOW)
+        ).rejects.toMatchObject({
+            status: 409,
+            code: "GAME_ALREADY_ANNOUNCED",
+        });
+        expect(markAnnounced).not.toHaveBeenCalled();
+        expect(announceGameOpened).not.toHaveBeenCalled();
+    });
+
+    it("409s GAME_ALREADY_ANNOUNCED and sends nothing when the claim is lost", async () => {
+        const { orchestrator, announceGameOpened } = makeOrchestrator({
+            alreadyAnnounced: true,
+        });
+
+        await expect(
+            orchestrator.announce("game-1", NOW)
+        ).rejects.toMatchObject({
+            status: 409,
+            code: "GAME_ALREADY_ANNOUNCED",
+        });
+        expect(announceGameOpened).not.toHaveBeenCalled();
     });
 });
 
