@@ -45,9 +45,9 @@ describe("Drawer", () => {
     });
 
     it.each([
-        ["draws the handle inside the panel, above the content", false, 1],
-        ["drops the handle with hideHandle", true, 0],
-    ])("%s", async (_, hideHandle, handles) => {
+        ["puts the handle in the panel, above the scrolling body", false],
+        ["drops the handle with hideHandle", true],
+    ])("%s", async (_, hideHandle) => {
         render(
             <Drawer open>
                 <DrawerContent hideHandle={hideHandle}>
@@ -56,11 +56,13 @@ describe("Drawer", () => {
                 </DrawerContent>
             </Drawer>
         );
-        const panel = (await screen.findByText("Drawer title")).parentElement;
-        const decorative = panel?.querySelectorAll(
-            ":scope > [aria-hidden='true']"
-        );
-        expect(decorative).toHaveLength(handles);
-        if (handles) expect(panel?.firstElementChild).toBe(decorative?.[0]);
+        const body = (await screen.findByText("Drawer title")).parentElement;
+        const panel = body?.parentElement;
+        const handles = panel?.querySelectorAll("[aria-hidden='true']");
+        expect(handles).toHaveLength(hideHandle ? 0 : 1);
+        if (!hideHandle) {
+            expect(panel?.firstElementChild).toBe(handles?.[0]);
+            expect(handles?.[0]?.nextElementSibling).toBe(body);
+        }
     });
 });
