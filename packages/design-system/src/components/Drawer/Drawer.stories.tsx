@@ -2,8 +2,10 @@ import { Button } from "@frak-labs/design-system/components/Button";
 import {
     Drawer,
     DrawerContent,
+    DrawerDescription,
     DrawerFooter,
     DrawerHeader,
+    DrawerTitle,
     DrawerTrigger,
 } from "@frak-labs/design-system/components/Drawer";
 import { Stack } from "@frak-labs/design-system/components/Stack";
@@ -20,7 +22,10 @@ function Example({
 }: {
     title: string;
     body: string;
-} & Pick<ComponentProps<typeof DrawerContent>, "surface" | "edgeToEdge">) {
+} & Pick<
+    ComponentProps<typeof DrawerContent>,
+    "surface" | "edgeToEdge" | "hideHandle"
+>) {
     return (
         <Drawer>
             <DrawerTrigger asChild>
@@ -29,8 +34,12 @@ function Example({
             <DrawerContent {...content}>
                 <Stack space="m">
                     <DrawerHeader>
-                        <Text variant="heading4">{title}</Text>
-                        <Text color="secondary">{body}</Text>
+                        <DrawerTitle asChild>
+                            <Text variant="heading4">{title}</Text>
+                        </DrawerTitle>
+                        <DrawerDescription asChild>
+                            <Text color="secondary">{body}</Text>
+                        </DrawerDescription>
                     </DrawerHeader>
                     <DrawerFooter>
                         <Button>Continue</Button>
@@ -44,7 +53,14 @@ function Example({
 const meta = preview.meta({
     title: "Overlays/Drawer",
     component: Drawer,
-    subcomponents: { DrawerTrigger, DrawerContent, DrawerHeader, DrawerFooter },
+    subcomponents: {
+        DrawerTrigger,
+        DrawerContent,
+        DrawerHeader,
+        DrawerTitle,
+        DrawerDescription,
+        DrawerFooter,
+    },
     play: openOverlay,
 });
 
@@ -79,6 +95,16 @@ export const LongUnbreakable = meta.story({
         <Example
             title={fixtures.unbreakableEmail}
             body={fixtures.unbreakableEmail}
+        />
+    ),
+});
+
+export const WithoutHandle = meta.story({
+    render: () => (
+        <Example
+            title="Sort by"
+            body="Pick the order of the list."
+            hideHandle
         />
     ),
 });

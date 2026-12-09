@@ -152,6 +152,22 @@ async function tabThrough(page: Page) {
     return { stops, found };
 }
 
+/** ARIA requires a dialog to have a name, and Radix Dialog 1.3 does not warn when `Title` is missing. */
+async function checkOverlayName(page: Page) {
+    const unnamed = await page.locator(DIALOG).evaluateAll(
+        (dialogs) =>
+            dialogs.filter((dialog) => {
+                if (dialog.getAttribute("aria-label")?.trim()) return false;
+                const ids =
+                    dialog.getAttribute("aria-labelledby")?.split(/\s+/) ?? [];
+                return !ids.some((id) =>
+                    document.getElementById(id)?.textContent?.trim()
+                );
+            }).length
+    );
+    return unnamed > 0 ? ["open dialog has no accessible name"] : [];
+}
+
 /** Measures the overlay the play function opened, then closes it with Escape. */
 async function checkOpenOverlay(page: Page) {
     const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
@@ -307,6 +323,7 @@ for (const story of stories) {
         add("overflow", overflow ? [overflow] : []);
         const clipped = await page.evaluate(readClipping);
         add("clip", clipped ? [clipped] : []);
+        add("name", await checkOverlayName(page));
         add("overlay", await checkOpenOverlay(page));
         add("focus", await checkFocus(page, root, browserName));
         add("pointer", await checkPointer(page, root));

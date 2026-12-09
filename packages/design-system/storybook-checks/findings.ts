@@ -3,6 +3,7 @@ export const findingKinds = [
     "clip",
     "focus",
     "overlay",
+    "name",
     "pointer",
 ] as const;
 export type FindingKind = (typeof findingKinds)[number];
