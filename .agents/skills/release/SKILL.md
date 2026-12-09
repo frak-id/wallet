@@ -74,6 +74,20 @@ because the release workflow checks the version sites of the tagged tree
 `release(sdk): cut the <platform> SDK at <x.y.z>`. PHP plugins need nothing
 here: their release PR targets `main` after the merge.
 
+**Check the prod migration.** Dev work never touches `drizzle/prod/`
+(`services/bootstrap/AGENTS.md`), so the prod migration is generated on `dev`
+right before the release:
+
+```bash
+git diff --name-only --diff-filter=A origin/main...origin/dev -- 'services/bootstrap/drizzle/*.sql'
+```
+
+New `.sql` under `drizzle/dev/` with none under `drizzle/prod/` means it is
+missing, and the release would ship schema code onto an unmigrated prod database.
+It must land on `dev` first, as one migration: `bun -F @frak-labs/bootstrap
+db:generate:prod` (needs `.env.prod`), commit `chore(db): prod migration`. Ask
+the user who runs it; never open the release PR without it.
+
 ## Phase 1: bring `main` into `dev` (only with divergence)
 
 `main` gets commits `dev` lacks from mobile store releases and Version Packages

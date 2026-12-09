@@ -50,7 +50,7 @@ constructor(repo?: IdentityRepository) { this.repo = repo ?? new IdentityReposit
 ## Non-Obvious Patterns
 - **Use `{Domain}Context.services.*` everywhere** — never `new Service()` in API handlers.
 - **Drizzle schemas live per-domain** (`src/domain/*/db/schema.ts`) — no central `schema.ts`. Not every domain has one (e.g. `wallet`, `campaign-bank`, `media` are DB-less).
-- **DB Migration generation are always human generated** - Never generate or write drizzle migration, it will be done by the db team.
+- **Migrations: at most one per env per change, never a prod one during dev work** (hotfix only). Schema edits live here, migrations in `services/bootstrap/drizzle/` — the full rule is in `services/bootstrap/AGENTS.md`.
 - **WebAuthn credentials live in libSQL/Turso** (`src/domain/auth/db/schema.ts` uses `sqliteTable`). Append-only, shared across environments. PostgreSQL backs every other domain. Migration config (`drizzle-libsql.config.ts`) lives in `services/bootstrap/`.
 - **Macro pattern** = reusable Elysia middleware (auth, rate limit, CORS) in `src/infrastructure/macro/`.
 - **Path aliases**: `@backend-utils`, `@backend-infrastructure/*`, `@backend-domain/*` (see tsconfig).
