@@ -85,6 +85,8 @@ function CampaignInfoCards({
 }) {
     const { t } = useTranslation();
     const { purchase } = offer;
+    const welcome = purchase?.source === "welcome" ? purchase : undefined;
+    const total = welcome ? welcome.total : purchase?.cashback;
     return (
         <>
             {view.status === "upcoming" && view.formattedStartDate && (
@@ -103,23 +105,23 @@ function CampaignInfoCards({
                 <OfferSection
                     title={t("explorer.offer.purchaseTitle")}
                     note={
-                        purchase.welcomeBonus &&
+                        welcome &&
                         t(
-                            purchase.cashback
+                            welcome.cashback
                                 ? "explorer.offer.welcomeBonusNote"
                                 : "explorer.offer.welcomeBonusOnlyNote",
                             { name: merchantName }
                         )
                     }
                 >
-                    {purchase.total ? (
+                    {total ? (
                         <RewardRow
                             labelKey={
-                                purchase.welcomeBonus
+                                welcome
                                     ? "explorer.offer.welcomeBonus"
                                     : "explorer.offer.cashback"
                             }
-                            reward={purchase.total}
+                            reward={total}
                             minPurchase={view.minPurchaseAmount}
                         />
                     ) : (

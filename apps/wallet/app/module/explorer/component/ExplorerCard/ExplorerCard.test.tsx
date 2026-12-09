@@ -50,7 +50,12 @@ function merchant(): ExplorerMerchantItem {
 describe("ExplorerCard", () => {
     test("shows the first-purchase amount and the sharing amount", () => {
         mockOffer.mockReturnValue({
-            purchase: { cashback: fixed, welcomeBonus: fixed, amount: "10 €" },
+            purchase: {
+                source: "welcome",
+                cashback: fixed,
+                welcomeBonus: fixed,
+                amount: "10 €",
+            },
             share: { amount: "5 €" },
         });
 
@@ -66,7 +71,7 @@ describe("ExplorerCard", () => {
 
     test("shows plain cashback when there is no welcome bonus", () => {
         mockOffer.mockReturnValue({
-            purchase: { cashback: fixed, amount: "5 €" },
+            purchase: { source: "standard", cashback: fixed, amount: "5 €" },
         });
 
         const { getByText } = render(<ExplorerCard merchant={merchant()} />);

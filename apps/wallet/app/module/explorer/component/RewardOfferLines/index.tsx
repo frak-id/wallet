@@ -27,17 +27,18 @@ export function RewardOfferLines({
     const { purchase, share } = offer;
     const shareAmount = share?.amount;
     const iconSize = size === "body" ? 18 : 16;
+    const isWelcome = purchase?.source === "welcome";
 
     return (
         <Stack space="xxs">
             {purchase && (
                 <OfferLine
-                    icon={purchase.welcomeBonus ? CoinsIcon : CartIcon}
+                    icon={isWelcome ? CoinsIcon : CartIcon}
                     iconSize={iconSize}
                     size={size}
-                    highlight={!!purchase.welcomeBonus}
+                    highlight={isWelcome}
                     text={t(
-                        purchase.welcomeBonus
+                        isWelcome
                             ? "explorer.offer.purchaseFirst"
                             : "explorer.offer.purchase",
                         { amount: purchase.amount }
