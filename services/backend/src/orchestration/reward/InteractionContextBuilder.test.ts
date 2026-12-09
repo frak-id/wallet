@@ -1,12 +1,18 @@
+import type { Address } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import type { ReferralLinkRepository } from "../../domain/attribution/repositories/ReferralLinkRepository";
+import { FRAK_REFERRAL_IDENTITY_GROUP_ID } from "../../domain/referral-code/constants";
 import type { InteractionLogSelect } from "../../domain/rewards/db/schema";
 import type { PurchasePayload } from "../../domain/rewards/types";
 import { InteractionContextBuilder } from "./InteractionContextBuilder";
 
-const buildBuilder = () => {
+const WALLET = "0x0000000000000000000000000000000000000001" as Address;
+
+const buildBuilder = (
+    link: { id: string; referrerIdentityGroupId: string } | null = null
+) => {
     const referralLinkRepository = {
-        findReferrerForReferee: vi.fn().mockResolvedValue(null),
+        findReferrerForReferee: vi.fn().mockResolvedValue(link),
     } as unknown as ReferralLinkRepository;
 
     return new InteractionContextBuilder(referralLinkRepository);
@@ -92,4 +98,51 @@ describe("InteractionContextBuilder", () => {
             });
         }
     );
+
+    describe("direct referrer", () => {
+        const interaction = {
+            type: "referral",
+            payload: {},
+        } as InteractionLogSelect;
+
+        it("is Frak, with no link id, for a user with a wallet and no link", async () => {
+            const result = await buildBuilder().build(
+                interaction,
+                "merchant-1",
+                "identity-1",
+                WALLET
+            );
+
+            expect(result.context.attribution?.referrerIdentityGroupId).toBe(
+                FRAK_REFERRAL_IDENTITY_GROUP_ID
+            );
+            expect(result.referralLinkId).toBeNull();
+        });
+
+        it("is null without a wallet and without a link", async () => {
+            const result = await buildBuilder().build(
+                interaction,
+                "merchant-1",
+                "identity-1",
+                null
+            );
+
+            expect(
+                result.context.attribution?.referrerIdentityGroupId
+            ).toBeNull();
+            expect(result.referralLinkId).toBeNull();
+        });
+
+        it("is the real link referrer when a link exists", async () => {
+            const result = await buildBuilder({
+                id: "link-1",
+                referrerIdentityGroupId: "friend",
+            }).build(interaction, "merchant-1", "identity-1", WALLET);
+
+            expect(result.context.attribution?.referrerIdentityGroupId).toBe(
+                "friend"
+            );
+            expect(result.referralLinkId).toBe("link-1");
+        });
+    });
 });

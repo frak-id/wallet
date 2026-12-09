@@ -402,12 +402,6 @@
                     "description": "You'll no longer benefit from this code on your future purchases. You can add a new one at any time.",
                     "confirmCta": "Delete the code",
                     "cancelCta": "Cancel"
-                },
-                "replaceFrak": {
-                    "title": "Replace your\nFrak code?",
-                    "description": "By using this referral code, you lose your exclusive cashback on your first purchase at every brand.",
-                    "confirmCta": "Use this code",
-                    "cancelCta": "Keep my cashback"
                 }
             }
         },
@@ -750,8 +744,8 @@
                 "legal": "FRAK's <termsLink>terms and conditions</termsLink> apply."
             },
             "frakBonus": {
-                "title": "Your exclusive cashback",
-                "description": "You're one of our first members — enjoy an exclusive cashback bonus on your first purchase at participating brands."
+                "title": "Cashback on your first purchase",
+                "description": "Enjoy a cashback bonus on your first purchase at each partner brand."
             }
         },
         "stats": {
@@ -969,7 +963,6 @@
             "placeholder": "Ex: LOLA10",
             "submitCta": "Apply code",
             "appliedToast": "Referral code applied",
-            "frakAppliedToast": "Exclusive cashback unlocked!",
             "paste": "Paste"
         },
         "welcome": {
@@ -1401,7 +1394,7 @@
         "frakBonus": {
             "label": "Welcome bonus",
             "detailTitle": "Your welcome bonus",
-            "detailDescription": "Because you joined Frak with an invitation, Frak passed its referrer reward to you on your first purchase at {{merchant}}."
+            "detailDescription": "Frak passed its referrer reward to you on your first purchase at {{merchant}}, as a welcome to Frak."
         },
         "gamePrize": {
             "label": "Draw prize",
@@ -1669,8 +1662,8 @@
             "purchaseFirst": "{{amount}} cashback on your first purchase",
             "cashback": "Your cashback",
             "welcomeBonus": "First-purchase cashback",
-            "welcomeBonusNote": "Your cashback plus a one-time bonus from your Frak invitation, paid into your wallet after your first purchase at {{name}}.",
-            "welcomeBonusOnlyNote": "A one-time bonus from your Frak invitation, paid into your wallet after your first purchase at {{name}}."
+            "welcomeBonusNote": "Your cashback plus a one-time welcome bonus from Frak, paid into your wallet after your first purchase at {{name}}.",
+            "welcomeBonusOnlyNote": "A one-time welcome bonus from Frak, paid into your wallet after your first purchase at {{name}}."
         }
     },
     "version": {

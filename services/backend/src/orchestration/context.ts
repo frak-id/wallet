@@ -51,8 +51,8 @@ import {
 } from "./identity";
 import { InteractionSubmissionOrchestrator } from "./interaction-submission";
 import {
+    CashbackRecapOrchestrator,
     FrakBankAdminOrchestrator,
-    FrakCodeAdminOrchestrator,
     FrakGameAdminOrchestrator,
     IdentityLookupOrchestrator,
 } from "./internal";
@@ -250,13 +250,6 @@ const gameDrawOrchestrator = new GameDrawOrchestrator(
     new DrandClient()
 );
 
-const frakCodeAdminOrchestrator = new FrakCodeAdminOrchestrator(
-    ReferralCodeContext.repositories.referralCode,
-    AttributionContext.repositories.referralLink,
-    GameContext.repositories.game,
-    IdentityContext.repositories.identity
-);
-
 const frakGameAdminOrchestrator = new FrakGameAdminOrchestrator(
     GameContext.repositories.game,
     GameContext.repositories.gameDraw,
@@ -282,6 +275,10 @@ const frakBankAdminOrchestrator = new FrakBankAdminOrchestrator(
     GameContext.repositories.gameDraw,
     tokenMetadataRepository,
     settlementOrchestrator
+);
+
+const cashbackRecapOrchestrator = new CashbackRecapOrchestrator(
+    pricingRepository
 );
 
 const identityLookupOrchestrator = new IdentityLookupOrchestrator(
@@ -390,9 +387,9 @@ export namespace OrchestrationContext {
         referralCodeRedemption: referralCodeRedemptionOrchestrator,
         frakGame: frakGameOrchestrator,
         gameDraw: gameDrawOrchestrator,
-        frakCodeAdmin: frakCodeAdminOrchestrator,
         frakGameAdmin: frakGameAdminOrchestrator,
         frakBankAdmin: frakBankAdminOrchestrator,
+        cashbackRecap: cashbackRecapOrchestrator,
         identityLookup: identityLookupOrchestrator,
         missionUnlock: missionUnlockOrchestrator,
         walletMerge: walletMergeOrchestrator,

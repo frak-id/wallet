@@ -218,7 +218,7 @@ describe("RegisterPage — Frak Game onboarding", () => {
         click("continue");
         expect(screen.getByText("notification-step")).toBeInTheDocument();
         expect(
-            screen.queryByText("onboarding.referral.frakAppliedToast")
+            screen.queryByText("onboarding.referral.appliedToast")
         ).not.toBeInTheDocument();
         const tracked = track.mock.calls.map(([name, props]) => [
             name,
@@ -236,8 +236,8 @@ describe("RegisterPage — Frak Game onboarding", () => {
     test.each([
         { name: "joining a game", result: gameCodeRedeem, to: "/game" },
         {
-            name: "a code with no game",
-            result: { kind: "frak" },
+            name: "a friend's code with no game",
+            result: { kind: "user" },
             to: "/wallet",
         },
     ] as const)("welcome after $name opens $to", async ({ result, to }) => {
@@ -312,7 +312,7 @@ describe("RegisterPage — Frak Game onboarding", () => {
     });
 
     test("a code that joins no game and earns nothing keeps the applied toast", () => {
-        redeem.result = { kind: "frak" };
+        redeem.result = { kind: "user" };
         reachReferralCode();
 
         click("apply");
@@ -320,7 +320,7 @@ describe("RegisterPage — Frak Game onboarding", () => {
         expect(screen.queryByText("game-reward")).not.toBeInTheDocument();
         expect(screen.getByText("notification-step")).toBeInTheDocument();
         expect(
-            screen.getByText("onboarding.referral.frakAppliedToast")
+            screen.getByText("onboarding.referral.appliedToast")
         ).toBeInTheDocument();
     });
 

@@ -476,8 +476,8 @@ export default interface Resources {
         "purchaseFirst": "{{amount}} cashback on your first purchase",
         "purchaseTitle": "When you shop",
         "welcomeBonus": "First-purchase cashback",
-        "welcomeBonusNote": "Your cashback plus a one-time bonus from your Frak invitation, paid into your wallet after your first purchase at {{name}}.",
-        "welcomeBonusOnlyNote": "A one-time bonus from your Frak invitation, paid into your wallet after your first purchase at {{name}}."
+        "welcomeBonusNote": "Your cashback plus a one-time welcome bonus from Frak, paid into your wallet after your first purchase at {{name}}.",
+        "welcomeBonusOnlyNote": "A one-time welcome bonus from Frak, paid into your wallet after your first purchase at {{name}}."
       },
       "pageTitle": "Explorer",
       "sort": {
@@ -1131,7 +1131,6 @@ export default interface Resources {
       "referral": {
         "appliedToast": "Referral code applied",
         "description": "Got a creator code? Enter it here.",
-        "frakAppliedToast": "Exclusive cashback unlocked!",
         "label": "Referral code",
         "paste": "Paste",
         "placeholder": "Ex: LOLA10",
@@ -1189,7 +1188,7 @@ export default interface Resources {
         "updatedAt": "Updated on {{date}} · {{time}}"
       },
       "frakBonus": {
-        "detailDescription": "Because you joined Frak with an invitation, Frak passed its referrer reward to you on your first purchase at {{merchant}}.",
+        "detailDescription": "Frak passed its referrer reward to you on your first purchase at {{merchant}}, as a welcome to Frak.",
         "detailTitle": "Your welcome bonus",
         "label": "Welcome bonus"
       },
@@ -1867,12 +1866,6 @@ export default interface Resources {
           "errorSelf": "You can't use your own code.",
           "label": "Referral code",
           "placeholder": "e.g. LOLA10",
-          "replaceFrak": {
-            "cancelCta": "Keep my cashback",
-            "confirmCta": "Use this code",
-            "description": "By using this referral code, you lose your exclusive cashback on your first purchase at every brand.",
-            "title": "Replace your\nFrak code?"
-          },
           "submitCta": "Apply the code",
           "title": "Got a referral code?"
         },
@@ -2018,8 +2011,8 @@ export default interface Resources {
           "step3Title": "Earn money"
         },
         "frakBonus": {
-          "description": "You're one of our first members — enjoy an exclusive cashback bonus on your first purchase at participating brands.",
-          "title": "Your exclusive cashback"
+          "description": "Enjoy a cashback bonus on your first purchase at each partner brand.",
+          "title": "Cashback on your first purchase"
         },
         "invite": {
           "check1": "Create your referral code.",

@@ -1586,41 +1586,27 @@ export default interface Resources {
           "short": "Short {{amount}}"
         }
       },
-      "codes": {
-        "downloadQr": "Download the QR (SVG)",
-        "issue": {
-          "description": "New users who enter it at signup get Frak as referrer. Open a game on it to make it a game code.",
-          "issued": "Link behind the QR",
-          "submitRandom": "Issue a random code",
-          "submitVanity": "Issue this code",
-          "title": "Issue a Frak code",
-          "vanityLabel": "Vanity code (optional)",
-          "vanityPlaceholder": "6 characters, random if empty"
-        },
-        "revoke": {
-          "confirm": "Revoke",
-          "description": "Nobody can redeem it anymore. Users who already did keep Frak as referrer.",
-          "descriptionGame": "Nobody can redeem it or join its game anymore. Users who already did keep Frak as referrer.",
-          "title": "Revoke {{code}}?",
-          "trigger": "Revoke"
-        },
-        "showQr": "QR",
-        "status": {
-          "active": "Active",
-          "revoked": "Revoked"
+      "cashback": {
+        "description": "What buyers received for their purchases, per brand: the Frak welcome bonus and the referee share of campaigns.",
+        "stats": {
+          "distributed": "Total distributed",
+          "pending": "Pending",
+          "pendingHint": "Held, processing or waiting for funds. Cancelled and expired excluded.",
+          "welcomeBonuses": "Welcome bonuses"
         },
         "table": {
-          "code": "Code",
-          "createdAt": "Issued",
-          "empty": "No Frak code yet",
-          "game": "Game",
-          "redemptions": "Referees",
-          "redemptionsValue": "{{active}} / {{total}}",
-          "status": "Status",
-          "title_one": "{{count}} code",
-          "title_other": "{{count}} codes",
-          "viewGame": "View game"
-        }
+          "brand": "Brand",
+          "empty": "No cashback paid yet",
+          "kindValue": "{{rewards}} · {{amount}}",
+          "lastReward": "Last reward",
+          "pending": "Pending",
+          "referee": "Referee cashback",
+          "title": "By brand",
+          "total": "Total",
+          "users": "Buyers",
+          "welcomeBonus": "Welcome bonus"
+        },
+        "title": "Cashback paid to buyers"
       },
       "draw": {
         "algorithm": "Algorithm",
@@ -1739,10 +1725,9 @@ export default interface Resources {
         },
         "back": "All games",
         "create": {
-          "code": "Frak code",
-          "codePlaceholder": "Pick a code",
+          "code": "Vanity code (optional)",
+          "codePlaceholder": "6 characters, random if empty",
           "endsAt": "Ends",
-          "noFreeCode": "Every active Frak code already has a game: issue one in Referral codes first.",
           "noSponsor": "No sponsor",
           "prizeAmount": "Prize (EUR)",
           "prizeDescription": "Prize description",
@@ -1761,6 +1746,7 @@ export default interface Resources {
           "hours_one": "{{count}} hour",
           "hours_other": "{{count}} hours",
           "prize": "Prize {{amount}}",
+          "showQr": "Show QR",
           "sponsor": "sponsored by {{name}}",
           "startsIn": "Starts in {{time}}",
           "window": "{{start}} → {{end}}"
@@ -1802,6 +1788,10 @@ export default interface Resources {
           "title_one": "{{count}} player",
           "title_other": "{{count}} players",
           "wouldNotCount": "Would not count"
+        },
+        "qr": {
+          "download": "Download the QR (SVG)",
+          "link": "Link behind the QR"
         },
         "resume": "Resume",
         "stats": {
@@ -3152,8 +3142,8 @@ export default interface Resources {
         "internalBank": {
           "nav": "Bank"
         },
-        "internalCodes": {
-          "nav": "Referral codes"
+        "internalCashback": {
+          "nav": "Cashback"
         },
         "internalGame": {
           "nav": "Frak Game"

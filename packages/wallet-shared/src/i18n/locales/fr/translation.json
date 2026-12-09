@@ -402,12 +402,6 @@
                     "description": "Tu ne bénéficieras plus des avantages liés à ce code pour tes prochains achats. Tu pourras en ajouter un nouveau à tout moment.",
                     "confirmCta": "Supprimer le code",
                     "cancelCta": "Annuler"
-                },
-                "replaceFrak": {
-                    "title": "Remplacer ton\ncode Frak ?",
-                    "description": "En utilisant ce code de parrainage, tu perds ton cashback exclusif sur ton premier achat chez chaque marque.",
-                    "confirmCta": "Utiliser ce code",
-                    "cancelCta": "Garder mon cashback"
                 }
             }
         },
@@ -750,8 +744,8 @@
                 "legal": "Les <termsLink>conditions générales</termsLink> de FRAK s'appliquent."
             },
             "frakBonus": {
-                "title": "Ton cashback exclusif",
-                "description": "Tu fais partie de nos premiers membres : profite d'un bonus de cashback exclusif sur ton premier achat chez les marques participantes."
+                "title": "Du cashback sur ton premier achat",
+                "description": "Profite d'un bonus de cashback sur ton premier achat chez chaque marque partenaire."
             }
         },
         "stats": {
@@ -969,7 +963,6 @@
             "placeholder": "Ex : LOLA10",
             "submitCta": "Appliquer le code",
             "appliedToast": "Code de parrainage appliqué",
-            "frakAppliedToast": "Cashback exclusif débloqué !",
             "paste": "Coller"
         },
         "welcome": {
@@ -1401,7 +1394,7 @@
         "frakBonus": {
             "label": "Bonus de bienvenue",
             "detailTitle": "Ton bonus de bienvenue",
-            "detailDescription": "Comme tu as rejoint Frak avec une invitation, Frak t'a reversé sa récompense de parrain sur ton premier achat chez {{merchant}}."
+            "detailDescription": "Frak t'a reversé sa récompense de parrain sur ton premier achat chez {{merchant}}, pour te souhaiter la bienvenue."
         },
         "gamePrize": {
             "label": "Gagné au tirage",
@@ -1669,8 +1662,8 @@
             "purchaseFirst": "{{amount}} de cashback sur ton premier achat",
             "cashback": "Ton cashback",
             "welcomeBonus": "Cashback premier achat",
-            "welcomeBonusNote": "Ton cashback et un bonus unique offert par ton invitation Frak, versés dans ton porte-monnaie après ton premier achat chez {{name}}.",
-            "welcomeBonusOnlyNote": "Un bonus unique offert par ton invitation Frak, versé dans ton porte-monnaie après ton premier achat chez {{name}}."
+            "welcomeBonusNote": "Ton cashback et un bonus de bienvenue unique offert par Frak, versés dans ton porte-monnaie après ton premier achat chez {{name}}.",
+            "welcomeBonusOnlyNote": "Un bonus de bienvenue unique offert par Frak, versé dans ton porte-monnaie après ton premier achat chez {{name}}."
         }
     },
     "version": {

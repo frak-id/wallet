@@ -1,7 +1,10 @@
 import type { Address } from "viem";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CalculatedReward } from "../../domain/campaign";
-import { applyFrakReferralPolicy } from "./frakReferralPolicy";
+import {
+    createFrakShareFilter,
+    payFrakShareAsWelcomeBonus,
+} from "./frakReferralPolicy";
 
 const FRAK = "frak-group";
 const USER = "user-group";
@@ -23,90 +26,77 @@ const refereeReward = reward({
     recipientIdentityGroupId: USER,
 });
 
-const run = (
-    rewards: CalculatedReward[],
-    over: Partial<Parameters<typeof applyFrakReferralPolicy>[0]> = {}
-) =>
-    applyFrakReferralPolicy({
-        rewards,
+const filter = (rewards: CalculatedReward[], bonusPayable = true) =>
+    createFrakShareFilter({
         frakIdentityGroupId: FRAK,
-        userIdentityGroupId: USER,
-        trigger: "purchase",
-        directReferrerIsFrak: true,
-        bonusAlreadyClaimed: false,
-        ...over,
-    });
+        isBonusPayable: async () => bonusPayable,
+    })(rewards);
 
-describe("applyFrakReferralPolicy", () => {
-    it("redirects Frak's referrer share to the user on the first purchase", () => {
-        const result = run([refereeReward, reward()]);
+describe("createFrakShareFilter", () => {
+    it("keeps Frak's direct referrer share when the bonus is payable", async () => {
+        const frakShare = reward();
 
-        expect(result).toEqual([
+        expect(await filter([refereeReward, frakShare])).toEqual([
             refereeReward,
-            {
-                ...reward(),
-                recipient: "welcome_bonus",
-                recipientIdentityGroupId: USER,
-            },
+            frakShare,
         ]);
     });
 
-    it("drops Frak's share once the bonus is claimed at the merchant", () => {
-        expect(
-            run([refereeReward, reward()], { bonusAlreadyClaimed: true })
-        ).toEqual([refereeReward]);
+    it("drops Frak's share when the bonus is not payable", async () => {
+        expect(await filter([refereeReward, reward()], false)).toEqual([
+            refereeReward,
+        ]);
     });
 
-    it("drops Frak's share on a non-purchase trigger", () => {
-        expect(run([reward()], { trigger: "referral" })).toEqual([]);
-    });
-
-    it("drops Frak's share when a merchant-scoped referrer shadows Frak", () => {
-        expect(run([reward()], { directReferrerIsFrak: false })).toEqual([]);
-    });
-
-    it("drops Frak deeper in someone else's chain and keeps the chain", () => {
+    it("drops Frak deeper in someone else's chain and keeps the chain", async () => {
         const friendShare = reward({
             recipientIdentityGroupId: FRIEND,
             chainDepth: 1,
         });
         const frakShare = reward({ chainDepth: 2, amount: 1 });
 
-        expect(
-            run([friendShare, frakShare], { directReferrerIsFrak: false })
-        ).toEqual([friendShare]);
-        expect(run([friendShare, frakShare])).toEqual([friendShare]);
-    });
-
-    it("treats a chained depth-1 share like a direct one", () => {
-        const [bonus] = run([reward({ chainDepth: 1 })]);
-
-        expect(bonus?.recipient).toBe("welcome_bonus");
-    });
-
-    it("never pays a referee-typed reward addressed to Frak", () => {
-        expect(run([reward({ recipient: "referee" })])).toEqual([]);
-    });
-
-    it("passes rewards for other recipients through untouched", () => {
-        const friendShare = reward({ recipientIdentityGroupId: FRIEND });
-
-        expect(
-            run([refereeReward, friendShare], { trigger: "custom" })
-        ).toEqual([refereeReward, friendShare]);
-    });
-
-    it("pays only the first share when several campaigns match", () => {
-        const result = run([
-            reward({ campaignRuleId: "campaign-a", amount: 5 }),
-            reward({ campaignRuleId: "campaign-b", amount: 3 }),
+        expect(await filter([friendShare, frakShare], false)).toEqual([
+            friendShare,
         ]);
+        expect(await filter([friendShare, frakShare])).toEqual([friendShare]);
+    });
 
-        expect(result).toHaveLength(1);
-        expect(result[0]).toMatchObject({
-            campaignRuleId: "campaign-a",
-            amount: 5,
-            recipient: "welcome_bonus",
+    it("treats a chained depth-1 share like a direct one", async () => {
+        const frakShare = reward({ chainDepth: 1 });
+
+        expect(await filter([frakShare])).toEqual([frakShare]);
+    });
+
+    it("asks once, on the first direct share across the campaigns of one interaction", async () => {
+        const isBonusPayable = vi.fn(async () => true);
+        const applyFilter = createFrakShareFilter({
+            frakIdentityGroupId: FRAK,
+            isBonusPayable,
         });
+        const first = reward({ campaignRuleId: "campaign-a", amount: 5 });
+        const second = reward({ campaignRuleId: "campaign-b", amount: 3 });
+
+        expect(await applyFilter([refereeReward])).toEqual([refereeReward]);
+        expect(isBonusPayable).not.toHaveBeenCalled();
+        expect(await applyFilter([first])).toEqual([first]);
+        expect(await applyFilter([second])).toEqual([]);
+        expect(isBonusPayable).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("payFrakShareAsWelcomeBonus", () => {
+    it("pays Frak's share to the user and leaves other rewards untouched", () => {
+        const frakShare = reward();
+
+        expect(
+            payFrakShareAsWelcomeBonus([refereeReward, frakShare], FRAK, USER)
+        ).toEqual([
+            refereeReward,
+            {
+                ...frakShare,
+                recipient: "welcome_bonus",
+                recipientIdentityGroupId: USER,
+            },
+        ]);
     });
 });

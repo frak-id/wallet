@@ -3,7 +3,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { DataLoadError } from "@/module/common/component/RouteError";
 import { queryClient } from "@/module/common/provider/RootProvider";
 import {
-    frakCodesQueryOptions,
     gameSetupQueryOptions,
     gamesQueryOptions,
 } from "@/module/internal/api";
@@ -15,7 +14,6 @@ export const Route = createFileRoute("/_restricted/internal/game/")({
         Promise.all([
             queryClient.ensureQueryData(gameSetupQueryOptions()),
             queryClient.ensureQueryData(gamesQueryOptions()),
-            queryClient.ensureQueryData(frakCodesQueryOptions()),
         ]),
     component: GameTab,
     errorComponent: (props) => (

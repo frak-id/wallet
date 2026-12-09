@@ -55,13 +55,11 @@ function view(overrides: Partial<MerchantReward> = {}) {
 }
 
 const someone = { code: "ABCDEF" };
-const noReferrer = {
-    crossMerchantReferrer: null,
+const friendReferred = {
     merchantReferrer: null,
     frakReferral: null,
 };
 const frak = {
-    crossMerchantReferrer: someone,
     merchantReferrer: null,
     frakReferral: { claimedMerchantIds: [] },
 };
@@ -72,46 +70,26 @@ describe("buildRewardOffer", () => {
     });
 
     test("always carries the per-referral amount", () => {
-        expect(buildRewardOffer(view(), noReferrer, "m1").share).toEqual({
+        expect(buildRewardOffer(view(), friendReferred, "m1").share).toEqual({
             amount: formatAmount(5),
         });
     });
 
     test.for([
-        ["the user has no referrer", noReferrer],
+        ["the user has a friend's referrer", friendReferred],
         ["the referral status is not loaded", undefined],
     ] as const)(
-        "offers nothing on purchase of a referral-only campaign when %s",
+        "offers the cashback of a referral-only campaign, without bonus, when %s",
         ([, status]) => {
-            expect(
-                buildRewardOffer(view(), status, "m1").purchase
-            ).toBeUndefined();
+            const offer = buildRewardOffer(view(), status, "m1");
+            expect(offer.purchase).toEqual({
+                cashback: fixed(4),
+                welcomeBonus: undefined,
+                total: fixed(4),
+                amount: formatAmount(4),
+            });
         }
     );
-
-    test("offers cashback to anyone when the campaign is not referral-only", () => {
-        const offer = buildRewardOffer(
-            view({ conditions: [] }),
-            noReferrer,
-            "m1"
-        );
-        expect(offer.purchase).toEqual({
-            cashback: fixed(4),
-            welcomeBonus: undefined,
-            total: fixed(4),
-            amount: formatAmount(4),
-        });
-    });
-
-    test("offers cashback, without bonus, to a user referred by someone else", () => {
-        const offer = buildRewardOffer(
-            view(),
-            { ...noReferrer, crossMerchantReferrer: someone },
-            "m1"
-        );
-        expect(offer.purchase?.cashback).toEqual(fixed(4));
-        expect(offer.purchase?.welcomeBonus).toBeUndefined();
-    });
 
     test("adds the Frak welcome bonus and sums it into the first-purchase amount", () => {
         const offer = buildRewardOffer(view(), frak, "m1");

@@ -6,6 +6,7 @@ import {
     buildTimeContext,
     type CalculatedReward,
     type CampaignTrigger,
+    type ReferralChainFetcher,
 } from "../domain/campaign";
 import type { CampaignRuleRepository } from "../domain/campaign/repositories/CampaignRuleRepository";
 import type { RuleEngineService } from "../domain/campaign/services/RuleEngineService";
@@ -23,9 +24,10 @@ import type { CreateAssetLogParams } from "../domain/rewards/types";
 import { db } from "../infrastructure/persistence/postgres";
 import type { IdentityOrchestrator } from "./identity";
 import {
-    applyFrakReferralPolicy,
+    createFrakShareFilter,
     type InteractionContextBuilder,
     type PolicyReward,
+    payFrakShareAsWelcomeBonus,
 } from "./reward";
 
 type BatchProcessResult = {
@@ -235,6 +237,10 @@ export class BatchRewardOrchestrator {
                     merchantId
                 )) ?? undefined;
 
+            const directReferrerId =
+                context.attribution?.referrerIdentityGroupId ?? null;
+            const userIdentityGroupId = interaction.identityGroupId;
+
             const evaluationResult = await this.ruleEngineService.evaluateRules(
                 {
                     merchantId,
@@ -242,12 +248,22 @@ export class BatchRewardOrchestrator {
                     context,
                     time,
                     merchantDefaultToken,
+                    filterRewards: createFrakShareFilter({
+                        frakIdentityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID,
+                        isBonusPayable: () =>
+                            this.isWelcomeBonusPayable({
+                                userIdentityGroupId,
+                                merchantId,
+                                trigger,
+                                directReferrerId,
+                            }),
+                    }),
                 },
-                (args) => this.referralService.getReferralChain(args)
+                this.chainFetcherFor(directReferrerId, referralLinkId)
             );
 
-            // Pre-policy on purpose: dropped Frak shares are then restored
-            // by `restoreUnpersistedBudget`.
+            // A kept Frak share whose campaign then exceeds its budget leaves
+            // the bonus unclaimed until the next purchase.
             consumedByCampaign = this.sumRewardAmountsByCampaign(
                 evaluationResult.rewards
             );
@@ -261,14 +277,11 @@ export class BatchRewardOrchestrator {
                 );
             }
 
-            const rewards = await this.resolveFrakReferralRewards({
-                rewards: evaluationResult.rewards,
-                userIdentityGroupId: interaction.identityGroupId,
-                merchantId,
-                trigger,
-                directReferrerId:
-                    context.attribution?.referrerIdentityGroupId ?? null,
-            });
+            const rewards = payFrakShareAsWelcomeBonus(
+                evaluationResult.rewards,
+                FRAK_REFERRAL_IDENTITY_GROUP_ID,
+                interaction.identityGroupId
+            );
 
             const assetParams =
                 rewards.length > 0
@@ -413,36 +426,40 @@ export class BatchRewardOrchestrator {
         }
     }
 
-    /** Skips the claim lookup unless Frak is among the recipients (hot path). */
-    private async resolveFrakReferralRewards(params: {
-        rewards: CalculatedReward[];
+    /** An implicit Frak referrer (no link) is the whole chain when the user has none. */
+    private chainFetcherFor(
+        directReferrerId: string | null,
+        referralLinkId: string | null
+    ): ReferralChainFetcher {
+        const implicitFrak =
+            referralLinkId === null &&
+            directReferrerId === FRAK_REFERRAL_IDENTITY_GROUP_ID;
+        return async (args) => {
+            const chain = await this.referralService.getReferralChain(args);
+            if (chain.length > 0 || !implicitFrak) return chain;
+            return [
+                { identityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID, depth: 1 },
+            ];
+        };
+    }
+
+    /** Only a purchase by a user whose direct referrer is Frak can claim; no lookup otherwise (hot path). */
+    private async isWelcomeBonusPayable(params: {
         userIdentityGroupId: string;
         merchantId: string;
         trigger: CampaignTrigger;
         directReferrerId: string | null;
-    }): Promise<PolicyReward[]> {
-        const { rewards, userIdentityGroupId, merchantId } = params;
-        const hasFrakRecipient = rewards.some(
-            (reward) =>
-                reward.recipientIdentityGroupId ===
-                FRAK_REFERRAL_IDENTITY_GROUP_ID
-        );
-        if (!hasFrakRecipient) return rewards;
-
-        const bonusAlreadyClaimed =
-            await this.assetLogRepository.hasLiveWelcomeBonus(
-                userIdentityGroupId,
-                merchantId
-            );
-        return applyFrakReferralPolicy({
-            rewards,
-            frakIdentityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID,
-            userIdentityGroupId,
-            trigger: params.trigger,
-            directReferrerIsFrak:
-                params.directReferrerId === FRAK_REFERRAL_IDENTITY_GROUP_ID,
-            bonusAlreadyClaimed,
-        });
+    }): Promise<boolean> {
+        if (
+            params.trigger !== "purchase" ||
+            params.directReferrerId !== FRAK_REFERRAL_IDENTITY_GROUP_ID
+        ) {
+            return false;
+        }
+        return !(await this.assetLogRepository.hasLiveWelcomeBonus(
+            params.userIdentityGroupId,
+            params.merchantId
+        ));
     }
 
     private sumRewardAmountsByCampaign(

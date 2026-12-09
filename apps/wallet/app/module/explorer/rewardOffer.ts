@@ -6,7 +6,6 @@ import { addRewards } from "./addRewards";
 import type { CampaignView } from "./campaignView";
 
 type ReferralStatusSlice = {
-    crossMerchantReferrer: object | null;
     merchantReferrer: object | null;
     frakReferral: { claimedMerchantIds: readonly string[] } | null;
 };
@@ -48,8 +47,9 @@ function purchaseTotal(
 
 /**
  * Splits a campaign into what this user earns by buying and by sharing.
- * `status` without a `merchantId` scope can't see a friend link shadowing
- * Frak, so the bonus is then a hint rather than a promise.
+ * Every user counts as referred (a friend, or Frak implicitly), so the referee
+ * cashback always shows. `status` without a `merchantId` scope can't see a
+ * merchant-scoped friend link, so the bonus is then a hint, not a promise.
  */
 export function buildRewardOffer(
     view: CampaignView | null,
@@ -58,18 +58,12 @@ export function buildRewardOffer(
 ): RewardOffer {
     if (!view) return {};
 
-    const hasReferrer =
-        status?.crossMerchantReferrer != null ||
-        status?.merchantReferrer != null;
     const isBonusEligible =
         status?.frakReferral != null &&
         status.merchantReferrer == null &&
         !status.frakReferral.claimedMerchantIds.includes(merchantId);
 
-    const cashback =
-        hasReferrer || !view.isReferralOnly
-            ? keepIfDisplayable(view.referee)
-            : undefined;
+    const cashback = keepIfDisplayable(view.referee);
     const welcomeBonus = isBonusEligible
         ? keepIfDisplayable(view.welcomeBonus)
         : undefined;

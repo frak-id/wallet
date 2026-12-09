@@ -3,6 +3,12 @@ import type {
     GameAdmin,
     GamePlayer,
 } from "@frak-labs/backend-elysia/orchestration/schemas";
+import {
+    Dialog,
+    DialogContent,
+    DialogTitle,
+    DialogTrigger,
+} from "@frak-labs/design-system/components/Dialog";
 import { Inline } from "@frak-labs/design-system/components/Inline";
 import { LegendItem } from "@frak-labs/design-system/components/LegendItem";
 import { Notice } from "@frak-labs/design-system/components/Notice";
@@ -10,7 +16,7 @@ import { Spread } from "@frak-labs/design-system/components/Spread";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { Tiles } from "@frak-labs/design-system/components/Tiles";
-import { ArrowLeftIcon } from "@frak-labs/design-system/icons";
+import { ArrowLeftIcon, QrCodeIcon } from "@frak-labs/design-system/icons";
 import { vars } from "@frak-labs/design-system/theme";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
@@ -32,10 +38,11 @@ import {
     TICKET_SOURCES,
     toDate,
 } from "../format";
-import { codeCell, sourceBar } from "../internal.css";
+import { codeCell, qrDialog, sourceBar } from "../internal.css";
 import { DrawPanel } from "./DrawPanel";
 import { PauseToggle } from "./GamesSection";
 import { PlayersTable } from "./PlayersTable";
+import { FrakCodeQr } from "./QrCode";
 import { GamePhaseBadge } from "./StatusBadges";
 import { ConfirmAction, Panel } from "./ui";
 
@@ -96,6 +103,23 @@ function GameHeader({ game }: { game: GameAdmin }) {
                         {game.code}
                     </Text>
                     <GamePhaseBadge phase={gamePhase(game)} />
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="small"
+                                icon={<QrCodeIcon width={16} height={16} />}
+                            >
+                                {t("internal.game.detail.showQr")}
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className={qrDialog}>
+                            <Stack space="m" align="center">
+                                <DialogTitle>{game.code}</DialogTitle>
+                                <FrakCodeQr code={game.code} />
+                            </Stack>
+                        </DialogContent>
+                    </Dialog>
                 </Inline>
                 <Text variant="bodySmall" color="secondary">
                     {t("internal.game.detail.window", {

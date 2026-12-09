@@ -1,6 +1,6 @@
-/** Owner of every `kind='frak'` code. Identical on every stage; never holds a wallet. */
+/** Owner of every `kind='frak'` code and the implicit referrer of every user without one. Identical on every stage; never holds a wallet. */
 export const FRAK_REFERRAL_IDENTITY_GROUP_ID =
     "00000000-0000-4000-8000-00000000f4a4";
 
-/** A Frak code is only redeemable by an identity group younger than this. */
-export const FRAK_CODE_ONBOARDING_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** An identity group younger than this is a newcomer: it earns the game join reward and the signup reward. */
+export const NEWCOMER_WINDOW_MS = 24 * 60 * 60 * 1000;

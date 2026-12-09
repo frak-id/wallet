@@ -1,7 +1,7 @@
 import { HttpError } from "@backend-utils";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReferralCodeRepository } from "../repositories/ReferralCodeRepository";
-import { ReferralCodeService } from "./ReferralCodeService";
+import { parseReferralCode, ReferralCodeService } from "./ReferralCodeService";
 
 vi.mock("@backend-infrastructure", () => ({
     log: {
@@ -295,5 +295,21 @@ describe("ReferralCodeService.issue", () => {
             })
         ).rejects.toMatchObject({ code: "INVALID_CODE_LENGTH", status: 400 });
         expect(repository.create).not.toHaveBeenCalled();
+    });
+});
+
+describe("parseReferralCode", () => {
+    it("uppercases a valid code", () => {
+        expect(parseReferralCode("frak26")).toBe("FRAK26");
+    });
+
+    it.each([
+        { raw: "FRAK", code: "INVALID_CODE_LENGTH" },
+        { raw: "FRAK2026", code: "INVALID_CODE_LENGTH" },
+        { raw: "FRAK!6", code: "INVALID_CODE_CHARS" },
+    ])("rejects $raw with $code", ({ raw, code }) => {
+        expect(() => parseReferralCode(raw)).toThrow(
+            expect.objectContaining({ status: 400, code })
+        );
     });
 });

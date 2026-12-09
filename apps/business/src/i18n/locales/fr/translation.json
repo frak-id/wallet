@@ -264,8 +264,8 @@
             "internalBank": {
                 "nav": "Banque"
             },
-            "internalCodes": {
-                "nav": "Codes de parrainage"
+            "internalCashback": {
+                "nav": "Cashback"
             },
             "internalLookup": {
                 "nav": "Recherche"
@@ -2555,9 +2555,8 @@
             },
             "create": {
                 "title": "Ouvrir un jeu",
-                "noFreeCode": "Tous les codes Frak actifs ont déjà un jeu : crée-en un dans Codes de parrainage d'abord.",
-                "code": "Code Frak",
-                "codePlaceholder": "Choisis un code",
+                "code": "Code personnalisé (optionnel)",
+                "codePlaceholder": "6 caractères, aléatoire si vide",
                 "startsAt": "Début",
                 "endsAt": "Fin",
                 "reward": "Récompense de participation (EURe)",
@@ -2578,7 +2577,8 @@
                 "hours_one": "{{count}} heure",
                 "hours_other": "{{count}} heures",
                 "days_one": "{{count}} jour",
-                "days_other": "{{count}} jours"
+                "days_other": "{{count}} jours",
+                "showQr": "Voir le QR"
             },
             "stats": {
                 "players": "Joueurs",
@@ -2611,6 +2611,10 @@
                 "counts": "Compte",
                 "wouldNotCount": "Ne compterait pas",
                 "empty": "Personne n'a encore participé"
+            },
+            "qr": {
+                "download": "Télécharger le QR (SVG)",
+                "link": "Lien derrière le QR"
             }
         },
         "draw": {
@@ -2721,6 +2725,28 @@
             },
             "missing": "Aucun versement trouvé"
         },
+        "cashback": {
+            "title": "Cashback versé aux acheteurs",
+            "description": "Ce que les acheteurs ont reçu pour leurs achats, par marque : le bonus de bienvenue Frak et la part filleul des campagnes.",
+            "stats": {
+                "distributed": "Total distribué",
+                "pending": "En attente",
+                "pendingHint": "Retenue, en cours de traitement ou en attente de fonds. Annulées et expirées exclues.",
+                "welcomeBonuses": "Bonus de bienvenue"
+            },
+            "table": {
+                "title": "Par marque",
+                "brand": "Marque",
+                "users": "Acheteurs",
+                "welcomeBonus": "Bonus de bienvenue",
+                "referee": "Cashback filleul",
+                "kindValue": "{{rewards}} · {{amount}}",
+                "pending": "En attente",
+                "total": "Total",
+                "lastReward": "Dernière récompense",
+                "empty": "Aucun cashback versé pour l'instant"
+            }
+        },
         "bank": {
             "title": "Banque Frak",
             "open": "Ouverte",
@@ -2765,42 +2791,6 @@
                 "confirmedAt": "Confirmé",
                 "payout": "Versement",
                 "empty": "Aucun lot confirmé"
-            }
-        },
-        "codes": {
-            "showQr": "QR",
-            "downloadQr": "Télécharger le QR (SVG)",
-            "issue": {
-                "title": "Créer un code Frak",
-                "description": "Les nouveaux utilisateurs qui le saisissent à l'inscription ont Frak comme parrain. Ouvre un jeu dessus pour en faire un code de jeu.",
-                "vanityLabel": "Code personnalisé (optionnel)",
-                "vanityPlaceholder": "6 caractères, aléatoire si vide",
-                "submitRandom": "Créer un code aléatoire",
-                "submitVanity": "Créer ce code",
-                "issued": "Lien derrière le QR"
-            },
-            "status": {
-                "active": "Actif",
-                "revoked": "Révoqué"
-            },
-            "table": {
-                "title_one": "{{count}} code",
-                "title_other": "{{count}} codes",
-                "code": "Code",
-                "status": "Statut",
-                "redemptions": "Filleuls",
-                "redemptionsValue": "{{active}} / {{total}}",
-                "game": "Jeu",
-                "viewGame": "Voir le jeu",
-                "createdAt": "Créé",
-                "empty": "Aucun code Frak pour l'instant"
-            },
-            "revoke": {
-                "trigger": "Révoquer",
-                "title": "Révoquer {{code}} ?",
-                "description": "Plus personne ne pourra l'utiliser. Ceux qui l'ont déjà fait gardent Frak comme parrain.",
-                "descriptionGame": "Plus personne ne pourra l'utiliser ni rejoindre son jeu. Ceux qui l'ont déjà fait gardent Frak comme parrain.",
-                "confirm": "Révoquer"
             }
         },
         "lookup": {

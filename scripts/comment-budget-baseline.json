@@ -561,7 +561,6 @@
     "services/backend/src/api/user/wallet/merge/preview.ts": 1,
     "services/backend/src/api/user/wallet/merge/settle.ts": 1,
     "services/backend/src/api/user/wallet/referral/redemption.ts": 1,
-    "services/backend/src/api/user/wallet/referral/status.ts": 1,
     "services/backend/src/domain/affiliate/db/schema.ts": 3,
     "services/backend/src/domain/affiliate/repositories/AffiliateAttributionRepository.ts": 2,
     "services/backend/src/domain/affiliate/services/AffiliateLinkService.ts": 1,

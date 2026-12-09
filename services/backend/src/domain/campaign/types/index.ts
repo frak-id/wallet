@@ -163,3 +163,8 @@ export type ReferralChainFetcher = (params: {
     identityGroupId: string;
     maxDepth: number;
 }) => Promise<ReferralChainMember[]>;
+
+/** Narrows a campaign's calculated rewards before its budget is consumed. */
+export type RewardsFilter = (
+    rewards: CalculatedReward[]
+) => CalculatedReward[] | Promise<CalculatedReward[]>;

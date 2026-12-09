@@ -20,8 +20,6 @@ type RedeemInput = {
     code: string;
     /** Set only by the onboarding step; gates a `kind='frak'` code. */
     context?: RedeemContext;
-    /** Answers 409 `FRAK_REFERRER`: `true` replaces Frak (no welcome bonus), `false` keeps it. */
-    replaceFrakReferrer?: boolean;
 };
 
 export type RedeemResult = {
@@ -54,16 +52,11 @@ export function useRedeemReferralCode({
     return useMutation({
         ...mutations,
         mutationKey: referralKey.redeem,
-        mutationFn: async ({
-            code,
-            context,
-            replaceFrakReferrer,
-        }: RedeemInput) => {
+        mutationFn: async ({ code, context }: RedeemInput) => {
             const { data, error } =
                 await authenticatedWalletApi.referral.code.redeem.post({
                     code,
                     context,
-                    replaceFrakReferrer,
                 });
             if (error) throw error;
             return data;
