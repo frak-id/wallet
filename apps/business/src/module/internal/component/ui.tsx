@@ -18,7 +18,9 @@ import {
     type ChangeEvent,
     type ComponentProps,
     type ReactNode,
+    useEffect,
     useId,
+    useRef,
     useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,8 +28,22 @@ import { Button } from "@/module/common/component/Button";
 import { ConfirmDialog } from "@/module/common/component/ConfirmDialog";
 import { DetailRow, DetailValue } from "@/module/common/component/DetailRow";
 import { explorerUrl } from "../explorer";
-import { errorMessage, shortId } from "../format";
-import { checkRow, linkButton, mono } from "../internal.css";
+import {
+    type DateLike,
+    errorMessage,
+    formatShortDateTime,
+    shortId,
+} from "../format";
+import {
+    actionForm,
+    checkRow,
+    headerActions,
+    linkButton,
+    mono,
+    nowrap,
+    pairGrid,
+    scrollTarget,
+} from "../internal.css";
 
 type PendingAction = { isPending: boolean; error: unknown };
 
@@ -47,43 +63,103 @@ export function ErrorNotice({
     );
 }
 
-/** The internal page's card: a heading with an optional badge, description and actions. */
-export function Panel({
-    title,
-    badge,
-    description,
-    actions,
-    children,
-}: {
+type HeaderProps = {
     title?: ReactNode;
     badge?: ReactNode;
     description?: ReactNode;
     actions?: ReactNode;
-    children: ReactNode;
-}) {
+};
+
+function Header({
+    title,
+    badge,
+    description,
+    actions,
+    level,
+}: HeaderProps & { level: "section" | "panel" }) {
+    if (!title && !description && !actions) return null;
+    return (
+        <Spread space="m">
+            <Stack space="xxs">
+                {title && (
+                    <Inline space="s" alignY="center">
+                        <Text
+                            as="h2"
+                            variant={
+                                level === "section" ? "heading3" : "heading4"
+                            }
+                        >
+                            {title}
+                        </Text>
+                        {badge}
+                    </Inline>
+                )}
+                {description && (
+                    <Text variant="bodySmall" color="secondary">
+                        {description}
+                    </Text>
+                )}
+            </Stack>
+            {actions && (
+                <Inline
+                    space="s"
+                    alignY="center"
+                    wrap={false}
+                    className={headerActions}
+                >
+                    {actions}
+                </Inline>
+            )}
+        </Spread>
+    );
+}
+
+/** The internal page's card: a heading with an optional badge, description and actions. */
+export function Panel({
+    children,
+    ...header
+}: HeaderProps & { children: ReactNode }) {
     return (
         <Card radius="m">
             <Stack space="m">
-                <Spread space="m">
-                    <Stack space="xxs">
-                        {title && (
-                            <Inline space="s" alignY="center">
-                                <Text as="h2" variant="heading4">
-                                    {title}
-                                </Text>
-                                {badge}
-                            </Inline>
-                        )}
-                        {description && (
-                            <Text variant="bodySmall" color="secondary">
-                                {description}
-                            </Text>
-                        )}
-                    </Stack>
-                    {actions}
-                </Spread>
+                <Header {...header} level="panel" />
                 {children}
             </Stack>
+        </Card>
+    );
+}
+
+/** A heading above a table or a row of cards, outside any card. */
+export function Section({
+    children,
+    ...header
+}: HeaderProps & { children: ReactNode }) {
+    return (
+        <Stack space="s">
+            <Header {...header} level="section" />
+            {children}
+        </Stack>
+    );
+}
+
+/** Scrolls its content into view once mounted, e.g. a form opened from a row far below. */
+export function RevealOnMount({ children }: { children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        ref.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    }, []);
+    return (
+        <div ref={ref} className={scrollTarget}>
+            {children}
+        </div>
+    );
+}
+
+/** A table on its own card, edge to edge. */
+export function TableCard({ children }: { children: ReactNode }) {
+    return (
+        <Card radius="m" padding="none">
+            {children}
         </Card>
     );
 }
@@ -110,6 +186,21 @@ export function ExplorerLink({
         >
             {label}
         </a>
+    );
+}
+
+/** A table cell's start and end, one line each. */
+export function PeriodCell({ start, end }: { start: DateLike; end: DateLike }) {
+    const { i18n } = useTranslation();
+    return (
+        <Stack space="none" className={nowrap}>
+            <Text variant="bodySmall">
+                {formatShortDateTime(start, i18n.language)}
+            </Text>
+            <Text variant="caption" color="secondary">
+                → {formatShortDateTime(end, i18n.language)}
+            </Text>
+        </Stack>
     );
 }
 
@@ -191,6 +282,7 @@ export function ActionForm({
 }) {
     return (
         <form
+            className={actionForm}
             onSubmit={(event) => {
                 event.preventDefault();
                 onSubmit();
@@ -279,6 +371,17 @@ export function CheckboxRow({
             </Stack>
             {children}
         </label>
+    );
+}
+
+/** Date fields side by side, with the browser time zone they are typed in. */
+export function LocalTimeFields({ children }: { children: ReactNode }) {
+    const { t } = useTranslation();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return (
+        <FieldLabel hint={t("internal.form.timeZone", { timeZone })}>
+            <div className={pairGrid}>{children}</div>
+        </FieldLabel>
     );
 }
 

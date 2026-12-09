@@ -2463,10 +2463,12 @@
         "errors": {
             "generic": "Une erreur est survenue, réessaie."
         },
+        "refresh": "Actualiser",
         "form": {
             "budget": "Budget (EURe)",
             "unlockDays": "Jours pour débloquer une récompense",
-            "stepUpHint": "Ton second facteur te sera demandé pour confirmer."
+            "stepUpHint": "Ton second facteur te sera demandé pour confirmer.",
+            "timeZone": "Heures en {{timeZone}}"
         },
         "setup": {
             "ready": "Prêt",
@@ -2605,7 +2607,6 @@
                 "live": "En direct, compté à {{time}}, rafraîchi toutes les {{seconds}} s",
                 "frozen": "Tels que gelés pour le tirage",
                 "search": "Wallet, Instagram ou id",
-                "refresh": "Recompter",
                 "player": "Joueur",
                 "instagram": "Instagram",
                 "joinedAt": "Arrivé",
@@ -2622,7 +2623,6 @@
         },
         "draw": {
             "title": "Tirage",
-            "reload": "Recharger",
             "status": {
                 "frozen": "Gelé",
                 "drawn": "En revue",
@@ -2755,7 +2755,6 @@
             "open": "Ouverte",
             "closed": "Fermée",
             "description": "Paie les récompenses d'inscription et les lots du jeu Frak. Toutes les marques rattachées à la banque partagée puisent dans le même solde.",
-            "reload": "Recharger",
             "address": "Adresse",
             "checkedAt": "Lu on-chain",
             "shortfall": "Il manque {{amount}} : alimente la banque ou augmente son autorisation. D'ici là, ces récompenses s'affichent « En attente de financement par la marque ».",
@@ -2798,7 +2797,7 @@
         },
         "promotions": {
             "list": {
-                "title": "Promotions",
+                "description": "Multiplie les récompenses des marques sur une période. La banque Frak paie le supplément.",
                 "create": "Nouvelle promotion",
                 "empty": "Aucune promotion pour le moment"
             },
@@ -2807,11 +2806,11 @@
                 "multiplier": "Multiplicateur",
                 "scope": "Marques",
                 "period": "Période",
-                "status": "Statut",
                 "budget": "Budget",
-                "spend": "Dépenses",
-                "spendValue": "{{owed}} dû · {{paid}} payé",
-                "rewards": "Récompenses"
+                "spendValue_one": "{{owed}} dû · {{paid}} payé · {{rewards}} récompense",
+                "spendValue_other": "{{owed}} dû · {{paid}} payé · {{rewards}} récompenses",
+                "moreBrands_one": "+{{count}} autre",
+                "moreBrands_other": "+{{count}} autres"
             },
             "status": {
                 "scheduled": "Programmée",
@@ -2849,7 +2848,6 @@
                 "multiplierHint": "2 double les récompenses. De 1,01 à 10.",
                 "startsAt": "Début",
                 "endsAt": "Fin",
-                "timeZone": "Heures en {{timeZone}}",
                 "recipients": "Récompenses boostées",
                 "scope": "Marques",
                 "brandSearch": "Rechercher une marque",

@@ -4,11 +4,12 @@ import { useTranslation } from "react-i18next";
 import { useMyMerchants } from "@/module/dashboard/hooks/useMyMerchants";
 import { useCreateGame } from "../api";
 import { nextHour, toLocalInput } from "../format";
-import { formGrid } from "../internal.css";
+import { pairGrid } from "../internal.css";
 import {
     ActionForm,
     AmountInput,
     FormActions,
+    LocalTimeFields,
     OptionSelect,
     Panel,
     useFields,
@@ -65,7 +66,7 @@ export function CreateGameForm({ onClose }: { onClose: () => void }) {
     return (
         <Panel title={t("internal.game.create.title")}>
             <ActionForm onSubmit={submit}>
-                <div className={formGrid}>
+                <div className={pairGrid}>
                     <Input
                         label={t("internal.game.create.code")}
                         placeholder={t("internal.game.create.codePlaceholder")}
@@ -74,36 +75,6 @@ export function CreateGameForm({ onClose }: { onClose: () => void }) {
                         onChange={(e) =>
                             set("code")(e.target.value.toUpperCase())
                         }
-                    />
-                    <Input
-                        label={t("internal.game.create.startsAt")}
-                        type="datetime-local"
-                        required
-                        {...bind("startsAt")}
-                    />
-                    <Input
-                        label={t("internal.game.create.endsAt")}
-                        type="datetime-local"
-                        required
-                        {...bind("endsAt")}
-                    />
-                    <AmountInput
-                        label={t("internal.game.create.reward")}
-                        hint={t("internal.game.create.rewardHint")}
-                        {...bind("reward")}
-                    />
-                    <AmountInput
-                        label={t("internal.form.budget")}
-                        {...bind("budget")}
-                    />
-                    <AmountInput
-                        label={t("internal.game.create.prizeAmount")}
-                        {...bind("prizeAmount")}
-                    />
-                    <Input
-                        label={t("internal.game.create.prizeDescription")}
-                        maxLength={500}
-                        {...bind("prizeDescription")}
                     />
                     <OptionSelect
                         label={t("internal.game.create.sponsor")}
@@ -119,6 +90,40 @@ export function CreateGameForm({ onClose }: { onClose: () => void }) {
                                 label: name,
                             })),
                         ]}
+                    />
+                </div>
+                <LocalTimeFields>
+                    <Input
+                        label={t("internal.game.create.startsAt")}
+                        type="datetime-local"
+                        required
+                        {...bind("startsAt")}
+                    />
+                    <Input
+                        label={t("internal.game.create.endsAt")}
+                        type="datetime-local"
+                        required
+                        {...bind("endsAt")}
+                    />
+                </LocalTimeFields>
+                <div className={pairGrid}>
+                    <AmountInput
+                        label={t("internal.game.create.prizeAmount")}
+                        {...bind("prizeAmount")}
+                    />
+                    <Input
+                        label={t("internal.game.create.prizeDescription")}
+                        maxLength={500}
+                        {...bind("prizeDescription")}
+                    />
+                    <AmountInput
+                        label={t("internal.game.create.reward")}
+                        hint={t("internal.game.create.rewardHint")}
+                        {...bind("reward")}
+                    />
+                    <AmountInput
+                        label={t("internal.form.budget")}
+                        {...bind("budget")}
                     />
                     <AmountInput
                         label={t("internal.form.unlockDays")}

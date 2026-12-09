@@ -1575,7 +1575,6 @@ export default interface Resources {
           "result_zero": "Nothing was waiting on funds; settlement started for the queued rewards.",
           "trigger": "Re-check now"
         },
-        "reload": "Reload",
         "shortfall": "Short by {{amount}}: top up the bank or raise its allowance. Until then these rewards show as \"Waiting for brand funding\".",
         "title": "Frak bank",
         "token": {
@@ -1679,7 +1678,6 @@ export default interface Resources {
         },
         "rejection": "#{{rank}}: {{reason}}, by {{actor}} on {{date}}",
         "rejections": "Rejections",
-        "reload": "Reload",
         "root": "Snapshot root",
         "round": "drand round",
         "status": {
@@ -1711,6 +1709,7 @@ export default interface Resources {
       "form": {
         "budget": "Budget (EURe)",
         "stepUpHint": "You will be asked to confirm with your second factor.",
+        "timeZone": "Times in {{timeZone}}",
         "unlockDays": "Days to unlock a reward"
       },
       "game": {
@@ -1782,7 +1781,6 @@ export default interface Resources {
           "joinedAt": "Joined",
           "live": "Live, counted at {{time}}, refreshed every {{seconds}} s",
           "player": "Player",
-          "refresh": "Recount now",
           "search": "Wallet, Instagram or id",
           "tickets": "Tickets",
           "title_one": "{{count}} player",
@@ -1894,12 +1892,11 @@ export default interface Resources {
           "recipients": "Boosted rewards",
           "save": "Save",
           "scope": "Brands",
-          "startsAt": "Starts at",
-          "timeZone": "Times in {{timeZone}}"
+          "startsAt": "Starts at"
         },
         "issue": {
           "brands": "Pick at least one brand, or boost all explorer brands.",
-          "budget": "The budget must be above 0.",
+          "budget": "The budget must be above 0 and at most 1,000,000,000.",
           "budgetBelowSpent": "The budget cannot go below what the promotion already used.",
           "code": "The code needs 3 to 32 capital letters, digits, _ or -, starting with a letter or a digit.",
           "ended": "The end is already in the past.",
@@ -1910,8 +1907,8 @@ export default interface Resources {
         },
         "list": {
           "create": "New promotion",
-          "empty": "No promotion yet",
-          "title": "Promotions"
+          "description": "Multiply brand rewards over a period. The Frak bank pays the extra.",
+          "empty": "No promotion yet"
         },
         "recipient": {
           "referee": "Referee",
@@ -1931,16 +1928,17 @@ export default interface Resources {
         },
         "table": {
           "budget": "Budget",
+          "moreBrands_one": "+{{count}} more",
+          "moreBrands_other": "+{{count}} more",
           "multiplier": "Multiplier",
           "period": "Period",
           "promotion": "Promotion",
-          "rewards": "Rewards",
           "scope": "Brands",
-          "spend": "Spend",
-          "spendValue": "{{owed}} owed · {{paid}} paid",
-          "status": "Status"
+          "spendValue_one": "{{owed}} owed · {{paid}} paid · {{rewards}} reward",
+          "spendValue_other": "{{owed}} owed · {{paid}} paid · {{rewards}} rewards"
         }
       },
+      "refresh": "Refresh",
       "rule": {
         "budget": "Budget used",
         "budgetValue": "{{used}} used of {{total}}",

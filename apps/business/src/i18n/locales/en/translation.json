@@ -2463,10 +2463,12 @@
         "errors": {
             "generic": "Something went wrong, try again."
         },
+        "refresh": "Refresh",
         "form": {
             "budget": "Budget (EURe)",
             "unlockDays": "Days to unlock a reward",
-            "stepUpHint": "You will be asked to confirm with your second factor."
+            "stepUpHint": "You will be asked to confirm with your second factor.",
+            "timeZone": "Times in {{timeZone}}"
         },
         "setup": {
             "ready": "Ready",
@@ -2605,7 +2607,6 @@
                 "live": "Live, counted at {{time}}, refreshed every {{seconds}} s",
                 "frozen": "As frozen for the draw",
                 "search": "Wallet, Instagram or id",
-                "refresh": "Recount now",
                 "player": "Player",
                 "instagram": "Instagram",
                 "joinedAt": "Joined",
@@ -2622,7 +2623,6 @@
         },
         "draw": {
             "title": "Draw",
-            "reload": "Reload",
             "status": {
                 "frozen": "Frozen",
                 "drawn": "Under review",
@@ -2755,7 +2755,6 @@
             "open": "Open",
             "closed": "Closed",
             "description": "Pays Frak's signup rewards and game prizes. Every brand opted into the shared bank draws on the same balance.",
-            "reload": "Reload",
             "address": "Address",
             "checkedAt": "Read on-chain",
             "shortfall": "Short by {{amount}}: top up the bank or raise its allowance. Until then these rewards show as \"Waiting for brand funding\".",
@@ -2798,7 +2797,7 @@
         },
         "promotions": {
             "list": {
-                "title": "Promotions",
+                "description": "Multiply brand rewards over a period. The Frak bank pays the extra.",
                 "create": "New promotion",
                 "empty": "No promotion yet"
             },
@@ -2807,11 +2806,11 @@
                 "multiplier": "Multiplier",
                 "scope": "Brands",
                 "period": "Period",
-                "status": "Status",
                 "budget": "Budget",
-                "spend": "Spend",
-                "spendValue": "{{owed}} owed · {{paid}} paid",
-                "rewards": "Rewards"
+                "spendValue_one": "{{owed}} owed · {{paid}} paid · {{rewards}} reward",
+                "spendValue_other": "{{owed}} owed · {{paid}} paid · {{rewards}} rewards",
+                "moreBrands_one": "+{{count}} more",
+                "moreBrands_other": "+{{count}} more"
             },
             "status": {
                 "scheduled": "Scheduled",
@@ -2849,7 +2848,6 @@
                 "multiplierHint": "2 doubles the rewards. From 1.01 up to 10.",
                 "startsAt": "Starts at",
                 "endsAt": "Ends at",
-                "timeZone": "Times in {{timeZone}}",
                 "recipients": "Boosted rewards",
                 "scope": "Brands",
                 "brandSearch": "Search a brand",

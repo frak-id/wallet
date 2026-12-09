@@ -2,6 +2,7 @@ import { Input } from "@frak-labs/design-system/components/Input";
 import { useTranslation } from "react-i18next";
 import { CopyableValue } from "@/module/common/component/CopyableValue";
 import { useGenerateSetupCode } from "../api";
+import { pairGrid } from "../internal.css";
 import { ActionForm, FormActions, Panel, useFields } from "./ui";
 
 export function SetupCode() {
@@ -22,19 +23,21 @@ export function SetupCode() {
                     })
                 }
             >
-                <Input
-                    label={t("internal.setupCode.domain")}
-                    placeholder="https://www.shop.com"
-                    required
-                    {...bind("domain")}
-                />
-                <Input
-                    label={t("internal.setupCode.owner")}
-                    hint={t("internal.setupCode.ownerHint")}
-                    placeholder="0x… / owner@shop.com"
-                    required
-                    {...bind("owner")}
-                />
+                <div className={pairGrid}>
+                    <Input
+                        label={t("internal.setupCode.domain")}
+                        placeholder="https://www.shop.com"
+                        required
+                        {...bind("domain")}
+                    />
+                    <Input
+                        label={t("internal.setupCode.owner")}
+                        hint={t("internal.setupCode.ownerHint")}
+                        placeholder="0x… / owner@shop.com"
+                        required
+                        {...bind("owner")}
+                    />
+                </div>
                 <FormActions
                     mutation={generate}
                     submitLabel={t("internal.setupCode.submit")}

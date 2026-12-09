@@ -3,7 +3,6 @@ import { FieldLabel } from "@frak-labs/design-system/components/FieldLabel";
 import { Input } from "@frak-labs/design-system/components/Input";
 import { Notice } from "@frak-labs/design-system/components/Notice";
 import { Stack } from "@frak-labs/design-system/components/Stack";
-import { Text } from "@frak-labs/design-system/components/Text";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +11,7 @@ import {
     useCreatePromotion,
     useUpdatePromotion,
 } from "../api";
-import { formGrid } from "../internal.css";
+import { pairGrid } from "../internal.css";
 import {
     diffPromotion,
     initialDraft,
@@ -28,6 +27,7 @@ import {
     AmountInput,
     CheckboxRow,
     FormActions,
+    LocalTimeFields,
     OptionSelect,
     Panel,
     useFields,
@@ -56,7 +56,6 @@ export function PromotionForm({
     const { values, set, bind } = useFields(() => initial.draft);
     const [scope, setScope] = useState(initial.scope);
     const recipientsLabelId = useId();
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const [issues, setIssues] = useState<PromotionIssue[]>([]);
 
     function submit() {
@@ -105,7 +104,7 @@ export function PromotionForm({
             }
         >
             <ActionForm onSubmit={submit}>
-                <div className={formGrid}>
+                <div className={pairGrid}>
                     <Input
                         label={t("internal.promotions.form.code")}
                         hint={t("internal.promotions.form.codeHint")}
@@ -129,6 +128,12 @@ export function PromotionForm({
                         step="any"
                         {...bind("multiplier")}
                     />
+                    <AmountInput
+                        label={t("internal.form.budget")}
+                        {...bind("budget")}
+                    />
+                </div>
+                <LocalTimeFields>
                     <Input
                         label={t("internal.promotions.form.startsAt")}
                         type="datetime-local"
@@ -141,60 +146,57 @@ export function PromotionForm({
                         required
                         {...bind("endsAt")}
                     />
-                    <AmountInput
-                        label={t("internal.form.budget")}
-                        {...bind("budget")}
+                </LocalTimeFields>
+                <div className={pairGrid}>
+                    <FieldLabel
+                        label={
+                            <span id={recipientsLabelId}>
+                                {t("internal.promotions.form.recipients")}
+                            </span>
+                        }
+                    >
+                        <Stack
+                            space="none"
+                            role="group"
+                            aria-labelledby={recipientsLabelId}
+                        >
+                            {PROMOTION_RECIPIENTS.map((recipient) => (
+                                <CheckboxRow
+                                    key={recipient}
+                                    label={t(
+                                        `internal.promotions.recipient.${recipient}`
+                                    )}
+                                    checked={scope.recipients.includes(
+                                        recipient
+                                    )}
+                                    onChange={(checked) =>
+                                        toggleRecipient(recipient, checked)
+                                    }
+                                />
+                            ))}
+                        </Stack>
+                    </FieldLabel>
+                    <OptionSelect<Scope>
+                        label={t("internal.promotions.form.scope")}
+                        value={scope.allBrands ? "all" : "selected"}
+                        onChange={(next) =>
+                            setScope((current) => ({
+                                ...current,
+                                allBrands: next === "all",
+                            }))
+                        }
+                        options={[
+                            {
+                                value: "all",
+                                label: t("internal.promotions.scope.all"),
+                            },
+                            {
+                                value: "selected",
+                                label: t("internal.promotions.scope.selected"),
+                            },
+                        ]}
                     />
                 </div>
-                <Text variant="caption" color="secondary">
-                    {t("internal.promotions.form.timeZone", { timeZone })}
-                </Text>
-                <FieldLabel
-                    label={
-                        <span id={recipientsLabelId}>
-                            {t("internal.promotions.form.recipients")}
-                        </span>
-                    }
-                >
-                    <Stack
-                        space="none"
-                        role="group"
-                        aria-labelledby={recipientsLabelId}
-                    >
-                        {PROMOTION_RECIPIENTS.map((recipient) => (
-                            <CheckboxRow
-                                key={recipient}
-                                label={t(
-                                    `internal.promotions.recipient.${recipient}`
-                                )}
-                                checked={scope.recipients.includes(recipient)}
-                                onChange={(checked) =>
-                                    toggleRecipient(recipient, checked)
-                                }
-                            />
-                        ))}
-                    </Stack>
-                </FieldLabel>
-                <OptionSelect<Scope>
-                    label={t("internal.promotions.form.scope")}
-                    value={scope.allBrands ? "all" : "selected"}
-                    onChange={(next) =>
-                        setScope((current) => ({
-                            ...current,
-                            allBrands: next === "all",
-                        }))
-                    }
-                    options={[
-                        {
-                            value: "all",
-                            label: t("internal.promotions.scope.all"),
-                        },
-                        {
-                            value: "selected",
-                            label: t("internal.promotions.scope.selected"),
-                        },
-                    ]}
-                />
                 {!scope.allBrands && (
                     <BrandPicker
                         brands={brands}

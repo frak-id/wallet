@@ -4,7 +4,6 @@ import type {
     FrakBank as FrakBankData,
 } from "@frak-labs/backend-elysia/orchestration/schemas";
 import { Badge } from "@frak-labs/design-system/components/Badge";
-import { Card } from "@frak-labs/design-system/components/Card";
 import {
     createDataTableColumnHelper,
     DataTable,
@@ -13,7 +12,6 @@ import { Inline } from "@frak-labs/design-system/components/Inline";
 import { Notice } from "@frak-labs/design-system/components/Notice";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
-import { RefreshIcon } from "@frak-labs/design-system/icons";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
@@ -25,7 +23,14 @@ import { frakBankQueryOptions, useRecheckBank } from "../api";
 import { formatDateTime, formatEur } from "../format";
 import { twoColumns } from "../internal.css";
 import { PayoutBadge } from "./StatusBadges";
-import { Details, ErrorNotice, ExplorerLink, Panel } from "./ui";
+import {
+    Details,
+    ErrorNotice,
+    ExplorerLink,
+    Panel,
+    Section,
+    TableCard,
+} from "./ui";
 
 type Token = FrakBankData["tokens"][number];
 type MerchantLine = FrakBankData["merchants"][number];
@@ -51,11 +56,7 @@ function owedLabel(
 
 export function FrakBank() {
     const { t, i18n } = useTranslation();
-    const {
-        data: bank,
-        refetch,
-        isFetching,
-    } = useSuspenseQuery(frakBankQueryOptions());
+    const { data: bank } = useSuspenseQuery(frakBankQueryOptions());
     const recheck = useRecheckBank();
     const short = bank.tokens.filter((token) => BigInt(token.shortfall) > 0n);
 
@@ -75,24 +76,13 @@ export function FrakBank() {
                 }
                 description={t("internal.bank.description")}
                 actions={
-                    <Inline space="s">
-                        <Button
-                            variant="secondary"
-                            size="small"
-                            icon={<RefreshIcon width={16} height={16} />}
-                            loading={isFetching}
-                            onClick={() => refetch()}
-                        >
-                            {t("internal.bank.reload")}
-                        </Button>
-                        <Button
-                            size="small"
-                            loading={recheck.isPending}
-                            onClick={() => recheck.mutate()}
-                        >
-                            {t("internal.bank.recheck.trigger")}
-                        </Button>
-                    </Inline>
+                    <Button
+                        size="small"
+                        loading={recheck.isPending}
+                        onClick={() => recheck.mutate()}
+                    >
+                        {t("internal.bank.recheck.trigger")}
+                    </Button>
                 }
             >
                 <Details
@@ -250,18 +240,15 @@ function MerchantsTable({
     }, [t, tokens]);
 
     return (
-        <Stack space="s">
-            <Text as="h2" variant="heading3">
-                {t("internal.bank.merchants.title")}
-            </Text>
-            <Card radius="m" padding="none">
+        <Section title={t("internal.bank.merchants.title")}>
+            <TableCard>
                 <DataTable
                     data={merchants}
                     columns={columns}
                     emptyMessage={t("internal.bank.merchants.empty")}
                 />
-            </Card>
-        </Stack>
+            </TableCard>
+        </Section>
     );
 }
 
@@ -307,11 +294,8 @@ function PrizesTable({ prizes }: { prizes: Prize[] }) {
     );
 
     return (
-        <Stack space="s">
-            <Text as="h2" variant="heading3">
-                {t("internal.bank.prizes.title")}
-            </Text>
-            <Card radius="m" padding="none">
+        <Section title={t("internal.bank.prizes.title")}>
+            <TableCard>
                 <DataTable
                     data={prizes}
                     columns={columns}
@@ -323,8 +307,8 @@ function PrizesTable({ prizes }: { prizes: Prize[] }) {
                         })
                     }
                 />
-            </Card>
-        </Stack>
+            </TableCard>
+        </Section>
     );
 }
 

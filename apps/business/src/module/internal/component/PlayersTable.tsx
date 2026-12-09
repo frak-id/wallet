@@ -4,29 +4,23 @@ import {
     createDataTableColumnHelper,
     DataTable,
 } from "@frak-labs/design-system/components/DataTable";
-import { Inline } from "@frak-labs/design-system/components/Inline";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
-import { RefreshIcon } from "@frak-labs/design-system/icons";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/module/common/component/Button";
 import { TablePagination } from "@/module/common/component/TablePagination";
 import { InputSearch } from "@/module/forms/InputSearch";
-import {
-    gamePlayersQueryOptions,
-    LIVE_REFRESH_MS,
-    useRefreshPlayers,
-} from "../api";
+import { gamePlayersQueryOptions, LIVE_REFRESH_MS } from "../api";
 import {
     formatCount,
     formatDateTime,
+    formatShortDateTime,
     shortId,
     ticketBreakdown,
 } from "../format";
-import { linkButton, mono } from "../internal.css";
+import { linkButton, mono, nowrap, ticketsCell } from "../internal.css";
 import { InstagramBadges } from "./StatusBadges";
 import { Panel } from "./ui";
 
@@ -87,7 +81,6 @@ export function PlayersTable({ gameId }: { gameId: string }) {
     const { data, dataUpdatedAt } = useSuspenseQuery(
         gamePlayersQueryOptions(gameId)
     );
-    const refresh = useRefreshPlayers(gameId);
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
 
@@ -117,12 +110,16 @@ export function PlayersTable({ gameId }: { gameId: string }) {
                 }),
                 columnHelper.accessor("joinedAt", {
                     header: t("internal.game.players.joinedAt"),
-                    cell: ({ getValue }) => formatDateTime(getValue(), locale),
+                    cell: ({ getValue }) => (
+                        <span className={nowrap}>
+                            {formatShortDateTime(getValue(), locale)}
+                        </span>
+                    ),
                 }),
                 columnHelper.accessor("totalTickets", {
                     header: t("internal.game.players.tickets"),
                     cell: ({ row: { original: player } }) => (
-                        <Stack space="none">
+                        <Stack space="none" className={ticketsCell}>
                             <Text variant="bodySmall" weight="semiBold">
                                 {formatCount(player.totalTickets, locale)}
                                 {player.drawTickets !== null &&
@@ -158,27 +155,17 @@ export function PlayersTable({ gameId }: { gameId: string }) {
                       })
             }
             actions={
-                <Inline space="s" alignY="center">
-                    <InputSearch
-                        aria-label={t("internal.game.players.search")}
-                        placeholder={t("internal.game.players.search")}
-                        value={search}
-                        onChange={(e) => {
-                            setSearch(e.target.value);
-                            setPage(1);
-                        }}
-                    />
-                    {data.source === "live" && (
-                        <Button
-                            variant="secondary"
-                            icon={<RefreshIcon width={16} height={16} />}
-                            loading={refresh.isPending}
-                            onClick={() => refresh.mutate()}
-                        >
-                            {t("internal.game.players.refresh")}
-                        </Button>
-                    )}
-                </Inline>
+                <InputSearch
+                    variant="default"
+                    length="medium"
+                    aria-label={t("internal.game.players.search")}
+                    placeholder={t("internal.game.players.search")}
+                    value={search}
+                    onChange={(e) => {
+                        setSearch(e.target.value);
+                        setPage(1);
+                    }}
+                />
             }
         >
             <DataTable
