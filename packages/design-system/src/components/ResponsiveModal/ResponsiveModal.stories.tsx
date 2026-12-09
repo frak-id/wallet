@@ -2,6 +2,8 @@ import { Button } from "@frak-labs/design-system/components/Button";
 import { ResponsiveModal } from "@frak-labs/design-system/components/ResponsiveModal";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
+import { CloseIcon } from "@frak-labs/design-system/icons";
+import { vars } from "@frak-labs/design-system/theme";
 import { useState } from "react";
 import { fixtures, longText } from "#.storybook/fixtures";
 import { openOverlay } from "#.storybook/openOverlay";
@@ -19,10 +21,29 @@ function Example({ title, body }: { title: string; body: string }) {
                 onOpenChange={setOpen}
                 title={title}
                 description={body}
-                header={<Text variant="heading4">{title}</Text>}
+                header={
+                    <Button
+                        variant="ghost"
+                        size="none"
+                        width="auto"
+                        aria-label="Close"
+                        onClick={() => setOpen(false)}
+                    >
+                        <CloseIcon
+                            width={24}
+                            height={24}
+                            color={vars.icon.secondary}
+                        />
+                    </Button>
+                }
             >
                 <Stack space="m">
-                    <Text color="secondary">{body}</Text>
+                    <Text variant="heading4" align="center">
+                        {title}
+                    </Text>
+                    <Text color="secondary" align="center">
+                        {body}
+                    </Text>
                     <Button onClick={() => setOpen(false)}>Got it</Button>
                 </Stack>
             </ResponsiveModal>
