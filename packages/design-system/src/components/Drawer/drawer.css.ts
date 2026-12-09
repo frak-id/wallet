@@ -35,11 +35,30 @@ export const drawerContentWrapperStyle = style({
 });
 
 export const drawerContentStyle = style({
-    padding: `${alias.spacing.m} ${alias.spacing.m} ${alias.spacing.l} ${alias.spacing.m}`,
-    overflow: "auto",
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
     maxHeight: "91dvh",
     backgroundColor: vars.surface.elevated,
     borderRadius: alias.cornerRadius.xl,
+});
+
+export const drawerHandleStyle = style({
+    display: "block",
+    flexShrink: 0,
+    margin: `${alias.spacing.m} auto`,
+    height: "4px",
+    width: "40px",
+    borderRadius: alias.cornerRadius.full,
+    backgroundColor: vars.border.default,
+});
+
+/** Only the body scrolls, so the handle and the gap under it stay in view. */
+export const drawerBodyStyle = style({
+    overflow: "auto",
+    minHeight: 0,
+    padding: `${alias.spacing.m} ${alias.spacing.m} ${alias.spacing.l} ${alias.spacing.m}`,
+    selectors: { [`${drawerHandleStyle} + &`]: { paddingTop: 0 } },
 });
 
 /**
@@ -56,6 +75,9 @@ export const drawerContentWrapperEdgeStyle = style({
 export const drawerContentEdgeStyle = style({
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
+});
+
+export const drawerBodyEdgeStyle = style({
     paddingBottom: `max(${alias.spacing.l}, ${safeArea.bottom})`,
 });
 
@@ -66,15 +88,6 @@ export const drawerContentEdgeStyle = style({
  */
 export const drawerContentMutedStyle = style({
     backgroundColor: vars.surface.background2,
-});
-
-export const drawerHandleStyle = style({
-    display: "block",
-    margin: `0 auto ${alias.spacing.m}`,
-    height: "4px",
-    width: "40px",
-    borderRadius: alias.cornerRadius.full,
-    backgroundColor: vars.border.default,
 });
 
 export const drawerHeaderStyle = style({
