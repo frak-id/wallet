@@ -341,8 +341,5 @@ export const descriptionText = style({
  * "Starting on" badge shown above the reward card for upcoming campaigns.
  */
 export const startingBadge = style({
-    display: "inline-flex",
-    alignItems: "center",
-    gap: alias.spacing.xxs,
     alignSelf: "flex-start",
 });

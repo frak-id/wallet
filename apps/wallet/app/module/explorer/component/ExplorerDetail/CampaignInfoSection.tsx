@@ -1,4 +1,5 @@
 import { Badge } from "@frak-labs/design-system/components/Badge";
+import { Inline } from "@frak-labs/design-system/components/Inline";
 import { ClockIcon } from "@frak-labs/design-system/icons";
 import { useTranslation } from "react-i18next";
 import { InstructionList } from "@/module/common/component/InstructionList";
@@ -25,10 +26,12 @@ export function CampaignInfoSection({
                     size="medium"
                     className={styles.startingBadge}
                 >
-                    <ClockIcon width={14} height={14} />
-                    {t("explorer.detail.startingOn", {
-                        date: view.formattedStartDate,
-                    })}
+                    <Inline as="span" space="xxs" alignY="center">
+                        <ClockIcon width={14} height={14} />
+                        {t("explorer.detail.startingOn", {
+                            date: view.formattedStartDate,
+                        })}
+                    </Inline>
                 </Badge>
             )}
             {view && (
