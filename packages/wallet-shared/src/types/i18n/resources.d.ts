@@ -444,16 +444,12 @@ export default interface Resources {
         "immediate": "Immediate",
         "instructions": "Instructions",
         "legal": "<termsLink>{{merchantName}}'s terms and conditions</termsLink> and <termsLink>FRAK's terms and conditions</termsLink> apply.",
-        "minPurchase": "Minimum purchase",
+        "minPurchase": "Minimum purchase amount",
         "pendingDays": "{{count}} day",
         "pendingDays_other": "{{count}} days",
-        "percentExample": "e.g. {{reward}} for a {{basket}} order",
-        "percentOfBasket": "{{percent}}% of basket",
         "percentOfEligible": "{{percent}}% of eligible products",
         "productScopeNote": "On selected products only",
         "readMore": "Read more",
-        "refereeReward": "Reward as referee",
-        "referrerReward": "Reward as referrer",
         "rewardPerReferral": "{{amount}} per referral",
         "share": "Share",
         "shareAndEarn": "Share and earn",
@@ -471,15 +467,32 @@ export default interface Resources {
         "title": "No offers available"
       },
       "offer": {
-        "cashback": "Your cashback",
         "purchase": "{{amount}} cashback on your purchases",
         "purchaseFirst": "{{amount}} cashback on your first purchase",
-        "purchaseTitle": "When you shop",
-        "welcomeBonus": "First-purchase cashback",
-        "welcomeBonusNote": "Your cashback plus a one-time welcome bonus from Frak, paid into your wallet after your first purchase at {{name}}.",
-        "welcomeBonusOnlyNote": "A one-time welcome bonus from Frak, paid into your wallet after your first purchase at {{name}}."
+        "welcomeBonusNote": "Paid into your wallet after your first purchase at {{name}}.",
+        "welcomeBonusOnlyNote": "Paid into your wallet after your first purchase at {{name}}."
       },
       "pageTitle": "Explorer",
+      "rewardList": {
+        "friend": "Referral cashback",
+        "friendNote": "Paid into your wallet after your purchase at {{name}}, thanks to the friend who referred you.",
+        "share": "Referrals",
+        "shareNote": "Paid for every purchase a friend makes through your link.",
+        "standard": "Cashback",
+        "standardNote": "Paid into your wallet after your purchase at {{name}}.",
+        "welcome": "Welcome cashback"
+      },
+      "rewardTable": {
+        "below": "Under {{max}}",
+        "cashback": "Cashback",
+        "everyPurchase": "Every purchase",
+        "friend": "Your friend",
+        "friendBasket": "Your friend's basket",
+        "percent": "{{percent}}%",
+        "welcomeBonus": "Welcome bonus",
+        "you": "You",
+        "yourBasket": "Your basket"
+      },
       "sort": {
         "apply": "Apply",
         "expiring": "Ending soonest",

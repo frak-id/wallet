@@ -327,16 +327,6 @@ export const descriptionText = style({
 });
 
 /**
- * Info row value — icon + text.
- */
-export const infoValue = style({
-    display: "inline-flex",
-    alignItems: "center",
-    gap: alias.spacing.xxs,
-    flexShrink: 0,
-});
-
-/**
  * "Starting on" badge shown above the reward card for upcoming campaigns.
  */
 export const startingBadge = style({
@@ -344,14 +334,4 @@ export const startingBadge = style({
     alignItems: "center",
     gap: alias.spacing.xxs,
     alignSelf: "flex-start",
-});
-
-/**
- * Tiered reward block — recipient header stacked above the tier rows. Padding
- * is applied via Box sprinkles to match the InfoRow rows it sits beside.
- */
-export const tierBlock = style({
-    display: "flex",
-    flexDirection: "column",
-    gap: alias.spacing.xs,
 });

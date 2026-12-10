@@ -122,7 +122,6 @@ describe("buildRewardOffer", () => {
             source: "welcome",
             cashback: fixed(4),
             welcomeBonus: fixed(5),
-            total: fixed(9),
             amount: formatAmount(9),
         });
     });
@@ -140,7 +139,7 @@ describe("buildRewardOffer", () => {
         expect(offer.purchase?.amount).toBe("15 %");
     });
 
-    test("keeps the tiers when adding the bonus to tiered cashback", () => {
+    test("headlines the top tier plus the bonus for tiered cashback", () => {
         const offer = buildRewardOffer(
             view({
                 referee: {
@@ -157,14 +156,6 @@ describe("buildRewardOffer", () => {
         );
         expect(offer.purchase).toMatchObject({
             source: "welcome",
-            total: {
-                payoutType: "tiered",
-                tierField: "purchase.amount",
-                tiers: [
-                    { minValue: 0, maxValue: 50, amount: money(7) },
-                    { minValue: 50, amount: money(11) },
-                ],
-            },
             amount: formatAmount(11),
         });
     });
@@ -177,7 +168,6 @@ describe("buildRewardOffer", () => {
         );
         expect(offer.purchase).toMatchObject({
             source: "welcome",
-            total: undefined,
             amount: `10 % + ${formatAmount(5)}`,
         });
     });
@@ -191,7 +181,6 @@ describe("buildRewardOffer", () => {
         expect(offer.purchase).toEqual({
             source: "welcome",
             welcomeBonus: fixed(5),
-            total: fixed(5),
             amount: formatAmount(5),
         });
     });

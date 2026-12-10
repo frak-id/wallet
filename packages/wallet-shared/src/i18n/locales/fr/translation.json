@@ -1635,17 +1635,13 @@
             "createShareLinkError": "Une erreur est survenue lors de la création de votre lien. Veuillez réessayer.",
             "endsIn": "Se termine dans {{count}} jour",
             "endsIn_other": "Se termine dans {{count}} jours",
-            "referrerReward": "Récompense en tant que parrain",
-            "refereeReward": "Récompense en tant que filleul",
             "earningsAvailability": "Disponibilité des gains",
             "immediate": "Immédiate",
             "pendingDays": "{{count}} jour",
             "pendingDays_other": "{{count}} jours",
-            "minPurchase": "Achat minimum",
+            "minPurchase": "Montant minimum d'achat",
             "productScopeNote": "Uniquement sur une sélection de produits",
-            "percentOfBasket": "{{percent}}% du panier",
             "percentOfEligible": "{{percent}}% des produits éligibles",
-            "percentExample": "Ex. {{reward}} pour {{basket}} d'achat",
             "tierAndAbove": "{{min}} et plus",
             "startingOn": "Débute le {{date}}",
             "instructions": "Instructions",
@@ -1657,13 +1653,30 @@
             "step3Description": "En un clic, transfère tes gains vers ton compte bancaire."
         },
         "offer": {
-            "purchaseTitle": "Quand tu achètes",
             "purchase": "{{amount}} de cashback sur tes achats",
             "purchaseFirst": "{{amount}} de cashback sur ton premier achat",
-            "cashback": "Ton cashback",
-            "welcomeBonus": "Cashback premier achat",
-            "welcomeBonusNote": "Ton cashback et un bonus de bienvenue unique offert par Frak, versés dans ton porte-monnaie après ton premier achat chez {{name}}.",
-            "welcomeBonusOnlyNote": "Un bonus de bienvenue unique offert par Frak, versé dans ton porte-monnaie après ton premier achat chez {{name}}."
+            "welcomeBonusNote": "Versés dans ton porte-monnaie après ton premier achat chez {{name}}.",
+            "welcomeBonusOnlyNote": "Versé dans ton porte-monnaie après ton premier achat chez {{name}}."
+        },
+        "rewardList": {
+            "welcome": "Cashback de bienvenue",
+            "friend": "Cashback filleul",
+            "standard": "Cashback",
+            "share": "Parrainage",
+            "friendNote": "Versé dans ton porte-monnaie après ton achat chez {{name}}, grâce à l'ami·e qui t'a parrainé·e.",
+            "standardNote": "Versé dans ton porte-monnaie après ton achat chez {{name}}.",
+            "shareNote": "Versé pour chaque achat d'un·e ami·e passé via ton lien."
+        },
+        "rewardTable": {
+            "yourBasket": "Ton panier",
+            "friendBasket": "Panier de ton ami·e",
+            "cashback": "Cashback",
+            "welcomeBonus": "Bonus de bienvenue",
+            "you": "Toi",
+            "friend": "Ton ami·e",
+            "everyPurchase": "Chaque achat",
+            "below": "Moins de {{max}}",
+            "percent": "{{percent}} %"
         }
     },
     "version": {

@@ -17,8 +17,7 @@ export type PurchaseOffer =
           source: "welcome";
           welcomeBonus: EstimatedReward;
           cashback?: EstimatedReward;
-          /** Unset when cashback + bonus can't be added exactly; `amount` then spells both. */
-          total?: EstimatedReward;
+          /** The sum when cashback + bonus add up exactly; otherwise both, spelled out. */
           amount: string;
       }
     | {
@@ -44,14 +43,14 @@ function welcomeOffer(
     if (!cashback) {
         const amount = formatRewardOrHide(welcomeBonus);
         if (!amount) return undefined;
-        return { source: "welcome", welcomeBonus, total: welcomeBonus, amount };
+        return { source: "welcome", welcomeBonus, amount };
     }
     const total = addRewards(cashback, welcomeBonus);
     const amount = total
         ? formatRewardOrHide(total)
         : `${formatRewardOrHide(cashback)} + ${formatRewardOrHide(welcomeBonus)}`;
     if (!amount) return undefined;
-    return { source: "welcome", welcomeBonus, cashback, total, amount };
+    return { source: "welcome", welcomeBonus, cashback, amount };
 }
 
 function hasFriendReferrer(status: ReferralStatusSlice | undefined): boolean {
