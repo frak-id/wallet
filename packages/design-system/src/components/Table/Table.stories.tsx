@@ -72,6 +72,53 @@ function InvoiceTable({
     );
 }
 
+type Tier = { range: string; you: string; friend: string };
+
+const tiers: Tier[] = [
+    { range: "Less than €50", you: "€8", friend: "€2" },
+    { range: "€50 and more", you: "€18", friend: "€5" },
+];
+
+const worstTiers: Tier[] = [
+    { range: fixtures.longSentence, you: fixtures.hugeNumber, friend: "€2" },
+    {
+        range: fixtures.nonLatin,
+        you: fixtures.singleChar,
+        friend: fixtures.empty,
+    },
+];
+
+function TierTable({ rows }: { rows: Tier[] }) {
+    return (
+        <Table variant="plain">
+            <TableHeader>
+                <TableRow>
+                    <TableHead>Friend's basket</TableHead>
+                    <TableHead align="right" hug>
+                        You
+                    </TableHead>
+                    <TableHead align="right" hug>
+                        Your friend
+                    </TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {rows.map((row) => (
+                    <TableRow key={row.range}>
+                        <TableHead scope="row">{row.range}</TableHead>
+                        <TableCell align="right" hug>
+                            {row.you}
+                        </TableCell>
+                        <TableCell align="right" hug muted>
+                            {row.friend}
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+    );
+}
+
 const meta = preview.meta({
     title: "Data/Table",
     component: Table,
@@ -97,6 +144,14 @@ export const LongCells = meta.story({
 
 export const LongCellsHuggingColumns = meta.story({
     render: () => <InvoiceTable rows={worstInvoices} hug />,
+});
+
+export const Plain = meta.story({
+    render: () => <TierTable rows={tiers} />,
+});
+
+export const PlainLongCells = meta.story({
+    render: () => <TierTable rows={worstTiers} />,
 });
 
 export const LongEmptyMessage = meta.story({
