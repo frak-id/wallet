@@ -7,6 +7,7 @@ export const switchRoot = style({
     position: "relative",
     width: "46px",
     height: "26px",
+    flexShrink: 0,
     borderRadius: alias.cornerRadius.full,
     backgroundColor: vars.icon.disabled,
     border: `1px solid ${vars.border.default}`,
