@@ -58,4 +58,14 @@ describe("buildCampaignView", () => {
         );
         expect(view?.welcomeBonus).toBeUndefined();
     });
+
+    test("writes the end date as a day for the photo and as digits for the row", () => {
+        const view = buildCampaignView(
+            [reward({ expiresAt: "2026-01-24T12:00:00.000Z" })],
+            "fr",
+            now
+        );
+        expect(view?.formattedEndDay).toBe("sam. 24 janvier");
+        expect(view?.formattedEndDate).toBe("24/01/2026");
+    });
 });

@@ -258,7 +258,7 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                 <div className={styles.heroBadges}>
                     {view &&
                         view.daysRemaining != null &&
-                        view.formattedEndDate && (
+                        view.formattedEndDay && (
                             <Text
                                 variant="bodySmall"
                                 weight="medium"
@@ -270,7 +270,7 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                                     className={styles.endDateIcon}
                                 />
                                 {t("explorer.detail.endDateBadge", {
-                                    date: view.formattedEndDate,
+                                    date: view.formattedEndDay,
                                     days: view.daysRemaining,
                                 })}
                             </Text>
