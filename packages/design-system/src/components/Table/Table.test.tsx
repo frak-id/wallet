@@ -88,3 +88,48 @@ describe("Table", () => {
         expect(screen.getByRole("cell")).toHaveAttribute("colspan", "3");
     });
 });
+
+function renderPlainTable() {
+    return render(
+        <Table variant="plain">
+            <TableBody>
+                <TableRow>
+                    <TableHead scope="row">Less than €50</TableHead>
+                    <TableCell align="right" hug>
+                        €8
+                    </TableCell>
+                </TableRow>
+            </TableBody>
+        </Table>
+    );
+}
+
+describe("Table plain variant", () => {
+    it("swaps the bordered wrapper for a plain one", () => {
+        renderPlainTable();
+        const plainWrapper = screen.getByRole("table").parentElement;
+        renderTable();
+        const tables = screen.getAllByRole("table");
+        expect(plainWrapper?.className).toBeTruthy();
+        expect(plainWrapper?.className).not.toBe(
+            tables[1]?.parentElement?.className
+        );
+    });
+
+    it("lets a header cell head its row", () => {
+        renderPlainTable();
+        expect(
+            screen.getByRole("rowheader", { name: "Less than €50" })
+        ).toHaveAttribute("scope", "row");
+    });
+
+    it("gives its cells the plain style", () => {
+        renderPlainTable();
+        const plainCell = screen.getByRole("cell").className;
+        renderTable();
+        const defaultCell = screen.getByRole("cell", {
+            name: "Owner",
+        }).className;
+        expect(plainCell).not.toBe(defaultCell);
+    });
+});

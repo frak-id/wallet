@@ -1630,22 +1630,19 @@
             "readMore": "Read more",
             "legal": "<termsLink>{{merchantName}}'s terms and conditions</termsLink> and <termsLink>FRAK's terms and conditions</termsLink> apply.",
             "shareAndEarn": "Share and earn",
+            "shop": "Shop at {{name}}",
             "createShareLink": "Create my sharing link",
             "creatingShareLink": "Creating your link…",
             "createShareLinkError": "Something went wrong creating your link. Please try again.",
             "endsIn": "Ends in {{count}} day",
             "endsIn_other": "Ends in {{count}} days",
-            "referrerReward": "Reward as referrer",
-            "refereeReward": "Reward as referee",
             "earningsAvailability": "Earnings availability",
             "immediate": "Immediate",
             "pendingDays": "{{count}} day",
             "pendingDays_other": "{{count}} days",
-            "minPurchase": "Minimum purchase",
+            "minPurchase": "Minimum purchase amount",
             "productScopeNote": "On selected products only",
-            "percentOfBasket": "{{percent}}% of basket",
             "percentOfEligible": "{{percent}}% of eligible products",
-            "percentExample": "e.g. {{reward}} for a {{basket}} order",
             "tierAndAbove": "{{min}} and above",
             "startingOn": "Starting on {{date}}",
             "instructions": "Instructions",
@@ -1657,13 +1654,29 @@
             "step3Description": "In one click, transfer your earnings to your bank account."
         },
         "offer": {
-            "purchaseTitle": "When you shop",
-            "purchase": "{{amount}} cashback on your purchases",
-            "purchaseFirst": "{{amount}} cashback on your first purchase",
-            "cashback": "Your cashback",
-            "welcomeBonus": "First-purchase cashback",
-            "welcomeBonusNote": "Your cashback plus a one-time welcome bonus from Frak, paid into your wallet after your first purchase at {{name}}.",
-            "welcomeBonusOnlyNote": "A one-time welcome bonus from Frak, paid into your wallet after your first purchase at {{name}}."
+            "purchase": "{{amount}} cashback",
+            "welcomeBonusNote": "Paid into your wallet after your first purchase at {{name}}.",
+            "welcomeBonusOnlyNote": "Paid into your wallet after your first purchase at {{name}}."
+        },
+        "rewardList": {
+            "welcome": "Welcome cashback",
+            "friend": "Referral cashback",
+            "standard": "Cashback",
+            "share": "Referrals",
+            "friendNote": "Paid into your wallet after your purchase at {{name}}, thanks to the friend who referred you.",
+            "standardNote": "Paid into your wallet after your purchase at {{name}}.",
+            "shareNote": "Paid for every purchase a friend makes through your link."
+        },
+        "rewardTable": {
+            "yourBasket": "Your basket",
+            "friendBasket": "Your friend's basket",
+            "cashback": "Cashback",
+            "welcomeBonus": "Welcome bonus",
+            "you": "You",
+            "friend": "Your friend",
+            "everyPurchase": "Every purchase",
+            "below": "Under {{max}}",
+            "percent": "{{percent}}%"
         }
     },
     "version": {

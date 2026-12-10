@@ -7,17 +7,25 @@ import type { CampaignView } from "./campaignView";
 
 type ReferralStatusSlice = {
     merchantReferrer: object | null;
+    crossMerchantReferrer: object | null;
     frakReferral: { claimedMerchantIds: readonly string[] } | null;
 };
 
-export type PurchaseOffer = {
-    cashback?: EstimatedReward;
-    /** One-time Frak welcome bonus, paid on top of `cashback`. */
-    welcomeBonus?: EstimatedReward;
-    /** Cashback + bonus as one reward; unset when their shapes can't be added exactly. */
-    total?: EstimatedReward;
-    amount: string;
-};
+export type PurchaseOffer =
+    | {
+          /** One-time Frak welcome bonus, paid on top of the referee cashback when there is one. */
+          source: "welcome";
+          welcomeBonus: EstimatedReward;
+          cashback?: EstimatedReward;
+          /** The sum when cashback + bonus add up exactly; otherwise both, spelled out. */
+          amount: string;
+      }
+    | {
+          /** `friend`: a person referred this user, through a merchant or a cross-merchant link. */
+          source: "friend" | "standard";
+          cashback: EstimatedReward;
+          amount: string;
+      };
 
 export type ShareOffer = {
     amount: string;
@@ -28,21 +36,28 @@ export type RewardOffer = {
     share?: ShareOffer;
 };
 
-function purchaseTotal(
+function welcomeOffer(
     cashback: EstimatedReward | undefined,
-    welcomeBonus: EstimatedReward | undefined
-): { total?: EstimatedReward; amount?: string } {
-    if (cashback && welcomeBonus) {
-        const total = addRewards(cashback, welcomeBonus);
-        return {
-            total,
-            amount: total
-                ? formatRewardOrHide(total)
-                : `${formatRewardOrHide(cashback)} + ${formatRewardOrHide(welcomeBonus)}`,
-        };
+    welcomeBonus: EstimatedReward
+): PurchaseOffer | undefined {
+    if (!cashback) {
+        const amount = formatRewardOrHide(welcomeBonus);
+        if (!amount) return undefined;
+        return { source: "welcome", welcomeBonus, amount };
     }
-    const single = welcomeBonus ?? cashback;
-    return { total: single, amount: formatRewardOrHide(single) };
+    const total = addRewards(cashback, welcomeBonus);
+    const amount = total
+        ? formatRewardOrHide(total)
+        : `${formatRewardOrHide(cashback)} + ${formatRewardOrHide(welcomeBonus)}`;
+    if (!amount) return undefined;
+    return { source: "welcome", welcomeBonus, cashback, amount };
+}
+
+function hasFriendReferrer(status: ReferralStatusSlice | undefined): boolean {
+    return (
+        status?.merchantReferrer != null ||
+        status?.crossMerchantReferrer != null
+    );
 }
 
 /**
@@ -67,15 +82,27 @@ export function buildRewardOffer(
     const welcomeBonus = isBonusEligible
         ? keepIfDisplayable(view.welcomeBonus)
         : undefined;
-    const { total, amount } = purchaseTotal(cashback, welcomeBonus);
 
     return {
-        purchase: amount
-            ? { cashback, welcomeBonus, total, amount }
-            : undefined,
+        purchase: buildPurchase(cashback, welcomeBonus, status),
         share: view.headlineReferrerReward
             ? { amount: view.headlineReferrerReward }
             : undefined,
+    };
+}
+
+function buildPurchase(
+    cashback: EstimatedReward | undefined,
+    welcomeBonus: EstimatedReward | undefined,
+    status: ReferralStatusSlice | undefined
+): PurchaseOffer | undefined {
+    if (welcomeBonus) return welcomeOffer(cashback, welcomeBonus);
+    const amount = formatRewardOrHide(cashback);
+    if (!cashback || !amount) return undefined;
+    return {
+        source: hasFriendReferrer(status) ? "friend" : "standard",
+        cashback,
+        amount,
     };
 }
 

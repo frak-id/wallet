@@ -7,8 +7,8 @@ import { ExplorerCard } from "./index";
 
 vi.mock("react-i18next", () => ({
     useTranslation: () => ({
-        t: (key: string, options?: { amount?: string }) =>
-            options?.amount ? `${key}:${options.amount}` : key,
+        t: (key: string, options?: Record<string, string>) =>
+            options ? `${key}:${Object.values(options).join("|")}` : key,
         i18n: { language: "en" },
     }),
 }));
@@ -48,25 +48,31 @@ function merchant(): ExplorerMerchantItem {
 }
 
 describe("ExplorerCard", () => {
-    test("shows the first-purchase amount and the sharing amount", () => {
+    test("shows the cashback in green above the sharing amount", () => {
         mockOffer.mockReturnValue({
-            purchase: { cashback: fixed, welcomeBonus: fixed, amount: "10 €" },
+            purchase: {
+                source: "welcome",
+                cashback: fixed,
+                welcomeBonus: fixed,
+                amount: "10 €",
+            },
             share: { amount: "5 €" },
         });
 
         const { getByText } = render(<ExplorerCard merchant={merchant()} />);
 
+        const cashback = getByText("explorer.offer.purchase:10 €");
+        const sharing = getByText("explorer.detail.rewardPerReferral:5 €");
         expect(
-            getByText("explorer.offer.purchaseFirst:10 €")
-        ).toBeInTheDocument();
-        expect(
-            getByText("explorer.detail.rewardPerReferral:5 €")
-        ).toBeInTheDocument();
+            cashback.compareDocumentPosition(sharing) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(cashback.className).not.toBe(sharing.className);
     });
 
-    test("shows plain cashback when there is no welcome bonus", () => {
+    test("shows only the cashback when sharing earns nothing", () => {
         mockOffer.mockReturnValue({
-            purchase: { cashback: fixed, amount: "5 €" },
+            purchase: { source: "standard", cashback: fixed, amount: "5 €" },
         });
 
         const { getByText } = render(<ExplorerCard merchant={merchant()} />);
@@ -89,6 +95,24 @@ describe("ExplorerCard", () => {
         expect(
             queryByText(/explorer\.offer\.purchase/)
         ).not.toBeInTheDocument();
+    });
+
+    test("draws no icon on the reward lines", () => {
+        mockOffer.mockReturnValue({
+            purchase: { source: "standard", cashback: fixed, amount: "5 €" },
+            share: { amount: "5 €" },
+        });
+
+        const { getByText } = render(<ExplorerCard merchant={merchant()} />);
+
+        for (const text of [
+            "explorer.offer.purchase:5 €",
+            "explorer.detail.rewardPerReferral:5 €",
+        ]) {
+            expect(
+                getByText(text).parentElement?.querySelector("svg")
+            ).toBeNull();
+        }
     });
 
     test("falls back to the domain without any reward", () => {
