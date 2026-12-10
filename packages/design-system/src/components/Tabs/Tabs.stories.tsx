@@ -4,6 +4,7 @@ import {
     TabsList,
     TabsTrigger,
 } from "@frak-labs/design-system/components/Tabs";
+import { expect, within } from "storybook/test";
 import { fixtures } from "#.storybook/fixtures";
 import preview from "#.storybook/preview";
 
@@ -62,6 +63,36 @@ export const SegmentedFullWidth = meta.story({
             </Tabs>
         </div>
     ),
+});
+
+export const SegmentedFullWidthLongLabels = meta.story({
+    render: () => (
+        <div style={{ width: "100%", maxWidth: 334 }}>
+            <Tabs defaultValue="all">
+                <TabsList variant="segmented" fullWidth>
+                    {[
+                        ["all", "Toutes les langues"],
+                        ["en", "English"],
+                        ["fr", "Français"],
+                    ].map(([value, label]) => (
+                        <TabsTrigger
+                            key={value}
+                            value={value}
+                            variant="segmented"
+                            fullWidth
+                        >
+                            {label}
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
+            </Tabs>
+        </div>
+    ),
+    play: async ({ canvasElement }) => {
+        for (const tab of within(canvasElement).getAllByRole("tab")) {
+            expect(tab.scrollWidth).toBeLessThanOrEqual(tab.clientWidth);
+        }
+    },
 });
 
 export const NavigationFullWidth = meta.story({

@@ -109,12 +109,24 @@ export const tabsTrigger = recipe({
             },
         },
         // Opt-in: each trigger grows to split the row equally (paired with
-        // `fullWidth` on TabsList).
+        // `fullWidth` on TabsList), but never below its label, or the label spills out both sides.
         fullWidth: {
-            true: { flex: 1, minWidth: 0 },
+            true: {
+                flex: 1,
+                minWidth: "max-content",
+            },
             false: {},
         },
     },
+    compoundVariants: [
+        {
+            variants: { variant: "segmented", fullWidth: true },
+            style: {
+                paddingLeft: alias.spacing.s,
+                paddingRight: alias.spacing.s,
+            },
+        },
+    ],
     defaultVariants: {
         variant: "segmented",
         fullWidth: false,
