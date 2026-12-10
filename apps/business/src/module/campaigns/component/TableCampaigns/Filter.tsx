@@ -84,7 +84,7 @@ export function TableCampaignFilters({
 
     return (
         <div className={styles.filters}>
-            <Inline space="l" alignY="center">
+            <Inline space="l" alignY="center" className={styles.filtersMain}>
                 <InputSearch
                     className={styles.filtersSearch}
                     value={currentTitle}
