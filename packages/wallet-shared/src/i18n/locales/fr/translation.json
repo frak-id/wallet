@@ -1653,8 +1653,7 @@
             "step3Description": "En un clic, transfère tes gains vers ton compte bancaire."
         },
         "offer": {
-            "purchase": "{{amount}} de cashback sur tes achats",
-            "purchaseFirst": "{{amount}} de cashback sur ton premier achat",
+            "purchase": "{{amount}} de cashback",
             "welcomeBonusNote": "Versés dans ton porte-monnaie après ton premier achat chez {{name}}.",
             "welcomeBonusOnlyNote": "Versé dans ton porte-monnaie après ton premier achat chez {{name}}."
         },

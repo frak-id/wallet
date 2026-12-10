@@ -467,8 +467,7 @@ export default interface Resources {
         "title": "No offers available"
       },
       "offer": {
-        "purchase": "{{amount}} cashback on your purchases",
-        "purchaseFirst": "{{amount}} cashback on your first purchase",
+        "purchase": "{{amount}} cashback",
         "welcomeBonusNote": "Paid into your wallet after your first purchase at {{name}}.",
         "welcomeBonusOnlyNote": "Paid into your wallet after your first purchase at {{name}}."
       },
