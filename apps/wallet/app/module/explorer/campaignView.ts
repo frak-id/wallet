@@ -21,6 +21,14 @@ function formatDate(date: Date, locale: string): string {
     });
 }
 
+function formatDay(date: Date, locale: string): string {
+    return date.toLocaleDateString(locale, {
+        weekday: "short",
+        day: "numeric",
+        month: "long",
+    });
+}
+
 function getDaysRemaining(end: Date, now: Date): number | null {
     const diffMs = end.getTime() - now.getTime();
     if (diffMs <= 0) return null;
@@ -38,6 +46,8 @@ export type CampaignView = {
     headlineReferrerReward?: string;
     formattedStartDate?: string;
     formattedEndDate?: string;
+    /** The end date as a day, e.g. "sam. 2 janvier", for the photo. */
+    formattedEndDay?: string;
     daysRemaining?: number | null;
     isImmediate: boolean;
     pendingDays?: number;
@@ -85,6 +95,7 @@ export function buildCampaignView(
         headlineReferrerReward: formatRewardOrHide(campaign.referrer),
         formattedStartDate: startsAt ? formatDate(startsAt, locale) : undefined,
         formattedEndDate: endDate ? formatDate(endDate, locale) : undefined,
+        formattedEndDay: endDate ? formatDay(endDate, locale) : undefined,
         daysRemaining: endDate ? getDaysRemaining(endDate, now) : undefined,
         isImmediate: pendingDays == null || pendingDays === 0,
         pendingDays,

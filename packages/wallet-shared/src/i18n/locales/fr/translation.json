@@ -1625,7 +1625,7 @@
         "detail": {
             "close": "Fermer",
             "share": "Partager",
-            "endDateBadge": "Se termine {{date}} ({{days}} j)",
+            "endDateBadge": "Se termine {{date}} ({{days}} j)",
             "rewardPerReferral": "{{amount}} par parrainage",
             "readMore": "Lire la suite",
             "legal": "Les <termsLink>conditions générales de {{merchantName}}</termsLink> et les <termsLink>conditions générales de FRAK</termsLink> s'appliquent.",
