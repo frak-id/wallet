@@ -453,6 +453,7 @@ export default interface Resources {
         "rewardPerReferral": "{{amount}} per referral",
         "share": "Share",
         "shareAndEarn": "Share and earn",
+        "shop": "Shop at {{name}}",
         "startingOn": "Starting on {{date}}",
         "step1Description": "A personal link is automatically generated with each share.",
         "step1Title": "Share a product with your friends",

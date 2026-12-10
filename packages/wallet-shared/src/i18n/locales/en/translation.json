@@ -1630,6 +1630,7 @@
             "readMore": "Read more",
             "legal": "<termsLink>{{merchantName}}'s terms and conditions</termsLink> and <termsLink>FRAK's terms and conditions</termsLink> apply.",
             "shareAndEarn": "Share and earn",
+            "shop": "Shop at {{name}}",
             "createShareLink": "Create my sharing link",
             "creatingShareLink": "Creating your link…",
             "createShareLinkError": "Something went wrong creating your link. Please try again.",

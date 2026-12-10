@@ -214,13 +214,24 @@ export const imageCountBadge = style({
  * Extra bottom padding reserves room for the floating footer so the last
  * section isn't hidden behind the blurred "Partager et gagner" bar.
  */
+const footerClearance = "96px";
+const largeButtonMinHeight = "48px";
+
 export const bodyContent = style({
     display: "flex",
     flexDirection: "column",
     gap: alias.spacing.m,
     margin: 0,
-    paddingBottom: `calc(96px + ${safeArea.bottom})`,
+    paddingBottom: `calc(${footerClearance} + ${safeArea.bottom})`,
 });
+
+/** Room for the second button the footer stacks above "share and earn". */
+export const bodyContentShopFooter = style([
+    bodyContent,
+    {
+        paddingBottom: `calc(${footerClearance} + ${largeButtonMinHeight} + ${alias.spacing.m} + ${safeArea.bottom})`,
+    },
+]);
 
 /** Clears the native prominent glass CTA (iOS 26), whose height UIKit reports. */
 export const bodyContentNativeFooter = style([

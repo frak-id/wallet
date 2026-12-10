@@ -195,6 +195,24 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
         });
     }, [copy, affiliateNeedsLink, shareUrl, merchant.id]);
 
+    // Before the campaign starts, a purchase earns nothing.
+    const shop =
+        view?.status === "live" && offer.purchase && !isAffiliate
+            ? {
+                  href: brandLinkUrl,
+                  label: t("explorer.detail.shop", { name: merchant.name }),
+                  onOpen: () =>
+                      trackEvent("explorer_shop_clicked", {
+                          merchant_id: merchant.id,
+                      }),
+              }
+            : undefined;
+    const bodyClassName = nativeChrome
+        ? styles.bodyContentNativeFooter
+        : shop
+          ? styles.bodyContentShopFooter
+          : styles.bodyContent;
+
     const handlePrimaryAction = resolvePrimaryShareAction(
         canShare,
         handleShare,
@@ -285,13 +303,7 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                 </div>
             </DetailSheetHero>
 
-            <DetailSheetBody
-                className={
-                    nativeChrome
-                        ? styles.bodyContentNativeFooter
-                        : styles.bodyContent
-                }
-            >
+            <DetailSheetBody className={bodyClassName}>
                 <Spread align="top" space="m">
                     <div className={styles.brandInfo}>
                         <Text as="h1" variant="heading1" ref={brandTitleRef}>
@@ -376,6 +388,7 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                 onShare={handlePrimaryAction}
                 copied={copied}
                 onCopy={handleCopy}
+                shop={shop}
             />
         </DetailSheet>
     );

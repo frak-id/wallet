@@ -15,4 +15,8 @@ export type ExplorerEventMap = {
     explorer_card_viewed: {
         merchant_id: string;
     };
+    /** "Acheter chez …" in the detail sheet: web button or iOS 26 native one. */
+    explorer_shop_clicked: {
+        merchant_id: string;
+    };
 };
