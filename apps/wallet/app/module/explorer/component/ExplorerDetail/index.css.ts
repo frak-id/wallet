@@ -165,26 +165,49 @@ export const heroImage = style({
     objectPosition: "center",
 });
 
-/** Dark pill over the hero photo, readable on light and dark images alike. */
-const heroBadge = style({
+/**
+ * End date and image count share one row so a long date wraps before the count.
+ */
+export const heroBadges = style({
     position: "absolute",
     bottom: heroBadgeBottom,
+    left: alias.spacing.m,
+    right: alias.spacing.m,
+    display: "flex",
+    alignItems: "flex-end",
+    gap: alias.spacing.xs,
+    // Spans the photo's width: let swipes through to the slider.
+    pointerEvents: "none",
+    // `heroImage` is z-index 1 too; without it the photo paints over the row.
+    zIndex: 1,
+});
+
+export const endDate = style({
+    display: "inline-flex",
+    alignItems: "flex-start",
+    gap: alias.spacing.xs,
+    color: vars.text.onAction,
+    opacity: 0.8,
+});
+
+// Centres the 16px clock on the first 22px bodySmall line when the date wraps.
+export const endDateIcon = style({
+    flexShrink: 0,
+    marginTop: (22 - 16) / 2,
+});
+
+export const imageCountBadge = style({
+    flexShrink: 0,
+    marginLeft: "auto",
     display: "inline-flex",
     alignItems: "center",
     gap: alias.spacing.xxs,
-    height: 28,
-    padding: "0 10px",
+    padding: "6px 10px",
     borderRadius: alias.cornerRadius.full,
     backgroundColor: "rgba(0, 0, 0, 0.7)",
     backdropFilter: "blur(16px)",
     color: vars.text.onAction,
-    // `heroImage` is z-index 1 too; without it the photo paints over the badge.
-    zIndex: 1,
 });
-
-export const endDate = style([heroBadge, { left: alias.spacing.m }]);
-
-export const imageCountBadge = style([heroBadge, { right: alias.spacing.m }]);
 
 /**
  * Body content area.
