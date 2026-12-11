@@ -699,6 +699,28 @@ export const frakLink = style({
     textUnderlineOffset: "0.15em",
 });
 
+// ─── Frak promotion ────────────────────────────────────────
+
+export const promotion = style([
+    panel,
+    {
+        display: "flex",
+        flexDirection: "column",
+        gap: "0.2em",
+        boxSizing: "border-box",
+        width: "100%",
+        maxWidth: "40em",
+        marginInline: "auto",
+        padding: "0.75em 1em",
+        fontSize: "0.85em",
+        textAlign: "center",
+    },
+]);
+
+export const promotionTitle = style({ margin: 0, fontWeight: 700 });
+
+export const promotionText = style({ margin: 0, opacity: 0.75 });
+
 // Injected at build time by vanillaExtractInlinePlugin with the
 // compiled CSS string. Placeholder satisfies TypeScript.
 export const cssSource: string = "";

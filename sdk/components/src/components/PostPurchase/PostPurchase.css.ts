@@ -3,35 +3,45 @@ import { alias } from "@frak-labs/design-system/tokens";
 import { style } from "@vanilla-extract/css";
 import { buttonReset } from "@/styles/sharedBaseCss.css";
 
+/** Buttons in the text column and the logo under the gift, set while the widest button fits there on one line. */
+export const sideBySide = style({});
+
+const logoHeight = "24px";
+
 export const card = style({
+    position: "relative",
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    gridTemplateAreas: '"text gift" "notice notice" "actions actions"',
+    alignItems: "center",
+    columnGap: alias.spacing.xl,
     padding: alias.spacing.m,
     borderRadius: alias.cornerRadius.m,
     backgroundColor: vars.surface.background,
     border: `1px solid ${vars.border.default}`,
-});
-
-export const cardLayout = style({
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: alias.spacing.xl,
+    selectors: {
+        [`&${sideBySide}`]: {
+            gridTemplateAreas: '"text gift" "actions gift"',
+            gridTemplateRows: "auto 1fr",
+            alignItems: "start",
+        },
+    },
 });
 
 export const cardLeft = style({
-    flexGrow: 1,
-    minWidth: 0,
+    gridArea: "text",
     display: "flex",
     flexDirection: "column",
     gap: alias.spacing.xs,
 });
 
 export const cardRight = style({
-    flexShrink: 0,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    gap: alias.spacing.xs,
-    textAlign: "right",
+    gridArea: "gift",
+    selectors: {
+        [`${sideBySide} &`]: {
+            paddingBottom: `calc(${alias.spacing.xs} + ${logoHeight})`,
+        },
+    },
 });
 
 export const badge = style({
@@ -51,6 +61,14 @@ export const message = style({
     lineHeight: "22px",
     color: vars.text.primary,
     fontWeight: 600,
+});
+
+export const promotionLine = style({
+    gridArea: "notice",
+    margin: `${alias.spacing.xs} 0 0`,
+    fontSize: "12px",
+    lineHeight: "16px",
+    color: vars.text.secondary,
 });
 
 export const cta = style([
@@ -73,6 +91,9 @@ export const cta = style([
             "&:disabled": {
                 opacity: 0.7,
                 cursor: "default",
+            },
+            [`${sideBySide} &`]: {
+                whiteSpace: "nowrap",
             },
         },
     },
@@ -99,10 +120,17 @@ export const ctaSecondary = style({
 });
 
 export const actions = style({
+    gridArea: "actions",
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
     gap: alias.spacing.xs,
+    marginTop: alias.spacing.s,
+    selectors: {
+        [`${sideBySide} &`]: {
+            marginTop: alias.spacing.xs,
+        },
+    },
 });
 
 export const icon = style({
@@ -135,7 +163,17 @@ export const customImage = style({
 
 export const frakLogo = style({
     display: "block",
+    flexShrink: 0,
+    alignSelf: "flex-end",
     marginLeft: "auto",
+    selectors: {
+        [`${sideBySide} &`]: {
+            position: "absolute",
+            right: alias.spacing.m,
+            bottom: alias.spacing.m,
+            height: logoHeight,
+        },
+    },
 });
 
 // Injected at build time by vanillaExtractInlinePlugin with the

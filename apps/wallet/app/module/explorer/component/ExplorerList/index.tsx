@@ -1,7 +1,7 @@
+import { formatPromotionEnd } from "@frak-labs/core-sdk/rewards";
 import { EmptyState } from "@frak-labs/design-system/components/EmptyState";
 import { Skeleton } from "@frak-labs/design-system/components/Skeleton";
 import { Stack } from "@frak-labs/design-system/components/Stack";
-import { formatPromotionEnd } from "@frak-labs/wallet-shared/common/utils/promotion";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";

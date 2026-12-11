@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as sharingPageUtils from "@/actions/sharingPage";
 import * as useClientReadyHook from "@/hooks/useClientReady";
 import * as useLangHook from "@/hooks/useLang";
+import type { PromotionOffer } from "@/rewards/promotionOffer";
 import { Ambassador } from "./Ambassador";
 
 vi.mock("@/hooks/useClientReady", () => ({
@@ -30,7 +31,11 @@ const refereeRewardImpl = vi.fn<
 >(() => ({ reward: undefined, hasReward: false }));
 
 const referrerRewardImpl = vi.fn<
-    (...args: unknown[]) => { reward: string | undefined; hasReward: boolean }
+    (...args: unknown[]) => {
+        reward: string | undefined;
+        hasReward: boolean;
+        promotion?: PromotionOffer;
+    }
 >(() => ({ reward: undefined, hasReward: false }));
 
 function setRefereeReward(reward: string | undefined, hasReward = true) {
@@ -754,6 +759,48 @@ describe("Ambassador", () => {
         expect(
             container.querySelector(".frak-ambassador__hero-title")?.textContent
         ).toBe("Become an ambassador for Acme Store");
+    });
+
+    it("explains a promoted reward right under the reward heading", () => {
+        referrerRewardImpl.mockReturnValue({
+            reward: "36 €",
+            hasReward: true,
+            promotion: {
+                promotion: {
+                    code: "CHRISTMAS_26",
+                    name: "Christmas 2026",
+                    multiplier: 2,
+                    recipients: ["referrer"],
+                    startsAt: "2026-12-01T00:00:00+01:00",
+                    endsAt: "2027-01-01T00:00:00+01:00",
+                    regular: {},
+                },
+                amount: "36 €",
+                regular: "18 €",
+                isTiered: true,
+            },
+        });
+
+        const { container } = render(<Ambassador />);
+
+        const notice = container.querySelector(
+            ".frak-ambassador__reward-heading + .frak-ambassador__promotion"
+        );
+        if (!notice) throw new Error("no notice right under the heading");
+        expect(text(notice, ".frak-ambassador__promotion-title")).toBe(
+            "Christmas special"
+        );
+        expect(text(notice, ".frak-ambassador__promotion-text")).toBe(
+            "Frak doubles your rewards: up to 36 € instead of 18 €, until December 31."
+        );
+    });
+
+    it("shows no promotion notice for a reward without one", () => {
+        setReferrerReward("10 €");
+        const { container } = render(<Ambassador />);
+        expect(
+            container.querySelector(".frak-ambassador__promotion")
+        ).toBeNull();
     });
 
     // ─── 2026-09-15 AE2: no-reward copy, no invented amount ───

@@ -25,6 +25,7 @@ export {
     SCALAR_OPERATORS,
     STRING_OPERATORS,
 } from "./operators";
+export { formatPromotionEnd, isChristmasPromotion } from "./promotion";
 export {
     type BestReward,
     type DisplayCampaign,

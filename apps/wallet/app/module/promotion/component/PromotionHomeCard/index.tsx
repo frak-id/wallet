@@ -1,9 +1,9 @@
+import { formatPromotionEnd } from "@frak-labs/core-sdk/rewards";
 import { Box } from "@frak-labs/design-system/components/Box";
 import { card } from "@frak-labs/design-system/components/Card";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { ChevronRightIcon } from "@frak-labs/design-system/icons";
 import { trackEvent } from "@frak-labs/wallet-shared";
-import { formatPromotionEnd } from "@frak-labs/wallet-shared/common/utils/promotion";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useLivePromotion } from "@/module/explorer/hook/useLivePromotion";

@@ -2,7 +2,9 @@ import type {
     Currency,
     EstimatedReward,
     GetMerchantInformationReturnType,
+    Language,
     ProductDetails,
+    RewardPromotion,
     SharingPageProduct,
     UserReferralStatusType,
 } from "@frak-labs/core-sdk";
@@ -34,6 +36,8 @@ import { useLang } from "@/hooks/useLang";
 import { useLightDomStyles } from "@/hooks/useLightDomStyles";
 import { usePlacement } from "@/hooks/usePlacement";
 import { postPurchaseCopy } from "@/i18n/postPurchase";
+import { promotionNotice } from "@/rewards/promotion";
+import { type PromotionOffer, promotionOffer } from "@/rewards/promotionOffer";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import { GiftIcon } from "../icons/GiftIcon";
 import { ClaimButton, useRefereeClaim } from "./ClaimButton";
@@ -41,7 +45,6 @@ import {
     actions,
     badge,
     card,
-    cardLayout,
     cardLeft,
     cardRight,
     cssSource,
@@ -51,8 +54,11 @@ import {
     icon,
     imageWrapper,
     message,
+    promotionLine,
+    sideBySide,
 } from "./PostPurchase.css";
 import type { PostPurchaseProps } from "./types";
+import { useFitsBesideGift } from "./useFitsBesideGift";
 
 /**
  * `onChainMetadata.domain` is a bare host and `sharing-url` defaults to `""` in
@@ -81,6 +87,7 @@ type ResolvedPostPurchaseContext = {
     variant: "referrer" | "referee";
     reward: EstimatedReward | undefined;
     merchantDomain: string | undefined;
+    promotion: RewardPromotion | undefined;
 };
 
 /**
@@ -115,7 +122,39 @@ function resolvePostPurchaseContext(
         variant,
         reward,
         merchantDomain: merchantInfo.onChainMetadata.domain,
+        promotion: campaign.promotion,
     };
+}
+
+/** The regular amount comes from the side the card shows, so an unboosted side explains nothing. */
+function shownPromotion(
+    context: ResolvedPostPurchaseContext | null,
+    amount: string | undefined
+): PromotionOffer | undefined {
+    const regularReward = context?.promotion?.regular[context.variant];
+    const currency = window.FrakSetup?.client?.config?.metadata?.currency;
+    return promotionOffer({
+        promotion: context?.promotion,
+        amount,
+        regular: regularReward && formatRewardOrHide(regularReward, currency),
+        payoutType: context?.reward?.payoutType,
+    });
+}
+
+function PromotionLine({
+    offer,
+    lang,
+}: {
+    offer: PromotionOffer | undefined;
+    lang: Language;
+}) {
+    if (!offer) return null;
+    const { title, text } = promotionNotice(offer, lang);
+    return (
+        <p class={promotionLine}>
+            <strong>{title}</strong> {text}
+        </p>
+    );
 }
 
 /**
@@ -272,6 +311,11 @@ export function PostPurchase({
         return formatRewardOrHide(context.reward, currency);
     }, [context?.reward]);
 
+    const promotion = useMemo(
+        () => shownPromotion(context, rewardText),
+        [context, rewardText]
+    );
+
     const globalComponents = useGlobalComponents();
     const postPurchaseConfig =
         placement?.components?.postPurchase ?? globalComponents?.postPurchase;
@@ -339,6 +383,7 @@ export function PostPurchase({
         propText: propClaimCtaText,
         configText: postPurchaseConfig?.claimCtaText,
     });
+    const layout = useFitsBesideGift(!promotion, `${texts.cta}|${claim.show}`);
 
     useEffect(() => {
         if (!resolvedVariant) return;
@@ -403,62 +448,59 @@ export function PostPurchase({
     )
         return null;
 
-    const cardClass = [card, classname].filter(Boolean).join(" ");
+    const cardClass = [card, layout.fits && sideBySide, classname]
+        .filter(Boolean)
+        .join(" ");
 
     return (
         <div className={cardClass}>
-            <div class={cardLayout}>
-                <div class={cardLeft}>
-                    {resolvedBadgeText && (
-                        <span class={badge}>{resolvedBadgeText}</span>
-                    )}
-                    <p class={message}>{texts.message}</p>
-                    <div class={actions}>
-                        <ClaimButton
-                            claim={claim}
-                            token={token}
-                            merchantId={merchantId}
-                            placement={placementId}
-                            isPreview={isPreview}
-                            isClientReady={isClientReady}
+            <div class={cardLeft} ref={layout.columnRef}>
+                {resolvedBadgeText && (
+                    <span class={badge}>{resolvedBadgeText}</span>
+                )}
+                <p class={message}>{texts.message}</p>
+            </div>
+            <div class={cardRight}>
+                {imageUrl ? (
+                    <span class={imageWrapper}>
+                        <img src={imageUrl} alt="" class={customImage} />
+                    </span>
+                ) : (
+                    <GiftIcon className={giftIcon} width={80} height={80} />
+                )}
+            </div>
+            <PromotionLine offer={promotion} lang={lang} />
+            <div class={actions} ref={layout.actionsRef}>
+                <ClaimButton
+                    claim={claim}
+                    token={token}
+                    merchantId={merchantId}
+                    placement={placementId}
+                    isPreview={isPreview}
+                    isClientReady={isClientReady}
+                />
+                <button
+                    type="button"
+                    className={claim.shareClassName}
+                    disabled={!isPreview && !isClientReady}
+                    onClick={isPreview ? undefined : handleClick}
+                >
+                    {texts.cta}
+                    <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        aria-hidden="true"
+                        className={`${icon} button`}
+                    >
+                        <path
+                            d="M13.9 11.14C13.99 11.05 14.15 11.11 14.15 11.24V11.64C14.15 13.05 12.63 14.19 10.75 14.19C8.87 14.19 7.34 13.05 7.34 11.64V11.24C7.34 11.11 7.51 11.05 7.59 11.14C8.35 11.93 9.48 12.43 10.75 12.43C12.01 12.43 13.15 11.93 13.9 11.14ZM1.85 9.65C1.85 9.51 2.01 9.44 2.1 9.54C2.85 10.32 3.99 10.82 5.25 10.82C5.52 10.82 5.79 10.8 6.04 10.76C6.26 10.72 6.47 10.88 6.47 11.1V12.17C6.47 12.32 6.37 12.45 6.22 12.48C5.92 12.55 5.59 12.59 5.25 12.59C3.37 12.59 1.85 11.45 1.85 10.04V9.65ZM10.75 6.21C12.63 6.21 14.15 7.35 14.15 8.75C14.15 10.16 12.63 11.3 10.75 11.3C8.87 11.3 7.34 10.16 7.34 8.75C7.34 7.35 8.87 6.21 10.75 6.21ZM1.85 6.85C1.85 6.71 2.01 6.65 2.1 6.74C2.85 7.53 3.99 8.03 5.25 8.03C5.52 8.03 5.79 8 6.04 7.96C6.26 7.92 6.47 8.09 6.47 8.3V9.37C6.47 9.52 6.37 9.65 6.22 9.69C5.92 9.75 5.59 9.79 5.25 9.79C3.37 9.79 1.85 8.65 1.85 7.24V6.85ZM5.25 1.81C7.13 1.81 8.66 2.95 8.66 4.36C8.66 5.76 7.13 6.9 5.25 6.9C3.37 6.9 1.85 5.76 1.85 4.36C1.85 2.95 3.37 1.81 5.25 1.81Z"
+                            fill="currentColor"
                         />
-                        <button
-                            type="button"
-                            className={claim.shareClassName}
-                            disabled={!isPreview && !isClientReady}
-                            onClick={isPreview ? undefined : handleClick}
-                        >
-                            {texts.cta}
-                            <svg
-                                width="16"
-                                height="16"
-                                viewBox="0 0 16 16"
-                                fill="none"
-                                aria-hidden="true"
-                                className={`${icon} button`}
-                            >
-                                <path
-                                    d="M13.9 11.14C13.99 11.05 14.15 11.11 14.15 11.24V11.64C14.15 13.05 12.63 14.19 10.75 14.19C8.87 14.19 7.34 13.05 7.34 11.64V11.24C7.34 11.11 7.51 11.05 7.59 11.14C8.35 11.93 9.48 12.43 10.75 12.43C12.01 12.43 13.15 11.93 13.9 11.14ZM1.85 9.65C1.85 9.51 2.01 9.44 2.1 9.54C2.85 10.32 3.99 10.82 5.25 10.82C5.52 10.82 5.79 10.8 6.04 10.76C6.26 10.72 6.47 10.88 6.47 11.1V12.17C6.47 12.32 6.37 12.45 6.22 12.48C5.92 12.55 5.59 12.59 5.25 12.59C3.37 12.59 1.85 11.45 1.85 10.04V9.65ZM10.75 6.21C12.63 6.21 14.15 7.35 14.15 8.75C14.15 10.16 12.63 11.3 10.75 11.3C8.87 11.3 7.34 10.16 7.34 8.75C7.34 7.35 8.87 6.21 10.75 6.21ZM1.85 6.85C1.85 6.71 2.01 6.65 2.1 6.74C2.85 7.53 3.99 8.03 5.25 8.03C5.52 8.03 5.79 8 6.04 7.96C6.26 7.92 6.47 8.09 6.47 8.3V9.37C6.47 9.52 6.37 9.65 6.22 9.69C5.92 9.75 5.59 9.79 5.25 9.79C3.37 9.79 1.85 8.65 1.85 7.24V6.85ZM5.25 1.81C7.13 1.81 8.66 2.95 8.66 4.36C8.66 5.76 7.13 6.9 5.25 6.9C3.37 6.9 1.85 5.76 1.85 4.36C1.85 2.95 3.37 1.81 5.25 1.81Z"
-                                    fill="currentColor"
-                                />
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-                <div class={cardRight}>
-                    {imageUrl ? (
-                        <span class={imageWrapper}>
-                            <img src={imageUrl} alt="" class={customImage} />
-                        </span>
-                    ) : (
-                        <GiftIcon className={giftIcon} width={80} height={80} />
-                    )}
-                    <LogoFrakWithName
-                        className={frakLogo}
-                        width={42}
-                        height={24}
-                    />
-                </div>
+                    </svg>
+                </button>
+                <LogoFrakWithName className={frakLogo} width={42} height={24} />
             </div>
         </div>
     );
