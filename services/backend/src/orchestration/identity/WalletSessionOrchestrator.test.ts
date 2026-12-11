@@ -148,6 +148,18 @@ describe("WalletSessionOrchestrator.resolveWalletForVerifiedCredential", () => {
         );
     });
 
+    it("uses the caller's computed wallet when the row has no stored address", async () => {
+        const ctx = make({ binding: null, stored: null });
+
+        await expect(
+            ctx.orchestrator.resolveWalletForVerifiedCredential({
+                ...params,
+                fallbackWallet: STORED,
+            })
+        ).resolves.toBe(STORED);
+        expect(ctx.webAuthNService.getWalletAddress).not.toHaveBeenCalled();
+    });
+
     it("keeps the active binding address untouched", async () => {
         const ctx = make({
             binding: { smartWalletAddress: WALLET },
