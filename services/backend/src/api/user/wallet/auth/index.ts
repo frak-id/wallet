@@ -12,6 +12,8 @@ import { registerRoutes } from "./register";
 import { walletSdkRoutes } from "./sdk";
 
 export const authRoutes = new Elysia({ prefix: "/auth" })
+    // Before the shared limiter: the wallet upgrade must not compete with logins on one IP
+    .use(passkeysRoutes)
     .use(
         rateLimitMiddleware({
             bucket: "wallet-auth",
@@ -26,7 +28,6 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
     .use(emailStatusRoutes)
     .use(emailRoutes)
     .use(recoveryRoutes)
-    .use(passkeysRoutes)
     // Logout
     .post("/logout", async ({ cookie: { businessAuth } }) => {
         businessAuth.remove();

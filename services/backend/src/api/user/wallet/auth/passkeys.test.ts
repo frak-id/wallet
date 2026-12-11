@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const getWalletPasskeys = vi.hoisted(() => vi.fn());
 
 vi.mock("@backend-infrastructure", () => ({
+    rateLimitMiddleware: () => new Elysia({ name: "test.rateLimit" }),
     sessionContext: new Elysia({ name: "test.sessionContext" })
         .macro({
             withWalletAuthent: {
