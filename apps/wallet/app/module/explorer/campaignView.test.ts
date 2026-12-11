@@ -1,6 +1,6 @@
 import type { MerchantReward } from "@frak-labs/core-sdk";
 import { describe, expect, test } from "@/tests/vitest-fixtures";
-import { buildCampaignView, formatPromotionEnd } from "./campaignView";
+import { buildCampaignView } from "./campaignView";
 
 const now = new Date("2026-01-01T00:00:00.000Z");
 
@@ -26,17 +26,6 @@ function reward(overrides: Partial<MerchantReward> = {}): MerchantReward {
         ...overrides,
     };
 }
-
-describe("formatPromotionEnd", () => {
-    test("reads the end day in Paris time on any device", () => {
-        expect(formatPromotionEnd("2026-12-31T23:59:59+01:00", "fr")).toBe(
-            "31 décembre"
-        );
-        expect(formatPromotionEnd("2026-12-31T23:30:00Z", "fr")).toBe(
-            "1 janvier"
-        );
-    });
-});
 
 describe("buildCampaignView", () => {
     test("welcomeBonus is the displayed purchase campaign's referrer share", () => {

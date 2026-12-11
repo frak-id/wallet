@@ -6,6 +6,7 @@ import {
     selectDisplayCampaign,
 } from "@frak-labs/core-sdk/rewards";
 import { estimatedRewardsQueryOptions } from "@frak-labs/wallet-shared";
+import { formatPromotionEnd } from "@frak-labs/wallet-shared/common/utils/promotion";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,15 +27,6 @@ function formatDay(date: Date, locale: string): string {
         weekday: "short",
         day: "numeric",
         month: "long",
-    });
-}
-
-/** Promotions are scheduled in Paris time, so every device shows the same day. */
-export function formatPromotionEnd(endsAt: string, locale: string): string {
-    return new Date(endsAt).toLocaleDateString(locale, {
-        day: "numeric",
-        month: "long",
-        timeZone: "Europe/Paris",
     });
 }
 

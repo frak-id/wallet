@@ -1,4 +1,5 @@
 import type { RewardPromotion } from "@frak-labs/core-sdk";
+import { isChristmasPromotion } from "@frak-labs/wallet-shared/common/utils/promotion";
 import type { TFunction } from "i18next";
 
 type PromotionLabel = Pick<RewardPromotion, "code" | "name" | "multiplier">;
@@ -7,7 +8,7 @@ export function promotionTitle(
     t: TFunction,
     promotion: PromotionLabel
 ): string {
-    return promotion.code.startsWith("CHRISTMAS")
+    return isChristmasPromotion(promotion.code)
         ? t("explorer.promotion.christmasTitle")
         : promotion.name;
 }
