@@ -1,8 +1,24 @@
+import { fadeIn } from "@frak-labs/design-system/keyframes";
 import { vars } from "@frak-labs/design-system/theme";
 import { alias, safeArea } from "@frak-labs/design-system/tokens";
-import { style } from "@vanilla-extract/css";
+import { keyframes, style } from "@vanilla-extract/css";
 
-export const screen = style({
+const popIn = keyframes({
+    from: { opacity: 0, transform: "scale(0.9)" },
+    to: { opacity: 1, transform: "scale(1)" },
+});
+
+/** The amount a celebration leads with: it pops in, or only fades with reduced motion. */
+export const celebrationAmount = style({
+    animation: `${popIn} 0.3s cubic-bezier(0.23, 1, 0.32, 1) both`,
+    "@media": {
+        "(prefers-reduced-motion: reduce)": {
+            animation: `${fadeIn} 0.2s ease both`,
+        },
+    },
+});
+
+export const celebrationScreen = style({
     minHeight: "100dvh",
     display: "flex",
     flexDirection: "column",
@@ -17,7 +33,7 @@ export const screen = style({
     },
 });
 
-export const body = style({
+export const celebrationBody = style({
     flex: 1,
     display: "flex",
     flexDirection: "column",
@@ -27,7 +43,7 @@ export const body = style({
     textAlign: "center",
 });
 
-export const actions = style({
+export const celebrationActions = style({
     display: "flex",
     flexDirection: "column",
     gap: alias.spacing.s,

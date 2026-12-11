@@ -7,6 +7,7 @@ import { CheckIcon, GiftIcon } from "@frak-labs/design-system/icons";
 import type { RedeemResult } from "@frak-labs/wallet-shared";
 import { useTranslation } from "react-i18next";
 import { PageLayout } from "@/module/common/component/PageLayout";
+import { useConfettiBurst } from "@/module/common/hook/useConfettiBurst";
 import {
     DeckBadge,
     GainBadge,
@@ -16,7 +17,6 @@ import {
     TicketDeck,
 } from "@/module/game/component/GameHero";
 import { GameTaskRow } from "@/module/game/component/GameTaskRow";
-import { useConfettiBurst } from "@/module/game/hook/useConfettiBurst";
 import { formatGameAmount } from "@/module/game/utils/formatGameAmount";
 import { ICONS } from "@/module/game/utils/gameMissionDisplay";
 import { MISSION_TITLES } from "@/module/game/utils/gameMissions";
