@@ -14,6 +14,7 @@ type PromotionCardProps = {
     line?: string;
 };
 
+/** Kept at the brand description's weight: nothing larger than 14 px, the explanation in secondary grey. */
 export function PromotionCard({
     promotion,
     formattedEnd,
@@ -25,15 +26,15 @@ export function PromotionCard({
             <Stack space="xxs">
                 <Inline space="xxs" alignY="center" wrap={false}>
                     <GiftIcon width={14} height={14} aria-hidden />
-                    <Text variant="bodySmall" weight="medium" color="primary">
+                    <Text variant="bodySmall" weight="semiBold" color="primary">
                         {`${promotionTitle(t, promotion)}*`}
                     </Text>
                 </Inline>
-                <Text variant="body" weight="semiBold" color="primary">
+                <Text variant="bodySmall" weight="medium" color="primary">
                     {promotionHeadline(t, promotion)}
                 </Text>
                 {line && (
-                    <Text variant="bodySmall" color="primary">
+                    <Text variant="bodySmall" color="secondary">
                         {line}
                     </Text>
                 )}
