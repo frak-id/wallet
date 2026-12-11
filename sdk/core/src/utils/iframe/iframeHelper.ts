@@ -6,7 +6,12 @@ import {
 } from "../../config/environment";
 import type { FrakWalletSdkConfig, ListenerPreloadOption } from "../../types";
 import { getSdkAnalytics } from "../analytics/sdkAnalytics";
-import { observeIframeBoot } from "./iframeBoot";
+import {
+    getIframeBootObservation,
+    observeIframeBoot,
+    SHIM_IFRAME_ATTRIBUTE,
+    stopIframeBootObservation,
+} from "./iframeBoot";
 
 /**
  * Base props for the iframe
@@ -42,28 +47,23 @@ export async function createIframe({
 }: {
     config?: FrakWalletSdkConfig;
 }): Promise<HTMLIFrameElement | undefined> {
-    // Check if the iframe is already created
-    const alreadyCreatedIFrame = document.querySelector("#frak-wallet");
+    // Publish the environment before anything reads it back: `initClientId`
+    // below already needs the backend origin.
+    const walletUrl = setEnvironment(config?.env).wallet;
 
-    // If the iframe is already created, remove it
+    const alreadyCreatedIFrame = document.querySelector<HTMLIFrameElement>(
+        `#${baseIframeProps.id}`
+    );
+
     if (alreadyCreatedIFrame) {
+        const adopted = adoptShimIframe(alreadyCreatedIFrame, walletUrl);
+        if (adopted) return adopted;
+        stopIframeBootObservation(alreadyCreatedIFrame);
         alreadyCreatedIFrame.dispatchEvent(new Event(IFRAME_REPLACED_EVENT));
         alreadyCreatedIFrame.remove();
     }
 
-    const iframe = document.createElement("iframe");
-
-    // Set the base iframe props
-    iframe.id = baseIframeProps.id;
-    iframe.name = baseIframeProps.name;
-    iframe.allow = baseIframeProps.allow;
-    iframe.style.zIndex = baseIframeProps.style.zIndex.toString();
-
-    changeIframeVisibility({ iframe, isVisible: false });
-
-    // Publish the environment before anything reads it back: `initClientId`
-    // below already needs the backend origin.
-    const walletUrl = setEnvironment(config?.env).wallet;
+    const iframe = createHiddenListenerIframe();
 
     // For partner sites whose <head> does not warm them.
     preconnect(walletUrl, false);
@@ -92,6 +92,39 @@ export async function createIframe({
     return new Promise((resolve) => {
         iframe.addEventListener("load", () => resolve(iframe));
         document.body.appendChild(iframe);
+    });
+}
+
+/**
+ * The hidden, not yet loaded listener iframe; the shim and `createIframe` must build the same one.
+ * @ignore
+ */
+export function createHiddenListenerIframe(): HTMLIFrameElement {
+    const iframe = document.createElement("iframe");
+    iframe.id = baseIframeProps.id;
+    iframe.name = baseIframeProps.name;
+    iframe.allow = baseIframeProps.allow;
+    iframe.style.zIndex = baseIframeProps.style.zIndex.toString();
+    changeIframeVisibility({ iframe, isVisible: false });
+    return iframe;
+}
+
+/** Once only: the marker goes, so a retry after a failed handshake builds a fresh iframe. */
+function adoptShimIframe(
+    iframe: HTMLIFrameElement,
+    walletUrl: string
+): Promise<HTMLIFrameElement> | undefined {
+    if (!iframe.hasAttribute(SHIM_IFRAME_ATTRIBUTE)) return;
+    const observation = getIframeBootObservation(iframe);
+    if (!observation) return;
+    if (new URL(iframe.src).origin !== new URL(walletUrl).origin) return;
+
+    iframe.removeAttribute(SHIM_IFRAME_ATTRIBUTE);
+    // Derived while the listener loads; `createIFrameFrakClient` awaits the same memoised promise.
+    initClientId().catch(() => {});
+    if (observation.loadedAt !== undefined) return Promise.resolve(iframe);
+    return new Promise((resolve) => {
+        iframe.addEventListener("load", () => resolve(iframe), { once: true });
     });
 }
 

@@ -12,8 +12,33 @@ export type IframeBootObservation = {
     bootError?: string;
 };
 
-const observations = new WeakMap<HTMLIFrameElement, IframeBootObservation>();
-const stoppers = new WeakMap<HTMLIFrameElement, () => void>();
+/**
+ * Marks an iframe the `components.js` shim created, until `createIframe` adopts it.
+ * @ignore
+ */
+export const SHIM_IFRAME_ATTRIBUTE = "data-frak-shim";
+
+const GLOBAL_KEY = "__frakIframeBoot";
+
+type IframeBootState = {
+    observations: WeakMap<HTMLIFrameElement, IframeBootObservation>;
+    stoppers: WeakMap<HTMLIFrameElement, () => void>;
+};
+
+declare global {
+    interface Window {
+        [GLOBAL_KEY]?: IframeBootState;
+    }
+}
+
+// On `window`, not in module scope: the shim and the loader are separate bundles.
+function bootState(): IframeBootState {
+    window[GLOBAL_KEY] ??= {
+        observations: new WeakMap(),
+        stoppers: new WeakMap(),
+    };
+    return window[GLOBAL_KEY];
+}
 
 /**
  * Start watching an iframe before its `src` is set.
@@ -23,6 +48,7 @@ export function observeIframeBoot(
     iframe: HTMLIFrameElement,
     walletUrl: string
 ): void {
+    const { observations, stoppers } = bootState();
     const walletOrigin = new URL(walletUrl).origin;
     const observation: IframeBootObservation = {
         createdAt: Date.now(),
@@ -64,6 +90,7 @@ export function observeIframeBoot(
 
 /** @ignore */
 export function stopIframeBootObservation(iframe: HTMLIFrameElement): void {
+    const { stoppers } = bootState();
     stoppers.get(iframe)?.();
     stoppers.delete(iframe);
 }
@@ -72,5 +99,5 @@ export function stopIframeBootObservation(iframe: HTMLIFrameElement): void {
 export function getIframeBootObservation(
     iframe: HTMLIFrameElement
 ): IframeBootObservation | undefined {
-    return observations.get(iframe);
+    return bootState().observations.get(iframe);
 }
