@@ -449,7 +449,6 @@ export function useSharingPageController({
                 reward.promotion && reward.regularFormatted
                     ? {
                           code: reward.promotion.code,
-                          name: reward.promotion.name,
                           multiplier: reward.promotion.multiplier,
                           formattedEnd: formatPromotionEnd(
                               reward.promotion.endsAt,

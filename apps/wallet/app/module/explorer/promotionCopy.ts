@@ -2,7 +2,7 @@ import type { RewardPromotion } from "@frak-labs/core-sdk";
 import { isChristmasPromotion } from "@frak-labs/wallet-shared/common/utils/promotion";
 import type { TFunction } from "i18next";
 
-type PromotionLabel = Pick<RewardPromotion, "code" | "name" | "multiplier">;
+type PromotionLabel = Pick<RewardPromotion, "code" | "multiplier">;
 
 export function promotionTitle(
     t: TFunction,
@@ -10,7 +10,7 @@ export function promotionTitle(
 ): string {
     return isChristmasPromotion(promotion.code)
         ? t("explorer.promotion.christmasTitle")
-        : promotion.name;
+        : t("explorer.promotion.genericTitle");
 }
 
 export function promotionHeadline(

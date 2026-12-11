@@ -45,10 +45,7 @@ export type SharingReward =
       };
 
 /** A Frak promotion boosting the headline amount. */
-export type SharingPromotion = Pick<
-    RewardPromotion,
-    "code" | "name" | "multiplier"
-> & {
+export type SharingPromotion = Pick<RewardPromotion, "code" | "multiplier"> & {
     /** Day and month the promotion ends, e.g. `"31 décembre"`. */
     formattedEnd: string;
     /** The boosted headline amount, e.g. `"36 €"`. */

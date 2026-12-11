@@ -65,7 +65,6 @@ export type CampaignView = {
 /** A Frak promotion boosting this campaign: the view's amounts already include it. */
 export type CampaignPromotion = {
     code: string;
-    name: string;
     multiplier: number;
     /** Day and month only, e.g. "31 décembre", unlike the campaign's `formattedEndDay`. */
     formattedEnd: string;
@@ -133,7 +132,6 @@ export function buildCampaignView(
         welcomeBonus: purchaseCampaign(campaign, rewards, now)?.referrer,
         promotion: campaign.promotion && {
             code: campaign.promotion.code,
-            name: campaign.promotion.name,
             multiplier: campaign.promotion.multiplier,
             formattedEnd: formatPromotionEnd(campaign.promotion.endsAt, locale),
             regular: buildCampaignView(withoutPromotion(rewards), locale, now),

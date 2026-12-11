@@ -26,7 +26,7 @@ export function PromotionNotice({
                 <Text variant="bodySmall" weight="semiBold">
                     {isChristmasPromotion(promotion.code)
                         ? t("sharing.promotion.christmasTitle")
-                        : promotion.name}
+                        : t("sharing.promotion.genericTitle")}
                 </Text>
                 <Text variant="bodySmall" color="secondary">
                     {promotion.multiplier === 2

@@ -187,6 +187,7 @@
         },
         "promotion": {
             "christmasTitle": "Offre spéciale Noël",
+            "genericTitle": "Offre spéciale",
             "doubled": "Frak double vos gains : {{amount}} au lieu de {{regular}}, jusqu'au {{date}}.",
             "doubled_tiered": "Frak double vos gains : jusqu'à {{amount}} au lieu de {{regular}}, jusqu'au {{date}}.",
             "multiplied": "Frak multiplie vos gains par {{multiplier}} : {{amount}} au lieu de {{regular}}, jusqu'au {{date}}.",

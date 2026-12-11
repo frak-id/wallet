@@ -391,21 +391,22 @@ describe("SharingPage — promotion", () => {
         ).toBeInTheDocument();
     });
 
-    it("names any other promotion by its own name and multiplier", () => {
+    it("gives any other promotion the generic title and its multiplier", () => {
         render(
             <SharingPage
                 {...withReward({
                     promotion: {
                         ...promotion,
                         code: "SPRING_27",
-                        name: "Printemps",
                         multiplier: 3,
                     },
                 })}
                 t={echo}
             />
         );
-        expect(screen.getByText("Printemps")).toBeInTheDocument();
+        expect(
+            screen.getByText("sharing.promotion.genericTitle")
+        ).toBeInTheDocument();
         expect(
             screen.getByText(
                 'sharing.promotion.multiplied:{"amount":"36 €","regular":"18 €","date":"31 décembre","multiplier":3}'

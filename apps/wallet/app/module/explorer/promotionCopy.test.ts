@@ -18,14 +18,10 @@ describe("promotionTitle", () => {
         );
     });
 
-    test("uses the promotion's own name for any other code", () => {
-        expect(
-            promotionTitle(t, {
-                ...christmas,
-                code: "SPRING_27",
-                name: "Printemps",
-            })
-        ).toBe("Printemps");
+    test("uses the generic title for any other code", () => {
+        expect(promotionTitle(t, { ...christmas, code: "SPRING_27" })).toBe(
+            "explorer.promotion.genericTitle"
+        );
     });
 });
 

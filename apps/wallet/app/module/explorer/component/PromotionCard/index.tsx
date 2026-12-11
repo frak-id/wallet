@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { promotionHeadline, promotionTitle } from "../../promotionCopy";
 
 type PromotionCardProps = {
-    promotion: Pick<RewardPromotion, "code" | "name" | "multiplier">;
+    promotion: Pick<RewardPromotion, "code" | "multiplier">;
     formattedEnd: string;
     /** What the promotion changes for this user, e.g. the doubled cashback. */
     line?: string;

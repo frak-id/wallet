@@ -80,6 +80,7 @@ export default interface Resources {
         "christmasTitle": "Christmas special",
         "doubled": "Frak doubles your rewards: {{amount}} instead of {{regular}}, until {{date}}.",
         "doubled_tiered": "Frak doubles your rewards: up to {{amount}} instead of {{regular}}, until {{date}}.",
+        "genericTitle": "Special offer",
         "multiplied": "Frak multiplies your rewards by {{multiplier}}: {{amount}} instead of {{regular}}, until {{date}}.",
         "multiplied_tiered": "Frak multiplies your rewards by {{multiplier}}: up to {{amount}} instead of {{regular}}, until {{date}}."
       },
@@ -483,6 +484,7 @@ export default interface Resources {
       "promotion": {
         "christmasTitle": "Christmas special",
         "doubled": "Frak doubles all your earnings",
+        "genericTitle": "Special offer",
         "multiplied": "Frak multiplies your earnings by {{multiplier}}",
         "purchase": "Up to {{amount}} cashback (instead of {{regular}}) on your purchases at {{name}}.",
         "share": "{{amount}} per referral (instead of {{regular}}).",

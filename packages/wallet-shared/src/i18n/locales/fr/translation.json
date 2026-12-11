@@ -1660,6 +1660,7 @@
         },
         "promotion": {
             "christmasTitle": "Offre spéciale Noël",
+            "genericTitle": "Offre spéciale",
             "doubled": "Frak double tous tes gains",
             "multiplied": "Frak multiplie tes gains par {{multiplier}}",
             "welcome": "L'occasion unique de découvrir {{name}} : jusqu'à {{amount}} de cashback (au lieu de {{regular}}) versés dans ton porte-monnaie pour tout premier achat chez {{name}}.",

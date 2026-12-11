@@ -583,7 +583,6 @@ describe("reward view", () => {
             status: "ready",
             promotion: {
                 code: "CHRISTMAS_26",
-                name: "Christmas 2026",
                 multiplier: 2,
                 formattedEnd: "31 décembre",
                 amount: "36 €",
