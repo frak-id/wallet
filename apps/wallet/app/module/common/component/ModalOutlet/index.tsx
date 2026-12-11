@@ -52,6 +52,11 @@ const GameWinModal = lazy(() =>
         default: m.GameWinModal,
     }))
 );
+const PromotionLaunchModal = lazy(() =>
+    import("@/module/promotion/component/PromotionLaunchModal").then((m) => ({
+        default: m.PromotionLaunchModal,
+    }))
+);
 const EditReferralCodeSheet = lazy(() =>
     import("@/module/referral/component/EditReferralCodeSheet").then((m) => ({
         default: m.EditReferralCodeSheet,
@@ -250,6 +255,20 @@ function renderModal(
                     {({ handleClose }) => (
                         <GameWinModal
                             result={modal.result}
+                            onClose={handleClose}
+                        />
+                    )}
+                </DetailOverlay>
+            );
+        case "promotionLaunch":
+            return (
+                <DetailOverlay
+                    onClose={closeModal}
+                    labelKey="wallet.modal.promotionLaunch.ariaLabel"
+                >
+                    {({ handleClose }) => (
+                        <PromotionLaunchModal
+                            promotion={modal.promotion}
                             onClose={handleClose}
                         />
                     )}

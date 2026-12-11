@@ -74,6 +74,15 @@
         "share": "Share"
     },
     "wallet": {
+        "promotion": {
+            "homeLine": "Until {{date}}, at the brands.",
+            "launch": {
+                "description_doubled": "Until {{date}}, your cashback and referral rewards are doubled at the brands. Treat yourself and share it with your friends!",
+                "description_multiplied": "Until {{date}}, your cashback and referral rewards are multiplied by {{multiplier}} at the brands. Treat yourself and share it with your friends!",
+                "cta": "Discover the brands",
+                "close": "Later"
+            }
+        },
         "balance": {
             "label": "Total balance"
         },
@@ -797,6 +806,9 @@
             },
             "gameWin": {
                 "ariaLabel": "You won the Frak Game"
+            },
+            "promotionLaunch": {
+                "ariaLabel": "Frak special offer"
             },
             "moneriumOrderDetail": {
                 "ariaLabel": "Transfer details"
