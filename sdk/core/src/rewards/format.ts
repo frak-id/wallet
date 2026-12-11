@@ -22,10 +22,7 @@ export function formatEstimatedReward(
 
     switch (reward.payoutType) {
         case "fixed":
-            return formatAmount(
-                Math.round(reward.amount[key]),
-                supportedCurrency
-            );
+            return formatAmount(reward.amount[key], supportedCurrency);
 
         case "percentage":
             return `${reward.percent} %`;
@@ -33,7 +30,7 @@ export function formatEstimatedReward(
         case "tiered": {
             const maxAmount = getRewardValue(reward, key);
             if (maxAmount > 0) {
-                return formatAmount(Math.round(maxAmount), supportedCurrency);
+                return formatAmount(maxAmount, supportedCurrency);
             }
             const maxPercent = maxRewardPercent(reward);
             if (maxPercent > 0) {
@@ -59,10 +56,7 @@ export function formatEstimatedRewardParts(
 
     switch (reward.payoutType) {
         case "fixed":
-            return formatAmountParts(
-                Math.round(reward.amount[key]),
-                supportedCurrency
-            );
+            return formatAmountParts(reward.amount[key], supportedCurrency);
 
         case "percentage":
             return percentAmountParts(reward.percent);
@@ -70,10 +64,7 @@ export function formatEstimatedRewardParts(
         case "tiered": {
             const maxAmount = getRewardValue(reward, key);
             if (maxAmount > 0) {
-                return formatAmountParts(
-                    Math.round(maxAmount),
-                    supportedCurrency
-                );
+                return formatAmountParts(maxAmount, supportedCurrency);
             }
             const maxPercent = maxRewardPercent(reward);
             if (maxPercent > 0) {
