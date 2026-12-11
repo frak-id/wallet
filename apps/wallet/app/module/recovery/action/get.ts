@@ -2,7 +2,6 @@ import {
     addresses,
     getExecutionAbi,
     kernelAddresses,
-    legacyKernelAddresses,
     multiWebAuthNValidatorV2Abi,
 } from "@frak-labs/app-essentials";
 import type { CurrentRecovery } from "@frak-labs/wallet-shared";
@@ -61,19 +60,20 @@ export async function getCurrentRecoveryOption({
         return null;
     }
 
-    // Ensure the recovery options matches
-    const isKnownRecoveryAction = [
-        addresses.webAuthNRecoveryAction,
-        legacyKernelAddresses.webAuthNRecoveryAction,
-    ].some((action) => isAddressEqual(recoveryOption.executor, action));
-    if (!isKnownRecoveryAction) {
-        return null;
-    }
     if (
+        isAddressEqual(recoveryOption.executor, zeroAddress) ||
         !isAddressEqual(
             recoveryOption.validator,
             kernelAddresses.ecdsaValidator
         )
+    ) {
+        return null;
+    }
+    // An action of the other generation adds passkeys to a validator the wallet doesn't sign with
+    const modules = await getWalletWebAuthNModules({ wallet });
+    if (
+        !modules ||
+        !isAddressEqual(recoveryOption.executor, modules.recoveryAction)
     ) {
         return null;
     }

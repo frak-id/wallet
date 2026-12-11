@@ -33,6 +33,10 @@ export function useGenerateRecoveryOptions() {
 
             const options = await generateRecoveryData({
                 wallet: wallet.address,
+                passkey: {
+                    authenticatorId: wallet.authenticatorId,
+                    publicKey: wallet.publicKey,
+                },
                 guardianAddress: burnerAddress,
                 validAfter,
                 validUntil,

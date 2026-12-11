@@ -43,7 +43,10 @@ describe("generateRecoveryData", () => {
         await expect(executorOf()).resolves.toBe(
             addresses.webAuthNRecoveryAction
         );
-        expect(getWalletWebAuthNModules).toHaveBeenCalledWith({ wallet });
+        expect(getWalletWebAuthNModules).toHaveBeenCalledWith({
+            wallet,
+            passkey: undefined,
+        });
     });
 
     it("sets the legacy recovery action on an unmigrated wallet", async () => {
@@ -57,6 +60,32 @@ describe("generateRecoveryData", () => {
         await expect(executorOf()).resolves.toBe(
             legacyKernelAddresses.webAuthNRecoveryAction
         );
+    });
+
+    it("resolves an undeployed wallet through its passkey", async () => {
+        vi.mocked(getWalletWebAuthNModules).mockResolvedValue({
+            generation: "legacy",
+            validator: legacyKernelAddresses.webAuthNValidator,
+            recoveryAction: legacyKernelAddresses.webAuthNRecoveryAction,
+            deployed: false,
+        });
+        const passkey = {
+            authenticatorId: "cred",
+            publicKey: { x: "0x01", y: "0x02" },
+        } as const;
+
+        await generateRecoveryData({
+            wallet,
+            passkey,
+            guardianAddress,
+            validAfter: 1,
+            validUntil: 2,
+        });
+
+        expect(getWalletWebAuthNModules).toHaveBeenCalledWith({
+            wallet,
+            passkey,
+        });
     });
 
     it("refuses a wallet without a WebAuthN validator", async () => {

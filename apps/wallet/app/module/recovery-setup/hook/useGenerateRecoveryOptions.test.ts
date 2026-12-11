@@ -88,6 +88,10 @@ describe("useGenerateRecoveryOptions", () => {
         });
         expect(generateRecoveryData).toHaveBeenCalledWith({
             wallet: mockWallet.address,
+            passkey: {
+                authenticatorId: mockWallet.authenticatorId,
+                publicKey: mockWallet.publicKey,
+            },
             guardianAddress: burnerAddress,
             validAfter,
             validUntil,

@@ -21,16 +21,19 @@ import {
  */
 export async function generateRecoveryData({
     wallet,
+    passkey,
     guardianAddress,
     validAfter,
     validUntil,
 }: {
     wallet: Address;
+    /** The passkey the wallet was derived from: an undeployed legacy wallet is only told apart through it */
+    passkey?: { authenticatorId: string; publicKey: { x: Hex; y: Hex } };
     guardianAddress: Address;
     validAfter: number;
     validUntil: number;
 }): Promise<GeneratedRecoveryData> {
-    const modules = await getWalletWebAuthNModules({ wallet });
+    const modules = await getWalletWebAuthNModules({ wallet, passkey });
     if (!modules) {
         throw new Error("Wallet has no WebAuthN validator");
     }

@@ -116,19 +116,73 @@ describe("getCurrentRecoveryOption executor", () => {
     const answerInOrder = (...returns: Hex[]) => {
         rpc.reply = (id) => multicallReturn(returns.shift() ?? "0x")(id);
     };
+    const modulesOf = (generation: "current" | "legacy") =>
+        generation === "current"
+            ? {
+                  generation,
+                  validator: addresses.webAuthNValidator,
+                  recoveryAction: addresses.webAuthNRecoveryAction,
+                  deployed: true,
+              }
+            : {
+                  generation,
+                  validator: legacyKernelAddresses.webAuthNValidator,
+                  recoveryAction: legacyKernelAddresses.webAuthNRecoveryAction,
+                  deployed: true,
+              };
+
+    beforeEach(() => {
+        vi.mocked(getWalletWebAuthNModules).mockReset();
+    });
 
     it.each([
-        ["patched", addresses.webAuthNRecoveryAction],
+        ["current", addresses.webAuthNRecoveryAction],
         ["legacy", legacyKernelAddresses.webAuthNRecoveryAction],
-    ] as const)("accepts the %s recovery action", async (_, executor) => {
-        answerInOrder(executionReturn(executor), guardianReturn);
+    ] as const)(
+        "accepts the %s wallet's own recovery action",
+        async (generation, executor) => {
+            vi.mocked(getWalletWebAuthNModules).mockResolvedValue(
+                modulesOf(generation)
+            );
+            answerInOrder(executionReturn(executor), guardianReturn);
 
-        await expect(
-            getCurrentRecoveryOption({ wallet })
-        ).resolves.toMatchObject({ executor, guardianAddress: guardian });
+            await expect(
+                getCurrentRecoveryOption({ wallet })
+            ).resolves.toMatchObject({ executor, guardianAddress: guardian });
+        }
+    );
+
+    it.each([
+        ["current", legacyKernelAddresses.webAuthNRecoveryAction],
+        ["legacy", addresses.webAuthNRecoveryAction],
+    ] as const)(
+        "ignores the other generation's action on a %s wallet",
+        async (generation, executor) => {
+            vi.mocked(getWalletWebAuthNModules).mockResolvedValue(
+                modulesOf(generation)
+            );
+            answerInOrder(executionReturn(executor), guardianReturn);
+
+            await expect(
+                getCurrentRecoveryOption({ wallet })
+            ).resolves.toBeNull();
+        }
+    );
+
+    it("ignores recovery on a wallet without a WebAuthN validator", async () => {
+        vi.mocked(getWalletWebAuthNModules).mockResolvedValue(null);
+        answerInOrder(
+            executionReturn(addresses.webAuthNRecoveryAction),
+            guardianReturn
+        );
+
+        await expect(getCurrentRecoveryOption({ wallet })).resolves.toBeNull();
     });
 
     it("ignores an unknown executor", async () => {
+        vi.mocked(getWalletWebAuthNModules).mockResolvedValue(
+            modulesOf("current")
+        );
         answerInOrder(
             executionReturn("0x3333333333333333333333333333333333333333"),
             guardianReturn
