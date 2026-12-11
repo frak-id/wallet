@@ -179,15 +179,14 @@ export class WalletSessionOrchestrator {
 
         // No binding row yet (pre-backfill, or registered before the seed
         // landed). The pubkey alone is ambiguous between validator
-        // generations, so prefer the address register stored (or computed);
-        // rows without one predate the patched validator. Seed errors are non-fatal.
+        // generations, so prefer the address register stored; rows without
+        // one predate the patched validator. Seed errors are non-fatal.
         const authenticator =
             await this.authenticatorRepository.getByCredentialId(
                 params.credentialId
             );
         const derived =
             authenticator?.smartWalletAddress ??
-            params.fallbackWallet ??
             (await this.webAuthNService.getWalletAddress({
                 authenticatorId: params.credentialId,
                 pubKey: params.publicKey,
