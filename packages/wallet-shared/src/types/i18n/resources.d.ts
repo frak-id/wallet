@@ -473,6 +473,15 @@ export default interface Resources {
         "welcomeBonusOnlyNote": "Paid into your wallet after your first purchase at {{name}}."
       },
       "pageTitle": "Explorer",
+      "promotion": {
+        "christmasTitle": "Christmas special",
+        "doubled": "Frak doubles all your earnings",
+        "multiplied": "Frak multiplies your earnings by {{multiplier}}",
+        "purchase": "Up to {{amount}} cashback (instead of {{regular}}) on your purchases at {{name}}.",
+        "share": "{{amount}} per referral (instead of {{regular}}).",
+        "validUntil": "Offer valid until {{date}}",
+        "welcome": "A unique chance to discover {{name}}: up to {{amount}} cashback (instead of {{regular}}) paid into your wallet on your very first purchase at {{name}}."
+      },
       "rewardList": {
         "friend": "Referral cashback",
         "friendNote": "Paid into your wallet after your purchase at {{name}}, thanks to the friend who referred you.",

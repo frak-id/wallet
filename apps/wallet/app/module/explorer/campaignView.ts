@@ -29,6 +29,15 @@ function formatDay(date: Date, locale: string): string {
     });
 }
 
+/** Promotions are scheduled in Paris time, so every device shows the same day. */
+export function formatPromotionEnd(endsAt: string, locale: string): string {
+    return new Date(endsAt).toLocaleDateString(locale, {
+        day: "numeric",
+        month: "long",
+        timeZone: "Europe/Paris",
+    });
+}
+
 function getDaysRemaining(end: Date, now: Date): number | null {
     const diffMs = end.getTime() - now.getTime();
     if (diffMs <= 0) return null;
@@ -58,7 +67,31 @@ export type CampaignView = {
     hasProductScope: boolean;
     /** Referrer share of the purchase campaign: what the Frak welcome bonus pays. */
     welcomeBonus?: EstimatedReward;
+    promotion?: CampaignPromotion;
 };
+
+/** A Frak promotion boosting this campaign: the view's amounts already include it. */
+export type CampaignPromotion = {
+    code: string;
+    name: string;
+    multiplier: number;
+    /** Day and month only, e.g. "31 décembre", unlike the campaign's `formattedEndDay`. */
+    formattedEnd: string;
+    /** The same campaign without the promotion, for the "instead of" amounts. */
+    regular: CampaignView | null;
+};
+
+function withoutPromotion(rewards: MerchantReward[]): MerchantReward[] {
+    return rewards.map(({ promotion, ...reward }) =>
+        promotion
+            ? {
+                  ...reward,
+                  referrer: promotion.regular.referrer ?? reward.referrer,
+                  referee: promotion.regular.referee ?? reward.referee,
+              }
+            : reward
+    );
+}
 
 function purchaseCampaign(
     selected: MerchantReward,
@@ -106,6 +139,13 @@ export function buildCampaignView(
                 : undefined,
         hasProductScope: campaign.productScope != null,
         welcomeBonus: purchaseCampaign(campaign, rewards, now)?.referrer,
+        promotion: campaign.promotion && {
+            code: campaign.promotion.code,
+            name: campaign.promotion.name,
+            multiplier: campaign.promotion.multiplier,
+            formattedEnd: formatPromotionEnd(campaign.promotion.endsAt, locale),
+            regular: buildCampaignView(withoutPromotion(rewards), locale, now),
+        },
     };
 }
 
