@@ -5,6 +5,7 @@ import { WalletAuthResponseDto } from "../../../../domain/auth";
 import { emailRoutes } from "./email";
 import { emailStatusRoutes } from "./emailStatus";
 import { loginRoutes } from "./login";
+import { passkeysRoutes } from "./passkeys";
 import { recoverRoutes } from "./recover";
 import { recoveryRoutes } from "./recovery";
 import { registerRoutes } from "./register";
@@ -25,6 +26,7 @@ export const authRoutes = new Elysia({ prefix: "/auth" })
     .use(emailStatusRoutes)
     .use(emailRoutes)
     .use(recoveryRoutes)
+    .use(passkeysRoutes)
     // Logout
     .post("/logout", async ({ cookie: { businessAuth } }) => {
         businessAuth.remove();

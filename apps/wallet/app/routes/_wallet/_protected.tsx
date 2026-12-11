@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/module/common/component/AppShell";
 import { GameWinScreen } from "@/module/game/component/GameWinScreen";
 import { pendingActionsStore } from "@/module/pending-actions/stores/pendingActionsStore";
+import { WalletUpgradeGate } from "@/module/wallet-upgrade/component/WalletUpgradeGate";
 
 export const Route = createFileRoute("/_wallet/_protected")({
     component: ProtectedLayout,
@@ -37,6 +38,7 @@ function ProtectedLayout() {
                 <Outlet />
             </AppShell>
             <GameWinScreen />
+            <WalletUpgradeGate />
         </>
     );
 }

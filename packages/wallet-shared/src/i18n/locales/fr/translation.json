@@ -781,6 +781,13 @@
             "pairing": "Scannez avec le téléphone détenant votre passkey pour reconnecter le même porte-monnaie.",
             "logout": "Se déconnecter"
         },
+        "upgrade": {
+            "title": "Mise à jour de sécurité",
+            "description": "Nous mettons à jour la sécurité de votre porte-monnaie. Confirmez avec votre passkey. C'est gratuit et ça ne prend que quelques secondes.",
+            "action": "Mettre à jour",
+            "error": "La mise à jour n'a pas abouti. Veuillez réessayer.",
+            "retry": "Réessayer"
+        },
         "openLogin": {
             "login": "Se connecter avec la biométrie",
             "webauthnNotSupported": "WebAuthn n'est pas pris en charge sur cet appareil"
