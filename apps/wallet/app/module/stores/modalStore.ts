@@ -48,6 +48,10 @@ type ModalState =
     | { id: "rewardDetail"; item: RewardHistoryItem }
     | { id: "gameResult"; result: GameResult }
     | { id: "gameWin"; result: GameResult }
+    | {
+          id: "promotionLaunch";
+          promotion: NonNullable<ExplorerMerchantItem["promotion"]>;
+      }
     | { id: "editReferralCode"; onSaved: () => void }
     | { id: "emailNotFound"; email: string }
     | {

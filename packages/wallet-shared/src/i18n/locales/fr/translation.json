@@ -74,6 +74,15 @@
         "share": "Partager"
     },
     "wallet": {
+        "promotion": {
+            "homeLine": "Jusqu'au {{date}}, chez les marques.",
+            "launch": {
+                "description_doubled": "Jusqu'au {{date}}, ton cashback et tes récompenses de parrainage sont doublés chez les marques. Fais-toi plaisir et fais-en profiter tes proches !",
+                "description_multiplied": "Jusqu'au {{date}}, ton cashback et tes récompenses de parrainage sont multipliés par {{multiplier}} chez les marques. Fais-toi plaisir et fais-en profiter tes proches !",
+                "cta": "Découvrir les marques",
+                "close": "Plus tard"
+            }
+        },
         "balance": {
             "label": "Solde total"
         },
@@ -797,6 +806,9 @@
             },
             "gameWin": {
                 "ariaLabel": "Tu as gagné le Jeu Frak"
+            },
+            "promotionLaunch": {
+                "ariaLabel": "Offre spéciale Frak"
             },
             "moneriumOrderDetail": {
                 "ariaLabel": "Détails du transfert"

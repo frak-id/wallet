@@ -8,7 +8,7 @@ const colors = [
     brand.colors.warning[400],
     brand.colors.error[400],
 ];
-// Over the win screen, which sits at modal level.
+// Over the celebration screens, which sit at modal level.
 const CONFETTI_Z_INDEX = zIndex.modal + 1;
 
 /** Fires one celebratory burst on mount; the library is lazy-loaded. */

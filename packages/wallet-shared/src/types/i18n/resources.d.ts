@@ -1536,6 +1536,9 @@ export default interface Resources {
         "moneriumOrderDetail": {
           "ariaLabel": "Transfer details"
         },
+        "promotionLaunch": {
+          "ariaLabel": "Frak special offer"
+        },
         "rewardDetail": {
           "ariaLabel": "Reward details"
         },
@@ -1630,6 +1633,15 @@ export default interface Resources {
               "title": "Validate your email"
             }
           }
+        }
+      },
+      "promotion": {
+        "homeLine": "Until {{date}}, at the brands.",
+        "launch": {
+          "close": "Later",
+          "cta": "Discover the brands",
+          "description_doubled": "Until {{date}}, your cashback and referral rewards are doubled at the brands. Treat yourself and share it with your friends!",
+          "description_multiplied": "Until {{date}}, your cashback and referral rewards are multiplied by {{multiplier}} at the brands. Treat yourself and share it with your friends!"
         }
       },
       "reauth": {

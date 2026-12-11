@@ -19,4 +19,9 @@ export type ExplorerEventMap = {
     explorer_shop_clicked: {
         merchant_id: string;
     };
+    /** The wallet-home promotion card's button to the Explorer. */
+    promotion_home_card_clicked: { code: string };
+    /** The once-per-promotion launch screen opened on this device. */
+    promotion_screen_viewed: { code: string };
+    promotion_screen_closed: { code: string; action: "explorer" | "close" };
 };

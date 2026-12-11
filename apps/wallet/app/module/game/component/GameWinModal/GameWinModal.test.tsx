@@ -21,7 +21,7 @@ vi.mock("@frak-labs/wallet-shared", () => ({ trackEvent }));
 vi.mock("@/module/common/utils/maybeAskForReview", () => ({
     maybeAskForReview,
 }));
-vi.mock("@/module/game/hook/useConfettiBurst", () => ({
+vi.mock("@/module/common/hook/useConfettiBurst", () => ({
     useConfettiBurst: confetti,
 }));
 
