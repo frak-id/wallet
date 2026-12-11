@@ -349,3 +349,74 @@ describe("SharingPage — reward-free hero", () => {
         expect(screen.queryByText("Tagline-noReward")).not.toBeInTheDocument();
     });
 });
+
+describe("SharingPage — promotion", () => {
+    const promotion = {
+        code: "CHRISTMAS_26",
+        name: "Christmas 2026",
+        multiplier: 2,
+        formattedEnd: "31 décembre",
+        amount: "36 €",
+        regular: "18 €",
+    };
+    const echo = (key: string, opts?: Record<string, unknown>) =>
+        opts ? `${key}:${JSON.stringify(opts)}` : key;
+
+    it("explains the boost under the card with the regular amount, leaving the card alone", () => {
+        const { container } = render(
+            <SharingPage {...withReward({ promotion })} t={echo} />
+        );
+        expect(container.querySelector("del")).toBeNull();
+        expect(
+            screen.getByText("sharing.promotion.christmasTitle")
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'sharing.promotion.doubled:{"amount":"36 €","regular":"18 €","date":"31 décembre"}'
+            )
+        ).toBeInTheDocument();
+    });
+
+    it("says up to for a tiered reward", () => {
+        render(
+            <SharingPage
+                {...withReward({ promotion, payoutType: "tiered" })}
+                t={echo}
+            />
+        );
+        expect(
+            screen.getByText(
+                'sharing.promotion.doubled:{"amount":"36 €","regular":"18 €","date":"31 décembre","context":"tiered"}'
+            )
+        ).toBeInTheDocument();
+    });
+
+    it("names any other promotion by its own name and multiplier", () => {
+        render(
+            <SharingPage
+                {...withReward({
+                    promotion: {
+                        ...promotion,
+                        code: "SPRING_27",
+                        name: "Printemps",
+                        multiplier: 3,
+                    },
+                })}
+                t={echo}
+            />
+        );
+        expect(screen.getByText("Printemps")).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'sharing.promotion.multiplied:{"amount":"36 €","regular":"18 €","date":"31 décembre","multiplier":3}'
+            )
+        ).toBeInTheDocument();
+    });
+
+    it("shows no notice outside a promotion", () => {
+        render(<SharingPage {...withReward({})} />);
+        expect(
+            screen.queryByText("sharing.promotion.christmasTitle")
+        ).not.toBeInTheDocument();
+    });
+});

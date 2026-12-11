@@ -76,6 +76,13 @@ export default interface Resources {
         "share": "Share",
         "shareSuccess": "Link shared!"
       },
+      "promotion": {
+        "christmasTitle": "Christmas special",
+        "doubled": "Frak doubles your rewards: {{amount}} instead of {{regular}}, until {{date}}.",
+        "doubled_tiered": "Frak doubles your rewards: up to {{amount}} instead of {{regular}}, until {{date}}.",
+        "multiplied": "Frak multiplies your rewards by {{multiplier}}: {{amount}} instead of {{regular}}, until {{date}}.",
+        "multiplied_tiered": "Frak multiplies your rewards by {{multiplier}}: up to {{amount}} instead of {{regular}}, until {{date}}."
+      },
       "text": "Discover this amazing product!",
       "title": "{{productName}} invite link"
     },

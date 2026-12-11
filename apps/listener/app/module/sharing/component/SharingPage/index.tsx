@@ -24,7 +24,7 @@ export { handleDisplaySharingPage } from "@/module/hooks/useDisplaySharingPageLi
 
 export function ListenerSharingPage() {
     const { currentRequest, clearRequest } = useSharingListenerUI();
-    const { t: rawT } = useListenerTranslation();
+    const { t: rawT, i18n } = useListenerTranslation();
     const { sourceUrl, merchantId, installProof, origin } =
         useSafeResolvingContext();
     const defaultAttribution = useStore(
@@ -115,6 +115,7 @@ export function ListenerSharingPage() {
         // The listener's own iframe overlay is this page's chrome, not a host's.
         chrome: { mode: "full" },
         t: rawT,
+        locale: i18n.language,
         outcomes: {
             dismiss: () => {
                 resolveAction("dismissed");

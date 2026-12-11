@@ -9,6 +9,7 @@ import { Faq } from "./Faq";
 import { Footer } from "./Footer";
 import { PageHeader } from "./PageHeader";
 import { ProductList } from "./ProductCard";
+import { PromotionNotice } from "./PromotionNotice";
 import { RewardCard } from "./RewardCard";
 import { Steps } from "./Steps";
 import * as styles from "./sharingPage.css";
@@ -105,6 +106,14 @@ export function SharingPage({
 
                 <main className={styles.main}>
                     <RewardCard merchant={merchant} reward={reward} t={t} />
+
+                    {reward.status === "ready" && reward.promotion && (
+                        <PromotionNotice
+                            promotion={reward.promotion}
+                            isTiered={reward.payoutType === "tiered"}
+                            t={t}
+                        />
+                    )}
 
                     <section className={styles.rewardCard}>
                         <Text as="h2" variant="heading2" id={titleId}>

@@ -1,4 +1,8 @@
-import type { EstimatedReward, SharingPageProduct } from "@frak-labs/core-sdk";
+import type {
+    EstimatedReward,
+    RewardPromotion,
+    SharingPageProduct,
+} from "@frak-labs/core-sdk";
 import type { RewardAmountParts } from "@frak-labs/core-sdk/rewards";
 import type { Translate } from "../../../types/i18n/translate";
 
@@ -37,7 +41,21 @@ export type SharingReward =
            * host-seeded headline, which is a bare string printed whole.
            */
           parts?: RewardAmountParts;
+          promotion?: SharingPromotion;
       };
+
+/** A Frak promotion boosting the headline amount. */
+export type SharingPromotion = Pick<
+    RewardPromotion,
+    "code" | "name" | "multiplier"
+> & {
+    /** Day and month the promotion ends, e.g. `"31 décembre"`. */
+    formattedEnd: string;
+    /** The boosted headline amount, e.g. `"36 €"`. */
+    amount: string;
+    /** The headline amount without the promotion, e.g. `"18 €"`. */
+    regular: string;
+};
 
 /**
  * How much of its own chrome the page draws. `none` is for a host presenting this
