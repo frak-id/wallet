@@ -10,6 +10,15 @@ describe("formatPromotionEnd", () => {
             "1 janvier"
         );
     });
+
+    test("reads an exclusive midnight end as the day before", () => {
+        expect(formatPromotionEnd("2027-01-01T00:00:00+01:00", "fr")).toBe(
+            "31 décembre"
+        );
+        expect(formatPromotionEnd("2027-01-01T00:00:00+01:00", "en")).toBe(
+            "December 31"
+        );
+    });
 });
 
 describe("isChristmasPromotion", () => {
