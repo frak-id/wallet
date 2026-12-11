@@ -631,7 +631,6 @@
     "services/backend/src/domain/rewards/types/index.ts": 1,
     "services/backend/src/domain/rewards/utils.ts": 1,
     "services/backend/src/index.ts": 1,
-    "services/backend/src/infrastructure/blockchain/WebAuthNValidatorReader.ts": 1,
     "services/backend/src/infrastructure/dns/DnsCheckRepository.ts": 3,
     "services/backend/src/infrastructure/external/jwt.ts": 2,
     "services/backend/src/infrastructure/integrations/takeads/TakeAdsClient.ts": 1,
