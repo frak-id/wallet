@@ -194,3 +194,39 @@ describe("buildRewardOffer", () => {
         expect(offer.purchase?.amount).toBe(formatAmount(4));
     });
 });
+
+describe("buildRewardOffer during a promotion", () => {
+    const christmas = view({
+        referrer: fixed(36),
+        referee: fixed(10),
+        promotion: {
+            code: "CHRISTMAS_26",
+            name: "Christmas 2026",
+            multiplier: 2,
+            recipients: ["referrer", "referee", "welcome_bonus"],
+            startsAt: "2025-12-01T00:00:00+01:00",
+            endsAt: "2026-12-31T23:59:59+01:00",
+            regular: { referrer: fixed(18), referee: fixed(5) },
+        },
+    });
+
+    test("offers the boosted amounts and the regular ones for the same user", () => {
+        const offer = buildRewardOffer(christmas, frak, "m1");
+        expect(offer.purchase?.amount).toBe(formatAmount(46));
+        expect(offer.share?.amount).toBe(formatAmount(36));
+        expect(offer.promotion?.regular.purchase?.amount).toBe(
+            formatAmount(23)
+        );
+        expect(offer.promotion?.regular.share?.amount).toBe(formatAmount(18));
+    });
+
+    test("applies the same eligibility to the regular amounts", () => {
+        const offer = buildRewardOffer(christmas, friendReferred, "m1");
+        expect(offer.purchase?.amount).toBe(formatAmount(10));
+        expect(offer.promotion?.regular.purchase?.amount).toBe(formatAmount(5));
+    });
+
+    test("has no promotion outside one", () => {
+        expect(buildRewardOffer(view(), frak, "m1").promotion).toBeUndefined();
+    });
+});

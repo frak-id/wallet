@@ -3,7 +3,7 @@ import { formatRewardOrHide } from "@frak-labs/core-sdk/rewards";
 import { useReferralStatus } from "@frak-labs/wallet-shared";
 import { useMemo } from "react";
 import { addRewards } from "./addRewards";
-import type { CampaignView } from "./campaignView";
+import type { CampaignPromotion, CampaignView } from "./campaignView";
 
 type ReferralStatusSlice = {
     merchantReferrer: object | null;
@@ -34,6 +34,11 @@ export type ShareOffer = {
 export type RewardOffer = {
     purchase?: PurchaseOffer;
     share?: ShareOffer;
+    promotion?: OfferPromotion;
+};
+
+export type OfferPromotion = Omit<CampaignPromotion, "regular"> & {
+    regular: RewardOffer;
 };
 
 function welcomeOffer(
@@ -83,11 +88,16 @@ export function buildRewardOffer(
         ? keepIfDisplayable(view.welcomeBonus)
         : undefined;
 
+    const promotion = view.promotion && {
+        ...view.promotion,
+        regular: buildRewardOffer(view.promotion.regular, status, merchantId),
+    };
     return {
         purchase: buildPurchase(cashback, welcomeBonus, status),
         share: view.headlineReferrerReward
             ? { amount: view.headlineReferrerReward }
             : undefined,
+        promotion,
     };
 }
 

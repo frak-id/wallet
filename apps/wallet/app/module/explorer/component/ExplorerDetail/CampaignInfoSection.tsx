@@ -6,6 +6,7 @@ import { InstructionList } from "@/module/common/component/InstructionList";
 import type { CampaignView } from "../../campaignView";
 import type { RewardOffer } from "../../rewardOffer";
 import * as styles from "./index.css";
+import { PromotionNotice } from "./PromotionNotice";
 import { RewardList } from "./RewardList";
 
 export function CampaignInfoSection({
@@ -34,6 +35,7 @@ export function CampaignInfoSection({
                     </Inline>
                 </Badge>
             )}
+            <PromotionNotice offer={offer} merchantName={merchantName} />
             {view && (
                 <RewardList
                     view={view}

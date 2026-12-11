@@ -8,6 +8,8 @@ import { useAppShellScroll } from "@/module/common/component/AppShell";
 import { ExplorerCard } from "@/module/explorer/component/ExplorerCard";
 import { useGetExplorerMerchants } from "@/module/explorer/hook/useGetExplorerMerchants";
 import { explorerSortStore } from "@/module/explorer/stores/explorerSortStore";
+import { formatPromotionEnd } from "../../campaignView";
+import { PromotionCard } from "../PromotionCard";
 
 // Above-the-fold cards get their images loaded eagerly instead of lazily
 // (see ExplorerCard's `priority` prop) so the first paint doesn't wait on
@@ -16,7 +18,8 @@ const PRIORITY_CARD_COUNT = 2;
 
 export function ExplorerList() {
     const { merchants, isLoading } = useGetExplorerMerchants();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const promotion = merchants.find((m) => m.promotion)?.promotion;
 
     // Reordering on a new sort makes the old scroll position meaningless, so
     // jump back to the top-ranked results (skip the first run — mount is
@@ -51,15 +54,26 @@ export function ExplorerList() {
     }
 
     return (
-        <Stack as="ul" space="m">
-            {merchants.map((merchant, index) => (
-                <li key={merchant.id} style={{ listStyle: "none" }}>
-                    <ExplorerCard
-                        merchant={merchant}
-                        priority={index < PRIORITY_CARD_COUNT}
-                    />
-                </li>
-            ))}
+        <Stack space="m">
+            {promotion && (
+                <PromotionCard
+                    promotion={promotion}
+                    formattedEnd={formatPromotionEnd(
+                        promotion.endsAt,
+                        i18n.language
+                    )}
+                />
+            )}
+            <Stack as="ul" space="m">
+                {merchants.map((merchant, index) => (
+                    <li key={merchant.id} style={{ listStyle: "none" }}>
+                        <ExplorerCard
+                            merchant={merchant}
+                            priority={index < PRIORITY_CARD_COUNT}
+                        />
+                    </li>
+                ))}
+            </Stack>
         </Stack>
     );
 }
