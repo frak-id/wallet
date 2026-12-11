@@ -13,6 +13,8 @@ export {
     KernelInitAbi,
     KernelWallet,
     kernelAddresses,
+    kernelDefaultValidatorAbi,
+    legacyKernelAddresses,
     multiWebAuthNValidatorV2Abi,
     rewarderHubAbi,
     type Stablecoin,

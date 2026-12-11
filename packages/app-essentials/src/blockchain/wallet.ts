@@ -1,4 +1,9 @@
-import { encodeAbiParameters, encodeFunctionData, type Hex } from "viem";
+import {
+    type Address,
+    encodeAbiParameters,
+    encodeFunctionData,
+    type Hex,
+} from "viem";
 import { KernelInitAbi } from "../blockchain/abis/kernelAccountAbis";
 import { addresses, kernelAddresses } from "../blockchain/addresses";
 
@@ -47,29 +52,49 @@ const webAuthNValidatorEnablingLayout = [
 ] as const;
 
 /**
- * Get the account initialization code for a kernel smart account
- * @param authenticatorId
- * @param signerPubKey
+ * Encode the `enable` data of the WebAuthN validator, installing the given passkey as the main one
  */
-function getWebAuthNSmartWalletInitCode({
+function getWebAuthNValidatorEnableData({
     authenticatorIdHash,
     signerPubKey,
 }: {
     authenticatorIdHash: Hex;
+    signerPubKey: { x: Hex | bigint; y: Hex | bigint };
+}): Hex {
+    return encodeAbiParameters(webAuthNValidatorEnablingLayout, [
+        authenticatorIdHash,
+        BigInt(signerPubKey.x),
+        BigInt(signerPubKey.y),
+    ]);
+}
+
+/**
+ * Get the account initialization code for a kernel smart account
+ * @param authenticatorIdHash
+ * @param signerPubKey
+ * @param validator - The WebAuthN validator to install, the address is derived from it
+ */
+function getWebAuthNSmartWalletInitCode({
+    authenticatorIdHash,
+    signerPubKey,
+    validator = addresses.webAuthNValidator,
+}: {
+    authenticatorIdHash: Hex;
     signerPubKey: { x: Hex; y: Hex };
+    validator?: Address;
 }): Hex {
     if (!signerPubKey) throw new Error("Owner account not found");
 
-    const encodedPublicKey = encodeAbiParameters(
-        webAuthNValidatorEnablingLayout,
-        [authenticatorIdHash, BigInt(signerPubKey.x), BigInt(signerPubKey.y)]
-    );
+    const encodedPublicKey = getWebAuthNValidatorEnableData({
+        authenticatorIdHash,
+        signerPubKey,
+    });
 
     // Build the account initialization data
     const initialisationData = encodeFunctionData({
         abi: KernelInitAbi,
         functionName: "initialize",
-        args: [addresses.webAuthNValidator, encodedPublicKey],
+        args: [validator, encodedPublicKey],
     });
 
     // Build the account init code
@@ -108,5 +133,6 @@ function getFallbackWalletInitCode({
 
 export const KernelWallet = {
     getWebAuthNSmartWalletInitCode,
+    getWebAuthNValidatorEnableData,
     getFallbackWalletInitCode,
 };
