@@ -5,29 +5,10 @@ import {
     multiWebAuthNValidatorV2Abi,
 } from "@frak-labs/app-essentials";
 import { currentViemClient } from "@frak-labs/wallet-shared";
-import {
-    BaseError,
-    ContractFunctionRevertedError,
-    ContractFunctionZeroDataError,
-    InternalRpcError,
-} from "viem";
 import { readContract } from "viem/actions";
+import { isNoRecoveryRead } from "@/module/recovery/action/get";
 import { ecdsaValidatorStorageAbi } from "@/module/recovery/utils/abi";
 import type { LegacyWalletReader } from "./buildUpgradeCalls";
-
-/**
- * A wallet with no recovery reads back as no code, zero data or a revert; any other
- * failure is a failed read. viem files an RPC -32603 (an RPC timeout) under a revert.
- */
-function isNoRecoveryRead(error: unknown): boolean {
-    if (!(error instanceof BaseError)) return false;
-    if (error.walk((cause) => cause instanceof InternalRpcError)) return false;
-    return !!error.walk(
-        (cause) =>
-            cause instanceof ContractFunctionZeroDataError ||
-            cause instanceof ContractFunctionRevertedError
-    );
-}
 
 /** Reads a wallet's passkeys and recovery from the unpatched validator and recovery modules. */
 export const legacyWalletReader: LegacyWalletReader = {

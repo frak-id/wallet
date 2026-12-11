@@ -40,7 +40,7 @@ export function ConfirmStep({
 
     const handleConfirm = useCallback(async () => {
         const result = await authorize(async () => {
-            if (!address) return;
+            if (!address) throw new Error("No connected wallet");
             const { setupTxData } = await generateRecoveryData({
                 wallet: address,
                 guardianAddress,

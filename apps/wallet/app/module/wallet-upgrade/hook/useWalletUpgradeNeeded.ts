@@ -18,6 +18,8 @@ export function useWalletUpgradeNeeded() {
         queryKey: walletUpgradeKey.detection(wallet),
         enabled: Boolean(local),
         meta: { storable: false },
+        // A wallet never moves back to the legacy validator, and the upgrade writes `false` itself
+        staleTime: Number.POSITIVE_INFINITY,
         queryFn: async () => {
             if (!local) return false;
             const modules = await getWalletWebAuthNModules({

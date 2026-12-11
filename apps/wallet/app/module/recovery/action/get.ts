@@ -103,7 +103,7 @@ export async function getCurrentRecoveryOption({
  * answers on its own timeouts) under a revert, so an InternalRpcError in the
  * chain disqualifies it.
  */
-function isNoRecoveryRead(error: Error): boolean {
+export function isNoRecoveryRead(error: unknown): boolean {
     if (!(error instanceof BaseError)) return false;
     if (error.walk((cause) => cause instanceof InternalRpcError)) return false;
     return !!error.walk(
