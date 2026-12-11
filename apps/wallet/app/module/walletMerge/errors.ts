@@ -5,6 +5,7 @@
  */
 export const MergeError = {
     AddPassKeyUserOpReverted: "MERGE_ADD_PASSKEY_USER_OP_REVERTED",
+    WinnerValidatorUnsupported: "MERGE_WINNER_VALIDATOR_UNSUPPORTED",
     MigrateUserOpReverted: "MERGE_MIGRATE_USER_OP_REVERTED",
     DiscoveryLocalUnexpectedCred: "MERGE_DISCOVERY_LOCAL_UNEXPECTED_CRED",
     ConsentWrongCredential: "MERGE_CONSENT_WRONG_CREDENTIAL",

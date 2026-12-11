@@ -32,6 +32,7 @@ export function useGenerateRecoveryOptions() {
             const burnerAddress = privateKeyToAddress(burnerPrivateKey);
 
             const options = await generateRecoveryData({
+                wallet: wallet.address,
                 guardianAddress: burnerAddress,
                 validAfter,
                 validUntil,
