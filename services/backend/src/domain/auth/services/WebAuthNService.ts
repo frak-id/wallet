@@ -37,14 +37,17 @@ export class WebAuthNService {
     async getWalletAddress({
         authenticatorId,
         pubKey,
+        validator,
     }: {
         authenticatorId: string;
         pubKey: { x: Hex; y: Hex };
+        validator?: Address;
     }) {
         const authenticatorIdHash = keccak256(toHex(authenticatorId));
         const initCode = KernelWallet.getWebAuthNSmartWalletInitCode({
             authenticatorIdHash,
             signerPubKey: pubKey,
+            validator,
         });
 
         return this.senderAddressFromInitCode(initCode);

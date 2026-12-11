@@ -21,6 +21,10 @@ vi.mock("./webAuthN", () => ({
     getStubSignature: vi.fn(),
 }));
 
+vi.mock("./webAuthNModules", () => ({
+    getLegacyWebAuthNInitCode: vi.fn(),
+}));
+
 vi.mock("viem", async () => {
     const actual = await vi.importActual<any>("viem");
     return {
@@ -75,6 +79,7 @@ describe("frakPairedWalletSmartAccount", () => {
                 stubSignature: "0xstub",
                 getSignature: expect.any(Function),
                 generateInitCode: expect.any(Function),
+                generateLegacyInitCode: expect.any(Function),
                 preDeterminedAccountAddress: undefined,
             });
         });

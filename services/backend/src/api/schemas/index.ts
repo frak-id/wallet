@@ -84,6 +84,8 @@ export {
     EmailStatusResponseSchema,
     type MyEmailResponse,
     MyEmailResponseSchema,
+    type WalletPasskeysResponse,
+    WalletPasskeysResponseSchema,
 } from "./authenticationSchemas";
 export {
     type BalanceResponse,

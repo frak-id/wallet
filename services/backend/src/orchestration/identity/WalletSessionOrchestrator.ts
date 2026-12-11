@@ -1,5 +1,6 @@
 import { log } from "@backend-infrastructure";
 import { HttpError } from "@backend-utils";
+import { legacyKernelAddresses } from "@frak-labs/app-essentials";
 import { currentChainId } from "@frak-labs/app-essentials/blockchain";
 import type { Address, Hex } from "viem";
 import type { StaticWalletSdkTokenDto } from "../../domain/auth/models/WalletSessionDto";
@@ -139,7 +140,8 @@ export class WalletSessionOrchestrator {
      *  - active binding exists → use binding address (post-merge correct).
      *  - active binding lookup throws → see failure model on
      *    {@link sessionForVerifiedCredential}.
-     *  - no active binding → derive from pubkey + best-effort seed.
+     *  - no active binding → the authenticator's stored wallet (else a
+     *    legacy-validator derivation) + best-effort seed.
      *
      * Public because callers that need the resolved wallet without minting
      * a session (e.g. `POST /sdk/fromWebAuthNSignature` verifying that a
@@ -175,15 +177,21 @@ export class WalletSessionOrchestrator {
             return activeBinding.smartWalletAddress;
         }
 
-        // No binding row exists yet (legacy credential pre-backfill, or
-        // freshly-registered before the seed lands). Derive from the
-        // pubkey and best-effort seed so the next login hits the fast
-        // path. Seed errors are non-fatal — idempotent retries will catch
-        // them on the next login.
-        const derived = await this.webAuthNService.getWalletAddress({
-            authenticatorId: params.credentialId,
-            pubKey: params.publicKey,
-        });
+        // No binding row yet (pre-backfill, or registered before the seed
+        // landed). The pubkey alone is ambiguous between validator
+        // generations, so prefer the address register stored; rows without
+        // one predate the patched validator. Seed errors are non-fatal.
+        const authenticator =
+            await this.authenticatorRepository.getByCredentialId(
+                params.credentialId
+            );
+        const derived =
+            authenticator?.smartWalletAddress ??
+            (await this.webAuthNService.getWalletAddress({
+                authenticatorId: params.credentialId,
+                pubKey: params.publicKey,
+                validator: legacyKernelAddresses.webAuthNValidator,
+            }));
         try {
             await this.walletBindingRepository.seedInitialBinding({
                 credentialId: params.credentialId,

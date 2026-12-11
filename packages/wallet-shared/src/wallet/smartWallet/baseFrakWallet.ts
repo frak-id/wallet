@@ -102,12 +102,15 @@ export async function baseFrakWallet<
     {
         getSignature,
         generateInitCode,
+        generateLegacyInitCode,
         stubSignature,
         preDeterminedAccountAddress,
     }: {
         getSignature: (args: { hash: Hex }) => Promise<Hex>;
         stubSignature: Hex;
         generateInitCode: () => Hex;
+        // Init code of a wallet derived on the unpatched validator, deployed when it owns the address
+        generateLegacyInitCode?: () => Hex;
         preDeterminedAccountAddress?: Address;
     }
 ): Promise<BaseFrakSmartAccount> {
@@ -134,6 +137,22 @@ export async function baseFrakWallet<
             return await isSmartAccountDeployed(client, accountAddress);
         },
         { key: () => `${accountAddress}-id-deployed` }
+    );
+
+    // The init code deploying the account at its address, if any of ours does
+    const getAccountInitCode = memo(
+        async (): Promise<Hex | undefined> => {
+            if (canCreateAccount) return generateInitCode();
+            if (!generateLegacyInitCode) return undefined;
+            const legacyAddress = await getAccountAddress({
+                client,
+                initCodeProvider: generateLegacyInitCode,
+            });
+            return isAddressEqual(legacyAddress, accountAddress)
+                ? generateLegacyInitCode()
+                : undefined;
+        },
+        { key: () => `${accountAddress}-init-code` }
     );
 
     // Helper fetching the account metadata (used for msg signing)
@@ -182,16 +201,14 @@ export async function baseFrakWallet<
         },
         // Factory args
         async getFactoryArgs() {
-            if (!canCreateAccount) {
-                return { factory: undefined, factoryData: undefined };
-            }
             if (await isKernelAccountDeployed()) {
                 return { factory: undefined, factoryData: undefined };
             }
-            return {
-                factory: kernelAddresses.factory,
-                factoryData: generateInitCode(),
-            };
+            const factoryData = await getAccountInitCode();
+            if (!factoryData) {
+                return { factory: undefined, factoryData: undefined };
+            }
+            return { factory: kernelAddresses.factory, factoryData };
         },
         // Get nonce
         async getNonce() {

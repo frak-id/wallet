@@ -9,6 +9,16 @@ export const addresses = {
     campaignBankFactory: "0x9aD5b5fe2b484dBa9c019660ef085FFe8A6908E1",
     // Kernel
     p256Wrapper: "0x00e4005A00007384000000B0a8A0F300DD9fCAFA",
+    webAuthNRecoveryAction: "0x264c7867B606a3845042E10c21d2BC8a4AA6758e",
+    webAuthNValidator: "0xf8cab8b462962F64d2C3eef555CBB0c670bF20Bd",
+} as const;
+
+/**
+ * Unpatched WebAuthN modules: this validator accepts a forged assertion, so every
+ * wallet still on it is moved onto `addresses.webAuthNValidator` by the wallet app.
+ * A wallet derived from it keeps its address, which is why its init code survives.
+ */
+export const legacyKernelAddresses = {
     webAuthNRecoveryAction: "0x000000000093c960bC9F9Dc93509E394a96c7FD9",
     webAuthNValidator: "0x0000000000Fb9604350a25E826B050D859FE7b77",
 } as const;

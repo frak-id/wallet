@@ -1,5 +1,8 @@
-import { addresses, kernelAddresses } from "@frak-labs/app-essentials";
-import type { GeneratedRecoveryData } from "@frak-labs/wallet-shared";
+import { kernelAddresses } from "@frak-labs/app-essentials";
+import {
+    type GeneratedRecoveryData,
+    getWalletWebAuthNModules,
+} from "@frak-labs/wallet-shared";
 import {
     type Address,
     encodeFunctionData,
@@ -13,17 +16,27 @@ import {
 } from "@/module/recovery/utils/abi";
 
 /**
- * Generate the recovery data
+ * Generate the recovery data, with the recovery action of the wallet's own
+ * WebAuthN generation (the wrong one reverts `doAddPasskey` with `NotInitialized`)
  */
 export async function generateRecoveryData({
+    wallet,
+    passkey,
     guardianAddress,
     validAfter,
     validUntil,
 }: {
+    wallet: Address;
+    /** The passkey the wallet was derived from: an undeployed legacy wallet is only told apart through it */
+    passkey?: { authenticatorId: string; publicKey: { x: Hex; y: Hex } };
     guardianAddress: Address;
     validAfter: number;
     validUntil: number;
 }): Promise<GeneratedRecoveryData> {
+    const modules = await getWalletWebAuthNModules({ wallet, passkey });
+    if (!modules) {
+        throw new Error("Wallet has no WebAuthN validator");
+    }
     const addPasskeySelector = toFunctionSelector(doAddPassKeyFnAbi);
 
     // setExecution args are (selector, executor, validator, validUntil, validAfter, enableData)
@@ -32,7 +45,7 @@ export async function generateRecoveryData({
         functionName: "setExecution",
         args: [
             addPasskeySelector,
-            addresses.webAuthNRecoveryAction,
+            modules.recoveryAction,
             kernelAddresses.ecdsaValidator,
             validUntil,
             validAfter,

@@ -5,7 +5,11 @@ export {
     rewarderHubAbi,
 } from "./abis/abis";
 
-export { getExecutionAbi, mintAbi } from "./abis/custom";
+export {
+    getExecutionAbi,
+    kernelDefaultValidatorAbi,
+    mintAbi,
+} from "./abis/custom";
 export {
     KernelExecuteAbi,
     KernelInitAbi,
@@ -16,6 +20,7 @@ export {
     currentStablecoins,
     currentStablecoinsList,
     kernelAddresses,
+    legacyKernelAddresses,
     type Stablecoin,
     stablecoins,
 } from "./addresses";

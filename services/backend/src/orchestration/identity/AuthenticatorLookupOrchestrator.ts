@@ -1,5 +1,6 @@
 import { currentChainId } from "@frak-labs/app-essentials";
-import type { Address } from "viem";
+import type { Address, Hex } from "viem";
+import type { AuthenticatorRepository } from "../../domain/auth/repositories/AuthenticatorRepository";
 import type { IdentityRepository } from "../../domain/identity/repositories/IdentityRepository";
 import type { WalletBindingRepository } from "../../domain/identity/repositories/WalletBindingRepository";
 
@@ -12,6 +13,11 @@ type IdentityWalletLookup = {
     groupId: string;
     wallet?: Address;
     authenticatorIds: string[];
+};
+
+export type WalletPasskey = {
+    authenticatorId: string;
+    publicKey: { x: Hex; y: Hex };
 };
 
 /**
@@ -34,8 +40,35 @@ export type EmailResolution =
 export class AuthenticatorLookupOrchestrator {
     constructor(
         private readonly walletBindingRepository: WalletBindingRepository,
-        private readonly identityRepository: IdentityRepository
+        private readonly identityRepository: IdentityRepository,
+        private readonly authenticatorRepository: AuthenticatorRepository
     ) {}
+
+    /**
+     * Every passkey actively bound to the wallet on the current chain, with
+     * its public key. Bindings whose authenticator row is missing are skipped.
+     */
+    async getWalletPasskeys(wallet: Address): Promise<WalletPasskey[]> {
+        const authenticatorIds =
+            await this.walletBindingRepository.getActiveAuthenticatorIdsByWallet(
+                { chainId: currentChainId, smartWalletAddress: wallet }
+            );
+        const authenticators = await Promise.all(
+            authenticatorIds.map((id) =>
+                this.authenticatorRepository.getByCredentialId(id)
+            )
+        );
+        return authenticators.flatMap((authenticator) =>
+            authenticator
+                ? [
+                      {
+                          authenticatorId: authenticator._id,
+                          publicKey: authenticator.publicKey,
+                      },
+                  ]
+                : []
+        );
+    }
 
     /**
      * Classify an email address for the auth + email-management flows: free,
