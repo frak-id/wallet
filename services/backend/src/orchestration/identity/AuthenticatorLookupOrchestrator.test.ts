@@ -11,11 +11,18 @@ function makeOrchestrator() {
     const walletBindingRepository = {
         getActiveAuthenticatorIdsByWallet: vi.fn(),
     };
+    const authenticatorRepository = { getByCredentialId: vi.fn() };
     const orchestrator = new AuthenticatorLookupOrchestrator(
         walletBindingRepository as never,
-        identityRepository as never
+        identityRepository as never,
+        authenticatorRepository as never
     );
-    return { orchestrator, identityRepository, walletBindingRepository };
+    return {
+        orchestrator,
+        identityRepository,
+        walletBindingRepository,
+        authenticatorRepository,
+    };
 }
 
 describe("AuthenticatorLookupOrchestrator.resolveEmail", () => {
@@ -126,5 +133,65 @@ describe("AuthenticatorLookupOrchestrator.resolveEmail", () => {
             wallet: WALLET,
             authenticatorIds: ["cred-a"],
         });
+    });
+});
+
+describe("AuthenticatorLookupOrchestrator.getWalletPasskeys", () => {
+    const KEY_A = { x: "0x01", y: "0x02" };
+    const KEY_B = { x: "0x03", y: "0x04" };
+
+    it("returns every active binding joined with its authenticator public key", async () => {
+        const ctx = makeOrchestrator();
+        ctx.walletBindingRepository.getActiveAuthenticatorIdsByWallet.mockResolvedValue(
+            ["cred-a", "cred-b"]
+        );
+        const keys: Record<string, typeof KEY_A> = {
+            "cred-a": KEY_A,
+            "cred-b": KEY_B,
+        };
+        ctx.authenticatorRepository.getByCredentialId.mockImplementation(
+            async (id: string) => ({ _id: id, publicKey: keys[id] })
+        );
+
+        const result = await ctx.orchestrator.getWalletPasskeys(WALLET);
+
+        expect(result).toEqual([
+            { authenticatorId: "cred-a", publicKey: KEY_A },
+            { authenticatorId: "cred-b", publicKey: KEY_B },
+        ]);
+        expect(
+            ctx.walletBindingRepository.getActiveAuthenticatorIdsByWallet
+        ).toHaveBeenCalledWith(
+            expect.objectContaining({ smartWalletAddress: WALLET })
+        );
+    });
+
+    it("skips a binding whose authenticator row is missing", async () => {
+        const ctx = makeOrchestrator();
+        ctx.walletBindingRepository.getActiveAuthenticatorIdsByWallet.mockResolvedValue(
+            ["cred-a", "ghost"]
+        );
+        ctx.authenticatorRepository.getByCredentialId.mockImplementation(
+            async (id: string) =>
+                id === "cred-a" ? { _id: id, publicKey: KEY_A } : null
+        );
+
+        const result = await ctx.orchestrator.getWalletPasskeys(WALLET);
+
+        expect(result).toEqual([
+            { authenticatorId: "cred-a", publicKey: KEY_A },
+        ]);
+    });
+
+    it("returns an empty list when the wallet has no active binding", async () => {
+        const ctx = makeOrchestrator();
+        ctx.walletBindingRepository.getActiveAuthenticatorIdsByWallet.mockResolvedValue(
+            []
+        );
+
+        expect(await ctx.orchestrator.getWalletPasskeys(WALLET)).toEqual([]);
+        expect(
+            ctx.authenticatorRepository.getByCredentialId
+        ).not.toHaveBeenCalled();
     });
 });
