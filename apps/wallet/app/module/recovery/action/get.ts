@@ -2,10 +2,14 @@ import {
     addresses,
     getExecutionAbi,
     kernelAddresses,
+    legacyKernelAddresses,
     multiWebAuthNValidatorV2Abi,
 } from "@frak-labs/app-essentials";
 import type { CurrentRecovery } from "@frak-labs/wallet-shared";
-import { currentViemClient } from "@frak-labs/wallet-shared";
+import {
+    currentViemClient,
+    getWalletWebAuthNModules,
+} from "@frak-labs/wallet-shared";
 import { tryit } from "radash";
 import {
     type Address,
@@ -58,12 +62,11 @@ export async function getCurrentRecoveryOption({
     }
 
     // Ensure the recovery options matches
-    if (
-        !isAddressEqual(
-            recoveryOption.executor,
-            addresses.webAuthNRecoveryAction
-        )
-    ) {
+    const isKnownRecoveryAction = [
+        addresses.webAuthNRecoveryAction,
+        legacyKernelAddresses.webAuthNRecoveryAction,
+    ].some((action) => isAddressEqual(recoveryOption.executor, action));
+    if (!isKnownRecoveryAction) {
         return null;
     }
     if (
@@ -112,7 +115,7 @@ function isNoRecoveryRead(error: Error): boolean {
 
 /**
  * Whether `passkey` is already registered on `wallet` in the on-chain WebAuthn
- * validator. Lets recovery retries resume from chain state instead of local
+ * validator (the wallet's own, falling back to the patched one). Lets recovery retries resume from chain state instead of local
  * progress flags (the validator stores `keccak256(authenticatorId)` as key).
  */
 export async function isPasskeyRegisteredOnWallet({
@@ -122,8 +125,9 @@ export async function isPasskeyRegisteredOnWallet({
     wallet: Address;
     passkey: { authenticatorId: string; publicKey: { x: Hex; y: Hex } };
 }): Promise<boolean> {
+    const modules = await getWalletWebAuthNModules({ wallet });
     const [, pubKey] = await readContract(currentViemClient, {
-        address: addresses.webAuthNValidator,
+        address: modules?.validator ?? addresses.webAuthNValidator,
         abi: multiWebAuthNValidatorV2Abi,
         functionName: "getPasskey",
         args: [wallet, keccak256(toHex(passkey.authenticatorId))],

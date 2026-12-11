@@ -87,6 +87,7 @@ describe("useGenerateRecoveryOptions", () => {
             blob: "blob-string",
         });
         expect(generateRecoveryData).toHaveBeenCalledWith({
+            wallet: mockWallet.address,
             guardianAddress: burnerAddress,
             validAfter,
             validUntil,
