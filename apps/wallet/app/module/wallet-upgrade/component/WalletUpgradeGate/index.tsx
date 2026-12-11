@@ -1,4 +1,4 @@
-import { trackEvent } from "@frak-labs/wallet-shared";
+import { recordError, trackEvent } from "@frak-labs/wallet-shared";
 import { useEffect } from "react";
 import { modalStore } from "@/module/stores/modalStore";
 import { useWalletUpgradeNeeded } from "@/module/wallet-upgrade/hook/useWalletUpgradeNeeded";
@@ -12,8 +12,16 @@ const selectUpgradeOpen = (state: ReturnType<typeof modalStore.getState>) =>
  * navigations clear the modal stack, so it reopens whenever it disappears unfinished.
  */
 export function WalletUpgradeGate() {
-    const { data: needed } = useWalletUpgradeNeeded();
+    const { data: needed, error } = useWalletUpgradeNeeded();
     const isOpen = modalStore(selectUpgradeOpen);
+
+    useEffect(() => {
+        if (error) {
+            recordError(error, {
+                context: { stage: "wallet_upgrade_detection" },
+            });
+        }
+    }, [error]);
 
     useEffect(() => {
         // Read fresh: a re-run before the next render must not open it twice.

@@ -1,13 +1,29 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { upgrade, modalProps } = vi.hoisted(() => ({
+const { upgrade, modalProps, state } = vi.hoisted(() => ({
     upgrade: {
         mutate: vi.fn(),
         isPending: false,
         isError: false,
     },
     modalProps: vi.fn(),
+    state: {
+        needed: true as boolean | undefined,
+        hasLocalPasskey: true,
+        inFlight: 0,
+    },
+}));
+
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+    useIsMutating: () => state.inFlight,
+}));
+vi.mock("@/module/wallet-upgrade/hook/useWalletUpgradeNeeded", () => ({
+    useWalletUpgradeNeeded: () => ({ data: state.needed }),
+}));
+vi.mock("@/module/wallet-upgrade/utils/localPasskey", () => ({
+    getLocalPasskey: () => (state.hasLocalPasskey ? {} : null),
 }));
 
 vi.mock("@frak-labs/design-system/components/ResponsiveModal", () => ({
@@ -30,6 +46,9 @@ describe("WalletUpgradeModal", () => {
         upgrade.mutate.mockClear();
         upgrade.isPending = false;
         upgrade.isError = false;
+        state.needed = true;
+        state.hasLocalPasskey = true;
+        state.inFlight = 0;
     });
 
     it("is not dismissible", () => {
@@ -58,5 +77,37 @@ describe("WalletUpgradeModal", () => {
         expect(screen.getByText("wallet.upgrade.error")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button"));
         expect(upgrade.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes once the session has no local passkey", () => {
+        state.hasLocalPasskey = false;
+        const onClose = vi.fn();
+        render(<WalletUpgradeModal onClose={onClose} />);
+
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it("closes once the wallet no longer needs the upgrade", () => {
+        state.needed = false;
+        const onClose = vi.fn();
+        render(<WalletUpgradeModal onClose={onClose} />);
+
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it("stays open while detection is unresolved", () => {
+        state.needed = undefined;
+        const onClose = vi.fn();
+        render(<WalletUpgradeModal onClose={onClose} />);
+
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("blocks a second submission while an upgrade is in flight", () => {
+        state.inFlight = 1;
+        render(<WalletUpgradeModal onClose={vi.fn()} />);
+
+        fireEvent.click(screen.getByRole("button"));
+        expect(upgrade.mutate).not.toHaveBeenCalled();
     });
 });

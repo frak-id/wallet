@@ -83,6 +83,8 @@ async function sendUpgrade({
 export function useUpgradeWallet() {
     return useMutation({
         mutationKey: walletUpgradeKey.upgrade,
+        // A reopened modal must queue behind an in-flight upgrade, never race its nonce
+        scope: { id: "wallet-upgrade" },
         gcTime: 0,
         mutationFn: async (_: undefined, { client }) => {
             const local = getLocalPasskey(getSafeSession());

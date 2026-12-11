@@ -2,12 +2,16 @@ import { act, render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { upgradeNeeded, trackEvent } = vi.hoisted(() => ({
-    upgradeNeeded: { data: undefined as boolean | undefined },
+const { upgradeNeeded, trackEvent, recordError } = vi.hoisted(() => ({
+    upgradeNeeded: {
+        data: undefined as boolean | undefined,
+        error: null as Error | null,
+    },
     trackEvent: vi.fn(),
+    recordError: vi.fn(),
 }));
 
-vi.mock("@frak-labs/wallet-shared", () => ({ trackEvent }));
+vi.mock("@frak-labs/wallet-shared", () => ({ trackEvent, recordError }));
 vi.mock("@/module/wallet-upgrade/hook/useWalletUpgradeNeeded", () => ({
     useWalletUpgradeNeeded: () => upgradeNeeded,
 }));
@@ -18,7 +22,21 @@ import { WalletUpgradeGate } from "./index";
 describe("WalletUpgradeGate", () => {
     beforeEach(() => {
         trackEvent.mockClear();
+        recordError.mockClear();
+        upgradeNeeded.error = null;
         modalStore.setState({ modal: null, stack: [] });
+    });
+
+    it("reports a failed detection instead of failing silently", () => {
+        upgradeNeeded.data = undefined;
+        upgradeNeeded.error = new Error("rpc down");
+
+        render(<WalletUpgradeGate />);
+
+        expect(recordError).toHaveBeenCalledWith(upgradeNeeded.error, {
+            context: { stage: "wallet_upgrade_detection" },
+        });
+        expect(modalStore.getState().modal).toBeNull();
     });
 
     it("opens the upgrade modal once when the wallet needs it, even under a double effect", () => {
