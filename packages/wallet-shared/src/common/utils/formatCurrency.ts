@@ -10,8 +10,7 @@ export function widenGroupSeparator(formatted: string): string {
 
 /** `1 000–5 000 €`: the lower bound in the same locale, without the symbol. */
 export function formatAmountRange(min: number, max: number): string {
-    const { integer, decimals } = formatAmountParts(min);
-    const whole = Number.isInteger(Math.round(min * 100) / 100);
+    const { integer, decimals, whole } = formatAmountParts(min);
     const from = whole ? integer : `${integer}${decimals}`;
     return `${from}–${formatAmount(max)}`;
 }

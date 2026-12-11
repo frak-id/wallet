@@ -1,6 +1,5 @@
 import type { Currency } from "../../types";
-import { getSupportedCurrency } from "./getSupportedCurrency";
-import { getSupportedLocale } from "./getSupportedLocale";
+import { centsParts } from "./centsParts";
 import { widenGroupSeparator } from "./widenGroupSeparator";
 
 /**
@@ -12,40 +11,26 @@ export type RewardAmountParts = {
     /** Integer digits with their locale group separators, e.g. `"1 500"`. */
     integer: string;
     /**
-     * Decimal separator plus fraction digits, e.g. `",50"`. Synthesised as
-     * `",00"` for a whole amount; absent for a percentage.
+     * Decimal separator plus two fraction digits, e.g. `",50"`, or `",00"`
+     * for a whole amount; absent for a percentage.
      */
     decimals?: string;
     /** Currency symbol or `"%"`. */
     unit: string;
     unitPosition: "prefix" | "suffix";
+    /** Money only: the cents round to zero, as {@link formatAmount} drops them. */
+    whole?: boolean;
 };
 
-function decimalSeparator(formatter: Intl.NumberFormat): string {
-    return (
-        formatter.formatToParts(1.1).find((part) => part.type === "decimal")
-            ?.value ?? "."
-    );
-}
-
 /**
- * Split a money amount into display parts, using the same options as
+ * Split a money amount into display parts, from the same rounding as
  * {@link formatAmount} so the two can never disagree about the number.
  */
 export function formatAmountParts(
     amount: number,
     currency?: Currency
 ): RewardAmountParts {
-    const supportedLocale = getSupportedLocale(currency);
-    const supportedCurrency = getSupportedCurrency(currency);
-
-    const formatter = new Intl.NumberFormat(supportedLocale, {
-        style: "currency",
-        currency: supportedCurrency,
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-    });
-    const parts = formatter.formatToParts(amount);
+    const { parts, whole } = centsParts(amount, currency);
 
     let integer = "";
     let fraction = "";
@@ -77,9 +62,10 @@ export function formatAmountParts(
 
     return {
         integer,
-        decimals: fraction || `${decimalSeparator(formatter)}00`,
+        decimals: fraction,
         unit,
         unitPosition,
+        whole,
     };
 }
 
