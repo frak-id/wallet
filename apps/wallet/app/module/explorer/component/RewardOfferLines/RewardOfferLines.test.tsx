@@ -26,7 +26,6 @@ function promoted(regular: RewardOffer): RewardOffer {
         ...boosted,
         promotion: {
             code: "CHRISTMAS_26",
-            name: "Christmas 2026",
             multiplier: 2,
             formattedEnd: "31 décembre",
             regular,

@@ -27,7 +27,10 @@ const { MERCHANT_ID, ORDER_DERIVED_ID, MINTED_ID, SDK_ID } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/ui/ListenerUiProvider", () => ({
-    useListenerTranslation: () => ({ t: (key: string) => key }),
+    useListenerTranslation: () => ({
+        t: (key: string) => key,
+        i18n: { language: "fr" },
+    }),
     useSharingListenerUI: () => ({
         currentRequest: {
             appName: "Acme",

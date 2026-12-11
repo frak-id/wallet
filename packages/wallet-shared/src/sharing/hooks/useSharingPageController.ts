@@ -13,6 +13,7 @@ import type { SharingSource } from "../../common/analytics/events";
 import { rewardProductsForSelection } from "../../common/hook/rewardProductsForSelection";
 import { useCopyToClipboardWithState } from "../../common/hook/useCopyToClipboardWithState";
 import { useFormattedEstimatedReward } from "../../common/hook/useFormattedEstimatedReward";
+import { formatPromotionEnd } from "../../common/utils/promotion";
 import { buildSharingLink } from "../buildSharingLink";
 import {
     firstRenderableIndex,
@@ -100,6 +101,8 @@ export type SharingPageControllerInput = {
      */
     canHandOff?: boolean;
     t: SharingT;
+    /** Language `t` renders in, for the promotion's end date. */
+    locale: string;
     outcomes: SharingOutcomes;
 };
 
@@ -166,6 +169,7 @@ export function useSharingPageController({
     entryPoint,
     canHandOff = false,
     t: rawT,
+    locale,
     outcomes,
 }: SharingPageControllerInput): SharingPageProps {
     const { copy } = useCopyToClipboardWithState();
@@ -441,8 +445,21 @@ export function useSharingPageController({
                 minPurchaseValue: reward.minPurchaseValue,
             },
             parts: reward.parts,
+            promotion:
+                reward.promotion && reward.regularFormatted
+                    ? {
+                          code: reward.promotion.code,
+                          multiplier: reward.promotion.multiplier,
+                          formattedEnd: formatPromotionEnd(
+                              reward.promotion.endsAt,
+                              locale
+                          ),
+                          amount: reward.formatted,
+                          regular: reward.regularFormatted,
+                      }
+                    : undefined,
         };
-    }, [isRewardStillResolving, seedReward, reward]);
+    }, [isRewardStillResolving, seedReward, reward, locale]);
 
     return {
         merchant: { name: appName, logoUrl: merchant.logoUrl },

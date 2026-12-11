@@ -1,6 +1,7 @@
 import { EmptyState } from "@frak-labs/design-system/components/EmptyState";
 import { Skeleton } from "@frak-labs/design-system/components/Skeleton";
 import { Stack } from "@frak-labs/design-system/components/Stack";
+import { formatPromotionEnd } from "@frak-labs/wallet-shared/common/utils/promotion";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
@@ -8,7 +9,6 @@ import { useAppShellScroll } from "@/module/common/component/AppShell";
 import { ExplorerCard } from "@/module/explorer/component/ExplorerCard";
 import { useGetExplorerMerchants } from "@/module/explorer/hook/useGetExplorerMerchants";
 import { explorerSortStore } from "@/module/explorer/stores/explorerSortStore";
-import { formatPromotionEnd } from "../../campaignView";
 import { PromotionCard } from "../PromotionCard";
 
 // Above-the-fold cards get their images loaded eagerly instead of lazily

@@ -19,7 +19,6 @@ const fixed = {
 function promotion(regular: RewardOffer): OfferPromotion {
     return {
         code: "CHRISTMAS_26",
-        name: "Christmas 2026",
         multiplier: 2,
         formattedEnd: "31 décembre",
         regular,

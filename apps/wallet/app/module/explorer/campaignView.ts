@@ -6,6 +6,7 @@ import {
     selectDisplayCampaign,
 } from "@frak-labs/core-sdk/rewards";
 import { estimatedRewardsQueryOptions } from "@frak-labs/wallet-shared";
+import { formatPromotionEnd } from "@frak-labs/wallet-shared/common/utils/promotion";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,15 +27,6 @@ function formatDay(date: Date, locale: string): string {
         weekday: "short",
         day: "numeric",
         month: "long",
-    });
-}
-
-/** Promotions are scheduled in Paris time, so every device shows the same day. */
-export function formatPromotionEnd(endsAt: string, locale: string): string {
-    return new Date(endsAt).toLocaleDateString(locale, {
-        day: "numeric",
-        month: "long",
-        timeZone: "Europe/Paris",
     });
 }
 
@@ -73,7 +65,6 @@ export type CampaignView = {
 /** A Frak promotion boosting this campaign: the view's amounts already include it. */
 export type CampaignPromotion = {
     code: string;
-    name: string;
     multiplier: number;
     /** Day and month only, e.g. "31 décembre", unlike the campaign's `formattedEndDay`. */
     formattedEnd: string;
@@ -141,7 +132,6 @@ export function buildCampaignView(
         welcomeBonus: purchaseCampaign(campaign, rewards, now)?.referrer,
         promotion: campaign.promotion && {
             code: campaign.promotion.code,
-            name: campaign.promotion.name,
             multiplier: campaign.promotion.multiplier,
             formattedEnd: formatPromotionEnd(campaign.promotion.endsAt, locale),
             regular: buildCampaignView(withoutPromotion(rewards), locale, now),

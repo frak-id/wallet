@@ -86,6 +86,7 @@ function setup(
                 installUrl: null,
                 chrome: { mode: "full" },
                 t: (key) => key,
+                locale: "fr",
                 ...input,
                 outcomes: { dismiss, install, ...outcomes },
             }),
@@ -276,6 +277,7 @@ describe("confirmation lifecycle", () => {
                     chrome: { mode: "full" },
                     confirmed,
                     t: (key) => key,
+                    locale: "fr",
                     outcomes: { dismiss: vi.fn(), install: vi.fn() },
                 }),
             { wrapper, initialProps: { confirmed: false } }
@@ -342,6 +344,7 @@ describe("confirmation lifecycle", () => {
                     installUrl: null,
                     chrome: { mode: "full" },
                     t: (key) => key,
+                    locale: "fr",
                     outcomes: { dismiss: vi.fn(), install: vi.fn() },
                 }),
             { wrapper, initialProps: { id: undefined as string | undefined } }
@@ -368,6 +371,7 @@ describe("confirmation lifecycle", () => {
                     installUrl: null,
                     chrome: { mode: "full" },
                     t: (key) => key,
+                    locale: "fr",
                     outcomes: {
                         dismiss: vi.fn(),
                         install: vi.fn(),
@@ -550,6 +554,57 @@ describe("reward view", () => {
         act(() => result.current.products?.onSelect(1));
 
         expect(result.current.reward).toEqual({ status: "empty" });
+    });
+
+    const christmas = {
+        code: "CHRISTMAS_26",
+        name: "Christmas 2026",
+        multiplier: 2,
+        recipients: ["referrer" as const],
+        startsAt: "2026-12-01T00:00:00+01:00",
+        endsAt: "2026-12-31T23:59:59+01:00",
+        regular: {},
+    };
+
+    it("carries a promotion with its regular amount and Paris end day", () => {
+        rewardHookReturn = () => ({
+            data: {
+                formatted: "36 €",
+                promotion: christmas,
+                regularFormatted: "18 €",
+            },
+            isPending: false,
+            isError: false,
+        });
+
+        const { result } = setup();
+
+        expect(result.current.reward).toMatchObject({
+            status: "ready",
+            promotion: {
+                code: "CHRISTMAS_26",
+                multiplier: 2,
+                formattedEnd: "31 décembre",
+                amount: "36 €",
+                regular: "18 €",
+            },
+        });
+    });
+
+    it("drops a promotion that has no regular amount to show", () => {
+        rewardHookReturn = () => ({
+            data: { formatted: "36 €", promotion: christmas },
+            isPending: false,
+            isError: false,
+        });
+
+        const { result } = setup();
+
+        expect(result.current.reward).toMatchObject({ status: "ready" });
+        expect(
+            result.current.reward.status === "ready" &&
+                result.current.reward.promotion
+        ).toBeUndefined();
     });
 });
 
