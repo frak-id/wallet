@@ -2,7 +2,7 @@ import { Button } from "@frak-labs/design-system/components/Button";
 import { ResponsiveModal } from "@frak-labs/design-system/components/ResponsiveModal";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
-import { ShieldIcon } from "@frak-labs/design-system/icons";
+import { RefreshIcon } from "@frak-labs/design-system/icons";
 import { selectSession, sessionStore } from "@frak-labs/wallet-shared";
 import { useIsMutating } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -18,7 +18,7 @@ type WalletUpgradeModalProps = {
     onClose: () => void;
 };
 
-/** Blocking security update: the only way out is the passkey confirmation. */
+/** Blocking wallet update: the only way out is the passkey confirmation. */
 export function WalletUpgradeModal({ onClose }: WalletUpgradeModalProps) {
     const { t } = useTranslation();
     const { mutate, isPending, isError } = useUpgradeWallet();
@@ -43,7 +43,7 @@ export function WalletUpgradeModal({ onClose }: WalletUpgradeModalProps) {
         >
             <Stack space="m" padding="m">
                 <ContentBlock
-                    icon={<ShieldIcon />}
+                    icon={<RefreshIcon />}
                     title={t("wallet.upgrade.title")}
                     description={t("wallet.upgrade.description")}
                     footer={
