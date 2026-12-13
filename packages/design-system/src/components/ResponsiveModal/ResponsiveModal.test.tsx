@@ -96,4 +96,52 @@ describe("ResponsiveModal", () => {
             await waitFor(() => expect(opener).toHaveFocus());
         }
     );
+
+    it.each([
+        ["Dialog", true],
+        ["Drawer", false],
+    ])("should close the %s on Escape by default", async (_, isDesktop) => {
+        useMediaQuery.mockReturnValue(isDesktop);
+        const onOpenChange = vi.fn();
+        const user = userEvent.setup();
+        render(
+            <ResponsiveModal
+                open
+                onOpenChange={onOpenChange}
+                title="Accessible title"
+                description="Accessible description"
+            >
+                <p>Modal body</p>
+            </ResponsiveModal>
+        );
+
+        await user.keyboard("{Escape}");
+
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it.each([
+        ["Dialog", true],
+        ["Drawer", false],
+    ])("should ignore Escape on a non-dismissible %s", async (_, isDesktop) => {
+        useMediaQuery.mockReturnValue(isDesktop);
+        const onOpenChange = vi.fn();
+        const user = userEvent.setup();
+        render(
+            <ResponsiveModal
+                open
+                onOpenChange={onOpenChange}
+                dismissible={false}
+                title="Accessible title"
+                description="Accessible description"
+            >
+                <p>Modal body</p>
+            </ResponsiveModal>
+        );
+
+        await user.keyboard("{Escape}");
+
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(screen.getByText("Modal body")).toBeInTheDocument();
+    });
 });

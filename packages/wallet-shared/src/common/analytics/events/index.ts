@@ -16,6 +16,7 @@ import type { SharingEventMap } from "./sharing";
 import type { TokensEventMap } from "./tokens";
 import type { ListenerTxEventMap } from "./transaction";
 import type { WalletMergeEventMap } from "./walletMerge";
+import type { WalletUpgradeEventMap } from "./walletUpgrade";
 
 export type { AuthEventMap } from "./auth";
 export type { DeepLinkEventMap, DeepLinkSource } from "./deepLink";
@@ -81,6 +82,7 @@ export type {
     WalletMergeMode,
     WalletMergeStep,
 } from "./walletMerge";
+export type { WalletUpgradeEventMap } from "./walletUpgrade";
 
 export type EventMap = AuthEventMap &
     SharingEventMap &
@@ -96,6 +98,7 @@ export type EventMap = AuthEventMap &
     MoneriumEventMap &
     DeepLinkEventMap &
     WalletMergeEventMap &
+    WalletUpgradeEventMap &
     ExplorerEventMap &
     FavoritesEventMap &
     GameEventMap &

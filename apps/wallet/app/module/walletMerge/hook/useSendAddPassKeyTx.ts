@@ -1,8 +1,9 @@
+import { multiWebAuthNValidatorV2Abi } from "@frak-labs/app-essentials";
 import {
-    addresses,
-    multiWebAuthNValidatorV2Abi,
-} from "@frak-labs/app-essentials";
-import { authKey, currentViemClient } from "@frak-labs/wallet-shared";
+    authKey,
+    currentViemClient,
+    getWalletWebAuthNModules,
+} from "@frak-labs/wallet-shared";
 import { useMutation } from "@tanstack/react-query";
 import {
     type Address,
@@ -93,6 +94,19 @@ export function useSendAddPassKeyTx(args: UseSendAddPassKeyTxArgs) {
             loserAuthenticatorId,
             loserPublicKey,
         }) => {
+            // The winner may still sit on the unpatched validator: read and
+            // write the passkey on the one its Kernel actually signs through.
+            const modules = await getWalletWebAuthNModules({
+                wallet: winner,
+                passkey: {
+                    authenticatorId: winnerAuthenticatorId,
+                    publicKey: winnerPublicKey,
+                },
+            });
+            if (!modules) {
+                throw new Error(MergeError.WinnerValidatorUnsupported);
+            }
+
             const loserAuthenticatorIdHash = keccak256(
                 toHex(loserAuthenticatorId)
             );
@@ -103,7 +117,7 @@ export function useSendAddPassKeyTx(args: UseSendAddPassKeyTxArgs) {
             // entry short-circuit and the post-wait recovery path.
             const isLoserBound = async () => {
                 const [_, existing] = await readContract(currentViemClient, {
-                    address: addresses.webAuthNValidator,
+                    address: modules.validator,
                     abi: multiWebAuthNValidatorV2Abi,
                     functionName: "getPasskey",
                     args: [winner, loserAuthenticatorIdHash],
@@ -143,7 +157,7 @@ export function useSendAddPassKeyTx(args: UseSendAddPassKeyTxArgs) {
             const userOpHash = await client.sendUserOperation({
                 calls: [
                     {
-                        to: addresses.webAuthNValidator,
+                        to: modules.validator,
                         data,
                     },
                 ],

@@ -5,12 +5,15 @@ import { WalletAuthResponseDto } from "../../../../domain/auth";
 import { emailRoutes } from "./email";
 import { emailStatusRoutes } from "./emailStatus";
 import { loginRoutes } from "./login";
+import { passkeysRoutes } from "./passkeys";
 import { recoverRoutes } from "./recover";
 import { recoveryRoutes } from "./recovery";
 import { registerRoutes } from "./register";
 import { walletSdkRoutes } from "./sdk";
 
 export const authRoutes = new Elysia({ prefix: "/auth" })
+    // Before the shared limiter: the wallet upgrade must not compete with logins on one IP
+    .use(passkeysRoutes)
     .use(
         rateLimitMiddleware({
             bucket: "wallet-auth",

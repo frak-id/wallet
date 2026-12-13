@@ -5,7 +5,10 @@ import {
     multiWebAuthNValidatorV2Abi,
 } from "@frak-labs/app-essentials";
 import type { CurrentRecovery } from "@frak-labs/wallet-shared";
-import { currentViemClient } from "@frak-labs/wallet-shared";
+import {
+    currentViemClient,
+    getWalletWebAuthNModules,
+} from "@frak-labs/wallet-shared";
 import { tryit } from "radash";
 import {
     type Address,
@@ -57,20 +60,20 @@ export async function getCurrentRecoveryOption({
         return null;
     }
 
-    // Ensure the recovery options matches
     if (
-        !isAddressEqual(
-            recoveryOption.executor,
-            addresses.webAuthNRecoveryAction
-        )
-    ) {
-        return null;
-    }
-    if (
+        isAddressEqual(recoveryOption.executor, zeroAddress) ||
         !isAddressEqual(
             recoveryOption.validator,
             kernelAddresses.ecdsaValidator
         )
+    ) {
+        return null;
+    }
+    // An action of the other generation adds passkeys to a validator the wallet doesn't sign with
+    const modules = await getWalletWebAuthNModules({ wallet });
+    if (
+        !modules ||
+        !isAddressEqual(recoveryOption.executor, modules.recoveryAction)
     ) {
         return null;
     }
@@ -100,7 +103,7 @@ export async function getCurrentRecoveryOption({
  * answers on its own timeouts) under a revert, so an InternalRpcError in the
  * chain disqualifies it.
  */
-function isNoRecoveryRead(error: Error): boolean {
+export function isNoRecoveryRead(error: unknown): boolean {
     if (!(error instanceof BaseError)) return false;
     if (error.walk((cause) => cause instanceof InternalRpcError)) return false;
     return !!error.walk(
@@ -112,7 +115,7 @@ function isNoRecoveryRead(error: Error): boolean {
 
 /**
  * Whether `passkey` is already registered on `wallet` in the on-chain WebAuthn
- * validator. Lets recovery retries resume from chain state instead of local
+ * validator (the wallet's own, falling back to the patched one). Lets recovery retries resume from chain state instead of local
  * progress flags (the validator stores `keccak256(authenticatorId)` as key).
  */
 export async function isPasskeyRegisteredOnWallet({
@@ -122,8 +125,9 @@ export async function isPasskeyRegisteredOnWallet({
     wallet: Address;
     passkey: { authenticatorId: string; publicKey: { x: Hex; y: Hex } };
 }): Promise<boolean> {
+    const modules = await getWalletWebAuthNModules({ wallet });
     const [, pubKey] = await readContract(currentViemClient, {
-        address: addresses.webAuthNValidator,
+        address: modules?.validator ?? addresses.webAuthNValidator,
         abi: multiWebAuthNValidatorV2Abi,
         functionName: "getPasskey",
         args: [wallet, keccak256(toHex(passkey.authenticatorId))],

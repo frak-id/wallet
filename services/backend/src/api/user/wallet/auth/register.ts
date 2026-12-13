@@ -147,7 +147,10 @@ export const registerRoutes = new Elysia()
                         credentialId: document._id,
                         publicKey,
                         transports: document.transports,
-                        fallbackWallet: computedWalletAddress,
+                        // An existing row may predate the patched validator: never hand it a patched-derived wallet
+                        fallbackWallet: created
+                            ? computedWalletAddress
+                            : (document.smartWalletAddress ?? undefined),
                     }
                 );
 

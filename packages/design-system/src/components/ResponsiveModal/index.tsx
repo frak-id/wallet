@@ -26,6 +26,8 @@ type ResponsiveModalProps = {
     description: string;
     /** Rendered inside the DrawerHeader on mobile, before the children on tablet+. */
     header?: ReactNode;
+    /** `false` locks the modal: Escape, a backdrop tap and a drawer swipe never close it. */
+    dismissible?: boolean;
     children: ReactNode;
 };
 
@@ -36,6 +38,7 @@ export function ResponsiveModal({
     title,
     description,
     header,
+    dismissible = true,
     children,
 }: ResponsiveModalProps) {
     const isDesktop = useMediaQuery(`(min-width: ${tablet}px)`);
@@ -55,10 +58,17 @@ export function ResponsiveModal({
         },
     };
 
+    const lockHandlers = dismissible
+        ? {}
+        : {
+              onEscapeKeyDown: (event: Event) => event.preventDefault(),
+              onInteractOutside: (event: Event) => event.preventDefault(),
+          };
+
     if (isDesktop) {
         return (
             <Dialog open={open} onOpenChange={onOpenChange}>
-                <DialogContent {...focusHandlers}>
+                <DialogContent {...focusHandlers} {...lockHandlers}>
                     {header && (
                         <div className={responsiveModalHeaderStyle}>
                             {header}
@@ -82,8 +92,13 @@ export function ResponsiveModal({
             onOpenChange={onOpenChange}
             shouldScaleBackground={false}
             modal={true}
+            dismissible={dismissible}
         >
-            <DrawerContent hideHandle={true} {...focusHandlers}>
+            <DrawerContent
+                hideHandle={true}
+                {...focusHandlers}
+                {...lockHandlers}
+            >
                 {header && (
                     <DrawerHeader className={responsiveModalHeaderStyle}>
                         {header}
