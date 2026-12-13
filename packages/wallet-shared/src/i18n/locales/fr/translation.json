@@ -785,8 +785,8 @@
             "logout": "Se déconnecter"
         },
         "upgrade": {
-            "title": "Mise à jour de sécurité",
-            "description": "Nous mettons à jour la sécurité de votre porte-monnaie. Confirmez avec votre passkey. C'est gratuit et ça ne prend que quelques secondes.",
+            "title": "Mise à jour du porte-monnaie",
+            "description": "Une mise à jour est prête pour votre porte-monnaie. Confirmez avec votre passkey pour continuer.",
             "action": "Mettre à jour",
             "error": "La mise à jour n'a pas abouti. Veuillez réessayer.",
             "retry": "Réessayer"

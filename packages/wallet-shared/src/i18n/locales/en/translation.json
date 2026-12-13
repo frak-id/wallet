@@ -785,9 +785,9 @@
             "logout": "Log out"
         },
         "upgrade": {
-            "title": "Security update",
-            "description": "We're updating your wallet's security. Confirm with your passkey. It's free and takes a few seconds.",
-            "action": "Update now",
+            "title": "Wallet update",
+            "description": "An update is ready for your wallet. Confirm with your passkey to continue.",
+            "action": "Update",
             "error": "The update didn't go through. Please try again.",
             "retry": "Try again"
         },

@@ -2000,11 +2000,11 @@ export default interface Resources {
         "title": "You haven't transferred any earnings yet"
       },
       "upgrade": {
-        "action": "Update now",
-        "description": "We're updating your wallet's security. Confirm with your passkey. It's free and takes a few seconds.",
+        "action": "Update",
+        "description": "An update is ready for your wallet. Confirm with your passkey to continue.",
         "error": "The update didn't go through. Please try again.",
         "retry": "Try again",
-        "title": "Security update"
+        "title": "Wallet update"
       },
       "verifyEmail": {
         "changeEmail": {
