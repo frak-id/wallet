@@ -808,7 +808,7 @@
                     "schedule": "Choose when the campaign starts to continue.",
                     "dates": "Check the dates to continue."
                 },
-                "subscriptionReserve": "For each new subscriber, the rewards of the whole plan are set aside from this budget right away: every reward for the ambassador and the referred customer. Frak’s commission is not counted in this budget. Rewards that expire before they are paid go back to the budget.",
+                "subscriptionReserve": "For each new subscriber, the rewards of the whole plan are set aside from this budget right away: every reward for the ambassador and the referred customer. Rewards that expire before they are paid go back to the budget.",
                 "planCost_one": "A plan sets aside {{cost}} of rewards per subscriber: this budget covers {{count}} new subscriber ({{period}}).",
                 "planCost_other": "A plan sets aside {{cost}} of rewards per subscriber: this budget covers {{count}} new subscribers ({{period}}).",
                 "planBelowCap": "This budget ({{cap}}) is below the rewards of one plan ({{cost}}), so no new subscriber can be rewarded. Raise the budget amount.",

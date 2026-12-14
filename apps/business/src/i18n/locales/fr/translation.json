@@ -808,7 +808,7 @@
                     "schedule": "Choisissez quand la campagne démarre pour continuer.",
                     "dates": "Vérifiez les dates pour continuer."
                 },
-                "subscriptionReserve": "Pour chaque nouvel abonné, les récompenses du plan complet sont mises de côté sur ce budget dès le départ : chaque récompense de l’ambassadeur et du client parrainé. La commission Frak n’est pas comptée dans ce budget. Les récompenses qui expirent avant d’être versées reviennent au budget.",
+                "subscriptionReserve": "Pour chaque nouvel abonné, les récompenses du plan complet sont mises de côté sur ce budget dès le départ : chaque récompense de l’ambassadeur et du client parrainé. Les récompenses qui expirent avant d’être versées reviennent au budget.",
                 "planCost_one": "Un plan met de côté {{cost}} de récompenses par abonné : ce budget couvre {{count}} nouvel abonné ({{period}}).",
                 "planCost_other": "Un plan met de côté {{cost}} de récompenses par abonné : ce budget couvre {{count}} nouveaux abonnés ({{period}}).",
                 "planBelowCap": "Ce budget ({{cap}}) est inférieur aux récompenses d’un plan ({{cost}}) : aucun nouvel abonné ne peut être récompensé. Augmentez le montant du budget.",
