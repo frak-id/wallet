@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as sharingPageUtils from "@/actions/sharingPage";
 import { PostPurchase, resolveShareBaseUrl } from "./PostPurchase";
+import { card, sideBySide } from "./PostPurchase.css";
 
 vi.mock("@/hooks/useClientReady", () => ({
     useClientReady: vi.fn(() => ({
@@ -440,5 +441,163 @@ describe("PostPurchase referee claim", () => {
         );
         expect(screen.getByRole("button")).toBeDefined();
         expect(actions.getInstallUrl).not.toHaveBeenCalled();
+    });
+});
+
+const fixedReward = (eur: number) => ({
+    payoutType: "fixed" as const,
+    amount: { amount: eur, ...amounts(eur) },
+});
+
+function promotedMerchant(
+    regular: { referrer?: number; referee?: number } = {
+        referrer: 10,
+        referee: 5,
+    }
+) {
+    return {
+        id: "0x1234",
+        onChainMetadata: { name: "Acme", domain: "acme.example" },
+        rewards: [
+            {
+                token: "0x1234567890123456789012345678901234567890",
+                campaignId: "campaign-1",
+                name: "Campaign 1",
+                interactionTypeKey: "purchase",
+                referrer: fixedReward(20),
+                referee: fixedReward(10),
+                conditions: [],
+                promotion: {
+                    code: "CHRISTMAS_26",
+                    name: "Christmas 2026",
+                    multiplier: 2,
+                    recipients: ["referrer", "referee"],
+                    startsAt: "2026-12-01T00:00:00+01:00",
+                    endsAt: "2027-01-01T00:00:00+01:00",
+                    regular: {
+                        referrer:
+                            regular.referrer === undefined
+                                ? undefined
+                                : fixedReward(regular.referrer),
+                        referee:
+                            regular.referee === undefined
+                                ? undefined
+                                : fixedReward(regular.referee),
+                    },
+                },
+            },
+        ],
+    } as never;
+}
+
+describe("PostPurchase promotion", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        rewardSummaryState.mockReturnValue({ status: "ready", summary: null });
+        window.FrakSetup = { client: { config: { metadata: {} } } } as never;
+    });
+
+    it("tells a sharer the brand's own amount and the last day", async () => {
+        vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce(
+            promotedMerchant()
+        );
+        render(<PostPurchase />);
+
+        const line = await screen.findByText(/Frak doubles your rewards/);
+        expect(line.textContent).toMatch(
+            /^Christmas special Frak doubles your rewards: \D*20\D* instead of \D*10\D*, until December 31\.$/
+        );
+    });
+
+    it("tells a referred buyer their own regular amount", async () => {
+        vi.mocked(actions.getUserReferralStatus).mockResolvedValueOnce({
+            isReferred: true,
+        });
+        vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce(
+            promotedMerchant()
+        );
+        render(<PostPurchase />);
+
+        const line = await screen.findByText(/Frak doubles your rewards/);
+        expect(line.textContent).toMatch(/\D10\D* instead of \D*5\D*,/);
+    });
+
+    it("says nothing when the promotion leaves the shown side unboosted", async () => {
+        vi.mocked(actions.getUserReferralStatus).mockResolvedValueOnce({
+            isReferred: true,
+        });
+        vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce(
+            promotedMerchant({ referrer: 10 })
+        );
+        render(<PostPurchase />);
+
+        await screen.findByText(/You just earned/);
+
+        await screen.findByRole("button");
+        expect(screen.queryByText(/Frak doubles your rewards/)).toBeNull();
+    });
+
+    it("says nothing without a promotion", async () => {
+        render(<PostPurchase />);
+
+        await screen.findByRole("button");
+        expect(screen.queryByText(/Frak doubles your rewards/)).toBeNull();
+    });
+});
+
+describe("PostPurchase layout", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        rewardSummaryState.mockReturnValue({ status: "ready", summary: null });
+        window.FrakSetup = { client: { config: { metadata: {} } } } as never;
+        vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(
+            218
+        );
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    function widestButton(width: number) {
+        vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(
+            width
+        );
+    }
+
+    async function cardClasses(ui: preact.JSX.Element) {
+        const { container } = render(ui);
+        await screen.findByRole("button");
+        return container.querySelector(`.${card}`)?.classList;
+    }
+
+    it("keeps the buttons beside the gift while the widest fits on one line", async () => {
+        widestButton(214);
+        expect(await cardClasses(<PostPurchase />)).toContain(sideBySide);
+    });
+
+    it("stacks the buttons under the gift when one would wrap beside it", async () => {
+        widestButton(219);
+        expect(await cardClasses(<PostPurchase />)).not.toContain(sideBySide);
+    });
+
+    it("stacks the buttons when a merchant-stretched button clips its label", async () => {
+        widestButton(218);
+        vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(
+            242
+        );
+        expect(await cardClasses(<PostPurchase />)).not.toContain(sideBySide);
+    });
+
+    it("stacks the buttons under the promotion notice", async () => {
+        widestButton(100);
+        vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce(
+            promotedMerchant()
+        );
+        render(<PostPurchase />);
+        await screen.findByText(/Frak doubles your rewards/);
+        expect(document.querySelector(`.${card}`)?.classList).not.toContain(
+            sideBySide
+        );
     });
 });

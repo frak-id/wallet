@@ -80,6 +80,7 @@ import {
     MyRewardsSlot,
     useMyRewards,
 } from "./MyRewards";
+import { PromotionNotice } from "./PromotionNotice";
 import { StoreSection } from "./Store";
 import type { AmbassadorProps } from "./types";
 
@@ -355,7 +356,11 @@ function AmbassadorPage({
     );
 
     // The page recruits every visitor, so the headline amount is always the referrer side.
-    const { reward } = useReward(shouldRender, undefined, "referrer");
+    const { reward, promotion } = useReward(
+        shouldRender,
+        undefined,
+        "referrer"
+    );
     // One referee gate for every friend-benefit surface; closed while pending or on failure.
     const { reward: refereeReward, hasReward: hasRefereeReward } = useReward(
         shouldRender,
@@ -819,6 +824,7 @@ function AmbassadorPage({
                         </>
                     )}
                 </h2>
+                <PromotionNotice offer={promotion} lang={lang} />
                 <p class={`${rewardCaption} frak-ambassador__reward-caption`}>
                     {texts.rewardEstimateCaption}
                 </p>

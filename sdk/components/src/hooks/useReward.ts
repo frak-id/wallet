@@ -9,6 +9,13 @@ import {
     selectBestReward,
 } from "@frak-labs/core-sdk/rewards";
 import { useLayoutEffect, useState } from "preact/hooks";
+import { type PromotionOffer, promotionOffer } from "@/rewards/promotionOffer";
+
+type UseRewardResult = {
+    reward: string | undefined;
+    hasReward: boolean;
+    promotion?: PromotionOffer;
+};
 
 /**
  * Hook to fetch and format the best reward for a given interaction type.
@@ -24,17 +31,19 @@ import { useLayoutEffect, useState } from "preact/hooks";
  * @param products - The products currently in view, when known. Purely
  * advisory (see `matchesProductScope`): deprioritizes campaigns matching none
  * of them, and changes nothing when omitted.
- * @returns The formatted reward (undefined for percentage rewards) and
- * `hasReward`, true once any matching reward exists, percentage included.
+ * @returns The formatted reward (undefined for percentage rewards),
+ * `hasReward`, true once any matching reward exists, percentage included,
+ * and the Frak promotion boosting that reward, if any.
  */
 export function useReward(
     shouldUseReward: boolean,
     targetInteraction?: InteractionTypeKey,
     audience?: RewardAudience,
     products?: ProductDetails[]
-) {
+): UseRewardResult {
     const [reward, setReward] = useState<string | undefined>(undefined);
     const [hasReward, setHasReward] = useState(false);
+    const [promotion, setPromotion] = useState<PromotionOffer | undefined>();
     const [isSetUp, setIsSetUp] = useState(isSdkSetUp);
 
     // A component can mount before setup; fetching then would hit the default backend without the merchant id.
@@ -64,6 +73,14 @@ export function useReward(
                 // Percentage rewards carry no concrete amount to advertise.
                 if (best && best.payoutType !== "percentage") {
                     setReward(best.formatted);
+                    setPromotion(
+                        promotionOffer({
+                            promotion: best.promotion,
+                            amount: best.formatted,
+                            regular: best.regularFormatted,
+                            payoutType: best.payoutType,
+                        })
+                    );
                 }
             })
             .catch(() => {
@@ -71,7 +88,7 @@ export function useReward(
             });
     }, [shouldUseReward, isSetUp, targetInteraction, audience, products]);
 
-    return { reward, hasReward };
+    return { reward, hasReward, promotion };
 }
 
 /** A second copy of the SDK loaded after setup skips its own, so an existing client counts too. */

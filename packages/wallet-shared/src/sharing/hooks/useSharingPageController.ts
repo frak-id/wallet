@@ -5,6 +5,7 @@ import type {
     InteractionTypeKey,
     SharingPageProduct,
 } from "@frak-labs/core-sdk";
+import { formatPromotionEnd } from "@frak-labs/core-sdk/rewards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Address } from "viem";
@@ -13,7 +14,6 @@ import type { SharingSource } from "../../common/analytics/events";
 import { rewardProductsForSelection } from "../../common/hook/rewardProductsForSelection";
 import { useCopyToClipboardWithState } from "../../common/hook/useCopyToClipboardWithState";
 import { useFormattedEstimatedReward } from "../../common/hook/useFormattedEstimatedReward";
-import { formatPromotionEnd } from "../../common/utils/promotion";
 import { buildSharingLink } from "../buildSharingLink";
 import {
     firstRenderableIndex,

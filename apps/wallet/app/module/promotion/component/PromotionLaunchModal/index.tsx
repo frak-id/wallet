@@ -1,8 +1,8 @@
+import { formatPromotionEnd } from "@frak-labs/core-sdk/rewards";
 import { Box } from "@frak-labs/design-system/components/Box";
 import { Button } from "@frak-labs/design-system/components/Button";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { trackEvent } from "@frak-labs/wallet-shared";
-import { formatPromotionEnd } from "@frak-labs/wallet-shared/common/utils/promotion";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useConfettiBurst } from "@/module/common/hook/useConfettiBurst";

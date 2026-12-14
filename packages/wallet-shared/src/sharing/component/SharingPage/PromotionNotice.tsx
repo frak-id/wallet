@@ -1,7 +1,7 @@
+import { isChristmasPromotion } from "@frak-labs/core-sdk/rewards";
 import { Card } from "@frak-labs/design-system/components/Card";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
-import { isChristmasPromotion } from "../../../common/utils/promotion";
 import type { SharingPromotion, SharingT } from "./types";
 
 /** Explains the boosted headline amount under the card, with the regular one it replaces. */

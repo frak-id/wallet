@@ -578,4 +578,74 @@ describe("useReward", () => {
             expect(result.current.reward).toContain("5");
         });
     });
+
+    it("returns the promotion boosting the reward, with the brand's own amount", async () => {
+        window.FrakSetup.client = undefined;
+        vi.mocked(getMerchantRewards).mockResolvedValue([
+            {
+                campaignId: "c1",
+                name: "Campaign 1",
+                conditions: [],
+                interactionTypeKey: "purchase",
+                referrer: fixed(20),
+                promotion: {
+                    code: "CHRISTMAS_26",
+                    name: "Christmas 2026",
+                    multiplier: 2,
+                    recipients: ["referrer"],
+                    startsAt: "2026-12-01T00:00:00+01:00",
+                    endsAt: "2027-01-01T00:00:00+01:00",
+                    regular: { referrer: fixed(10) },
+                },
+            },
+        ]);
+
+        const { result } = renderHook(() =>
+            useReward(true, undefined, "referrer")
+        );
+
+        await waitFor(() => {
+            expect(result.current.promotion).toEqual({
+                promotion: expect.objectContaining({ code: "CHRISTMAS_26" }),
+                amount: result.current.reward,
+                regular: expect.stringContaining("10"),
+                isTiered: false,
+            });
+        });
+        expect(result.current.reward).toContain("20");
+    });
+
+    it("returns no promotion for a reward without one", async () => {
+        window.FrakSetup.client = undefined;
+        vi.mocked(getMerchantRewards).mockResolvedValue([
+            {
+                campaignId: "c1",
+                name: "Campaign 1",
+                conditions: [],
+                interactionTypeKey: "purchase",
+                referrer: fixed(20),
+            },
+        ]);
+
+        const { result } = renderHook(() =>
+            useReward(true, undefined, "referrer")
+        );
+
+        await waitFor(() => {
+            expect(result.current.reward).toContain("20");
+        });
+        expect(result.current.promotion).toBeUndefined();
+    });
 });
+
+function fixed(eur: number) {
+    return {
+        payoutType: "fixed" as const,
+        amount: {
+            amount: eur,
+            eurAmount: eur,
+            usdAmount: eur,
+            gbpAmount: eur,
+        },
+    };
+}

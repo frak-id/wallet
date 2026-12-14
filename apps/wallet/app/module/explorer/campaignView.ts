@@ -2,11 +2,11 @@ import type { EstimatedReward, MerchantReward } from "@frak-labs/core-sdk";
 import { formatAmount } from "@frak-labs/core-sdk";
 import {
     extractMinPurchaseAmount,
+    formatPromotionEnd,
     formatRewardOrHide,
     selectDisplayCampaign,
 } from "@frak-labs/core-sdk/rewards";
 import { estimatedRewardsQueryOptions } from "@frak-labs/wallet-shared";
-import { formatPromotionEnd } from "@frak-labs/wallet-shared/common/utils/promotion";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";

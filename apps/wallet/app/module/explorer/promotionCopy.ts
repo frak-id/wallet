@@ -1,5 +1,5 @@
 import type { RewardPromotion } from "@frak-labs/core-sdk";
-import { isChristmasPromotion } from "@frak-labs/wallet-shared/common/utils/promotion";
+import { isChristmasPromotion } from "@frak-labs/core-sdk/rewards";
 import type { TFunction } from "i18next";
 
 type PromotionLabel = Pick<RewardPromotion, "code" | "multiplier">;
