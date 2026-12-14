@@ -1139,6 +1139,48 @@ describe("Ambassador", () => {
         expect(getInstallUrl).toHaveBeenCalledWith({ merchantId: undefined });
     });
 
+    it("rebuilds the install link when the reward kind changes", async () => {
+        const { rerender } = render(<Ambassador rewardKind="subscription" />);
+        await waitFor(() =>
+            expect(getInstallUrl).toHaveBeenCalledWith(
+                expect.objectContaining({ rewardKind: "subscription" })
+            )
+        );
+
+        rerender(<Ambassador rewardKind="purchase" />);
+
+        await waitFor(() =>
+            expect(getInstallUrl).toHaveBeenCalledWith(
+                expect.objectContaining({ rewardKind: "purchase" })
+            )
+        );
+    });
+
+    it("keeps the install link while it is rebuilt for a client that became ready", async () => {
+        const ready = (isClientReady: boolean) =>
+            vi.mocked(useClientReadyHook.useClientReady).mockReturnValue({
+                shouldRender: true,
+                isHidden: false,
+                isClientReady,
+            });
+        const badge = (container: Element) =>
+            container.querySelector(".frak-ambassador__store-badge--app");
+        ready(false);
+        const { container, rerender } = render(
+            <Ambassador merchantId="merchant-1" />
+        );
+        await waitFor(() =>
+            expect(badge(container)).toHaveAttribute("href", INSTALL_URL)
+        );
+
+        getInstallUrl.mockReturnValue(new Promise(() => {}));
+        ready(true);
+        rerender(<Ambassador merchantId="merchant-1" />);
+
+        await waitFor(() => expect(getInstallUrl).toHaveBeenCalledTimes(2));
+        expect(badge(container)).toHaveAttribute("href", INSTALL_URL);
+    });
+
     it("2026-09-15 R15. renders both store badges with the same href once the install URL resolves", async () => {
         const { container } = render(<Ambassador merchantId="merchant-1" />);
 

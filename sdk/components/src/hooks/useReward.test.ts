@@ -1,4 +1,8 @@
-import { type InteractionTypeKey, sdkConfigStore } from "@frak-labs/core-sdk";
+import {
+    type InteractionTypeKey,
+    type RewardKind,
+    sdkConfigStore,
+} from "@frak-labs/core-sdk";
 import { getMerchantRewards } from "@frak-labs/core-sdk/actions";
 import { act, renderHook, waitFor } from "@testing-library/preact";
 import { h, render } from "preact";
@@ -782,6 +786,72 @@ describe("useReward", () => {
             expect(subscription.result.current.plan).toBe(true);
         });
 
+        it("drops the plan figure when the same button turns to a kind with no reward", async () => {
+            mockPlan(fixed(10), fixed(5));
+            const { result, rerender } = renderHook(
+                ({ kind }: { kind: RewardKind }) =>
+                    useReward(true, undefined, undefined, undefined, kind),
+                { initialProps: { kind: "subscription" as RewardKind } }
+            );
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(/^up to 25\u00a0€$/);
+            });
+
+            rerender({ kind: "purchase" });
+
+            await waitFor(() => {
+                expect(result.current.hasReward).toBe(false);
+            });
+            expect(result.current).toMatchObject({
+                reward: undefined,
+                upTo: false,
+                plan: false,
+            });
+        });
+
+        it("drops the reward when the button stops asking for one", async () => {
+            mockPlan(fixed(10), fixed(5));
+            const { result, rerender } = renderHook(
+                ({ enabled }: { enabled: boolean }) =>
+                    useReward(enabled, undefined),
+                { initialProps: { enabled: true } }
+            );
+            await waitFor(() => {
+                expect(result.current.reward).toBeDefined();
+            });
+
+            rerender({ enabled: false });
+
+            await waitFor(() => {
+                expect(result.current.reward).toBeUndefined();
+            });
+            expect(result.current.hasReward).toBe(false);
+        });
+
+        it("ignores an answer that arrives for inputs the button no longer has", async () => {
+            let answer: (rewards: never[]) => void = () => {};
+            vi.mocked(getMerchantRewards).mockReturnValueOnce(
+                new Promise((resolve) => {
+                    answer = resolve;
+                })
+            );
+            const { result, rerender } = renderHook(
+                ({ kind }: { kind: RewardKind }) =>
+                    useReward(true, undefined, undefined, undefined, kind),
+                { initialProps: { kind: "purchase" as RewardKind } }
+            );
+            mockPlan(fixed(10), fixed(5));
+            rerender({ kind: "subscription" });
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(/^up to 25\u00a0€$/);
+            });
+
+            await act(async () => answer([]));
+
+            expect(result.current.reward).toMatch(/^up to 25\u00a0€$/);
+            expect(result.current.hasReward).toBe(true);
+        });
+
         it("shows the money ceiling of a plan whose first payment is a capped percentage", async () => {
             mockPlan(percent(10, 4), fixed(2));
 
@@ -792,15 +862,67 @@ describe("useReward", () => {
             });
         });
 
-        it("hides the figure of a percentage-per-payment plan, but reports a reward", async () => {
+        it("shows a percentage-per-payment plan's share with the plan wording", async () => {
             mockPlan(percent(20), percent(10));
 
             const { result } = renderHook(() => useReward(true, undefined));
 
             await waitFor(() => {
-                expect(result.current.hasReward).toBe(true);
+                expect(result.current.reward).toBe("up to 20 %");
             });
-            expect(result.current.reward).toBeUndefined();
+            expect(result.current.hasReward).toBe(true);
+            expect(result.current.upTo).toBe(true);
+            expect(result.current.plan).toBe(true);
+        });
+
+        it("switches one surface from a one-shot reward to a percentage plan when its order kind changes", async () => {
+            vi.mocked(getMerchantRewards).mockResolvedValue([
+                {
+                    campaignId: "one-shot",
+                    name: "One shot",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: fixed(7),
+                },
+                {
+                    campaignId: "sub",
+                    name: "Sub",
+                    conditions: [],
+                    interactionTypeKey: "purchase",
+                    referrer: percent(20),
+                    subscription: {
+                        steps: [
+                            { from: 1, to: 1, referrer: percent(20) },
+                            { from: 2, to: 4, referrer: percent(10) },
+                        ],
+                    },
+                },
+            ]);
+
+            type Props = { rewardKind: RewardKind };
+            const { result, rerender } = renderHook(
+                (props: Props) =>
+                    useReward(
+                        true,
+                        undefined,
+                        undefined,
+                        undefined,
+                        props.rewardKind
+                    ),
+                { initialProps: { rewardKind: "purchase" } as Props }
+            );
+            await waitFor(() => {
+                expect(result.current.reward).toMatch(/^7\u00a0€$/);
+            });
+            expect(result.current.plan).toBe(false);
+
+            rerender({ rewardKind: "subscription" });
+
+            await waitFor(() => {
+                expect(result.current.reward).toBe("up to 20 %");
+            });
+            expect(result.current.plan).toBe(true);
+            expect(result.current.upTo).toBe(true);
         });
 
         it("words a mixed plan's money floor as `from`, never as a ceiling", async () => {

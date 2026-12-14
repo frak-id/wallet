@@ -128,7 +128,7 @@ describe("PostPurchase sharing hand-off", () => {
         await waitFor(() => {
             expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
                 "post_purchase",
-                undefined,
+                "purchase",
                 undefined,
                 expect.objectContaining({ checkoutToken: "checkout-token-1" })
             );
@@ -146,7 +146,7 @@ describe("PostPurchase sharing hand-off", () => {
         await waitFor(() => {
             expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
                 "post_purchase",
-                undefined,
+                "purchase",
                 undefined,
                 expect.objectContaining({ link: "https://acme.example/" })
             );
@@ -164,7 +164,7 @@ describe("PostPurchase sharing hand-off", () => {
         await waitFor(() => {
             expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
                 "post_purchase",
-                undefined,
+                "purchase",
                 undefined,
                 expect.objectContaining({ link: undefined })
             );
@@ -180,7 +180,7 @@ describe("PostPurchase sharing hand-off", () => {
         await waitFor(() => {
             expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
                 "post_purchase",
-                undefined,
+                "purchase",
                 undefined,
                 {
                     link: "https://acme.example/shoes",
@@ -232,9 +232,40 @@ describe("PostPurchase referee claim", () => {
         expect(actions.getInstallUrl).toHaveBeenCalledWith({
             merchantId: undefined,
             checkoutToken: "tok-1",
+            rewardKind: undefined,
+            targetInteraction: "purchase",
         });
         expect(screen.getByRole("button")).toHaveTextContent(/share/i);
         expect(claim.className).not.toContain("secondary");
+    });
+
+    it("rebuilds the claim link when the reward kind changes", async () => {
+        const { rerender } = render(
+            <PostPurchase
+                variant="referee"
+                token="tok-1"
+                rewardKind="subscription"
+            />
+        );
+        await waitFor(() =>
+            expect(actions.getInstallUrl).toHaveBeenCalledWith(
+                expect.objectContaining({ rewardKind: "subscription" })
+            )
+        );
+
+        rerender(
+            <PostPurchase
+                variant="referee"
+                token="tok-1"
+                rewardKind="purchase"
+            />
+        );
+
+        await waitFor(() =>
+            expect(actions.getInstallUrl).toHaveBeenCalledWith(
+                expect.objectContaining({ rewardKind: "purchase" })
+            )
+        );
     });
 
     it("shows only Share once the wallet is linked", async () => {
@@ -751,7 +782,7 @@ describe("PostPurchase subscription plan reward", () => {
         expect(screen.queryByText(/just earned/)).toBeNull();
     });
 
-    it("falls back to the no-reward text for a percent-only plan, as the share button does", async () => {
+    it("words a percent-only plan as its share of each payment with the plan copy, as the share button does", async () => {
         vi.mocked(actions.getMerchantInformation).mockReset();
         vi.mocked(actions.getMerchantInformation).mockResolvedValueOnce({
             id: "0x1234",
@@ -760,10 +791,10 @@ describe("PostPurchase subscription plan reward", () => {
         });
         render(<PostPurchase />);
 
-        expect(await screen.findByText(/Share this/)).toHaveTextContent(
-            "Share this with your friends and earn rewards!"
+        expect(await screen.findByText(/Earn up to/)).toHaveTextContent(
+            "Earn up to 20 % when your friends subscribe through your link!"
         );
-        expect(screen.queryByText(/%/)).toBeNull();
+        expect(screen.queryByText(/Share this/)).toBeNull();
     });
 
     it("never advertises the plan on a one-time order", async () => {
@@ -790,7 +821,7 @@ describe("PostPurchase subscription plan reward", () => {
         await waitFor(() => {
             expect(sharingPageUtils.openSharingPage).toHaveBeenCalledWith(
                 "post_purchase",
-                undefined,
+                "purchase",
                 undefined,
                 expect.objectContaining({ rewardKind: "subscription" })
             );

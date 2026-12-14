@@ -46,7 +46,7 @@ import { type PromotionOffer, promotionOffer } from "@/rewards/promotionOffer";
 import { resolveRewardKind } from "@/rewards/rewardKind";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import { GiftIcon } from "../icons/GiftIcon";
-import { ClaimButton, useRefereeClaim } from "./ClaimButton";
+import { CARD_INTERACTION, ClaimButton, useRefereeClaim } from "./ClaimButton";
 import {
     actions,
     badge,
@@ -119,7 +119,7 @@ function resolvePostPurchaseContext(
         ? "referee"
         : "referrer";
     const selected = selectDisplayCampaign(merchantInfo.rewards, {
-        targetInteraction: "purchase",
+        targetInteraction: CARD_INTERACTION,
         currency,
         audience,
         products,
@@ -467,7 +467,7 @@ export function PostPurchase({
             variant: resolvedVariant,
             action: "share",
         });
-        openSharingPage("post_purchase", undefined, placementId, {
+        openSharingPage("post_purchase", CARD_INTERACTION, placementId, {
             link: resolvedSharingUrl,
             products: parsedProducts,
             checkoutToken: token,

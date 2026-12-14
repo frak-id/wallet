@@ -415,6 +415,11 @@ function AmbassadorPage({
     // A merchant image URL can go stale; a collapsed frame beats a broken icon.
     const [failedHeroUrl, setFailedHeroUrl] = useState<string>();
 
+    // A link built for another merchant or reward kind advertises their reward.
+    useEffect(() => {
+        setInstallUrl(undefined);
+    }, [propMerchantId, resolvedRewardKind]);
+
     useEffect(() => {
         let cancelled = false;
         getInstallUrl({
@@ -428,7 +433,7 @@ function AmbassadorPage({
         return () => {
             cancelled = true;
         };
-    }, [propMerchantId, isClientReady]);
+    }, [propMerchantId, isClientReady, resolvedRewardKind]);
 
     const trackedImpressionRef = useRef(false);
 

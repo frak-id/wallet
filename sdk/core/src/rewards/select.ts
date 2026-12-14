@@ -18,7 +18,11 @@ import {
     extractMinPurchaseAmount,
     extractStartDate,
 } from "./conditions";
-import { formatEstimatedRewardParts, formatRewardOrHide } from "./format";
+import {
+    formatEstimatedRewardParts,
+    formatRewardOrHide,
+    printsAsZeroMoney,
+} from "./format";
 import { matchesProductScope } from "./matchesProductScope";
 import {
     formatSubscriptionReward,
@@ -263,6 +267,24 @@ export function isPlanReward(
 }
 
 /**
+ * The figure a surface prints for the selected reward: the plan's own total
+ * when it has one, else the leading reward's — unless that is a plan's and
+ * prints no money either.
+ */
+function resolveFigure(
+    reward: EstimatedReward,
+    plan: ReturnType<typeof formatSubscriptionReward>,
+    isPlan: boolean,
+    currency: Currency | undefined
+): { formatted: string; parts: RewardAmountParts } | undefined {
+    if (plan) return plan;
+    const parts = formatEstimatedRewardParts(reward, currency);
+    if (isPlan && printsAsZeroMoney(parts)) return undefined;
+    const formatted = formatRewardOrHide(reward, currency);
+    return formatted ? { formatted, parts } : undefined;
+}
+
+/**
  * Pick the best campaign for `options` and resolve its `audience`-side reward,
  * or `undefined` when there is nothing worth showing.
  */
@@ -282,10 +304,13 @@ export function selectBestReward(
     const plan = subscription
         ? formatSubscriptionReward(subscription, audience, options.currency)
         : undefined;
-    const formatted = plan
-        ? plan.formatted
-        : formatRewardOrHide(reward, options.currency);
-    if (!formatted) return undefined;
+    const figure = resolveFigure(
+        reward,
+        plan,
+        subscription !== undefined,
+        options.currency
+    );
+    if (!figure) return undefined;
 
     const minPurchase = extractMinPurchaseAmount(selected.campaign.conditions);
     const minPurchaseAmount =
@@ -307,10 +332,8 @@ export function selectBestReward(
             : undefined;
 
     return {
-        formatted,
-        parts: plan
-            ? plan.parts
-            : formatEstimatedRewardParts(reward, options.currency),
+        formatted: figure.formatted,
+        parts: figure.parts,
         payoutType: reward.payoutType,
         minPurchaseAmount,
         lockupDurationDays,

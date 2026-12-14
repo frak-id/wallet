@@ -199,6 +199,47 @@ describe("formatSubscriptionReward", () => {
         expect(result?.formatted).toMatch(/^30\u00a0€$/);
     });
 
+    it.each([
+        ["5,40", ",40", "5", subscription(fixed(1.8), fixed(1.2), 3)],
+        ["10,60", ",60", "10", subscription(fixed(2.6), fixed(2))],
+        ["0,40", ",40", "0", subscription(fixed(0.1), fixed(0.1), 3)],
+    ])(
+        "keeps the cents of a %s € plan total",
+        (amount, decimals, integer, plan) => {
+            const result = formatSubscriptionReward(plan, "referrer", "eur");
+
+            expect(result?.formatted).toMatch(new RegExp(`^${amount}\u00a0€$`));
+            expect(result?.parts).toMatchObject({
+                integer,
+                decimals,
+                unit: "€",
+                whole: false,
+            });
+            expect(result?.upTo).toBe(true);
+        }
+    );
+
+    it("keeps the cents of a plan floor", () => {
+        const result = formatSubscriptionReward(
+            subscription(fixed(10.6), percentage(20)),
+            "referrer",
+            "eur"
+        );
+
+        expect(result).toMatchObject({ from: true });
+        expect(result?.formatted).toMatch(/^10,60\u00a0€$/);
+    });
+
+    it("has nothing to show for a plan total under half a cent", () => {
+        expect(
+            formatSubscriptionReward(
+                subscription(fixed(0.001), fixed(0.0005), 2),
+                "referrer",
+                "eur"
+            )
+        ).toBeUndefined();
+    });
+
     it("multiplies each range's reward by its number of steps", () => {
         const result = formatSubscriptionReward(
             {
@@ -304,6 +345,42 @@ describe("selectBestReward on a subscription campaign", () => {
         expect(best?.upTo).toBeUndefined();
         expect(best?.from).toBeUndefined();
         expect(isPlanReward(best)).toBe(true);
+    });
+
+    it("shows no figure for a plan whose money rounds to zero", () => {
+        const best = selectBestReward(
+            [campaign("sub", subscription(fixed(0.004), undefined))],
+            { currency: "eur" }
+        );
+
+        expect(best).toBeUndefined();
+    });
+
+    it("shows the cent of a plan worth half a cent", () => {
+        const best = selectBestReward(
+            [campaign("sub", subscription(fixed(0.005), undefined))],
+            { currency: "eur" }
+        );
+
+        expect(best?.formatted).toMatch(/^0,01\u00a0€$/);
+        expect(best?.parts).toMatchObject({
+            integer: "0",
+            decimals: ",01",
+            unit: "€",
+            whole: false,
+        });
+        expect(best?.upTo).toBe(true);
+    });
+
+    it("keeps the share of each payment for a percentage plan", () => {
+        const best = selectBestReward(
+            [campaign("sub", subscription(percentage(20), percentage(20)))],
+            { currency: "eur" }
+        );
+
+        expect(best?.formatted).toBe("20 %");
+        expect(best?.parts).toMatchObject({ integer: "20", unit: "%" });
+        expect(best?.upTo).toBe(true);
     });
 
     it("prefers the plan worth more over a bigger one-shot reward", () => {

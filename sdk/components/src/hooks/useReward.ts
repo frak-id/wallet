@@ -25,11 +25,9 @@ type UseRewardResult = {
     promotion?: PromotionOffer;
 };
 
-/** Percentage rewards carry no concrete amount to advertise. */
+/** One-shot percentage rewards carry no concrete amount to advertise; a plan's share of each payment does. */
 export function isPercentFigure(best: BestReward): boolean {
-    return best.upTo || best.from
-        ? best.parts?.unit === "%"
-        : best.payoutType === "percentage";
+    return !isPlanReward(best) && best.payoutType === "percentage";
 }
 
 /**
@@ -50,7 +48,7 @@ export function isPercentFigure(best: BestReward): boolean {
  * never advertises a subscription campaign, `"subscription"` prefers one and
  * falls back to the purchase campaigns a subscription checkout also earns.
  * Omit it when unknown or when the product offers both.
- * @returns The formatted reward (undefined for percentage rewards), `upTo`
+ * @returns The formatted reward (undefined for a one-shot percentage), `upTo`
  * (a plan ceiling), `from` (a plan floor), `plan` (the reward comes from a
  * subscription plan), `hasReward`, true once any matching reward exists,
  * percentage included, and the Frak promotion boosting that reward, if any.
@@ -63,12 +61,7 @@ export function useReward(
     rewardKind?: RewardKind
 ): UseRewardResult {
     const wording = rewardWordingCopy[useLang()];
-    const [reward, setReward] = useState<string | undefined>(undefined);
-    const [upTo, setUpTo] = useState(false);
-    const [from, setFrom] = useState(false);
-    const [plan, setPlan] = useState(false);
-    const [hasReward, setHasReward] = useState(false);
-    const [promotion, setPromotion] = useState<PromotionOffer | undefined>();
+    const [result, setResult] = useState(NO_REWARD);
     const [isSetUp, setIsSetUp] = useState(isSdkSetUp);
 
     // A component can mount before setup; fetching then would hit the default backend without the merchant id.
@@ -84,10 +77,22 @@ export function useReward(
 
     // Layout effect: a cached reward then lands before paint, so the button's first frame shows it.
     useLayoutEffect(() => {
-        if (!shouldUseReward || !isSetUp) return;
+        // An unchanged result keeps its identity: `products` can be a new array on every render.
+        const show = (next: UseRewardResult) =>
+            setResult((current) =>
+                JSON.stringify(current) === JSON.stringify(next)
+                    ? current
+                    : next
+            );
+        if (!shouldUseReward || !isSetUp) {
+            show(NO_REWARD);
+            return;
+        }
 
+        let outdated = false;
         getMerchantRewards()
             .then((rewards) => {
+                if (outdated) return;
                 const best = selectBestReward(rewards, {
                     currency: window.FrakSetup?.config?.metadata?.currency,
                     targetInteraction,
@@ -95,25 +100,15 @@ export function useReward(
                     products,
                     rewardKind,
                 });
-                setHasReward(best !== undefined);
-                if (best && !isPercentFigure(best)) {
-                    setReward(wordReward(best, wording));
-                    setUpTo(best.upTo === true);
-                    setFrom(best.from === true);
-                    setPlan(isPlanReward(best));
-                    setPromotion(
-                        promotionOffer({
-                            promotion: best.promotion,
-                            amount: best.formatted,
-                            regular: best.regularFormatted,
-                            payoutType: best.payoutType,
-                        })
-                    );
-                }
+                show(toResult(best, wording));
             })
             .catch(() => {
-                // Silently swallow — reward text is non-critical
+                // The reward text is non-critical, but one fetched for other inputs is wrong.
+                if (!outdated) show(NO_REWARD);
             });
+        return () => {
+            outdated = true;
+        };
     }, [
         shouldUseReward,
         isSetUp,
@@ -124,7 +119,36 @@ export function useReward(
         wording,
     ]);
 
-    return { reward, upTo, from, plan, hasReward, promotion };
+    return result;
+}
+
+const NO_REWARD: UseRewardResult = {
+    reward: undefined,
+    upTo: false,
+    from: false,
+    plan: false,
+    hasReward: false,
+};
+
+function toResult(
+    best: BestReward | undefined,
+    wording: Parameters<typeof wordReward>[1]
+): UseRewardResult {
+    if (!best) return NO_REWARD;
+    if (isPercentFigure(best)) return { ...NO_REWARD, hasReward: true };
+    return {
+        reward: wordReward(best, wording),
+        upTo: best.upTo === true,
+        from: best.from === true,
+        plan: isPlanReward(best),
+        hasReward: true,
+        promotion: promotionOffer({
+            promotion: best.promotion,
+            amount: best.formatted,
+            regular: best.regularFormatted,
+            payoutType: best.payoutType,
+        }),
+    };
 }
 
 /** A second copy of the SDK loaded after setup skips its own, so an existing client counts too. */

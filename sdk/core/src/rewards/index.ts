@@ -22,6 +22,7 @@ export {
     formatEstimatedRewardParts,
     formatRewardOrHide,
 } from "./format";
+export { parseInteractionTypeKey } from "./interactionKey";
 export { matchesProductScope } from "./matchesProductScope";
 export {
     ARRAY_OPERATORS,

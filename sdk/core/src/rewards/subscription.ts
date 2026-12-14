@@ -12,6 +12,7 @@ import {
 } from "../utils/format/formatAmountParts";
 import { getCurrencyAmountKey } from "../utils/format/getCurrencyAmountKey";
 import { getSupportedCurrency } from "../utils/format/getSupportedCurrency";
+import { printsAsZeroMoney } from "./format";
 import { getRewardRank, getRewardValue, maxRewardPercent } from "./value";
 
 type Audience = "referrer" | "referee";
@@ -120,18 +121,16 @@ export function formatSubscriptionReward(
             : undefined;
     }
 
-    const total = Math.round(
-        rewards.reduce(
-            (sum, { reward, times }) =>
-                sum + getRewardValue(reward, key) * times,
-            0
-        )
+    const total = rewards.reduce(
+        (sum, { reward, times }) => sum + getRewardValue(reward, key) * times,
+        0
     );
-    if (total <= 0) return undefined;
+    const parts = formatAmountParts(total, supportedCurrency);
+    if (total <= 0 || printsAsZeroMoney(parts)) return undefined;
 
     const figure = {
         formatted: formatAmount(total, supportedCurrency),
-        parts: formatAmountParts(total, supportedCurrency),
+        parts,
     };
     return rewards.some(({ reward }) => hasUncappedPercent(reward))
         ? { ...figure, from: true }

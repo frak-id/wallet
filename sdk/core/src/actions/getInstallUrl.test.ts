@@ -79,6 +79,31 @@ describe("getInstallUrl", () => {
         );
     });
 
+    it("carries the interaction the surface picked its reward for", async () => {
+        getClientIdAsync.mockRejectedValue(new Error("no id"));
+
+        const url = await getInstallUrl({
+            merchantId: MERCHANT_ID,
+            rewardKind: "subscription",
+            targetInteraction: "purchase",
+        });
+
+        expect(url).toBe(
+            `https://wallet.frak.id/i?m=${COMPACT_MERCHANT}&rewardKind=subscription&interaction=purchase`
+        );
+    });
+
+    it("drops an interaction that is not a known key", async () => {
+        getClientIdAsync.mockRejectedValue(new Error("no id"));
+
+        const url = await getInstallUrl({
+            merchantId: MERCHANT_ID,
+            targetInteraction: "anything" as never,
+        });
+
+        expect(url).toBe(`https://wallet.frak.id/i?m=${COMPACT_MERCHANT}`);
+    });
+
     it("drops a reward kind that is not subscription or purchase", async () => {
         getClientIdAsync.mockRejectedValue(new Error("no id"));
 
