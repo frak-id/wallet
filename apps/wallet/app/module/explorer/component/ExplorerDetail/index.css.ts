@@ -1,6 +1,7 @@
 import { vars } from "@frak-labs/design-system/theme";
 import {
     alias,
+    fontSize,
     glass,
     safeArea,
     shadow,
@@ -286,7 +287,17 @@ export const brandInfo = style({
     minWidth: 0,
 });
 
+const brandLogoSize = 48;
+
+// Body padding on both sides, then the gap and the logo beside the title.
+const brandTitleColumn = `(100vw - 3 * ${alias.spacing.m} - ${brandLogoSize}px)`;
+
+// heading1's 28px from a ~376px screen up; scaled down to a 22px floor
+// below so typical merchant names hold on one line at 320px.
 export const brandLink = style({
+    fontSize: `clamp(22px, calc(${brandTitleColumn} / 10), ${fontSize["3xl"]})`,
+    // heading1's 38px at 28px; scaling with the font keeps the line box at 38px.
+    lineHeight: 38 / 28,
     color: "inherit",
     textDecoration: "none",
     selectors: {
@@ -300,6 +311,12 @@ export const brandLink = style({
     },
 });
 
+// Not `nowrap`: that would stop an over-long last word from breaking.
+export const brandLinkTail = style({
+    display: "inline-block",
+    maxWidth: "100%",
+});
+
 export const brandLinkIcon = style({
     display: "inline-block",
     verticalAlign: ".05em",
@@ -310,8 +327,8 @@ export const brandLinkIcon = style({
  * Brand logo — circular image.
  */
 export const brandLogo = style({
-    width: 48,
-    height: 48,
+    width: brandLogoSize,
+    height: brandLogoSize,
     borderRadius: "50%",
     objectFit: "cover",
     flexShrink: 0,
