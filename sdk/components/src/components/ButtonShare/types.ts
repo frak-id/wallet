@@ -16,7 +16,9 @@ export type ButtonShareProps = {
      * opts the button into the live reward flow: the SDK fetches the
      * estimated reward and substitutes the placeholder. When no reward is
      * available, `noRewardText` is used as a fallback (or the placeholder is
-     * stripped if no fallback is provided).
+     * stripped if no fallback is provided). During a Frak promotion the
+     * brand's regular amount appears struck through before the boosted one,
+     * so leave room for a longer label.
      *
      * When omitted, a built-in localized default is used based on the
      * resolved language (`"Share & earn {REWARD}!"` / `"Partagez et gagnez

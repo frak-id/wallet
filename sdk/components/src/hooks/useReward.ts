@@ -60,9 +60,11 @@ export function useReward(
     // Layout effect: a cached reward then lands before paint, so the button's first frame shows it.
     useLayoutEffect(() => {
         if (!shouldUseReward || !isSetUp) return;
+        let isCurrent = true;
 
         getMerchantRewards()
             .then((rewards) => {
+                if (!isCurrent) return;
                 const best = selectBestReward(rewards, {
                     currency: window.FrakSetup?.config?.metadata?.currency,
                     targetInteraction,
@@ -71,21 +73,25 @@ export function useReward(
                 });
                 setHasReward(best !== undefined);
                 // Percentage rewards carry no concrete amount to advertise.
-                if (best && best.payoutType !== "percentage") {
-                    setReward(best.formatted);
-                    setPromotion(
+                const shown =
+                    best?.payoutType === "percentage" ? undefined : best;
+                setReward(shown?.formatted);
+                setPromotion(
+                    shown &&
                         promotionOffer({
-                            promotion: best.promotion,
-                            amount: best.formatted,
-                            regular: best.regularFormatted,
-                            payoutType: best.payoutType,
+                            promotion: shown.promotion,
+                            amount: shown.formatted,
+                            regular: shown.regularFormatted,
+                            payoutType: shown.payoutType,
                         })
-                    );
-                }
+                );
             })
             .catch(() => {
                 // Silently swallow — reward text is non-critical
             });
+        return () => {
+            isCurrent = false;
+        };
     }, [shouldUseReward, isSetUp, targetInteraction, audience, products]);
 
     return { reward, hasReward, promotion };
