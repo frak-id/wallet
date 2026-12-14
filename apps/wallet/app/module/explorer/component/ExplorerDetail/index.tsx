@@ -87,6 +87,12 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
         slideCount: images.length,
     });
 
+    // Keeps the link icon with the name's last word when the title wraps.
+    const displayName = merchant.name.trimEnd();
+    const lastSpace = displayName.lastIndexOf(" ");
+    const nameHead = displayName.slice(0, lastSpace + 1);
+    const nameTail = displayName.slice(lastSpace + 1);
+
     const logoUrl = merchant.explorerConfig?.logoUrl;
     const description = merchant.explorerConfig?.description;
 
@@ -311,9 +317,15 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                                 href={brandLinkUrl}
                                 className={styles.brandLink}
                             >
-                                {merchant.name}{" "}
-                                <span className={styles.brandLinkIcon}>
-                                    <ExternalLinkIcon width={14} height={14} />
+                                {nameHead}
+                                <span className={styles.brandLinkTail}>
+                                    {nameTail}{" "}
+                                    <span className={styles.brandLinkIcon}>
+                                        <ExternalLinkIcon
+                                            width={14}
+                                            height={14}
+                                        />
+                                    </span>
                                 </span>
                             </ExternalLink>
                         </Text>
