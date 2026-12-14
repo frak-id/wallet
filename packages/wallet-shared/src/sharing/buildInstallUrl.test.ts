@@ -89,6 +89,29 @@ describe("buildInstallUrl rewardKind", () => {
             buildInstallUrl({ merchantId: "merchant-1", clientId: "client-1" })
         ).not.toContain("rewardKind");
     });
+
+    test("carries the interaction the surface picked its reward for", () => {
+        expect(
+            buildInstallUrl({
+                merchantId: "merchant-1",
+                clientId: "client-1",
+                rewardKind: "subscription",
+                targetInteraction: "purchase",
+            })
+        ).toBe(
+            "/install?m=merchant-1&a=client-1&rewardKind=subscription&interaction=purchase"
+        );
+    });
+
+    test("drops an interaction that is not a known key", () => {
+        expect(
+            buildInstallUrl({
+                merchantId: "merchant-1",
+                clientId: "client-1",
+                targetInteraction: "anything&x=1" as never,
+            })
+        ).toBe("/install?m=merchant-1&a=client-1");
+    });
 });
 
 describe("buildInstallUrl checkoutToken", () => {

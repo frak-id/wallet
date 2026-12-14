@@ -7,9 +7,18 @@ import {
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { Minus, Plus } from "lucide-react";
-import { RewardBreakdown } from "./RewardBreakdown";
+import { lazy, Suspense } from "react";
 import * as styles from "./sharingPage.css";
 import { rewardContext, type SharingReward, type SharingT } from "./types";
+
+// Only shown inside a collapsed answer, so it stays off the page's boot path.
+// A failed chunk load drops the breakdown rather than crashing the page.
+const RewardBreakdown = lazy(() =>
+    import("./RewardBreakdown").then(
+        (module) => ({ default: module.RewardBreakdown }),
+        () => ({ default: () => null })
+    )
+);
 
 /**
  * The FAQ entries, in display order. `id` is the i18n key suffix (`faq.q1`), not
@@ -67,16 +76,18 @@ export function Faq({ reward, t }: { reward: SharingReward; t: SharingT }) {
                                 {"slot" in item &&
                                     item.slot === "rewardBreakdown" &&
                                     breakdown && (
-                                        <RewardBreakdown
-                                            referrer={breakdown.referrer}
-                                            referee={breakdown.referee}
-                                            minPurchaseValue={
-                                                breakdown.minPurchaseValue
-                                            }
-                                            plan={breakdown.plan}
-                                            currency={breakdown.currency}
-                                            t={t}
-                                        />
+                                        <Suspense fallback={null}>
+                                            <RewardBreakdown
+                                                referrer={breakdown.referrer}
+                                                referee={breakdown.referee}
+                                                minPurchaseValue={
+                                                    breakdown.minPurchaseValue
+                                                }
+                                                plan={breakdown.plan}
+                                                currency={breakdown.currency}
+                                                t={t}
+                                            />
+                                        </Suspense>
                                     )}
                             </div>
                         </AccordionContent>

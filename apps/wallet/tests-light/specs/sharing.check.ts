@@ -415,11 +415,15 @@ test.describe("Sharing page — subscription plan", () => {
             tagline: new RegExp(`Earn up to ${PLAN_REWARD_EUR}\\s?€`),
             spread: "spread over the subscription!",
             everyPurchase: "on every purchase!",
+            calculation: "How is my reward calculated?",
+            renewals: "Payments 2 to 5",
         },
         fr: {
             tagline: new RegExp(`Gagnez jusqu'à ${PLAN_REWARD_EUR}\\s?€`),
             spread: "répartis sur la durée de l'abonnement !",
             everyPurchase: "à chaque achat réalisé !",
+            calculation: "Comment est calculée ma récompense ?",
+            renewals: "Paiements 2 à 5",
         },
     } as const;
 
@@ -430,13 +434,26 @@ test.describe("Sharing page — subscription plan", () => {
             await open(page, sharingUrl({ lng }));
             await page.getByRole("dialog").waitFor({ state: "visible" });
 
+            const tagline = page.getByText(COPY[lng].tagline);
+            await expect(tagline).toBeVisible();
+            await expect(tagline).toContainText(COPY[lng].spread);
+            await expect(tagline).not.toContainText(COPY[lng].everyPurchase);
+        });
+
+        test(`loads the plan breakdown when its question opens in ${lng}`, async ({
+            page,
+        }) => {
+            await page.setViewportSize(VIEWPORTS.iphone);
+            await mockPlanReward(page);
+            await open(page, sharingUrl({ lng }));
             await expect(page.getByText(COPY[lng].tagline)).toBeVisible();
+
+            await page
+                .getByText(COPY[lng].calculation, { exact: true })
+                .click();
             await expect(
-                page.getByText(COPY[lng].spread, { exact: true })
+                page.getByText(COPY[lng].renewals, { exact: true })
             ).toBeVisible();
-            await expect(
-                page.getByText(COPY[lng].everyPurchase, { exact: true })
-            ).toHaveCount(0);
         });
     }
 });
@@ -460,10 +477,9 @@ test.describe("Sharing page — subscription plan with no ceiling", () => {
             await open(page, sharingUrl({ lng }));
             await page.getByRole("dialog").waitFor({ state: "visible" });
 
-            await expect(page.getByText(COPY[lng].tagline)).toBeVisible();
-            await expect(
-                page.getByText(COPY[lng].spread, { exact: true })
-            ).toBeVisible();
+            const tagline = page.getByText(COPY[lng].tagline);
+            await expect(tagline).toBeVisible();
+            await expect(tagline).toContainText(COPY[lng].spread);
         });
     }
 });

@@ -94,6 +94,7 @@ export function InstallView({
         ref,
         checkoutToken,
         rewardKind,
+        interaction,
         p,
         embed,
         returnScheme,
@@ -145,6 +146,7 @@ export function InstallView({
                 referralCode={ref}
                 checkoutToken={checkoutToken}
                 rewardKind={rewardKind}
+                interaction={interaction}
                 proof={proof}
                 embed={embed}
                 returnScheme={returnScheme}
@@ -522,6 +524,7 @@ function InstallCodeView({
     referralCode,
     checkoutToken,
     rewardKind,
+    interaction,
     proof,
     embed,
     returnScheme,
@@ -542,6 +545,7 @@ function InstallCodeView({
             merchantId,
             currency: merchantInfo?.currency,
             rewardKind,
+            targetInteraction: interaction,
         });
     const { pendingReward, isLoading: isSummaryLoading } =
         useInstallRewardSummary({

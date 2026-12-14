@@ -67,6 +67,29 @@ describe("parseInstallSearch — rewardKind", () => {
     });
 });
 
+describe("parseInstallSearch — interaction", () => {
+    test("keeps a known interaction key and drops the rest", () => {
+        expect(
+            parseInstallSearch({ interaction: "purchase" }).interaction
+        ).toBe("purchase");
+        expect(
+            parseInstallSearch({ interaction: "custom.signup" }).interaction
+        ).toBe("custom.signup");
+        for (const key of ["referral_signup", "game_join", "custom"]) {
+            expect(parseInstallSearch({ interaction: key }).interaction).toBe(
+                key
+            );
+        }
+        expect(
+            parseInstallSearch({ interaction: "everything" }).interaction
+        ).toBeUndefined();
+        expect(
+            parseInstallSearch({ interaction: "custom." }).interaction
+        ).toBeUndefined();
+        expect(parseInstallSearch({}).interaction).toBeUndefined();
+    });
+});
+
 describe("resolveInstallAnonymousId", () => {
     test.each(
         goldenProofs.fixtures.map((fixture) => [

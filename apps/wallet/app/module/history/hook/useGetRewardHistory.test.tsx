@@ -1,15 +1,27 @@
 /** @jsxImportSource react */
-import { rewardsKey } from "@frak-labs/wallet-shared";
+import {
+    type RewardHistoryItem as RewardHistoryItemType,
+    rewardsKey,
+} from "@frak-labs/wallet-shared";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
+import { RewardHistoryItem } from "@/module/history/component/RewardHistory";
 import {
     useGetRewardHistory,
     useTrimRewardHistoryOnLeave,
 } from "@/module/history/hook/useGetRewardHistory";
+import { makePlan, makeStep } from "@/module/history/utils/rewardPlan.fixtures";
 import { beforeEach, describe, expect, test } from "@/tests/vitest-fixtures";
 
 vi.mock("wagmi", () => ({
     useConnection: vi.fn(),
+}));
+
+vi.mock("react-i18next", () => ({
+    useTranslation: () => ({
+        t: (key: string) => key,
+        i18n: { language: "en" },
+    }),
 }));
 
 vi.mock("@frak-labs/wallet-shared/common/api/backendClient", () => ({
@@ -242,6 +254,72 @@ describe("useGetRewardHistory", () => {
         expect(steps?.[0]?.settledAt).toBe(settledAt.getTime());
         expect(steps?.[1]?.availableAt).toBe(availableAt.getTime());
         expect(steps?.[2]?.availableAt).toBeUndefined();
+    });
+
+    test("shows a plan with one of three payments made as in progress", async ({
+        queryWrapper,
+        mockWagmiHooks,
+    }) => {
+        const { useConnection } = await import("wagmi");
+        vi.mocked(useConnection).mockImplementation(
+            mockWagmiHooks.useConnection as any
+        );
+        await serveHistory([
+            {
+                ...mockItem,
+                status: "locked" as const,
+                plan: makePlan([
+                    makeStep(1, { status: "paid" }),
+                    makeStep(2),
+                    makeStep(3),
+                ]),
+            },
+        ]);
+
+        const { result } = renderHook(() => useGetRewardHistory(), {
+            wrapper: queryWrapper.wrapper,
+        });
+        await waitFor(() => expect(result.current.items).toHaveLength(1));
+        const [item] = result.current.items;
+        if (!item) throw new Error("no history item");
+        const row = render(<RewardHistoryItem item={item} />);
+
+        expect(item.status).toBe("locked");
+        expect(
+            row.getByText("reward.plan.status.inProgress")
+        ).toBeInTheDocument();
+    });
+
+    test("shows a fully paid plan as consumed, not in progress", async ({
+        queryWrapper,
+        mockWagmiHooks,
+    }) => {
+        const { useConnection } = await import("wagmi");
+        vi.mocked(useConnection).mockImplementation(
+            mockWagmiHooks.useConnection as any
+        );
+        await serveHistory([
+            {
+                ...mockItem,
+                status: "settled" as const,
+                plan: makePlan([
+                    makeStep(1, { status: "paid" }),
+                    makeStep(2, { status: "paid" }),
+                    makeStep(3, { status: "paid" }),
+                ]),
+            },
+        ]);
+
+        const { result } = renderHook(() => useGetRewardHistory(), {
+            wrapper: queryWrapper.wrapper,
+        });
+        await waitFor(() => expect(result.current.items).toHaveLength(1));
+        const [item] = result.current.items;
+        if (!item) throw new Error("no history item");
+        const row = render(<RewardHistoryItem item={item} />);
+
+        expect(item.status).toBe("consumed");
+        expect(row.queryByText("reward.plan.status.inProgress")).toBeNull();
     });
 
     test("should return total count", async ({
@@ -485,7 +563,12 @@ describe("useGetRewardHistory", () => {
         }));
     }
 
-    async function serveHistory(all: ReturnType<typeof rewards>) {
+    async function serveHistory(
+        all: (Omit<typeof mockItem, "status"> & {
+            status: RewardHistoryItemType["status"];
+            plan?: RewardHistoryItemType["plan"];
+        })[]
+    ) {
         const { authenticatedWalletApi } = await import(
             "@frak-labs/wallet-shared/common/api/backendClient"
         );
