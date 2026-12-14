@@ -58,22 +58,14 @@ function merchant(id: string, withPromotion: boolean): ExplorerMerchantItem {
 }
 
 describe("ExplorerList", () => {
-    test("explains a promotion once above the merchants", () => {
+    test("lists the merchants with no banner above them during a promotion", () => {
         mockMerchants.mockReturnValue([
             merchant("a", true),
-            merchant("b", true),
+            merchant("b", false),
         ]);
-        const { getAllByText, getByText } = render(<ExplorerList />);
-        expect(getAllByText("explorer.promotion.doubled")).toHaveLength(1);
-        expect(
-            getByText("*explorer.promotion.validUntil:31 décembre")
-        ).toBeInTheDocument();
+        const { container, getAllByText } = render(<ExplorerList />);
         expect(getAllByText(/^Brand /)).toHaveLength(2);
-    });
-
-    test("shows no banner without a promotion", () => {
-        mockMerchants.mockReturnValue([merchant("a", false)]);
-        const { queryByText } = render(<ExplorerList />);
-        expect(queryByText("explorer.promotion.doubled")).toBeNull();
+        expect(container.firstElementChild?.tagName).toBe("UL");
+        expect(container.textContent).not.toContain("explorer.promotion");
     });
 });

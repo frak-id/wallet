@@ -19,7 +19,9 @@ export type ButtonShareProps = {
      * available, `noRewardText` is used as a fallback (or the placeholder is
      * stripped if no fallback is provided). A subscription reward is
      * substituted as "up to 30 €"; "up to" written right before the
-     * placeholder is not repeated.
+     * placeholder is not repeated. During a Frak promotion the brand's
+     * regular amount appears struck through before the boosted one, so
+     * leave room for a longer label.
      *
      * When omitted, a built-in localized default is used based on the
      * resolved language (`"Share & earn {REWARD}!"` / `"Partagez et gagnez

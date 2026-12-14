@@ -4,6 +4,8 @@ import {
     sanitizeSharingProducts,
     trackEvent,
 } from "@frak-labs/core-sdk";
+import { applyRewardPlaceholder } from "@frak-labs/core-sdk/rewards";
+import { Fragment } from "preact";
 import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 import { openSharingPage } from "@/actions/sharingPage";
 import { useClientReady } from "@/hooks/useClientReady";
@@ -14,8 +16,34 @@ import { usePlacement } from "@/hooks/usePlacement";
 import { useReward } from "@/hooks/useReward";
 import { buttonShareCopy } from "@/i18n/buttonShare";
 import { fillRewardPlaceholder } from "@/rewards/placeholder";
+import type { PromotionOffer } from "@/rewards/promotionOffer";
 import { resolveRewardKind } from "@/rewards/rewardKind";
 import type { ButtonShareProps } from "./types";
+
+function PromotedLabel({
+    text,
+    offer,
+}: {
+    text: string;
+    offer: PromotionOffer;
+}) {
+    const amount = (
+        <span style={{ whiteSpace: "nowrap" }}>
+            <s>{offer.regular}</s> {offer.amount}
+        </span>
+    );
+    // One flex item: the base `.button` style is a flex row with a gap.
+    return (
+        <span>
+            {text.split("{REWARD}").map((part, i) => (
+                <Fragment key={part + String(i)}>
+                    {i > 0 && amount}
+                    {part}
+                </Fragment>
+            ))}
+        </span>
+    );
+}
 
 /**
  * Button to share the current page
@@ -122,7 +150,7 @@ export function ButtonShare({
         () => sanitizeSharingProducts(products),
         [products]
     );
-    const { reward } = useReward(
+    const { reward, promotion, plan } = useReward(
         wantsReward && shouldRender,
         resolvedTargetInteraction,
         undefined,
@@ -138,6 +166,17 @@ export function ButtonShare({
             fillRewardPlaceholder(resolvedText, undefined)
         );
     }, [wantsReward, resolvedText, resolvedNoRewardText, reward]);
+
+    // A plan reads "up to 30 €": two bare amounts would drop that wording.
+    const promoted = wantsReward && reward && !plan ? promotion : undefined;
+    const promotedName =
+        promoted &&
+        applyRewardPlaceholder(
+            resolvedText,
+            buttonShareCopy[lang].promotedReward
+                .replace("{REWARD}", promoted.amount)
+                .replace("{REGULAR}", promoted.regular)
+        );
 
     const trackedImpressionRef = useRef(false);
 
@@ -203,9 +242,14 @@ export function ButtonShare({
             type={"button"}
             disabled={!isPreview && !isClientReady}
             class={buttonClass}
+            aria-label={promotedName}
             onClick={onClick}
         >
-            {btnText}
+            {promoted ? (
+                <PromotedLabel text={resolvedText} offer={promoted} />
+            ) : (
+                btnText
+            )}
         </button>
     );
 }

@@ -5,6 +5,7 @@ import * as sharingPageUtils from "@/actions/sharingPage";
 import * as useClientReadyHook from "@/hooks/useClientReady";
 import * as useLangHook from "@/hooks/useLang";
 import * as useRewardHook from "@/hooks/useReward";
+import type { PromotionOffer } from "@/rewards/promotionOffer";
 import { ButtonShare } from "./ButtonShare";
 
 // Mock the hooks
@@ -501,5 +502,124 @@ describe("ButtonShare", () => {
             "purchase"
         );
         coreSdk.sdkConfigStore.clearCache();
+    });
+
+    describe("during a Frak promotion", () => {
+        const promotion: PromotionOffer = {
+            promotion: {
+                code: "CHRISTMAS_26",
+                name: "Christmas 2026",
+                multiplier: 2,
+                recipients: ["referrer", "referee"],
+                startsAt: "2026-12-01T00:00:00+01:00",
+                endsAt: "2027-01-01T00:00:00+01:00",
+                regular: {},
+            },
+            amount: "36 €",
+            regular: "18 €",
+            isTiered: false,
+        };
+
+        const noPlan = { upTo: false, from: false, plan: false };
+
+        beforeEach(() => {
+            vi.mocked(useRewardHook.useReward).mockReturnValue({
+                ...noPlan,
+                reward: "36 €",
+                hasReward: true,
+                promotion,
+            });
+        });
+
+        it("strikes the brand's regular amount before the boosted one", () => {
+            render(<ButtonShare />);
+            const button = screen.getByRole("button");
+
+            expect(button).toHaveTextContent("Share & earn 18 € 36 €!");
+            expect(button.querySelector("s")?.textContent).toBe("18 €");
+        });
+
+        it("strikes the amount inside the merchant's own text", () => {
+            render(<ButtonShare text="Earn up to {REWARD} per friend" />);
+            const button = screen.getByRole("button");
+
+            expect(button).toHaveTextContent("Earn up to 18 € 36 € per friend");
+            expect(button.querySelector("s")?.textContent).toBe("18 €");
+        });
+
+        it("says the regular amount instead of striking it for screen readers", () => {
+            render(<ButtonShare />);
+            expect(
+                screen.getByRole("button", {
+                    name: "Share & earn 36 € instead of 18 €!",
+                })
+            ).toBeInTheDocument();
+        });
+
+        it("says it in the resolved language", () => {
+            vi.mocked(useLangHook.useLang).mockReturnValue("fr");
+            render(<ButtonShare />);
+            expect(
+                screen.getByRole("button", {
+                    name: "Partagez et gagnez 36 € au lieu de 18 € !",
+                })
+            ).toBeInTheDocument();
+        });
+
+        it("keeps the label in one element so the button's flex gap cannot split it", () => {
+            render(<ButtonShare />);
+            const button = screen.getByRole("button");
+
+            expect(button.childNodes).toHaveLength(1);
+            expect(button.firstElementChild?.tagName).toBe("SPAN");
+        });
+
+        it("never wraps between the struck and the boosted amount", () => {
+            render(<ButtonShare />);
+            const pair = screen.getByRole("button").querySelector("s")
+                ?.parentElement as HTMLElement;
+
+            expect(pair.textContent).toBe("18 € 36 €");
+            expect(pair.style.whiteSpace).toBe("nowrap");
+        });
+
+        it("leaves a text without the amount unchanged", () => {
+            render(<ButtonShare text="Share with your friends" />);
+            const button = screen.getByRole("button");
+
+            expect(button.querySelector("s")).toBeNull();
+            expect(button).not.toHaveAttribute("aria-label");
+            expect(button).toHaveTextContent("Share with your friends");
+        });
+
+        it("strikes nothing once the promotion is over", () => {
+            vi.mocked(useRewardHook.useReward).mockReturnValue({
+                ...noPlan,
+                reward: "18 €",
+                hasReward: true,
+            });
+            render(<ButtonShare />);
+            const button = screen.getByRole("button");
+
+            expect(button.querySelector("s")).toBeNull();
+            expect(button).not.toHaveAttribute("aria-label");
+            expect(button).toHaveTextContent("Share & earn 18 €!");
+        });
+
+        it("keeps a plan's own wording instead of two bare amounts", () => {
+            vi.mocked(useRewardHook.useReward).mockReturnValue({
+                reward: "up to 36 €",
+                upTo: true,
+                from: false,
+                plan: true,
+                hasReward: true,
+                promotion,
+            });
+            render(<ButtonShare />);
+            const button = screen.getByRole("button");
+
+            expect(button.querySelector("s")).toBeNull();
+            expect(button).toHaveTextContent("Share & earn up to 36 €!");
+        });
     });
 });
