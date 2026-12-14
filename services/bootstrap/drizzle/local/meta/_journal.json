@@ -372,6 +372,13 @@
             "when": 1796822843615,
             "tag": "0052_mushy_vanisher",
             "breakpoints": true
+        },
+        {
+            "idx": 53,
+            "version": "7",
+            "when": 1797250667657,
+            "tag": "0053_violet_vance_astro",
+            "breakpoints": true
         }
     ]
 }
