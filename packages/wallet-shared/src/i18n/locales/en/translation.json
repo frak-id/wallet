@@ -781,6 +781,13 @@
             "pairing": "Scan with the phone holding your passkey to reconnect the same wallet.",
             "logout": "Log out"
         },
+        "upgrade": {
+            "title": "Wallet update",
+            "description": "An update is ready for your wallet. Confirm with your passkey to continue.",
+            "action": "Update",
+            "error": "The update didn't go through. Please try again.",
+            "retry": "Try again"
+        },
         "openLogin": {
             "login": "Connect with biometrics",
             "webauthnNotSupported": "WebAuthn is not supported on this device"

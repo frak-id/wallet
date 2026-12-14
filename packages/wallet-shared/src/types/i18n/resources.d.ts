@@ -1963,6 +1963,13 @@ export default interface Resources {
         "description": "The total of your earnings will appear here once you make a transfer to your bank account.",
         "title": "You haven't transferred any earnings yet"
       },
+      "upgrade": {
+        "action": "Update",
+        "description": "An update is ready for your wallet. Confirm with your passkey to continue.",
+        "error": "The update didn't go through. Please try again.",
+        "retry": "Try again",
+        "title": "Wallet update"
+      },
       "verifyEmail": {
         "changeEmail": {
           "alreadyUsed": "This email address is already in use. Try a different one.",

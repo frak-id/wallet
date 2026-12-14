@@ -50,3 +50,36 @@ export const mintAbi = {
     outputs: [],
     stateMutability: "nonpayable",
 } as const;
+
+/**
+ * Kernel v2 default validator: the one signing every sudo-mode user operation and ERC-1271 check
+ */
+export const kernelDefaultValidatorAbi = [
+    {
+        type: "function",
+        name: "getDefaultValidator",
+        inputs: [],
+        outputs: [
+            {
+                name: "validator",
+                type: "address",
+                internalType: "contract IKernelValidator",
+            },
+        ],
+        stateMutability: "view",
+    },
+    {
+        type: "function",
+        name: "setDefaultValidator",
+        inputs: [
+            {
+                name: "_defaultValidator",
+                type: "address",
+                internalType: "contract IKernelValidator",
+            },
+            { name: "_data", type: "bytes", internalType: "bytes" },
+        ],
+        outputs: [],
+        stateMutability: "payable",
+    },
+] as const;

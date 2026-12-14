@@ -33,5 +33,10 @@ export {
     formatSignature,
     getStubSignature,
 } from "./smartWallet/webAuthN";
+export type { WebAuthNModules } from "./smartWallet/webAuthNModules";
+export {
+    getLegacyWebAuthNInitCode,
+    getWalletWebAuthNModules,
+} from "./smartWallet/webAuthNModules";
 
 export { encodeWalletMulticall } from "./utils/multicall";

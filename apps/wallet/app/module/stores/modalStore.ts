@@ -50,6 +50,7 @@ type ModalState =
     | { id: "gameWin"; result: GameResult }
     | { id: "editReferralCode"; onSaved: () => void }
     | { id: "emailNotFound"; email: string }
+    | { id: "walletUpgrade" }
     | {
           /**
            * Biometric re-auth prompt.

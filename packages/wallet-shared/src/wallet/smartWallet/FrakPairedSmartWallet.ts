@@ -12,6 +12,7 @@ import { getOriginPairingClient } from "../../pairing/clients/store";
 import type { P256PubKey } from "../../types/WebAuthN";
 import { type BaseFrakSmartAccount, baseFrakWallet } from "./baseFrakWallet";
 import { getStubSignature } from "./webAuthN";
+import { getLegacyWebAuthNInitCode } from "./webAuthNModules";
 
 /**
  * Build a kernel smart account from a webauthn credential
@@ -58,6 +59,11 @@ export async function frakPairedWalletSmartAccount<
         stubSignature,
         getSignature: signHash,
         generateInitCode,
+        generateLegacyInitCode: () =>
+            getLegacyWebAuthNInitCode({
+                authenticatorId,
+                publicKey: signerPubKey,
+            }),
         preDeterminedAccountAddress,
     });
 }

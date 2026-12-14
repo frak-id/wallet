@@ -2,6 +2,7 @@ import { getSafeSession } from "@frak-labs/wallet-shared";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/module/common/component/AppShell";
 import { pendingActionsStore } from "@/module/pending-actions/stores/pendingActionsStore";
+import { WalletUpgradeGate } from "@/module/wallet-upgrade/component/WalletUpgradeGate";
 
 /**
  * Protected layout WITHOUT bottom navigation.
@@ -31,8 +32,11 @@ export const Route = createFileRoute("/_wallet/_protected-fullscreen")({
 
 function ProtectedFullscreenLayout() {
     return (
-        <AppShell navigation={false}>
-            <Outlet />
-        </AppShell>
+        <>
+            <AppShell navigation={false}>
+                <Outlet />
+            </AppShell>
+            <WalletUpgradeGate />
+        </>
     );
 }

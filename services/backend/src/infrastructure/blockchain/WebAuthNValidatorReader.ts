@@ -1,37 +1,34 @@
 import {
     addresses,
+    kernelDefaultValidatorAbi,
+    legacyKernelAddresses,
     multiWebAuthNValidatorV2Abi,
 } from "@frak-labs/app-essentials";
-import { type Address, keccak256, toHex } from "viem";
-import { readContract } from "viem/actions";
+import { type Address, isAddressEqual, keccak256, toHex } from "viem";
+import { getCode, readContract } from "viem/actions";
 import { viemClient } from "./client";
 
 /**
- * Thin wrapper around the on-chain reads we need to verify a wallet merge:
- * fetching the passkey registered for a smart wallet. The frontend handles
- * receipt waiting, so the backend only needs the validator readback.
- *
- * Single-chain by design — the backend deployment is pinned to one chain
- * (`currentChainId`), so `viemClient` is the only relevant client. If we
- * ever need multi-chain inside a single deployment, this class is the
- * place to add a chain-id-keyed client map.
+ * On-chain reads needed to verify a wallet merge. Single-chain by design:
+ * the deployment is pinned to `currentChainId`, so `viemClient` is the only client.
  */
 export class WebAuthNValidatorReader {
     /**
-     * Read the passkey currently registered at `_smartWallet` for the given
-     * `authenticatorId` on the validator contract. Returns the on-chain
-     * `(x, y)` public key.
-     *
-     * The validator hashes the authenticator id (UTF-8 bytes) with keccak256
-     * before storing it, so the lookup key is `keccak256(toHex(id))`.
+     * Passkey registered for `authenticatorId` on the validator the wallet signs
+     * through (its Kernel default). `null` when the wallet is undeployed, uses
+     * another validator, or lacks the credential. Lookup key is `keccak256(toHex(id))`.
      */
     async getPasskey(params: {
         smartWallet: Address;
         authenticatorId: string;
     }): Promise<{ x: bigint; y: bigint } | null> {
+        const validator = await this.getSigningValidator(params.smartWallet);
+        if (!validator) {
+            return null;
+        }
         const authenticatorIdHash = keccak256(toHex(params.authenticatorId));
         const [storedId, pubKey] = await readContract(viemClient, {
-            address: addresses.webAuthNValidator,
+            address: validator,
             abi: multiWebAuthNValidatorV2Abi,
             functionName: "getPasskey",
             args: [params.smartWallet, authenticatorIdHash],
@@ -47,6 +44,33 @@ export class WebAuthNValidatorReader {
             return null;
         }
         return { x: pubKey.x, y: pubKey.y };
+    }
+
+    /** Only the two known WebAuthN validators are trusted; RPC errors propagate. */
+    private async getSigningValidator(
+        smartWallet: Address
+    ): Promise<Address | null> {
+        const code = await getCode(viemClient, { address: smartWallet });
+        if (!code || code === "0x") {
+            return null;
+        }
+        const defaultValidator = await readContract(viemClient, {
+            address: smartWallet,
+            abi: kernelDefaultValidatorAbi,
+            functionName: "getDefaultValidator",
+        });
+        if (
+            isAddressEqual(
+                defaultValidator,
+                legacyKernelAddresses.webAuthNValidator
+            )
+        ) {
+            return legacyKernelAddresses.webAuthNValidator;
+        }
+        if (isAddressEqual(defaultValidator, addresses.webAuthNValidator)) {
+            return addresses.webAuthNValidator;
+        }
+        return null;
     }
 }
 

@@ -346,7 +346,8 @@ const walletMergeOrchestrator = new WalletMergeOrchestrator(
 
 const authenticatorLookupOrchestrator = new AuthenticatorLookupOrchestrator(
     IdentityContext.repositories.walletBinding,
-    IdentityContext.repositories.identity
+    IdentityContext.repositories.identity,
+    AuthContext.repositories.authenticator
 );
 
 const installCredentialOrchestrator = new InstallCredentialOrchestrator(

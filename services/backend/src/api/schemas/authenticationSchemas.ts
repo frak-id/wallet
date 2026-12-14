@@ -14,6 +14,18 @@ export const conflictTargetFields = {
 export const ConflictTargetSchema = t.Object(conflictTargetFields);
 export type ConflictTarget = Static<typeof ConflictTargetSchema>;
 
+export const WalletPasskeysResponseSchema = t.Object({
+    passkeys: t.Array(
+        t.Object({
+            authenticatorId: t.String(),
+            publicKey: t.Object({ x: t.Hex(), y: t.Hex() }),
+        })
+    ),
+});
+export type WalletPasskeysResponse = Static<
+    typeof WalletPasskeysResponseSchema
+>;
+
 export const EmailStatusResponseSchema = t.Union([
     t.Object({ used: t.Literal(false) }),
     t.Object({

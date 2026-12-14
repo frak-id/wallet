@@ -1,3 +1,4 @@
+import { addresses, legacyKernelAddresses } from "@frak-labs/app-essentials";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { oxMocks, permissionlessActionsMocks } from "../../../../test/mock";
 import type { AuthenticatorRepository } from "../repositories/AuthenticatorRepository";
@@ -70,6 +71,35 @@ describe("WebAuthNService", () => {
             });
 
             expect(result).toBe("0x1234567890abcdef1234567890abcdef12345678");
+        });
+
+        it("derives from the patched validator by default and the given one otherwise", async () => {
+            const pubKey = { x: "0x123" as const, y: "0x456" as const };
+            const initCodeOf = () =>
+                (
+                    permissionlessActionsMocks.getSenderAddress.mock
+                        .calls as unknown as [unknown, { initCode: string }][]
+                ).at(-1)?.[1].initCode;
+
+            await webAuthNService.getWalletAddress({
+                authenticatorId: "a",
+                pubKey,
+            });
+            const patched = initCodeOf();
+            await webAuthNService.getWalletAddress({
+                authenticatorId: "a",
+                pubKey,
+                validator: legacyKernelAddresses.webAuthNValidator,
+            });
+            const legacy = initCodeOf();
+
+            expect(patched).not.toBe(legacy);
+            expect(patched?.toLowerCase()).toContain(
+                addresses.webAuthNValidator.slice(2).toLowerCase()
+            );
+            expect(legacy?.toLowerCase()).toContain(
+                legacyKernelAddresses.webAuthNValidator.slice(2).toLowerCase()
+            );
         });
     });
 

@@ -76,6 +76,13 @@ const DistantReauthModal = lazy(() =>
         })
     )
 );
+const WalletUpgradeModal = lazy(() =>
+    import("@/module/wallet-upgrade/component/WalletUpgradeModal").then(
+        (m) => ({
+            default: m.WalletUpgradeModal,
+        })
+    )
+);
 const WelcomeDetail = lazy(() =>
     import("@/module/wallet/component/WelcomeCard/WelcomeDetail").then((m) => ({
         default: m.WelcomeDetail,
@@ -283,6 +290,8 @@ function renderModal(
                     onClose={closeModal}
                 />
             );
+        case "walletUpgrade":
+            return <WalletUpgradeModal onClose={closeModal} />;
         case "distant-reauth":
             return (
                 <DistantReauthModal

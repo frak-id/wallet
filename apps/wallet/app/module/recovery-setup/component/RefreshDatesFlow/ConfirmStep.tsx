@@ -5,6 +5,7 @@ import { Stack } from "@frak-labs/design-system/components/Stack";
 import { type ReactNode, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { Address } from "viem";
+import { useConnection } from "wagmi";
 import { FlowStepScreen } from "@/module/common/component/FlowStepScreen";
 import { WarningCard } from "@/module/common/component/WarningCard";
 import { useDateFormatter } from "@/module/common/hook/useDateFormatter";
@@ -32,13 +33,16 @@ export function ConfirmStep({
     stepIndicator,
 }: ConfirmStepProps) {
     const { t } = useTranslation();
+    const { address } = useConnection();
     const { sendRecoveryTxAsync, isPending } = useSendRecoveryTx();
     const { error, authorize } = useRecoveryAuthorization();
     const formatter = useDateFormatter();
 
     const handleConfirm = useCallback(async () => {
         const result = await authorize(async () => {
+            if (!address) throw new Error("No connected wallet");
             const { setupTxData } = await generateRecoveryData({
+                wallet: address,
                 guardianAddress,
                 validAfter,
                 validUntil,
@@ -47,6 +51,7 @@ export function ConfirmStep({
         });
         if (result.ok) onConfirmed();
     }, [
+        address,
         authorize,
         guardianAddress,
         validAfter,
