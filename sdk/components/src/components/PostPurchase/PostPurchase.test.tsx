@@ -571,6 +571,14 @@ describe("PostPurchase layout", () => {
         return container.querySelector(`.${card}`)?.classList;
     }
 
+    it("gives the merchant's .button styles to the buttons only", async () => {
+        const { container } = render(<PostPurchase />);
+        await screen.findByRole("button");
+
+        const styled = Array.from(container.querySelectorAll(".button"));
+        expect(styled.map((el) => el.tagName)).toEqual(["BUTTON"]);
+    });
+
     it("keeps the buttons beside the gift while the widest fits on one line", async () => {
         widestButton(214);
         expect(await cardClasses(<PostPurchase />)).toContain(sideBySide);
