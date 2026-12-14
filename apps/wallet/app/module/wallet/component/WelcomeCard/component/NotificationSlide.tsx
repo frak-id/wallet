@@ -1,10 +1,10 @@
 import { Box } from "@frak-labs/design-system/components/Box";
-import { Text } from "@frak-labs/design-system/components/Text";
 import { Trans } from "react-i18next";
 import * as styles from "../index.css";
 import notificationBell from "../notification_bell.webp";
 import notificationIcon from "../notification_icon.svg";
 import type { NotificationWelcomeSlide } from "../utils/types";
+import { SlideText } from "./SlideText";
 
 type NotificationSlideProps = {
     actionI18nKey: NotificationWelcomeSlide["actionI18nKey"];
@@ -18,25 +18,18 @@ export function NotificationSlide({
     return (
         <Box className={styles.layoutRow}>
             <Box className={styles.contentArea}>
-                <Box className={styles.slideText}>
-                    <Text variant="body" weight="semiBold">
-                        {title}
-                    </Text>
+                <SlideText title={title}>
                     <Box display="flex" alignItems="flex-start" gap="xxs">
                         <img
                             src={notificationIcon}
                             alt=""
                             className={styles.featureIcon}
                         />
-                        <Text
-                            variant="caption"
-                            color="secondary"
-                            className={styles.slideDescription}
-                        >
+                        <span className={styles.slideBody}>
                             <Trans i18nKey={actionI18nKey} />
-                        </Text>
+                        </span>
                     </Box>
-                </Box>
+                </SlideText>
             </Box>
             <Box className={styles.logosSection}>
                 <img

@@ -15,6 +15,7 @@
   "exports": {
     "./components/charts": "./src/components/charts/index.ts",
     "./components/RadioGroup/styles": "./src/components/RadioGroup/radioGroup.css.ts",
+    "./components/Text/styles": "./src/components/Text/text.css.ts",
     "./components/ToastSurface/styles": "./src/components/ToastSurface/toastSurface.css.ts",
     "./components/*": "./src/components/*/index.tsx",
     "./hooks/useMediaQuery": "./src/hooks/useMediaQuery.ts",
