@@ -1,6 +1,7 @@
 import { REFERRAL_SUCCESS_EVENT } from "@frak-labs/core-sdk/actions";
 import { fireEvent, render, waitFor } from "@testing-library/preact";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PromotionOffer } from "@/rewards/promotionOffer";
 import { Banner } from "./Banner";
 
 // Hoisted mocks for per-test control
@@ -229,6 +230,84 @@ describe("Banner", () => {
         await waitFor(() => {
             const title = container.querySelector(".frak-banner__title");
             expect(title?.textContent).toBe("You've been referred!");
+        });
+    });
+
+    describe("during a Frak promotion", () => {
+        const promotion: PromotionOffer = {
+            promotion: {
+                code: "CHRISTMAS_26",
+                name: "Christmas 2026",
+                multiplier: 2,
+                recipients: ["referrer", "referee"],
+                startsAt: "2026-12-01T00:00:00+01:00",
+                endsAt: "2027-01-01T00:00:00+01:00",
+                regular: {},
+            },
+            amount: "10 €",
+            regular: "5 €",
+            isTiered: false,
+        };
+
+        async function referralBanner(ui = <Banner />) {
+            vi.mocked(useRewardHook.useReward).mockReturnValue({
+                reward: "10 €",
+                hasReward: true,
+                promotion,
+            });
+            const { container } = render(ui);
+            window.dispatchEvent(new Event(REFERRAL_SUCCESS_EVENT));
+            await waitFor(() =>
+                expect(
+                    container.querySelector(".frak-banner__title")
+                ).not.toBeNull()
+            );
+            return container;
+        }
+
+        it("explains the boosted amount in place of the default description", async () => {
+            const container = await referralBanner();
+
+            expect(
+                container.querySelector(".frak-banner__description")
+                    ?.textContent
+            ).toBe(
+                "Christmas special Frak doubles your rewards: 10 € instead of 5 €, until December 31."
+            );
+            expect(
+                container.querySelector(".frak-banner__promotion")
+            ).toBeNull();
+        });
+
+        it("keeps the merchant's own description and adds the notice under it", async () => {
+            const container = await referralBanner(
+                <Banner referralDescription="Thanks for coming!" />
+            );
+
+            expect(
+                container.querySelector(".frak-banner__description")
+                    ?.textContent
+            ).toBe("Thanks for coming!");
+            expect(
+                container.querySelector(".frak-banner__promotion")?.textContent
+            ).toContain("10 € instead of 5 €");
+        });
+
+        it("keeps a description set in the dashboard and adds the notice under it", async () => {
+            vi.mocked(usePlacementHook.usePlacement).mockReturnValue({
+                components: {
+                    banner: { referralDescription: "Welcome, friend!" },
+                },
+            } as never);
+            const container = await referralBanner();
+
+            expect(
+                container.querySelector(".frak-banner__description")
+                    ?.textContent
+            ).toBe("Welcome, friend!");
+            expect(
+                container.querySelector(".frak-banner__promotion")?.textContent
+            ).toContain("10 € instead of 5 €");
         });
     });
 

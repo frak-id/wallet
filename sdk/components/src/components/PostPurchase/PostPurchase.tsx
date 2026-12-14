@@ -36,7 +36,7 @@ import { useLang } from "@/hooks/useLang";
 import { useLightDomStyles } from "@/hooks/useLightDomStyles";
 import { usePlacement } from "@/hooks/usePlacement";
 import { postPurchaseCopy } from "@/i18n/postPurchase";
-import { promotionNotice } from "@/rewards/promotion";
+import { PromotionText } from "@/rewards/PromotionText";
 import { type PromotionOffer, promotionOffer } from "@/rewards/promotionOffer";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import { GiftIcon } from "../icons/GiftIcon";
@@ -149,10 +149,9 @@ function PromotionLine({
     lang: Language;
 }) {
     if (!offer) return null;
-    const { title, text } = promotionNotice(offer, lang);
     return (
         <p class={promotionLine}>
-            <strong>{title}</strong> {text}
+            <PromotionText offer={offer} lang={lang} />
         </p>
     );
 }
