@@ -163,7 +163,8 @@ const batchRewardOrchestrator = new BatchRewardOrchestrator(
     MerchantContext.repositories.merchant,
     CampaignContext.repositories.campaignRule,
     promotionOrchestrator,
-    subscriptionPlanOrchestrator
+    subscriptionPlanOrchestrator,
+    PurchasesContext.repositories.purchase
 );
 
 const purchaseInteractionCreator = new PurchaseInteractionCreator(

@@ -1,6 +1,6 @@
 import type { BudgetUsed } from "@backend-domain/campaign/schemas";
 import { tokenMetadataRepository } from "@backend-infrastructure";
-import { t } from "@backend-utils";
+import { HttpError, t } from "@backend-utils";
 import { currentStablecoinsList } from "@frak-labs/app-essentials";
 import { Elysia, status } from "elysia";
 import type { Address } from "viem";
@@ -18,6 +18,7 @@ import {
 } from "../../../domain/campaign-bank";
 import type { DistributionStatus } from "../../../domain/campaign-bank/schemas";
 import { MerchantContext } from "../../../domain/merchant";
+import { PurchasesContext } from "../../../domain/purchases/context";
 import { OrchestrationContext } from "../../../orchestration/context";
 import {
     CampaignCreateBodySchema,
@@ -131,6 +132,28 @@ export function toRewardSummary(reward: RewardDefinition): CampaignListReward {
                 tiers: reward.tiers,
             };
     }
+}
+
+/**
+ * A subscription campaign only goes live with a provider to classify its orders.
+ * A disconnected merchant has none; one whose token was rejected keeps it until repaired.
+ */
+async function assertSubscriptionProvider(campaign: {
+    merchantId: string;
+    rule: CampaignRuleDefinition;
+}): Promise<void> {
+    if (!campaign.rule.subscription) return;
+    const webhook =
+        await PurchasesContext.repositories.purchase.getWebhookByMerchantId(
+            campaign.merchantId
+        );
+    const { provider } =
+        PurchasesContext.services.subscriptionConnection.statusOf(webhook);
+    if (provider !== null) return;
+    throw HttpError.conflict(
+        "SUBSCRIPTION_PROVIDER_REQUIRED",
+        "Connect a subscription provider before a subscription campaign goes live"
+    );
 }
 
 export async function getCampaignForMerchant(
@@ -409,6 +432,7 @@ export const merchantCampaignsRoutes = new Elysia({
             if (!existing) {
                 return status(404, "Campaign not found");
             }
+            await assertSubscriptionProvider(existing);
 
             const merchant =
                 await MerchantContext.repositories.merchant.findById(
@@ -476,6 +500,7 @@ export const merchantCampaignsRoutes = new Elysia({
             if (!existing) {
                 return status(404, "Campaign not found");
             }
+            await assertSubscriptionProvider(existing);
 
             const updated =
                 await CampaignContext.services.management.resume(campaignId);

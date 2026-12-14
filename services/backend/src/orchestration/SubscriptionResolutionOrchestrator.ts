@@ -5,7 +5,6 @@ import type {
     PurchaseRepository,
     PurchaseSelect,
     PurchaseSubscription,
-    ResolvedSubscriptionOrder,
     SubscriptionConnectionService,
 } from "../domain/purchases";
 import {
@@ -15,8 +14,16 @@ import {
     SubscriptionRateLimitError,
     SubscriptionUnavailableError,
 } from "../domain/purchases";
+import type {
+    ResolvedSubscriptionOrder,
+    SubscriptionAnswer,
+    SubscriptionLookupScope,
+    SubscriptionOrderRef,
+    SubscriptionResolutionReason,
+} from "../domain/purchases/subscription/types";
 import type { AssetLogRepository } from "../domain/rewards/repositories/AssetLogRepository";
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
+import type { PurchasePayload } from "../domain/rewards/types";
 import type { PurchaseInteractionCreator } from "./PurchaseInteractionCreator";
 import { writeInteractionSubscription } from "./writeInteractionSubscription";
 
@@ -32,71 +39,114 @@ const BACKLOG_PER_WEBHOOK = 10;
 /**
  * `skipped`: no reward can follow from the order yet, so the provider was not
  * asked. `throttled`: the provider rate-limited the token, the order stays due.
+ * `held`: the order stays pending until an operator clears its reason.
  */
 type ResolutionOutcome =
     | "resolved"
     | "retry"
     | "unresolved"
     | "skipped"
-    | "throttled";
+    | "throttled"
+    | "held";
 
 type ResolutionBatchResult = Record<ResolutionOutcome, number> & {
     dropped: number;
 };
 
 /** What stops the rest of a webhook's orders from being sent to the provider in this run. */
-type BlockingAnswer = "down" | "unavailable";
+type BlockingAnswer = "auth" | "disconnected" | "unavailable";
 type WebhookBlock = "throttled" | BlockingAnswer;
 
 type Connection = ConnectedProvider | "auth_error" | "unavailable" | null;
 
-/** `window` is the order's age at which it is given up; `delayMs` overrides the backoff. */
+/** `window` is the order's age at which it is given up, for `reason`; `delayMs` overrides the backoff. */
 type RetryPolicy = {
     window: number;
     spendAttempt: boolean;
     delayMs?: number;
+    reason: SubscriptionResolutionReason;
 };
 
 /** The provider is working and does not know the order yet. */
 const PROVIDER_UNKNOWN: RetryPolicy = {
     window: GIVE_UP_AFTER_MS,
     spendAttempt: true,
+    reason: "provider_unknown",
 };
-/** Something other than the provider's answer kept the order from being classified. */
-const OUTAGE_BACKOFF: RetryPolicy = {
+/** The provider answered without what the classification needs: a fix on its side may take days. */
+const PROVIDER_INCOMPLETE: RetryPolicy = {
     window: OUTAGE_GRACE_MS,
     spendAttempt: true,
+    reason: "provider_incomplete",
 };
+/** Something other than the provider's answer kept the order from being classified. */
+const OUTAGE_BACKOFF = { window: OUTAGE_GRACE_MS, spendAttempt: true } as const;
+const RESOLUTION_FAILED: RetryPolicy = {
+    ...OUTAGE_BACKOFF,
+    reason: "resolution_error",
+};
+const UNCLAIMED: RetryPolicy = { ...OUTAGE_BACKOFF, reason: "unclaimed" };
+const UNATTRIBUTED: RetryPolicy = { ...OUTAGE_BACKOFF, reason: "unattributed" };
 /** The token is rejected or gone: no attempt is spent, and the order is not rewritten every minute. */
-const PROVIDER_DOWN: RetryPolicy = {
+const PROVIDER_DOWN = {
     window: OUTAGE_GRACE_MS,
     spendAttempt: false,
     delayMs: AUTH_ERROR_RECHECK_MS,
-};
+} as const;
 /** The provider or the connection check failed for now: a short blip must not delay healthy orders by minutes. */
 const PROVIDER_UNAVAILABLE: RetryPolicy = {
     window: OUTAGE_GRACE_MS,
     spendAttempt: false,
     delayMs: BACKOFF_BASE_MS,
+    reason: "provider_unavailable",
+};
+/** The provider throttled the token: no attempt is spent, and its own delay applies. */
+const PROVIDER_THROTTLED: RetryPolicy = {
+    window: OUTAGE_GRACE_MS,
+    spendAttempt: false,
+    reason: "provider_throttled",
 };
 
 /** What `ask` could not classify an order for, and the policy to retry it under. */
 const RETRY_POLICIES = {
-    retry: PROVIDER_UNKNOWN,
-    failed: OUTAGE_BACKOFF,
-    down: PROVIDER_DOWN,
+    unknown: PROVIDER_UNKNOWN,
+    incomplete: PROVIDER_INCOMPLETE,
+    failed: RESOLUTION_FAILED,
+    auth: { ...PROVIDER_DOWN, reason: "provider_auth" },
+    disconnected: { ...PROVIDER_DOWN, reason: "provider_disconnected" },
     unavailable: PROVIDER_UNAVAILABLE,
 } as const satisfies Record<string, RetryPolicy>;
 
-/** What `apply` did: `waiting` means the order has no interaction yet, so a claim may still create one. */
-type Application = "applied" | "waiting" | "unattributed";
+/** What a run did beyond its outcome counts, for its closing log. */
+type RunStats = {
+    resolvedByKind: Partial<Record<ResolvedSubscriptionOrder["kind"], number>>;
+    givenUpByReason: Partial<Record<SubscriptionResolutionReason, number>>;
+};
+
+/** What the give-up log needs of an order. */
+type GivenUpOrder = Pick<
+    PurchaseSelect,
+    "id" | "webhookId" | "externalId" | "createdAt" | "subscription"
+>;
+
+/** What `apply` did. `rewarded`: the order earned a purchase reward before its signal. */
+type Application = "applied" | "unattributed" | "rewarded";
+
+/** What the order's interaction did with a subscription state. */
+type InteractionUpdate = "absent" | "written" | "rewarded";
 
 /** Per-run state: webhook blocks and memoised lookups shared by the batch's orders. */
 type RunContext = {
     now: Date;
+    stats: RunStats;
+    lookups: SubscriptionLookupScope;
+    /** The provider's answers on a webhook's due orders, asked once, on its first order. */
+    answers: Map<number, Promise<Map<string, SubscriptionAnswer>>>;
     webhooks: Map<number, MerchantWebhook>;
     remaining: Map<number, PurchaseSelect[]>;
     blocked: Map<number, WebhookBlock>;
+    /** Orders a throttled webhook gave up on, whichever order's turn hit the throttle. */
+    givenUpThrottled: Set<string>;
     connections: Map<number, Promise<Connection>>;
     linked: Map<string, Promise<PurchaseSelect[]>>;
     plans: Map<string, Promise<boolean>>;
@@ -120,14 +170,49 @@ function backoffMs(attempts: number): number {
 }
 
 function unresolvedFrom(
-    pending: PurchaseSubscription | null
+    pending: PurchaseSubscription | null,
+    reason: SubscriptionResolutionReason
 ): PurchaseSubscription {
     return {
         state: "unresolved",
         attempts: pending?.attempts ?? 0,
         nextAttemptAt: null,
         ...(pending?.candidate ? { candidate: pending.candidate } : {}),
+        reason,
     };
+}
+
+function increment<K extends string>(
+    counts: Partial<Record<K, number>>,
+    key: K
+): void {
+    counts[key] = (counts[key] ?? 0) + 1;
+}
+
+/** One warning per order given up, under a stable message a log query can count by `reason`. */
+function recordGiveUp(
+    stats: RunStats,
+    now: Date,
+    order: GivenUpOrder,
+    merchantId: string | null,
+    reason: SubscriptionResolutionReason
+): void {
+    increment(stats.givenUpByReason, reason);
+    log.warn(
+        {
+            merchantId,
+            webhookId: order.webhookId,
+            purchaseId: order.id,
+            orderId: order.externalId,
+            candidate: order.subscription?.candidate ?? null,
+            reason,
+            attempts: order.subscription?.attempts ?? 0,
+            ageMs: order.createdAt
+                ? now.getTime() - order.createdAt.getTime()
+                : null,
+        },
+        "Subscription order given up"
+    );
 }
 
 function groupByWebhook(
@@ -171,14 +256,20 @@ export class SubscriptionResolutionOrchestrator {
         limit: number;
     }): Promise<ResolutionBatchResult> {
         const now = new Date();
-        const deadline = Date.now() + RUN_BUDGET_MS;
+        const deadline = now.getTime() + RUN_BUDGET_MS;
+        const stats: RunStats = { resolvedByKind: {}, givenUpByReason: {} };
+        const lookups: SubscriptionLookupScope = {
+            signal: AbortSignal.timeout(RUN_BUDGET_MS),
+            requests: 0,
+        };
         const result: ResolutionBatchResult = {
             resolved: 0,
             retry: 0,
             unresolved: 0,
             skipped: 0,
             throttled: 0,
-            dropped: await this.dropUnclaimed(now),
+            held: 0,
+            dropped: await this.dropUnclaimed(now, stats),
         };
         const due =
             await this.purchaseRepository.findDueSubscriptionResolutions(
@@ -187,10 +278,43 @@ export class SubscriptionResolutionOrchestrator {
                 Math.max(1, Math.ceil(options.limit / 2)),
                 { above: BACKLOG_THRESHOLD, perWebhook: BACKLOG_PER_WEBHOOK }
             );
-        if (due.length === 0) return result;
+        const processed =
+            due.length > 0
+                ? await this.processDue(due, result, {
+                      now,
+                      deadline,
+                      stats,
+                      lookups,
+                  })
+                : 0;
+        log.info(
+            {
+                selected: due.length,
+                ...result,
+                resolvedByKind: stats.resolvedByKind,
+                givenUpByReason: stats.givenUpByReason,
+                providerCalls: lookups.requests,
+                elapsedMs: Date.now() - now.getTime(),
+                budgetExhausted: processed < due.length,
+            },
+            "Subscription resolution run completed"
+        );
+        return result;
+    }
 
+    /** Processes the due orders oldest first until the run budget is spent; returns how many it reached. */
+    private async processDue(
+        due: PurchaseSelect[],
+        result: ResolutionBatchResult,
+        run: Pick<RunContext, "now" | "stats" | "lookups"> & {
+            deadline: number;
+        }
+    ): Promise<number> {
         const context: RunContext = {
-            now,
+            now: run.now,
+            stats: run.stats,
+            lookups: run.lookups,
+            answers: new Map(),
             webhooks: new Map(
                 (
                     await this.purchaseRepository.findWebhooksByIds([
@@ -200,30 +324,37 @@ export class SubscriptionResolutionOrchestrator {
             ),
             remaining: groupByWebhook(due),
             blocked: new Map(),
+            givenUpThrottled: new Set(),
             connections: new Map(),
             linked: new Map(),
             plans: new Map(),
         };
+        let processed = 0;
         for (const purchase of due) {
-            if (Date.now() >= deadline) break;
+            if (Date.now() >= run.deadline) break;
             context.remaining.get(purchase.webhookId)?.shift();
-            result[await this.processOne(purchase, context)]++;
+            const outcome = await this.processOne(purchase, context);
+            const givenUp =
+                outcome === "throttled" &&
+                context.givenUpThrottled.has(purchase.id);
+            result[givenUp ? "unresolved" : outcome]++;
+            processed++;
         }
-        return result;
+        return processed;
     }
 
     /** A merchant whose connection is down keeps its unclaimed orders for the grace window, so a late claim can still reach them. */
-    private async dropUnclaimed(now: Date): Promise<number> {
+    private async dropUnclaimed(now: Date, stats: RunStats): Promise<number> {
         const cutoff = new Date(now.getTime() - GIVE_UP_AFTER_MS);
         const staleIds =
             await this.purchaseRepository.findWebhookIdsWithUnclaimedSubscriptions(
                 cutoff
             );
-        const down = (
+        const stale =
             staleIds.length > 0
                 ? await this.purchaseRepository.findWebhooksByIds(staleIds)
-                : []
-        )
+                : [];
+        const down = stale
             .filter(
                 (webhook) => !this.connectionService.isConnectionUsable(webhook)
             )
@@ -232,14 +363,27 @@ export class SubscriptionResolutionOrchestrator {
             await this.purchaseRepository.dropUnclaimedSubscriptions(cutoff, {
                 except: down,
             });
-        if (down.length === 0) return dropped;
-        return (
-            dropped +
-            (await this.purchaseRepository.dropUnclaimedSubscriptions(
-                new Date(now.getTime() - OUTAGE_GRACE_MS),
-                { only: down }
-            ))
+        if (down.length > 0) {
+            dropped.push(
+                ...(await this.purchaseRepository.dropUnclaimedSubscriptions(
+                    new Date(now.getTime() - OUTAGE_GRACE_MS),
+                    { only: down }
+                ))
+            );
+        }
+        const merchants = new Map(
+            stale.map((webhook) => [webhook.id, webhook.merchantId])
         );
+        for (const order of dropped) {
+            recordGiveUp(
+                stats,
+                now,
+                order,
+                merchants.get(order.webhookId) ?? null,
+                "unclaimed"
+            );
+        }
+        return dropped.length;
     }
 
     private async processOne(
@@ -260,7 +404,7 @@ export class SubscriptionResolutionOrchestrator {
                     purchase,
                     webhook,
                     purchase.subscription,
-                    context.now,
+                    context,
                     policy
                 );
             }
@@ -270,7 +414,7 @@ export class SubscriptionResolutionOrchestrator {
                 { err, purchaseId: purchase.id },
                 "Subscription resolution failed"
             );
-            return this.recover(purchase, webhook, context.now);
+            return this.recover(purchase, webhook, context);
         }
     }
 
@@ -278,19 +422,19 @@ export class SubscriptionResolutionOrchestrator {
     private async recover(
         purchase: PurchaseSelect,
         webhook: MerchantWebhook | undefined,
-        now: Date
+        context: RunContext
     ): Promise<ResolutionOutcome> {
         try {
             if (!(webhook && purchase.subscription)) {
-                await this.markUnresolved(purchase, purchase.subscription);
+                await this.markUnresolved(purchase, context);
                 return "unresolved";
             }
             return await this.retryOrGiveUp(
                 purchase,
                 webhook,
                 purchase.subscription,
-                now,
-                OUTAGE_BACKOFF
+                context,
+                RESOLUTION_FAILED
             );
         } catch (err) {
             log.error(
@@ -309,7 +453,7 @@ export class SubscriptionResolutionOrchestrator {
         const pending = purchase.subscription;
         if (!pending) return "unresolved";
         if (!webhook) {
-            await this.markUnresolved(purchase, pending);
+            await this.markUnresolved(purchase, context);
             return "unresolved";
         }
 
@@ -318,64 +462,136 @@ export class SubscriptionResolutionOrchestrator {
                 purchase,
                 webhook,
                 pending,
-                context.now,
-                OUTAGE_BACKOFF
+                context,
+                UNCLAIMED
             );
             return outcome === "retry" ? "skipped" : outcome;
         }
 
         const answer = await this.ask(purchase, webhook, context);
         if (answer === "throttled") return "throttled";
-        if (typeof answer === "string") {
+        if (
+            typeof answer !== "string" &&
+            answer.outcome === "currency_mismatch"
+        ) {
+            return this.holdForCurrency(purchase, webhook, pending, answer);
+        }
+        if (typeof answer === "string" || answer.outcome !== "resolved") {
             return this.retryOrGiveUp(
                 purchase,
                 webhook,
                 pending,
-                context.now,
-                RETRY_POLICIES[answer]
+                context,
+                RETRY_POLICIES[
+                    typeof answer === "string" ? answer : answer.outcome
+                ]
             );
         }
 
+        return this.settle(purchase, webhook, pending, answer.order, context);
+    }
+
+    /** The reward is written before the order leaves the queue; `apply` is idempotent. */
+    private async settle(
+        purchase: PurchaseSelect,
+        webhook: MerchantWebhook,
+        pending: PurchaseSubscription,
+        order: ResolvedSubscriptionOrder,
+        context: RunContext
+    ): Promise<ResolutionOutcome> {
         const resolved: PurchaseSubscription = {
             state: "resolved",
             attempts: pending.attempts,
             nextAttemptAt: null,
-            kind: answer.kind,
-            providerSubscriptionIds: answer.providerSubscriptionIds,
-            chargeIds: answer.chargeIds,
-            cyclesCovered: answer.cyclesCovered,
-            merchandiseAmount: answer.merchandiseAmount,
+            kind: order.kind,
+            providerSubscriptionIds: order.providerSubscriptionIds,
+            chargeIds: order.chargeIds,
+            cyclesCovered: order.cyclesCovered,
+            merchandiseAmount: order.merchandiseAmount,
         };
-        // The reward is written before the order leaves the queue; apply is idempotent.
         const application = await this.apply(
             purchase,
             webhook,
             resolved,
             context
         );
+        if (application === "rewarded") {
+            return this.keepPurchaseReward(purchase, webhook, pending, context);
+        }
         if (application === "unattributed") {
             // Only a renewal is unattributed. The provider confirmed it, so giving up must withhold the reward, not pay a purchase.
             return this.retryOrGiveUp(
                 purchase,
                 webhook,
                 { ...pending, candidate: "possible_renewal" },
-                context.now,
-                OUTAGE_BACKOFF
+                context,
+                UNATTRIBUTED
             );
         }
         await this.purchaseRepository.updateSubscription(purchase.id, resolved);
+        increment(context.stats.resolvedByKind, order.kind);
         if (resolved.kind !== "none") {
             this.forgetCustomer(purchase, webhook, context);
         }
-        if (application === "waiting") {
-            // A claim may have created the interaction while the order still read pending.
-            await this.updateInteraction(purchase, webhook, resolved);
-        }
+        // A claim or the reward job may have set the interaction from the order as it still read pending.
+        await this.updateInteraction(purchase, webhook, resolved);
         productEvents.track("subscription_order_resolved", null, {
-            kind: answer.kind,
+            kind: order.kind,
             provider: webhook.subscriptionProvider ?? "unknown",
         });
         return "resolved";
+    }
+
+    /** A plan on top of the purchase reward the order already earned would pay it twice. */
+    private async keepPurchaseReward(
+        purchase: PurchaseSelect,
+        webhook: MerchantWebhook,
+        pending: PurchaseSubscription,
+        context: RunContext
+    ): Promise<"unresolved"> {
+        const unresolved = unresolvedFrom(pending, "rewarded_as_purchase");
+        await this.purchaseRepository.updateSubscription(
+            purchase.id,
+            unresolved
+        );
+        recordGiveUp(
+            context.stats,
+            context.now,
+            { ...purchase, subscription: unresolved },
+            webhook.merchantId,
+            "rewarded_as_purchase"
+        );
+        return "unresolved";
+    }
+
+    /** Neither a zero amount nor a give-up: the interaction stays pending and the order leaves the queue for an operator. */
+    private async holdForCurrency(
+        purchase: PurchaseSelect,
+        webhook: MerchantWebhook,
+        pending: PurchaseSubscription,
+        answer: Extract<SubscriptionAnswer, { outcome: "currency_mismatch" }>
+    ): Promise<"held"> {
+        await this.purchaseRepository.updateSubscription(purchase.id, {
+            ...pending,
+            nextAttemptAt: null,
+            reason: "currency_mismatch",
+            currencies: {
+                provider: answer.providerCurrency,
+                order: answer.orderCurrency,
+            },
+        });
+        log.warn(
+            {
+                merchantId: webhook.merchantId,
+                webhookId: webhook.id,
+                purchaseId: purchase.id,
+                orderId: purchase.externalId,
+                providerCurrency: answer.providerCurrency,
+                orderCurrency: answer.orderCurrency,
+            },
+            "Subscription order held on a currency mismatch"
+        );
+        return "held";
     }
 
     /** A checkout resolved in this run opens the plan its customer's renewals wait on. */
@@ -478,33 +694,48 @@ export class SubscriptionResolutionOrchestrator {
         purchase: PurchaseSelect,
         webhook: MerchantWebhook,
         context: RunContext
-    ): Promise<
-        ResolvedSubscriptionOrder | keyof typeof RETRY_POLICIES | "throttled"
-    > {
+    ): Promise<SubscriptionAnswer | keyof typeof RETRY_POLICIES | "throttled"> {
         const connected = await this.connection(webhook, context);
-        if (!connected || connected === "auth_error") {
-            return this.blockWebhook(webhook, "down", context);
+        if (!connected) {
+            return this.blockWebhook(webhook, "disconnected", context);
+        }
+        if (connected === "auth_error") {
+            return this.blockWebhook(webhook, "auth", context);
         }
         if (connected === "unavailable") {
             return this.blockWebhook(webhook, "unavailable", context);
         }
         try {
-            return await connected.resolver.resolve(
-                {
-                    externalId: purchase.externalId,
-                    currencyCode: purchase.currencyCode,
-                    isChargeCounted: (chargeId) =>
-                        this.purchaseRepository.hasCountedCharge({
-                            webhookId: webhook.id,
-                            chargeId,
-                            excludePurchaseId: purchase.id,
-                        }),
-                },
-                connected.token
+            const answers = await memoise(context.answers, webhook.id, () =>
+                connected.resolver.resolveBatch(
+                    [
+                        purchase,
+                        ...(context.remaining.get(webhook.id) ?? []),
+                    ].map((order) => this.orderRef(order, webhook)),
+                    connected.token,
+                    context.lookups
+                )
             );
+            return answers.get(purchase.externalId) ?? "failed";
         } catch (err) {
             return this.handleResolverError(err, purchase, webhook, context);
         }
+    }
+
+    private orderRef(
+        purchase: PurchaseSelect,
+        webhook: MerchantWebhook
+    ): SubscriptionOrderRef {
+        return {
+            externalId: purchase.externalId,
+            currencyCode: purchase.currencyCode,
+            isChargeCounted: (chargeId) =>
+                this.purchaseRepository.hasCountedCharge({
+                    webhookId: webhook.id,
+                    chargeId,
+                    excludePurchaseId: purchase.id,
+                }),
+        };
     }
 
     private async handleResolverError(
@@ -528,7 +759,7 @@ export class SubscriptionResolutionOrchestrator {
             return "throttled";
         }
         if (err instanceof SubscriptionAuthError) {
-            const answer = await this.blockWebhook(webhook, "down", context);
+            const answer = await this.blockWebhook(webhook, "auth", context);
             await this.connectionService.recordAuthError(webhook);
             return answer;
         }
@@ -558,28 +789,28 @@ export class SubscriptionResolutionOrchestrator {
         return answer;
     }
 
-    /** Pushes the throttled order and the webhook's other batch orders back, without counting an attempt. */
+    /** Pushes the throttled order and the webhook's other batch orders back, never earlier than the provider asked. */
     private async deferThrottled(
         purchase: PurchaseSelect,
         webhook: MerchantWebhook,
         retryAfterMs: number,
         context: RunContext
     ): Promise<void> {
-        const delayMs = Math.min(
-            Math.max(retryAfterMs, BACKOFF_BASE_MS),
-            BACKOFF_CAP_MS
-        );
+        const delayMs = Math.max(retryAfterMs, BACKOFF_BASE_MS);
         const others = context.remaining.get(purchase.webhookId) ?? [];
         context.remaining.set(purchase.webhookId, []);
         for (const order of [purchase, ...others]) {
             if (!order.subscription) continue;
-            await this.retryOrGiveUp(
+            const outcome = await this.retryOrGiveUp(
                 order,
                 webhook,
                 order.subscription,
-                context.now,
-                { ...PROVIDER_DOWN, delayMs }
+                context,
+                { ...PROVIDER_THROTTLED, delayMs }
             );
+            if (outcome === "unresolved") {
+                context.givenUpThrottled.add(order.id);
+            }
         }
     }
 
@@ -588,19 +819,26 @@ export class SubscriptionResolutionOrchestrator {
         purchase: PurchaseSelect,
         webhook: MerchantWebhook,
         pending: PurchaseSubscription,
-        now: Date,
+        context: RunContext,
         retry: RetryPolicy
     ): Promise<"retry" | "unresolved"> {
         const attempts = pending.attempts + (retry.spendAttempt ? 1 : 0);
-        if (isPastWindow(purchase, now, retry)) {
-            await this.giveUp(purchase, webhook, { ...pending, attempts });
+        if (isPastWindow(purchase, context.now, retry)) {
+            await this.giveUp(
+                purchase,
+                webhook,
+                { ...pending, attempts },
+                retry.reason,
+                context
+            );
             return "unresolved";
         }
+        // From the current time: the run may be well past its start when a delay is asked for.
         await this.purchaseRepository.updateSubscription(purchase.id, {
             ...pending,
             attempts,
             nextAttemptAt: new Date(
-                now.getTime() + (retry.delayMs ?? backoffMs(attempts))
+                Date.now() + (retry.delayMs ?? backoffMs(attempts))
             ).toISOString(),
         });
         return "retry";
@@ -608,33 +846,47 @@ export class SubscriptionResolutionOrchestrator {
 
     private async markUnresolved(
         purchase: PurchaseSelect,
-        pending: PurchaseSubscription | null
+        context: RunContext
     ): Promise<void> {
+        const unresolved = unresolvedFrom(
+            purchase.subscription,
+            "missing_webhook"
+        );
         await this.purchaseRepository.updateSubscription(
             purchase.id,
-            unresolvedFrom(pending)
+            unresolved
+        );
+        recordGiveUp(
+            context.stats,
+            context.now,
+            { ...purchase, subscription: unresolved },
+            null,
+            "missing_webhook"
         );
     }
 
-    /** The interaction is settled before the order leaves the queue, and again if a claim created it meanwhile. */
+    /** The interaction is settled before the order leaves the queue, and again once the order reads settled. */
     private async giveUp(
         purchase: PurchaseSelect,
         webhook: MerchantWebhook,
-        pending: PurchaseSubscription
+        pending: PurchaseSubscription,
+        reason: SubscriptionResolutionReason,
+        context: RunContext
     ): Promise<void> {
-        const unresolved = unresolvedFrom(pending);
-        const hadInteraction = await this.updateInteraction(
-            purchase,
-            webhook,
-            unresolved
-        );
+        const unresolved = unresolvedFrom(pending, reason);
+        await this.updateInteraction(purchase, webhook, unresolved);
         await this.purchaseRepository.updateSubscription(
             purchase.id,
             unresolved
         );
-        if (!hadInteraction) {
-            await this.updateInteraction(purchase, webhook, unresolved);
-        }
+        await this.updateInteraction(purchase, webhook, unresolved);
+        recordGiveUp(
+            context.stats,
+            context.now,
+            { ...purchase, subscription: unresolved },
+            webhook.merchantId,
+            reason
+        );
     }
 
     private async apply(
@@ -643,12 +895,13 @@ export class SubscriptionResolutionOrchestrator {
         resolved: PurchaseSubscription,
         context: RunContext
     ): Promise<Application> {
-        const hadInteraction = await this.updateInteraction(
+        const update = await this.updateInteraction(
             purchase,
             webhook,
             resolved
         );
-        if (resolved.kind === "renewal" && !hadInteraction) {
+        if (update === "rewarded") return "rewarded";
+        if (resolved.kind === "renewal" && update === "absent") {
             return this.createRenewalInteraction(
                 purchase,
                 webhook,
@@ -656,7 +909,7 @@ export class SubscriptionResolutionOrchestrator {
                 context
             );
         }
-        return hadInteraction ? "applied" : "waiting";
+        return "applied";
     }
 
     private async findInteraction(
@@ -669,23 +922,38 @@ export class SubscriptionResolutionOrchestrator {
         });
     }
 
-    /** True when the order already had an interaction waiting on this answer. */
+    /**
+     * A subscription order processed as a plain purchase is reopened when it
+     * earned nothing; `rewarded` when it did, and the answer cannot be applied.
+     */
     private async updateInteraction(
         purchase: PurchaseSelect,
         webhook: MerchantWebhook,
         subscription: PurchaseSubscription
-    ): Promise<boolean> {
+    ): Promise<InteractionUpdate> {
         const interaction = await this.findInteraction(
             purchase,
             webhook.merchantId
         );
-        if (!interaction) return false;
-        await writeInteractionSubscription(
+        if (!interaction) return "absent";
+        const isSubscriptionOrder =
+            subscription.state === "resolved" && subscription.kind !== "none";
+        const written = await writeInteractionSubscription(
             this.interactionLogRepository,
             interaction.id,
-            subscription
+            { ...purchase, subscription },
+            { reopen: isSubscriptionOrder }
         );
-        return true;
+        if (written || !isSubscriptionOrder) return "written";
+        // Refused: either this answer is already on it, or it was paid as a plain purchase.
+        const current = await this.findInteraction(
+            purchase,
+            webhook.merchantId
+        );
+        const paidAsPurchase =
+            current?.processedAt != null &&
+            !(current.payload as PurchasePayload).subscription;
+        return paidAsPurchase ? "rewarded" : "written";
     }
 
     /** A renewal has no checkout of its own: it belongs to whoever already holds the subscription. */
@@ -736,12 +1004,16 @@ export class SubscriptionResolutionOrchestrator {
                 purchase.status === "cancelled",
             subscription: resolved,
             createdAt: purchase.createdAt ?? undefined,
+            orderedAt: purchase.orderedAt,
         });
-        if (!interactionLogId) {
-            // A claim created it first, from the order as it read before this answer.
-            await this.updateInteraction(purchase, webhook, resolved);
-        }
-        return "applied";
+        if (interactionLogId) return "applied";
+        // A claim created it first, from the order as it read before this answer.
+        const update = await this.updateInteraction(
+            purchase,
+            webhook,
+            resolved
+        );
+        return update === "rewarded" ? "rewarded" : "applied";
     }
 
     /**

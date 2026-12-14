@@ -35,8 +35,12 @@ export function toInteractionSubscription(
                 counted: false,
                 providerSubscriptionIds,
             };
-        default:
+        case "none":
+        case undefined:
             return undefined;
+        default:
+            // A kind added later must choose its block here: no block means a plain purchase reward.
+            return subscription.kind satisfies never;
     }
 }
 

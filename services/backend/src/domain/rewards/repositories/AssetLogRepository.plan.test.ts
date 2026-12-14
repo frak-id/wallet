@@ -54,12 +54,11 @@ describe("AssetLogRepository subscription plans", () => {
         );
     });
 
-    it("leaves reserved plan steps out of the unpaid total", async () => {
+    it("counts reserved plan steps in the unpaid total", async () => {
         await repository.sumUnpaidByIdentityGroup("group-1");
 
-        expect(lastSql()).toContain(
-            'NOT ("asset_logs"."plan_step" IS NOT NULL AND "asset_logs"."held_at" IS NOT NULL AND "asset_logs"."released_at" IS NULL)'
-        );
+        expect(lastSql()).not.toContain('"asset_logs"."held_at"');
+        expect(lastSql()).toContain('"asset_logs"."status" in ($2, $3, $4)');
     });
 
     it("leaves reserved plan steps out of the merchant summary", async () => {

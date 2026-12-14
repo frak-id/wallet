@@ -7,6 +7,8 @@ export type ShopifyOrderUpdateWebhookDto = Readonly<{
     created_at: string;
     updated_at?: string;
     source_name?: string | null;
+    // Comma-separated, e.g. "Subscription, Subscription Recurring Order".
+    tags?: string | null;
     // Null on a guest or point-of-sale order.
     customer?: {
         id: number;
@@ -29,6 +31,18 @@ export type ShopifyOrderUpdateWebhookDto = Readonly<{
     }[];
     note_attributes?: { name: string; value: string }[];
 }>;
+
+/** The order's note attributes that have a name: any other shape Shopify sends reads as none. */
+export function shopifyNoteAttributes(
+    order: Pick<ShopifyOrderUpdateWebhookDto, "note_attributes">
+): { name: string; value: unknown }[] {
+    const attributes: unknown = order.note_attributes;
+    if (!Array.isArray(attributes)) return [];
+    return attributes.filter(
+        (attribute): attribute is { name: string; value: unknown } =>
+            typeof attribute?.name === "string"
+    );
+}
 
 export type OrderFinancialStatus =
     | "authorized"

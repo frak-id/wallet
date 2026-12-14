@@ -1,4 +1,4 @@
-import { db, log } from "@backend-infrastructure";
+import { db, log, type PgRunner } from "@backend-infrastructure";
 import {
     aliasedTable,
     and,
@@ -41,6 +41,9 @@ const taken = aliasedTable(purchaseItemsTable, "taken");
 const linkedOrder = aliasedTable(purchasesTable, "linked_order");
 
 const isPendingSubscription = sql`${purchasesTable.subscription}->>'state' = 'pending'`;
+
+/** A pending order held for an operator is never selected, deferred or dropped; clearing its `reason` queues it again. */
+const isNotHeld = sql`coalesce(${purchasesTable.subscription}->>'reason', '') <> 'currency_mismatch'`;
 
 /** Latest orders read per customer: enough to find the subscriber, bounded for a customer with years of renewals. */
 const MAX_LINKED_ORDERS = 100;
@@ -85,6 +88,18 @@ function inScope(scope: WebhookScope | undefined): SQL | undefined {
 }
 
 type PurchaseTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Fills a missing subscription, and lets a late strong signal raise a pending
+ * order to a possible renewal without resetting its backoff. A settled order is
+ * never rewritten, nor moved back to pending.
+ */
+function redeliveredSubscription(incoming: PurchaseSubscription): SQL {
+    const stored = purchasesTable.subscription;
+    const fill = sql`coalesce(${stored}, ${JSON.stringify(incoming)}::jsonb)`;
+    if (incoming.candidate !== "possible_renewal") return fill;
+    return sql`case when ${stored}->>'state' = 'pending' then jsonb_set(${stored}, '{candidate}', '"possible_renewal"') else ${fill} end`;
+}
 
 /**
  * Collapse items that share the line key `(purchase_id, external_id, sku)`.
@@ -162,6 +177,7 @@ export class PurchaseRepository {
         items: PurchaseItemInsert[];
         subscription: PurchaseSubscription | null;
         createdAt: Date | null;
+        orderedAt: Date | null;
     }> {
         const { purchase, items, identityGroupId } = params;
 
@@ -185,11 +201,17 @@ export class PurchaseRepository {
                         ...(purchase.purchaseToken
                             ? { purchaseToken: purchase.purchaseToken }
                             : {}),
-                        // First writer wins: a redelivery must never move a
-                        // resolved order back to pending.
                         ...(purchase.subscription
                             ? {
-                                  subscription: sql`coalesce(${purchasesTable.subscription}, ${JSON.stringify(purchase.subscription)}::jsonb)`,
+                                  subscription: redeliveredSubscription(
+                                      purchase.subscription
+                                  ),
+                              }
+                            : {}),
+                        // Fill-only: the order time never moves once stored.
+                        ...(purchase.orderedAt
+                            ? {
+                                  orderedAt: sql`coalesce(${purchasesTable.orderedAt}, ${purchase.orderedAt.toISOString()}::timestamptz)`,
                               }
                             : {}),
                         // First-writer-wins: Shopify/Magento redeliver `orders/updated`
@@ -213,6 +235,7 @@ export class PurchaseRepository {
                     purchaseId: purchasesTable.id,
                     subscription: purchasesTable.subscription,
                     createdAt: purchasesTable.createdAt,
+                    orderedAt: purchasesTable.orderedAt,
                 });
 
             const purchaseId = inserted[0]?.purchaseId;
@@ -228,6 +251,7 @@ export class PurchaseRepository {
                 items: mergedItems,
                 subscription: inserted[0]?.subscription ?? null,
                 createdAt: inserted[0]?.createdAt ?? null,
+                orderedAt: inserted[0]?.orderedAt ?? null,
             };
         });
     }
@@ -418,6 +442,38 @@ export class PurchaseRepository {
             .where(inArray(purchasesTable.id, ids));
     }
 
+    /**
+     * What an order's interaction derives its subscription block and date from.
+     * Keyed like the interaction: its payload's `purchaseId` is not always a purchase row.
+     */
+    async findSubscriptionState(
+        order: { merchantId: string; externalId: string },
+        runner: PgRunner = db
+    ): Promise<Pick<
+        PurchaseSelect,
+        "subscription" | "orderedAt" | "createdAt"
+    > | null> {
+        const [row] = await runner
+            .select({
+                subscription: purchasesTable.subscription,
+                orderedAt: purchasesTable.orderedAt,
+                createdAt: purchasesTable.createdAt,
+            })
+            .from(purchasesTable)
+            .innerJoin(
+                merchantWebhooksTable,
+                eq(merchantWebhooksTable.id, purchasesTable.webhookId)
+            )
+            .where(
+                and(
+                    eq(merchantWebhooksTable.merchantId, order.merchantId),
+                    eq(purchasesTable.externalId, order.externalId)
+                )
+            )
+            .limit(1);
+        return row ?? null;
+    }
+
     async findItemsByPurchaseId(
         purchaseId: string
     ): Promise<PurchaseItemSelect[]> {
@@ -455,6 +511,7 @@ export class PurchaseRepository {
             .where(
                 and(
                     isPendingSubscription,
+                    isNotHeld,
                     sql`coalesce(${purchasesTable.subscription}->>'nextAttemptAt', '') <= ${now.toISOString()}`,
                     isWorthResolving()
                 )
@@ -484,6 +541,7 @@ export class PurchaseRepository {
             .where(
                 and(
                     isPendingSubscription,
+                    isNotHeld,
                     lt(purchasesTable.createdAt, cutoff),
                     not(isWorthResolving())
                 )
@@ -495,24 +553,35 @@ export class PurchaseRepository {
     async dropUnclaimedSubscriptions(
         cutoff: Date,
         scope?: WebhookScope
-    ): Promise<number> {
-        if (scope && "only" in scope && scope.only.length === 0) return 0;
-        const rows = await db
+    ): Promise<
+        Pick<
+            PurchaseSelect,
+            "id" | "webhookId" | "externalId" | "createdAt" | "subscription"
+        >[]
+    > {
+        if (scope && "only" in scope && scope.only.length === 0) return [];
+        return db
             .update(purchasesTable)
             .set({
-                subscription: sql`${purchasesTable.subscription} || '{"state":"unresolved","nextAttemptAt":null}'::jsonb`,
+                subscription: sql`${purchasesTable.subscription} || '{"state":"unresolved","nextAttemptAt":null,"reason":"unclaimed"}'::jsonb`,
                 updatedAt: new Date(),
             })
             .where(
                 and(
                     isPendingSubscription,
+                    isNotHeld,
                     lt(purchasesTable.createdAt, cutoff),
                     not(isWorthResolving()),
                     inScope(scope)
                 )
             )
-            .returning({ id: purchasesTable.id });
-        return rows.length;
+            .returning({
+                id: purchasesTable.id,
+                webhookId: purchasesTable.webhookId,
+                externalId: purchasesTable.externalId,
+                createdAt: purchasesTable.createdAt,
+                subscription: purchasesTable.subscription,
+            });
     }
 
     /** Makes the webhook's backed-off pending orders due again, for when its provider works again. */
@@ -550,6 +619,7 @@ export class PurchaseRepository {
                 and(
                     eq(purchasesTable.webhookId, webhookId),
                     isPendingSubscription,
+                    isNotHeld,
                     sql`coalesce(${purchasesTable.subscription}->>'nextAttemptAt', '') <= ${params.now.toISOString()}`,
                     or(
                         isNull(purchasesTable.createdAt),

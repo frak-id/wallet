@@ -15,6 +15,11 @@ import type {
     TieredRewardDefinition,
 } from "../types";
 import type { RuleConditionEvaluator } from "./RuleConditionEvaluator";
+import {
+    percentageOfStepAmount,
+    type StepBasis,
+    stepBasis,
+} from "./subscriptionStepPricing";
 
 export type { ReferralChainMember };
 
@@ -270,15 +275,6 @@ async function calculateTieredReward(
 
 const PERCENT_BASE = 100;
 
-/** What a plan step is priced on: the checkout cycle, or the plan's own step size. */
-type StepBasis = "checkout" | "step";
-
-function stepBasis(step: number, subscription: SubscriptionRule): StepBasis {
-    return step === 1 || subscriptionStepBy({ subscription }) === "cycle"
-        ? "checkout"
-        : "step";
-}
-
 /** A later step of an amount or duration plan; `stepAmount` is already in reward-token units. */
 function calculateStepReward(
     reward: RewardDefinition,
@@ -306,13 +302,9 @@ function calculateStepReward(
             error: "No token to price percentage reward against",
         };
     }
-    let amount = (stepAmount * reward.percent) / PERCENT_BASE;
-    if (reward.minAmount !== undefined)
-        amount = Math.max(amount, reward.minAmount);
-    if (reward.maxAmount !== undefined)
-        amount = Math.min(amount, reward.maxAmount);
+    const amount = percentageOfStepAmount(reward, stepAmount);
     return amount > 0
-        ? { success: true, amount: roundAmount(amount), token }
+        ? { success: true, amount, token }
         : { success: false, error: "Calculated amount is zero or negative" };
 }
 

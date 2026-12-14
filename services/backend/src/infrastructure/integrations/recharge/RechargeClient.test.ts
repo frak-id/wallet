@@ -51,9 +51,14 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe("RechargeClient", () => {
+const tokenInformation = (scopes: string[]) =>
+    json({ token_information: { name: "frak", scopes } });
+
+describe("RechargeClient: token check", () => {
     it("pins the API version and sends the merchant token", async () => {
-        const fetchMock = stubFetch(json({ orders: [] }));
+        const fetchMock = stubFetch(
+            tokenInformation(["read_orders", "read_subscriptions"])
+        );
 
         await settled(new RechargeClient().checkToken("tok"));
 
@@ -61,26 +66,34 @@ describe("RechargeClient", () => {
             string,
             RequestInit,
         ];
-        expect(url).toBe("https://api.rechargeapps.com/orders?limit=1");
+        expect(url).toBe("https://api.rechargeapps.com/token_information");
         expect(init.headers).toMatchObject({
             "X-Recharge-Access-Token": "tok",
             "X-Recharge-Version": "2021-11",
         });
     });
 
-    it("checks both scopes the resolver reads", async () => {
-        const fetchMock = stubFetch(json({}));
+    it("accepts a token holding both scopes the resolver reads, in one call", async () => {
+        const fetchMock = stubFetch(
+            tokenInformation([
+                "read_customers",
+                "read_orders",
+                "read_subscriptions",
+            ])
+        );
 
-        await settled(new RechargeClient().checkToken("tok"));
-
-        expect(calledUrls(fetchMock)).toEqual([
-            "https://api.rechargeapps.com/orders?limit=1",
-            "https://api.rechargeapps.com/subscriptions?limit=1",
-        ]);
+        await expect(
+            settled(new RechargeClient().checkToken("tok"))
+        ).resolves.toBe("valid");
+        expect(fetchMock).toHaveBeenCalledOnce();
     });
 
-    it("rejects a token that can read orders but not subscriptions", async () => {
-        stubFetchSequence(json({}), json({}, 403));
+    it.each([
+        ["read_orders", ["read_subscriptions"]],
+        ["read_subscriptions", ["read_orders"]],
+        ["both scopes", []],
+    ])("rejects a token missing %s", async (_missing, scopes) => {
+        stubFetch(tokenInformation(scopes));
 
         await expect(
             settled(new RechargeClient().checkToken("tok"))
@@ -88,9 +101,21 @@ describe("RechargeClient", () => {
     });
 
     it.each([
-        [200, "valid"],
+        ["an empty body", json({})],
+        ["scopes that are not a list", json({ token_information: {} })],
+        ["a body that is not JSON", new Response("<html>", { status: 200 })],
+    ])("does not accept %s", async (_case, response) => {
+        stubFetch(response);
+
+        await expect(
+            settled(new RechargeClient().checkToken("tok"))
+        ).resolves.toBe("unavailable");
+    });
+
+    it.each([
         [401, "unauthorized"],
         [403, "unauthorized"],
+        [429, "rate_limited"],
         [500, "unavailable"],
     ] as const)("checks a token: HTTP %i is %s", async (status, expected) => {
         stubFetch(json({}, status));
@@ -99,60 +124,83 @@ describe("RechargeClient", () => {
             settled(new RechargeClient().checkToken("tok"))
         ).resolves.toBe(expected);
     });
+});
 
-    it("finds the orders of a Shopify order id", async () => {
+const lookup = (ids: string[], token = "tok") =>
+    new RechargeClient().findOrdersByExternalIds(ids, token);
+
+const BASE = "https://api.rechargeapps.com/orders";
+
+describe("RechargeClient: order lookup", () => {
+    it("asks for several Shopify order ids in one call, with their subscriptions", async () => {
         const fetchMock = stubFetch(
-            json({ orders: [order(7, "5551234")], next_cursor: null })
+            json({
+                orders: [order(7, "5551234"), order(8, "5551235")],
+                next_cursor: null,
+            })
         );
 
-        const result = await new RechargeClient().findOrdersByExternalId(
-            "5551234",
-            "tok"
-        );
+        const result = await lookup(["5551234", "5551235"]);
 
-        expect(result).toMatchObject({
-            kind: "found",
-            value: [{ id: 7, external_order_id: { ecommerce: "5551234" } }],
-        });
+        expect(result).toMatchObject({ kind: "found" });
         expect(calledUrls(fetchMock)).toEqual([
-            "https://api.rechargeapps.com/orders?external_order_id=5551234&limit=250",
+            `${BASE}?external_order_ids=5551234%2C5551235&include=subscriptions&limit=250`,
         ]);
     });
 
-    it("keeps only the orders that belong to the asked Shopify order", async () => {
+    it("groups the orders by the Shopify order id they name", async () => {
+        stubFetch(
+            json({
+                orders: [
+                    order(8, "5551234"),
+                    order(9, "5551235"),
+                    order(7, "5551234"),
+                ],
+            })
+        );
+
+        const result = await lookup(["5551234", "5551235"]);
+
+        expect(result.kind).toBe("found");
+        const found = result.kind === "found" ? result.value : new Map();
+        expect([...found.keys()]).toEqual(["5551234", "5551235"]);
+        expect(found.get("5551234")?.map((o: { id: number }) => o.id)).toEqual([
+            8, 7,
+        ]);
+        expect(found.get("5551235")?.map((o: { id: number }) => o.id)).toEqual([
+            9,
+        ]);
+    });
+
+    it("ignores the orders of ids it did not ask for, from a filter Recharge ignored", async () => {
         stubFetch(
             json({
                 orders: [order(9, "999"), order(8, "5551234"), order(7, null)],
             })
         );
 
-        const result = await new RechargeClient().findOrdersByExternalId(
-            "5551234",
-            "tok"
-        );
+        const result = await lookup(["5551234"]);
 
-        expect(result).toMatchObject({ kind: "found", value: [{ id: 8 }] });
-    });
-
-    it("reports unrelated orders only, from a filter Recharge ignored, as missing", async () => {
-        stubFetch(json({ orders: [order(9, "999"), order(10, "1000")] }));
-
-        await expect(
-            new RechargeClient().findOrdersByExternalId("5551234", "tok")
-        ).resolves.toEqual({ kind: "missing" });
-    });
-
-    it("returns every order a split Shopify order became", async () => {
-        stubFetch(json({ orders: [order(8, "5551234"), order(7, "5551234")] }));
-
-        const result = await new RechargeClient().findOrdersByExternalId(
-            "5551234",
-            "tok"
-        );
-
-        expect(result).toMatchObject({
+        expect(result).toEqual({
             kind: "found",
-            value: [{ id: 8 }, { id: 7 }],
+            value: new Map([["5551234", [order(8, "5551234")]]]),
+        });
+    });
+
+    it("leaves out an id Recharge does not know", async () => {
+        stubFetch(json({ orders: [order(8, "5551234")] }));
+
+        const result = await lookup(["5551234", "1"]);
+
+        expect(result.kind === "found" && result.value.has("1")).toBe(false);
+    });
+
+    it("answers an empty map when Recharge knows none of the ids", async () => {
+        stubFetch(json({ orders: [] }));
+
+        await expect(lookup(["1"])).resolves.toEqual({
+            kind: "found",
+            value: new Map(),
         });
     });
 
@@ -163,9 +211,83 @@ describe("RechargeClient", () => {
             })
         );
 
-        await expect(
-            new RechargeClient().findOrdersByExternalId("5551234", "tok")
-        ).resolves.toMatchObject({ kind: "found" });
+        const result = await lookup(["5551234"]);
+
+        expect(result.kind === "found" && result.value.has("5551234")).toBe(
+            true
+        );
+    });
+
+    it("keeps the subscriptions Recharge inlines on an order", async () => {
+        stubFetch(
+            json({
+                orders: [
+                    {
+                        ...order(7, "5551234"),
+                        include: {
+                            subscriptions: [
+                                {
+                                    id: 9,
+                                    order_interval_frequency: "1",
+                                    charge_interval_frequency: 3,
+                                },
+                            ],
+                        },
+                    },
+                ],
+            })
+        );
+
+        const result = await lookup(["5551234"]);
+
+        expect(
+            result.kind === "found" &&
+                result.value.get("5551234")?.[0]?.include?.subscriptions
+        ).toEqual([
+            {
+                id: 9,
+                order_interval_frequency: "1",
+                charge_interval_frequency: 3,
+            },
+        ]);
+    });
+
+    it("splits more than 100 ids into calls of 100", async () => {
+        const ids = Array.from({ length: 101 }, (_, i) => String(1000 + i));
+        const fetchMock = stubFetchSequence(
+            json({ orders: [order(1, "1000")] }),
+            json({ orders: [order(2, "1100")] })
+        );
+
+        const result = await settled(lookup(ids));
+
+        const asked = calledUrls(fetchMock).map(
+            (url) =>
+                new URL(url).searchParams.get("external_order_ids")?.split(",")
+                    .length
+        );
+        expect(asked).toEqual([100, 1]);
+        expect(result.kind === "found" && [...result.value.keys()]).toEqual([
+            "1000",
+            "1100",
+        ]);
+    });
+
+    it("asks exactly 100 ids in one call", async () => {
+        const ids = Array.from({ length: 100 }, (_, i) => String(1000 + i));
+        const fetchMock = stubFetch(json({ orders: [] }));
+
+        await settled(lookup(ids));
+
+        expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("asks a repeated id once", async () => {
+        const fetchMock = stubFetch(json({ orders: [] }));
+
+        await lookup(["1", "1"]);
+
+        expect(calledUrls(fetchMock)[0]).toContain("external_order_ids=1&");
     });
 
     it("follows the cursor with the page size alone", async () => {
@@ -175,31 +297,93 @@ describe("RechargeClient", () => {
             json({ orders: [order(3, "5551234")], next_cursor: null })
         );
 
-        const result = await settled(
-            new RechargeClient().findOrdersByExternalId("5551234", "tok")
-        );
+        const result = await settled(lookup(["5551234"]));
 
-        expect(result).toMatchObject({
-            kind: "found",
-            value: [{ id: 2 }, { id: 3 }],
-        });
+        expect(
+            result.kind === "found" &&
+                result.value.get("5551234")?.map((o) => o.id)
+        ).toEqual([2, 3]);
         expect(calledUrls(fetchMock)).toEqual([
-            "https://api.rechargeapps.com/orders?external_order_id=5551234&limit=250",
-            "https://api.rechargeapps.com/orders?cursor=abc&limit=250",
-            "https://api.rechargeapps.com/orders?cursor=def&limit=250",
+            `${BASE}?external_order_ids=5551234&include=subscriptions&limit=250`,
+            `${BASE}?cursor=abc&limit=250`,
+            `${BASE}?cursor=def&limit=250`,
         ]);
     });
 
-    it("stops following cursors after a few pages", async () => {
-        const page = () => json({ orders: [order(1, "x")], next_cursor: "c" });
+    it("reports a lookup still holding a cursor after a few pages as truncated, without its matches", async () => {
+        const page = () =>
+            json({ orders: [order(1, "5551234")], next_cursor: "c" });
         const fetchMock = stubFetchSequence(page(), page(), page(), page());
+
+        await expect(settled(lookup(["5551234"]))).resolves.toEqual({
+            kind: "truncated",
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(4);
+    });
+
+    it("reports a truncated lookup without any match as truncated, not as unknown orders", async () => {
+        const page = () => json({ orders: [order(1, "x")], next_cursor: "c" });
+        stubFetchSequence(page(), page(), page(), page());
+
+        await expect(settled(lookup(["5551234"]))).resolves.toEqual({
+            kind: "truncated",
+        });
+    });
+
+    it("reports a lookup the run's deadline cut short as truncated", async () => {
+        const deadline = new AbortController();
+        const fetchMock = stubFetchSequence(
+            json({ orders: [order(1, "5551234")], next_cursor: "c" })
+        );
+        fetchMock.mockImplementationOnce(async () => {
+            deadline.abort();
+            return json({ orders: [order(1, "5551234")], next_cursor: "c" });
+        });
 
         await expect(
             settled(
-                new RechargeClient().findOrdersByExternalId("5551234", "tok")
+                new RechargeClient().findOrdersByExternalIds(
+                    ["5551234"],
+                    "tok",
+                    { signal: deadline.signal, requests: 0 }
+                )
             )
-        ).resolves.toEqual({ kind: "missing" });
-        expect(fetchMock).toHaveBeenCalledTimes(4);
+        ).resolves.toEqual({ kind: "truncated" });
+        expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("reports a call the run's deadline aborted as truncated", async () => {
+        const deadline = new AbortController();
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => {
+                deadline.abort();
+                throw new DOMException("aborted", "AbortError");
+            })
+        );
+
+        await expect(
+            new RechargeClient().findOrdersByExternalIds(["1"], "tok", {
+                signal: deadline.signal,
+                requests: 0,
+            })
+        ).resolves.toEqual({ kind: "truncated" });
+    });
+
+    it("counts every request a lookup makes in the caller's scope", async () => {
+        const ids = Array.from({ length: 101 }, (_, i) => String(1000 + i));
+        stubFetchSequence(
+            json({ orders: [], next_cursor: "abc" }),
+            json({ orders: [] }),
+            json({ orders: [] })
+        );
+        const scope = { requests: 1 };
+
+        await settled(
+            new RechargeClient().findOrdersByExternalIds(ids, "tok", scope)
+        );
+
+        expect(scope.requests).toBe(4);
     });
 
     it("spaces the pages of one lookup", async () => {
@@ -208,15 +392,12 @@ describe("RechargeClient", () => {
             json({ orders: [order(2, "5551234")] })
         );
 
-        const lookup = new RechargeClient().findOrdersByExternalId(
-            "5551234",
-            "tok"
-        );
+        const pending = lookup(["5551234"]);
         await vi.advanceTimersByTimeAsync(0);
         expect(fetchMock).toHaveBeenCalledTimes(1);
 
         await vi.advanceTimersByTimeAsync(500);
-        await lookup;
+        await pending;
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
@@ -226,51 +407,90 @@ describe("RechargeClient", () => {
             json({}, 429)
         );
 
-        await expect(
-            settled(
-                new RechargeClient().findOrdersByExternalId("5551234", "tok")
-            )
-        ).resolves.toEqual({ kind: "rate_limited", retryAfterMs: 2000 });
-    });
-
-    it("reports an order Recharge does not know yet as missing", async () => {
-        stubFetch(json({ orders: [] }));
-
-        await expect(
-            new RechargeClient().findOrdersByExternalId("1", "tok")
-        ).resolves.toEqual({ kind: "missing" });
+        await expect(settled(lookup(["5551234"]))).resolves.toEqual({
+            kind: "rate_limited",
+            retryAfterMs: 2000,
+        });
     });
 
     it("reports an answer of an unexpected shape as unavailable", async () => {
         stubFetch(json({ orders: "none" }));
 
+        await expect(lookup(["1"])).resolves.toEqual({ kind: "unavailable" });
+    });
+
+    it("reports a not-found listing as unavailable, not as unknown orders", async () => {
+        stubFetch(json({}, 404));
+
+        await expect(lookup(["1"])).resolves.toEqual({ kind: "unavailable" });
+    });
+    it("lists the orders of a charge with their subscriptions, across pages", async () => {
+        const sibling = (id: number) => ({ id, charge: { id: 555 } });
+        const fetchMock = stubFetchSequence(
+            json({ orders: [sibling(1)], next_cursor: "abc" }),
+            json({ orders: [sibling(2)], next_cursor: null })
+        );
+
+        const result = await settled(
+            new RechargeClient().findOrdersByChargeId("555", "tok")
+        );
+
+        expect(result).toMatchObject({
+            kind: "found",
+            value: [{ id: 1 }, { id: 2 }],
+        });
+        expect(calledUrls(fetchMock)).toEqual([
+            `${BASE}?charge_id=555&include=subscriptions&limit=250`,
+            `${BASE}?cursor=abc&limit=250`,
+        ]);
+    });
+
+    it("distrusts a charge listing holding an order of another charge", async () => {
+        stubFetch(
+            json({
+                orders: [
+                    { id: 1, charge: { id: 555 } },
+                    { id: 2, charge: { id: 556 } },
+                ],
+            })
+        );
+
         await expect(
-            new RechargeClient().findOrdersByExternalId("1", "tok")
+            new RechargeClient().findOrdersByChargeId("555", "tok")
         ).resolves.toEqual({ kind: "unavailable" });
     });
 
-    it("reports a subscription of an unexpected shape as unavailable", async () => {
-        stubFetch(json({ subscription: { id: { nested: true } } }));
+    it("distrusts a charge listing holding an order without a charge", async () => {
+        stubFetch(json({ orders: [{ id: 1 }] }));
 
         await expect(
-            new RechargeClient().getSubscription("9", "tok")
+            new RechargeClient().findOrdersByChargeId("555", "tok")
         ).resolves.toEqual({ kind: "unavailable" });
+    });
+
+    it("reports a charge listing still holding a cursor after a few pages as truncated", async () => {
+        const page = () =>
+            json({
+                orders: [{ id: 1, charge: { id: 555 } }],
+                next_cursor: "c",
+            });
+        stubFetchSequence(page(), page(), page(), page());
+
+        await expect(
+            settled(new RechargeClient().findOrdersByChargeId("555", "tok"))
+        ).resolves.toEqual({ kind: "truncated" });
     });
 
     it("reports a rejected token as unauthorized", async () => {
         stubFetch(json({ error: "nope" }, 401));
 
-        await expect(
-            new RechargeClient().findOrdersByExternalId("1", "tok")
-        ).resolves.toEqual({ kind: "unauthorized" });
+        await expect(lookup(["1"])).resolves.toEqual({ kind: "unauthorized" });
     });
 
     it("reports an unreachable Recharge as unavailable", async () => {
         stubFetch(new Error("network down"));
 
-        await expect(
-            new RechargeClient().getSubscription("9", "tok")
-        ).resolves.toEqual({ kind: "unavailable" });
+        await expect(lookup(["9"])).resolves.toEqual({ kind: "unavailable" });
     });
 
     it("reports a throttled token with Recharge's retry delay", async () => {
@@ -281,25 +501,69 @@ describe("RechargeClient", () => {
             })
         );
 
-        await expect(
-            new RechargeClient().findOrdersByExternalId("1", "tok")
-        ).resolves.toEqual({ kind: "rate_limited", retryAfterMs: 5000 });
+        await expect(lookup(["1"])).resolves.toEqual({
+            kind: "rate_limited",
+            retryAfterMs: 5000,
+        });
+    });
+
+    it("honours a Retry-After given as a date", async () => {
+        vi.setSystemTime(new Date("2026-12-15T10:00:00Z"));
+        stubFetch(
+            new Response("{}", {
+                status: 429,
+                headers: { "Retry-After": "Tue, 15 Dec 2026 10:10:00 GMT" },
+            })
+        );
+
+        await expect(lookup(["1"])).resolves.toEqual({
+            kind: "rate_limited",
+            retryAfterMs: 600_000,
+        });
+    });
+
+    it("honours a Retry-After of hours", async () => {
+        stubFetch(
+            new Response("{}", {
+                status: 429,
+                headers: { "Retry-After": "36000" },
+            })
+        );
+
+        await expect(lookup(["1"])).resolves.toEqual({
+            kind: "rate_limited",
+            retryAfterMs: 36_000_000,
+        });
+    });
+
+    it.each([
+        ["invalid", "soon"],
+        ["zero", "0"],
+        ["negative", "-5"],
+        ["past", "Mon, 14 Dec 2026 10:00:00 GMT"],
+        ["shorter than Recharge's floor", "1"],
+    ])("waits 2 seconds on a %s Retry-After", async (_case, header) => {
+        vi.setSystemTime(new Date("2026-12-15T10:00:00Z"));
+        stubFetch(
+            new Response("{}", {
+                status: 429,
+                headers: { "Retry-After": header },
+            })
+        );
+
+        await expect(lookup(["1"])).resolves.toEqual({
+            kind: "rate_limited",
+            retryAfterMs: 2000,
+        });
     });
 
     it("waits 2 seconds on a throttled call without a retry delay", async () => {
         stubFetch(json({}, 429));
 
-        await expect(
-            new RechargeClient().getSubscription("9", "tok")
-        ).resolves.toEqual({ kind: "rate_limited", retryAfterMs: 2000 });
-    });
-
-    it("reports a throttled token check as rate limited", async () => {
-        stubFetch(json({}, 429));
-
-        await expect(new RechargeClient().checkToken("tok")).resolves.toBe(
-            "rate_limited"
-        );
+        await expect(lookup(["9"])).resolves.toEqual({
+            kind: "rate_limited",
+            retryAfterMs: 2000,
+        });
     });
 
     it("spaces calls on one token to stay under the leak rate", async () => {
@@ -307,9 +571,9 @@ describe("RechargeClient", () => {
         const fetchMock = stubFetch(json({ orders: [] }));
         const client = new RechargeClient();
 
-        const first = client.findOrdersByExternalId("1", "tok");
-        const second = client.findOrdersByExternalId("2", "tok");
-        const otherToken = client.findOrdersByExternalId("3", "other");
+        const first = client.findOrdersByExternalIds(["1"], "tok");
+        const second = client.findOrdersByExternalIds(["2"], "tok");
+        const otherToken = client.findOrdersByExternalIds(["3"], "other");
         await vi.advanceTimersByTimeAsync(0);
         expect(fetchMock).toHaveBeenCalledTimes(2);
 
@@ -323,10 +587,10 @@ describe("RechargeClient", () => {
         const fetchMock = stubFetch(json({ orders: [] }));
         const client = new RechargeClient();
 
-        await client.findOrdersByExternalId("1", "tok");
+        await client.findOrdersByExternalIds(["1"], "tok");
         await vi.advanceTimersByTimeAsync(5_000);
-        await client.findOrdersByExternalId("2", "tok");
-        const third = client.findOrdersByExternalId("3", "tok");
+        await client.findOrdersByExternalIds(["2"], "tok");
+        const third = client.findOrdersByExternalIds(["3"], "tok");
         await vi.advanceTimersByTimeAsync(0);
         expect(fetchMock).toHaveBeenCalledTimes(2);
 
@@ -339,29 +603,10 @@ describe("RechargeClient", () => {
         stubFetch(json({ orders: [] }));
         const client = new RechargeClient();
 
-        await client.findOrdersByExternalId("1", "secret-token");
+        await client.findOrdersByExternalIds(["1"], "secret-token");
 
         const keys = [...Reflect.get(client, "nextSlot").keys()];
         expect(keys).toHaveLength(1);
         expect(keys[0]).not.toContain("secret-token");
-    });
-
-    it("reads a subscription's intervals", async () => {
-        stubFetch(
-            json({
-                subscription: {
-                    id: 9,
-                    order_interval_frequency: 1,
-                    charge_interval_frequency: 3,
-                },
-            })
-        );
-
-        const result = await new RechargeClient().getSubscription("9", "tok");
-
-        expect(result).toMatchObject({
-            kind: "found",
-            value: { charge_interval_frequency: 3 },
-        });
     });
 });

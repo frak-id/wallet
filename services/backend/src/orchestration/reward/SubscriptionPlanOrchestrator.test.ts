@@ -40,6 +40,9 @@ const cycle = (
     ...over,
 });
 
+/** The cycle a step is released for when each cycle earns one step. */
+const cycleOfStep = (step: number) => (step === 1 ? ANCHOR : `r${step - 1}`);
+
 const row = (step: number, over: Partial<AssetLogSelect> = {}) =>
     ({
         id: `row-${over.recipientType ?? "referee"}-${step}${over.status === "expired" ? "-x" : ""}`,
@@ -60,6 +63,7 @@ const row = (step: number, over: Partial<AssetLogSelect> = {}) =>
         cancelledAt: null,
         expiresAt: day(90),
         availableAt: null,
+        planCycleId: over.releasedAt ? cycleOfStep(step) : null,
         ...over,
     }) as AssetLogSelect;
 
@@ -221,7 +225,7 @@ describe("syncPlan: steps earned", () => {
         const result = await sync(s);
 
         expect(releasedIds(s)).toEqual(["row-referee-1"]);
-        expect(result).toEqual({ deferred: false });
+        expect(result).toEqual({ deferred: false, unreleased: false });
     });
 
     it("releases a step per renewal paid", async () => {
@@ -289,7 +293,10 @@ describe("syncPlan: steps earned", () => {
     it("does nothing without a plan", async () => {
         const s = setup({ rows: [], cycles: [cycle(ANCHOR, 0)] });
 
-        await expect(sync(s)).resolves.toEqual({ deferred: false });
+        await expect(sync(s)).resolves.toEqual({
+            deferred: false,
+            unreleased: false,
+        });
         expect(s.assetLogs.releaseHeld).not.toHaveBeenCalled();
     });
 
@@ -303,7 +310,7 @@ describe("syncPlan: steps earned", () => {
         await sync(s);
 
         expect(s.assetLogs.releaseHeld.mock.calls[0]?.[0]).toEqual([
-            { id: "row-referee-1", availableAt: day(17) },
+            { id: "row-referee-1", planCycleId: ANCHOR, availableAt: day(17) },
         ]);
     });
 });
@@ -337,7 +344,7 @@ describe("syncPlan: refunds", () => {
 
         await sync(s, { refundedInteractionId: "r1" });
 
-        expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith([], {});
+        expect(s.assetLogs.reholdReleased).not.toHaveBeenCalled();
     });
 
     it("earns nothing once the checkout was refunded", async () => {
@@ -373,7 +380,7 @@ describe("syncPlan: refunds", () => {
 
         await sync(s, { refundedInteractionId: "r2" });
 
-        expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith([], {});
+        expect(s.assetLogs.reholdReleased).not.toHaveBeenCalled();
     });
 
     it("never takes a released step back on an ordinary sync", async () => {
@@ -488,6 +495,7 @@ describe("syncPlan: several plans of one group", () => {
         row(step, {
             id: `p2-${over.recipientType ?? "referee"}-${step}`,
             interactionLogId: SECOND,
+            planCycleId: over.releasedAt && step === 1 ? SECOND : null,
             ...over,
         });
     const allReleased = (s: ReturnType<typeof setup>) =>
@@ -522,7 +530,7 @@ describe("syncPlan: several plans of one group", () => {
         const s = setup({
             rows: [
                 row(1, { releasedAt: day(0) }),
-                row(2, { releasedAt: day(10) }),
+                row(2, { releasedAt: day(10), planCycleId: SECOND }),
                 row(3),
                 second(1, { releasedAt: day(10) }),
                 second(2),
@@ -686,7 +694,10 @@ describe("syncPlan: a closed campaign", () => {
         expect(rise.assetLogs.updatePlanRowAmount).not.toHaveBeenCalled();
         expect(fall.campaigns.restoreBudget).toHaveBeenCalledWith(
             CAMPAIGN,
-            2,
+            [
+                expect.objectContaining({ amount: 1 }),
+                expect.objectContaining({ amount: 1 }),
+            ],
             {}
         );
     });
@@ -748,7 +759,11 @@ describe("syncPlan: re-pricing", () => {
             "row-referee-2",
             "2"
         );
-        expect(s.campaigns.restoreBudget).toHaveBeenCalledWith(CAMPAIGN, 1, {});
+        expect(s.campaigns.restoreBudget).toHaveBeenCalledWith(
+            CAMPAIGN,
+            [expect.objectContaining({ amount: 1 })],
+            {}
+        );
     });
 
     it("keeps the reserved amount when the budget is short for the rise", async () => {
@@ -792,7 +807,7 @@ describe("syncPlan: re-pricing", () => {
 
         const result = await sync(s);
 
-        expect(result).toEqual({ deferred: true });
+        expect(result).toEqual({ deferred: true, unreleased: false });
         expect(s.assetLogs.releaseHeld).not.toHaveBeenCalled();
         expect(s.assetLogs.updatePlanRowAmount).not.toHaveBeenCalled();
     });
@@ -991,7 +1006,7 @@ describe("syncPlan: amount steps", () => {
 
         const result = await sync(s, { notifyUnlocks: false });
 
-        expect(result).toEqual({ deferred: false });
+        expect(result).toEqual({ deferred: false, unreleased: false });
         expect(s.pricing.convertFiatToTokenAmount).not.toHaveBeenCalled();
     });
 
@@ -1150,6 +1165,167 @@ describe("syncPlan: duration steps", () => {
     });
 });
 
+describe("syncPlan: a released step whose cycle changed", () => {
+    const releasedFor = (step: number, cycleId: string, amount: string) =>
+        row(step, { releasedAt: day(60), planCycleId: cycleId, amount });
+    const items = (s: ReturnType<typeof setup>) =>
+        s.assetLogs.releaseHeld.mock.calls.flatMap(
+            (call) => call[0] as { id: string; planCycleId?: string }[]
+        );
+    /** Prices a step at 10 % of the payment it is priced on. */
+    const priceOnPayment = (s: ReturnType<typeof setup>) =>
+        s.calculator.calculate.mockImplementation((async (
+            _definition: unknown,
+            context: { purchase: { amount: number } }
+        ) => ({
+            success: true,
+            amount: context.purchase.amount / 10,
+            token: TOKEN,
+        })) as never);
+
+    describe("after the refund of a renewal that is not the latest", () => {
+        const midRefund = (rewards: RewardDefinition[]) =>
+            setup({
+                rows: [
+                    releasedFor(1, ANCHOR, "3"),
+                    releasedFor(2, "r1", "10"),
+                    releasedFor(3, "r2", "3"),
+                ],
+                cycles: [
+                    cycle(ANCHOR, 0),
+                    cycle("r1", 30, { merchandiseAmount: 100 }),
+                    cycle("r2", 60),
+                ],
+                rewards,
+            });
+
+        it("takes back the step the refund un-earned and the one the next renewal now earns", async () => {
+            const s = midRefund(percentagePlan);
+
+            const result = await sync(s, { refundedInteractionId: "r1" });
+
+            expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith(
+                ["row-referee-2", "row-referee-3"],
+                {}
+            );
+            expect(items(s)).toEqual([]);
+            expect(s.calculator.calculate).not.toHaveBeenCalled();
+            expect(result).toEqual({ deferred: false, unreleased: true });
+        });
+
+        it("releases a fixed step again at once, for the renewal that now earns it, without a second unlock push", async () => {
+            const s = midRefund(fixedPlan);
+
+            const result = await sync(s, { refundedInteractionId: "r1" });
+
+            expect(items(s)).toEqual([
+                expect.objectContaining({
+                    id: "row-referee-2",
+                    planCycleId: "r2",
+                }),
+            ]);
+            expect(result).toEqual({ deferred: false, unreleased: false });
+            expect(eventEmitter.emit).not.toHaveBeenCalled();
+        });
+
+        it("prices the step on the renewal that now earns it, on the next ordinary sync", async () => {
+            const s = setup({
+                rows: [
+                    releasedFor(1, ANCHOR, "3"),
+                    row(2, { amount: "10" }),
+                    row(3, { amount: "3" }),
+                ],
+                cycles: [cycle(ANCHOR, 0), cycle("r2", 60)],
+                rewards: percentagePlan,
+            });
+            priceOnPayment(s);
+
+            await sync(s);
+
+            expect(s.assetLogs.updatePlanRowAmount).toHaveBeenCalledWith(
+                {},
+                "row-referee-2",
+                "3"
+            );
+            expect(items(s)).toEqual([
+                expect.objectContaining({
+                    id: "row-referee-2",
+                    planCycleId: "r2",
+                }),
+            ]);
+        });
+    });
+
+    it("re-prices a step when an earlier renewal is resolved after a later one", async () => {
+        const s = setup({
+            rows: [
+                releasedFor(1, ANCHOR, "3"),
+                releasedFor(2, "feb", "10"),
+                row(3, { amount: "5" }),
+            ],
+            cycles: [
+                cycle(ANCHOR, 0),
+                cycle("jan", 30),
+                cycle("feb", 60, { merchandiseAmount: 100 }),
+            ],
+            rewards: percentagePlan,
+        });
+        priceOnPayment(s);
+
+        await sync(s);
+
+        expect(s.assetLogs.reholdReleased).toHaveBeenCalledWith(
+            ["row-referee-2"],
+            {}
+        );
+        expect(s.assetLogs.updatePlanRowAmount).toHaveBeenCalledWith(
+            {},
+            "row-referee-2",
+            "3"
+        );
+        expect(s.assetLogs.updatePlanRowAmount).toHaveBeenCalledWith(
+            {},
+            "row-referee-3",
+            "10"
+        );
+        expect(items(s)).toEqual([
+            expect.objectContaining({
+                id: "row-referee-2",
+                planCycleId: "jan",
+            }),
+            expect.objectContaining({
+                id: "row-referee-3",
+                planCycleId: "feb",
+            }),
+        ]);
+        expect(eventEmitter.emit).toHaveBeenCalledWith(
+            "notification",
+            expect.objectContaining({
+                notifications: [expect.objectContaining({ rewardCount: 1 })],
+            })
+        );
+    });
+
+    it("leaves a paid step on the cycle it was paid for", async () => {
+        const s = setup({
+            rows: [
+                releasedFor(1, ANCHOR, "3"),
+                row(2, {
+                    releasedAt: day(60),
+                    planCycleId: "feb",
+                    status: "settled",
+                }),
+                row(3),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle("jan", 30), cycle("feb", 60)],
+        });
+
+        await sync(s);
+
+        expect(s.assetLogs.reholdReleased).not.toHaveBeenCalled();
+    });
+});
+
 describe("syncPlan: refund of a cycle plan", () => {
     const refunded = (over: Partial<Setup> = {}) =>
         setup({
@@ -1168,7 +1344,7 @@ describe("syncPlan: refund of a cycle plan", () => {
         const s = refunded();
 
         await expect(sync(s, { refundedInteractionId: "r2" })).resolves.toEqual(
-            { deferred: false }
+            { deferred: false, unreleased: true }
         );
 
         expect(s.calculator.calculate).not.toHaveBeenCalled();
@@ -1212,16 +1388,41 @@ describe("syncPlan: refund of a cycle plan", () => {
         expect(s.pricing.convertFiatToTokenAmount).toHaveBeenCalled();
     });
 
-    it("does nothing when no released step is left to take back", async () => {
+    it("reports a step left held by an earlier run of the same refund", async () => {
+        const s = setup({
+            rows: [
+                row(1, { releasedAt: day(0), status: "settled" }),
+                row(2),
+                row(3),
+            ],
+            cycles: [cycle(ANCHOR, 0), cycle("r2", 60)],
+            rewards: percentagePlan,
+        });
+
+        await expect(sync(s, { refundedInteractionId: "r1" })).resolves.toEqual(
+            { deferred: false, unreleased: true }
+        );
+
+        expect(s.assetLogs.reholdReleased).not.toHaveBeenCalled();
+        expect(s.assetLogs.releaseHeld.mock.calls.flatMap((c) => c[0])).toEqual(
+            []
+        );
+        expect(s.calculator.calculate).not.toHaveBeenCalled();
+    });
+
+    it("does nothing when the plan has no unpaid step left", async () => {
         vi.mocked(db.transaction).mockClear();
         const s = setup({
-            rows: [row(1, { releasedAt: day(0), status: "settled" }), row(2)],
+            rows: [
+                row(1, { releasedAt: day(0), status: "settled" }),
+                row(2, { releasedAt: day(30), status: "settled" }),
+            ],
             cycles: [cycle(ANCHOR, 0), cycle("r1", 30)],
             rewards: percentagePlan,
         });
 
         await expect(sync(s, { refundedInteractionId: "r1" })).resolves.toEqual(
-            { deferred: false }
+            { deferred: false, unreleased: false }
         );
 
         expect(db.transaction).not.toHaveBeenCalled();

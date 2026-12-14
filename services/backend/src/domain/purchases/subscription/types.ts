@@ -18,12 +18,35 @@ type SubscriptionOrderKind =
  */
 export type SubscriptionCandidate = "selling_plan" | "possible_renewal";
 
+/**
+ * Why an order was given up, one per give-up path, or, for a pending order,
+ * `currency_mismatch`: the provider's amount is in another currency than the
+ * order's, or in none, and the order waits until an operator clears `reason`.
+ * `rewarded_as_purchase`: a subscription order whose purchase reward was earned first.
+ */
+export type SubscriptionResolutionReason =
+    | "provider_unknown"
+    | "provider_incomplete"
+    | "provider_unavailable"
+    | "provider_throttled"
+    | "provider_auth"
+    | "provider_disconnected"
+    | "resolution_error"
+    | "unclaimed"
+    | "unattributed"
+    | "missing_webhook"
+    | "rewarded_as_purchase"
+    | "currency_mismatch";
+
 /** Resolution state and result of one order, stored on `purchases.subscription`. */
 export type PurchaseSubscription = {
     state: SubscriptionResolutionState;
     attempts: number;
     nextAttemptAt: string | null;
     candidate?: SubscriptionCandidate;
+    reason?: SubscriptionResolutionReason;
+    /** Both sides of a `currency_mismatch`, for the operator. */
+    currencies?: { provider: string | null; order: string };
     kind?: SubscriptionOrderKind;
     providerSubscriptionIds?: string[];
     chargeIds?: string[];
@@ -54,14 +77,36 @@ export type SubscriptionOrderRef = {
     isChargeCounted(chargeId: string): Promise<boolean>;
 };
 
-/** One implementation per provider; `"retry"` means the provider does not know the order yet. */
+/**
+ * The provider's answer on one order. `unknown`: it does not know the order
+ * yet. `incomplete`: it answered without what the classification needs.
+ */
+export type SubscriptionAnswer =
+    | { outcome: "resolved"; order: ResolvedSubscriptionOrder }
+    | { outcome: "unknown" }
+    | { outcome: "incomplete" }
+    | {
+          outcome: "currency_mismatch";
+          providerCurrency: string | null;
+          orderCurrency: string;
+      };
+
+/** Shared by every provider call of one resolution run: the run's deadline, and the count of requests made. */
+export type SubscriptionLookupScope = {
+    readonly signal?: AbortSignal;
+    requests: number;
+};
+
+/** One implementation per provider. */
 export type SubscriptionResolver = {
     readonly provider: SubscriptionProvider;
     verifyToken(token: string): Promise<TokenCheck>;
-    resolve(
-        order: SubscriptionOrderRef,
-        token: string
-    ): Promise<ResolvedSubscriptionOrder | "retry">;
+    /** One answer per order, keyed by its external id; a provider failure rejects the whole batch. */
+    resolveBatch(
+        orders: SubscriptionOrderRef[],
+        token: string,
+        scope: SubscriptionLookupScope
+    ): Promise<Map<string, SubscriptionAnswer>>;
 };
 
 export type SubscriptionConnectionError = {

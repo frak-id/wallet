@@ -20,6 +20,7 @@ const buildCreator = () => {
     const interactionLogRepository = {
         createIdempotent: vi.fn(),
         setPurchaseSubscription: vi.fn().mockResolvedValue(true),
+        findPurchaseByExternalId: vi.fn().mockResolvedValue(null),
     } as unknown as InteractionLogRepository;
     const purchaseRepository = {
         findByIds: vi.fn().mockResolvedValue([]),
@@ -262,6 +263,54 @@ describe("PurchaseInteractionCreator subscription", () => {
         );
     });
 
+    it("dates a subscription order's interaction at the platform's order time when it is known", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+        const orderedAt = new Date("2026-11-22T08:00:00Z");
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            createdAt: new Date("2026-11-23T10:00:00Z"),
+            orderedAt,
+            subscription: {
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: null,
+            },
+        });
+
+        expect(interactionLogRepository.createIdempotent).toHaveBeenCalledWith(
+            expect.objectContaining({ createdAt: orderedAt })
+        );
+    });
+
+    it("falls back to the receipt time when the order time is unknown", async () => {
+        const { creator, interactionLogRepository } = buildCreator();
+        vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
+            id: "interaction-1",
+        } as never);
+        const createdAt = new Date("2026-11-23T10:00:00Z");
+
+        await creator.create({
+            ...baseParams,
+            items: [],
+            createdAt,
+            orderedAt: null,
+            subscription: {
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: null,
+            },
+        });
+
+        expect(interactionLogRepository.createIdempotent).toHaveBeenCalledWith(
+            expect.objectContaining({ createdAt })
+        );
+    });
+
     it("dates an ordinary purchase's interaction at its creation, whatever date it is given", async () => {
         const { creator, interactionLogRepository } = buildCreator();
         vi.mocked(interactionLogRepository.createIdempotent).mockResolvedValue({
@@ -272,6 +321,7 @@ describe("PurchaseInteractionCreator subscription", () => {
             ...baseParams,
             items: [],
             createdAt: new Date("2026-11-23T10:00:00Z"),
+            orderedAt: new Date("2026-11-22T08:00:00Z"),
         });
 
         expect(

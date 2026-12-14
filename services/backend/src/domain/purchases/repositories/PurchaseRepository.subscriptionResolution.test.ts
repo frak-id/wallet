@@ -64,6 +64,51 @@ describe("PurchaseRepository subscription resolution queries", () => {
         expect(query?.params).toContain(50);
     });
 
+    it("leaves out an order held on a currency mismatch until its reason is cleared", async () => {
+        await new PurchaseRepository().findDueSubscriptionResolutions(
+            new Date("2026-11-26T12:00:00Z"),
+            50,
+            25,
+            { above: 50, perWebhook: 10 }
+        );
+
+        const [query] = captured;
+        expect(query?.sql).toContain(
+            `coalesce("purchases"."subscription"->>'reason', '') <> 'currency_mismatch'`
+        );
+    });
+
+    it.each([
+        [
+            "defers",
+            (repository: PurchaseRepository) =>
+                repository.deferDueSubscriptions(7, {
+                    now: new Date("2026-11-26T12:00:00Z"),
+                    until: new Date("2026-11-26T12:15:00Z"),
+                    createdAfter: new Date("2026-11-19T12:00:00Z"),
+                }),
+        ],
+        [
+            "drops",
+            (repository: PurchaseRepository) =>
+                repository.dropUnclaimedSubscriptions(
+                    new Date("2026-11-25T12:00:00Z")
+                ),
+        ],
+        [
+            "looks for unclaimed orders among",
+            (repository: PurchaseRepository) =>
+                repository.findWebhookIdsWithUnclaimedSubscriptions(
+                    new Date("2026-11-25T12:00:00Z")
+                ),
+        ],
+    ])("never %s an order held on a currency mismatch", async (_case, call) => {
+        await call(new PurchaseRepository());
+
+        const [query] = captured;
+        expect(query?.sql).toContain("<> 'currency_mismatch'");
+    });
+
     it("drains a webhook with a large due backlog in smaller slices", async () => {
         await new PurchaseRepository().findDueSubscriptionResolutions(
             new Date("2026-11-26T12:00:00Z"),
@@ -134,14 +179,14 @@ describe("PurchaseRepository subscription resolution queries", () => {
         expect(query?.params).toContain("purchase-1");
     });
 
-    it("keeps the attempts and candidate of an order it drops", async () => {
+    it("keeps the attempts and candidate of an order it drops, and records it as unclaimed", async () => {
         await new PurchaseRepository().dropUnclaimedSubscriptions(
             new Date("2026-11-25T12:00:00Z")
         );
 
         const [query] = captured;
         expect(query?.sql).toContain(
-            `"subscription" || '{"state":"unresolved","nextAttemptAt":null}'::jsonb`
+            `"subscription" || '{"state":"unresolved","nextAttemptAt":null,"reason":"unclaimed"}'::jsonb`
         );
     });
 
@@ -163,7 +208,7 @@ describe("PurchaseRepository subscription resolution queries", () => {
                 { only: [3, 4] }
             );
 
-        expect(dropped).toBe(0);
+        expect(dropped).toEqual([]);
         const [query] = captured;
         expect(query?.sql).toContain('"webhook_id" in ($');
         expect(query?.params).toEqual(expect.arrayContaining([3, 4]));
@@ -185,7 +230,7 @@ describe("PurchaseRepository subscription resolution queries", () => {
             new PurchaseRepository().dropUnclaimedSubscriptions(new Date(), {
                 only: [],
             })
-        ).resolves.toBe(0);
+        ).resolves.toEqual([]);
 
         expect(captured).toHaveLength(0);
     });

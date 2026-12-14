@@ -232,13 +232,15 @@ describe("RewardHistoryService subscription plans", () => {
         expect(item?.status).toBe("locked");
     });
 
-    it("reads as settled, not locked, once the first step is paid", () => {
+    it("stays locked while a step is still upcoming after the first is paid", () => {
         const [item] = build([
             planStep(1, { held: false, status: "settled" }),
             planStep(2),
+            planStep(3),
         ]);
 
-        expect(item?.status).toBe("settled");
+        expect(item?.status).toBe("locked");
+        expect(item?.plan).toMatchObject({ stepsEarned: 1, stepsTotal: 3 });
     });
 
     it("reads as pending with the unlock date of the earned step", () => {

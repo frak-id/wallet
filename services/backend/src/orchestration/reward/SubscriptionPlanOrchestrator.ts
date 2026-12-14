@@ -2,7 +2,10 @@ import { eventEmitter, log, productEvents } from "@backend-infrastructure";
 import type { Address } from "viem";
 import { subscriptionStepBy } from "../../domain/campaign";
 import type { CampaignRuleSelect } from "../../domain/campaign/db/schema";
-import type { CampaignRuleRepository } from "../../domain/campaign/repositories/CampaignRuleRepository";
+import type {
+    BudgetRelease,
+    CampaignRuleRepository,
+} from "../../domain/campaign/repositories/CampaignRuleRepository";
 import type { RewardCalculator } from "../../domain/campaign/services/RewardCalculator";
 import type { RewardDefinition } from "../../domain/campaign/types";
 import type { MerchantRepository } from "../../domain/merchant/repositories/MerchantRepository";
@@ -25,6 +28,7 @@ import {
     findRearmable,
     inactivityDaysOf,
     isHeld,
+    isMisattributed,
     isReleasedUnsettled,
     isSpendOpen,
     MS_PER_DAY,
@@ -46,10 +50,14 @@ type SyncOptions = {
 export type PlanSyncResult = {
     /** A step could not be priced yet: nothing was applied, retry later. */
     deferred: boolean;
+    /** An earned step stays held until a sync that can price it: a refund sync prices none. */
+    unreleased: boolean;
 };
 
 type TxOutcome = {
+    /** Steps this sync unlocked; a step released again for another cycle is not among them. */
     released: AssetLogSelect[];
+    unreleased: boolean;
     /** Rows inserted to wake a dormant plan. */
     rearmedIds: string[];
     /** Analytics events, emitted once the transaction has committed. */
@@ -121,7 +129,7 @@ export class SubscriptionPlanOrchestrator {
                 refereeGroupId,
                 options.refundedInteractionId
             );
-            if (!prefetch) return { deferred: false };
+            if (!prefetch) return { deferred: false, unreleased: false };
             outcome = await db.transaction((tx) =>
                 this.reconcile(tx, {
                     merchantId,
@@ -136,7 +144,7 @@ export class SubscriptionPlanOrchestrator {
                     { merchantId, refereeGroupId },
                     "Plan sync deferred: step not priceable yet"
                 );
-                return { deferred: true };
+                return { deferred: true, unreleased: false };
             }
             throw error;
         }
@@ -160,12 +168,12 @@ export class SubscriptionPlanOrchestrator {
                 );
             }
         }
-        return { deferred: false };
+        return { deferred: false, unreleased: outcome.unreleased };
     }
 
     /**
      * Everything that needs a campaign read or an FX call, gathered before the
-     * row locks are taken. `null`: a refund with no released step to take back.
+     * row locks are taken. `null`: a refund on a plan with no unpaid step left.
      */
     private async prefetch(
         merchantId: string,
@@ -178,9 +186,10 @@ export class SubscriptionPlanOrchestrator {
             merchantId,
             refereeGroupId
         );
-        if (refundedInteractionId && !rows.some(isReleasedUnsettled)) {
-            return null;
-        }
+        // A held step counts: a refund replayed after a crash must still report it unreleased.
+        const unpaid = (row: AssetLogSelect) =>
+            isHeld(row) || isReleasedUnsettled(row);
+        if (refundedInteractionId && !rows.some(unpaid)) return null;
         const merchantToken =
             (await this.merchantRepository.getDefaultRewardToken(merchantId)) ??
             undefined;
@@ -256,7 +265,7 @@ export class SubscriptionPlanOrchestrator {
         };
     }
 
-    /** Prices, outside any lock, what the sync may re-price: the held steps and the ones a re-arm would wake. */
+    /** Prices, outside any lock, what the sync may re-price: the held steps, the ones a re-arm would wake, and the released ones it takes back. */
     private async prefetchPrices(params: {
         campaign: CampaignRuleSelect;
         rows: AssetLogSelect[];
@@ -282,6 +291,7 @@ export class SubscriptionPlanOrchestrator {
         const candidates = [
             ...rows.filter(isHeld),
             ...findRearmable(rows, expiry),
+            ...rows.filter((row) => isMisattributed(row, stepCycles)),
         ];
         for (const row of candidates) {
             const target = repriceTarget(rewards, row, stepCycles);
@@ -314,6 +324,7 @@ export class SubscriptionPlanOrchestrator {
         const { merchantId, refereeGroupId, prefetch } = params;
         const outcome: TxOutcome = {
             released: [],
+            unreleased: false,
             rearmedIds: [],
             afterCommit: [],
         };
@@ -346,6 +357,7 @@ export class SubscriptionPlanOrchestrator {
                 refundedInteractionId: params.refundedInteractionId,
             });
             outcome.released.push(...part.released);
+            outcome.unreleased ||= part.unreleased;
             outcome.rearmedIds.push(...part.rearmedIds);
             outcome.afterCommit.push(...part.afterCommit);
         }
@@ -381,7 +393,12 @@ export class SubscriptionPlanOrchestrator {
         const { campaign, tokenAmounts } = prefetched;
         const { rewards, subscription } = campaign.rule;
         const afterCommit: (() => void)[] = [];
-        const empty: TxOutcome = { released: [], rearmedIds: [], afterCommit };
+        const empty: TxOutcome = {
+            released: [],
+            unreleased: false,
+            rearmedIds: [],
+            afterCommit,
+        };
         const cycles = params.cycles.filter(
             (cycle) => cycle.interactionLogId !== params.refundedInteractionId
         );
@@ -407,7 +424,15 @@ export class SubscriptionPlanOrchestrator {
         const earned = stepCycles.length;
         const expiry = expiryAfter(lastCycle, inactivityDaysOf(campaign.rule));
         const spendOpen = isSpendOpen(campaign);
-        let rows = params.rows;
+        const refunding = params.refundedInteractionId !== undefined;
+        // Both counts use today's rates, so only the refunded cycle's steps fall in between.
+        const earnedBefore = refunding ? stepsOf(params.cycles).length : earned;
+        let rows = await this.takeBack(
+            tx,
+            params.rows,
+            stepCycles,
+            earnedBefore
+        );
 
         await this.assetLogRepository.extendHeldExpiry(
             tx,
@@ -423,7 +448,6 @@ export class SubscriptionPlanOrchestrator {
         // Only cycle steps follow their cycle's payment; the others were exact at creation.
         const byCycle = subscriptionStepBy(campaign.rule) === "cycle";
         // A refund needs no FX: steps still waiting for their cycle's price stay held until the next sync.
-        const refunding = params.refundedInteractionId !== undefined;
         const repricedAmounts =
             byCycle && !refunding
                 ? await this.reprice({
@@ -447,22 +471,24 @@ export class SubscriptionPlanOrchestrator {
         const earnedHeld = rows.filter(
             (row) => isHeld(row) && (row.planStep ?? 0) <= earned
         );
-        const released = await this.releaseEarned(
-            tx,
-            campaign,
+        const releasable =
             byCycle && refunding
                 ? earnedHeld.filter(
                       (row) => !repriceTarget(rewards, row, stepCycles)
                   )
-                : earnedHeld,
+                : earnedHeld;
+        const released = await this.releaseEarned(
+            tx,
+            campaign,
+            releasable,
             stepCycles
         );
-        if (params.refundedInteractionId) {
-            // Both counts use today's rates, so only the refunded cycle's steps fall in between.
-            await this.reholdRefunded(tx, rows, earned, stepsOf(params.cycles));
-        }
+        const releasedBefore = new Set(
+            params.rows.filter(isReleasedUnsettled).map((row) => row.id)
+        );
         return {
-            released,
+            released: released.filter((row) => !releasedBefore.has(row.id)),
+            unreleased: releasable.length < earnedHeld.length,
             rearmedIds: rearmed.map((row) => row.id),
             afterCommit,
         };
@@ -478,13 +504,13 @@ export class SubscriptionPlanOrchestrator {
         const releasedIds = new Set(
             await this.assetLogRepository.releaseHeld(
                 toRelease.map((row) => {
-                    const paidAt =
-                        stepCycles[(row.planStep ?? 1) - 1]?.cycle.paidAt;
+                    const cycle = stepCycles[(row.planStep ?? 1) - 1]?.cycle;
                     return {
                         id: row.id,
+                        planCycleId: cycle?.interactionLogId,
                         availableAt:
-                            paidAt && lockupMs > 0
-                                ? new Date(paidAt.getTime() + lockupMs)
+                            cycle && lockupMs > 0
+                                ? new Date(cycle.paidAt.getTime() + lockupMs)
                                 : null,
                     };
                 }),
@@ -496,24 +522,38 @@ export class SubscriptionPlanOrchestrator {
         return toRelease.filter((row) => releasedIds.has(row.id));
     }
 
-    private async reholdRefunded(
+    /**
+     * Holds again the released, unpaid steps that the paid cycles do not give as
+     * released: the ones a refund un-earned, and the ones earned by another
+     * cycle, which the sync then prices and releases for that cycle.
+     * @returns The rows as they stand after the hold.
+     */
+    private async takeBack(
         tx: PgTx,
         rows: AssetLogSelect[],
-        earned: number,
-        stepsBeforeRefund: StepCycle[]
-    ): Promise<void> {
-        await this.assetLogRepository.reholdReleased(
+        stepCycles: StepCycle[],
+        earnedBefore: number
+    ): Promise<AssetLogSelect[]> {
+        const earned = stepCycles.length;
+        const taken = new Set(
             rows
                 .filter((row) => {
                     const step = row.planStep ?? 0;
-                    return (
+                    const unearned =
                         isReleasedUnsettled(row) &&
                         step > earned &&
-                        step <= stepsBeforeRefund.length
-                    );
+                        step <= earnedBefore;
+                    return unearned || isMisattributed(row, stepCycles);
                 })
-                .map((row) => row.id),
-            tx
+                .map((row) => row.id)
+        );
+        if (taken.size === 0) return rows;
+        await this.assetLogRepository.reholdReleased([...taken], tx);
+        const heldAt = new Date();
+        return rows.map((row) =>
+            taken.has(row.id)
+                ? { ...row, releasedAt: null, planCycleId: null, heldAt }
+                : row
         );
     }
 
@@ -728,19 +768,22 @@ export class SubscriptionPlanOrchestrator {
     ): Promise<Set<string>> {
         const approved = new Set<string>();
         const rises = [];
-        let given = 0;
+        const falls: BudgetRelease[] = [];
         for (const { row, delta } of changes) {
             if (delta < 0) {
-                given -= delta;
+                falls.push({
+                    amount: roundAmount(-delta),
+                    reservedAt: row.createdAt,
+                });
                 approved.add(row.id);
             } else {
                 rises.push({ row, delta });
             }
         }
-        if (given > 0) {
+        if (falls.length > 0) {
             await this.campaignRuleRepository.restoreBudget(
                 campaignId,
-                roundAmount(given),
+                falls,
                 tx
             );
         }

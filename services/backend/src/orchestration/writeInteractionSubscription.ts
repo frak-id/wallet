@@ -1,4 +1,4 @@
-import { eventEmitter } from "@backend-infrastructure";
+import { eventEmitter, type PgRunner } from "@backend-infrastructure";
 import type { PurchaseSubscription } from "../domain/purchases";
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
 import {
@@ -6,22 +6,37 @@ import {
     toInteractionSubscription,
 } from "./subscriptionInteraction";
 
+type OrderState = {
+    subscription: PurchaseSubscription;
+    orderedAt: Date | null;
+    createdAt: Date | null;
+};
+
 /**
- * Carries an order's resolution onto its waiting interaction: withheld orders
- * close with no reward, any other lets the reward cron pick it up.
- * @returns Whether the interaction was still unprocessed and took the update.
+ * Carries an order's subscription state onto its interaction: withheld orders
+ * close with no reward, a pending one waits, any other lets the reward cron pick it up.
+ * @returns Whether the interaction took the update: see `setPurchaseSubscription`.
  */
 export async function writeInteractionSubscription(
     repository: InteractionLogRepository,
     interactionId: string,
-    subscription: PurchaseSubscription
+    order: OrderState,
+    options: { reopen?: boolean; runner?: PgRunner } = {}
 ): Promise<boolean> {
-    const withheld = isWithheld(subscription);
+    const withheld = isWithheld(order.subscription);
     const updated = await repository.setPurchaseSubscription(
         interactionId,
-        toInteractionSubscription(subscription) ?? null,
-        { close: withheld }
+        toInteractionSubscription(order.subscription) ?? null,
+        {
+            ...options,
+            close: withheld,
+            orderedAt: order.orderedAt ?? order.createdAt,
+        }
     );
-    if (updated && !withheld) eventEmitter.emit("newInteraction");
+    const rewardable = !withheld && order.subscription.state !== "pending";
+    // Inside a transaction the write is not visible yet: the caller's own run picks it up.
+    if (updated && rewardable && !options.runner) {
+        eventEmitter.emit("newInteraction");
+    }
     return updated;
 }

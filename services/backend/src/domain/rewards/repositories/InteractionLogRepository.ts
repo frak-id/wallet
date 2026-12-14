@@ -1,4 +1,13 @@
-import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import {
+    and,
+    eq,
+    inArray,
+    isNotNull,
+    isNull,
+    notExists,
+    or,
+    sql,
+} from "drizzle-orm";
 import {
     db,
     type PgRunner,
@@ -27,6 +36,21 @@ export type SubscriptionCycle = {
     merchandiseAmount: number;
     currency: string;
 };
+
+/** Handled as a plain purchase, and nothing was earned for it: no row of any status. */
+function isUnrewardedPlainPurchase() {
+    return and(
+        sql`${interactionLogsTable.payload}->'subscription' is null`,
+        notExists(
+            db
+                .select({ id: assetLogsTable.id })
+                .from(assetLogsTable)
+                .where(
+                    eq(assetLogsTable.interactionLogId, interactionLogsTable.id)
+                )
+        )
+    );
+}
 
 export class InteractionLogRepository {
     async createIdempotent(
@@ -223,28 +247,42 @@ export class InteractionLogRepository {
     }
 
     /**
-     * Rewrites the subscription block of a purchase interaction that has not
-     * been processed yet; `null` drops it so the order proceeds as a plain
-     * purchase. `close` also marks the interaction processed, with no reward.
+     * Rewrites the subscription block of a purchase interaction not processed
+     * yet; `null` drops it so the order proceeds as a plain purchase. A block is
+     * dated at `orderedAt`: cycles are ordered by `created_at`. `close` marks it
+     * processed with no reward; `reopen` also takes an interaction processed as
+     * a plain purchase that earned nothing.
      */
     async setPurchaseSubscription(
         interactionLogId: string,
         subscription: InteractionSubscription | null,
-        options: { close?: boolean } = {}
+        options: {
+            close?: boolean;
+            reopen?: boolean;
+            orderedAt?: Date | null;
+            runner?: PgRunner;
+        } = {}
     ): Promise<boolean> {
         const payload = subscription
             ? sql`jsonb_set(${interactionLogsTable.payload}, '{subscription}', ${JSON.stringify(subscription)}::jsonb)`
             : sql`${interactionLogsTable.payload} - 'subscription'`;
-        const rows = await db
+        const unprocessed = isNull(interactionLogsTable.processedAt);
+        const rows = await (options.runner ?? db)
             .update(interactionLogsTable)
             .set({
                 payload,
+                ...(options.reopen ? { processedAt: null } : {}),
                 ...(options.close ? { processedAt: new Date() } : {}),
+                ...(subscription && options.orderedAt
+                    ? { createdAt: options.orderedAt }
+                    : {}),
             })
             .where(
                 and(
                     eq(interactionLogsTable.id, interactionLogId),
-                    isNull(interactionLogsTable.processedAt)
+                    options.reopen
+                        ? or(unprocessed, isUnrewardedPlainPurchase())
+                        : unprocessed
                 )
             )
             .returning({ id: interactionLogsTable.id });
@@ -268,14 +306,6 @@ export class InteractionLogRepository {
             )
             .returning({ id: interactionLogsTable.id });
         return rows.length > 0;
-    }
-
-    /** Makes a processed interaction visible to the reward cron again. */
-    async reopen(interactionLogId: string): Promise<void> {
-        await db
-            .update(interactionLogsTable)
-            .set({ processedAt: null })
-            .where(eq(interactionLogsTable.id, interactionLogId));
     }
 
     /**

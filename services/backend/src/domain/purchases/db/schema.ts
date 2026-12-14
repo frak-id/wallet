@@ -56,6 +56,8 @@ export const purchasesTable = pgTable(
         status: text("status").$type<PurchaseStatus>(),
         createdAt: timestamp("created_at").defaultNow(),
         updatedAt: timestamp("updated_at").defaultNow(),
+        /** When the platform says the order was placed; `created_at` is when we received it. */
+        orderedAt: timestamp("ordered_at", { withTimezone: true }),
         identityGroupId: uuid("identity_group_id"),
         subscription: jsonb("subscription").$type<PurchaseSubscription>(),
     },

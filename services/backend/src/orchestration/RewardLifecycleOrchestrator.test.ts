@@ -6,10 +6,11 @@ import type { AssetLogRepository } from "../domain/rewards/repositories/AssetLog
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
 import { RewardLifecycleOrchestrator } from "./RewardLifecycleOrchestrator";
 
-const { track } = vi.hoisted(() => ({ track: vi.fn() }));
+const { track, emit } = vi.hoisted(() => ({ track: vi.fn(), emit: vi.fn() }));
 
 vi.mock("@backend-infrastructure", () => ({
     productEvents: { track },
+    eventEmitter: { emit },
     log: {
         debug: vi.fn(),
         info: vi.fn(),
@@ -27,6 +28,7 @@ const buildOrchestrator = () => {
     const interactionLog = {
         cancelPurchaseInteractionByExternalId: vi.fn(),
         findPurchaseByExternalId: vi.fn().mockResolvedValue(null),
+        reopenPlanCheckouts: vi.fn().mockResolvedValue(1),
     } as unknown as InteractionLogRepository;
 
     const campaignRule = {
@@ -443,6 +445,31 @@ describe("RewardLifecycleOrchestrator subscription cycles", () => {
 
             await expect(refund).rejects.toThrow("boom");
             expect(built.campaignRule.restoreBudgetsBatch).toHaveBeenCalled();
+        });
+
+        it("hands a step the refund sync left held to the reward job, which can price it", async () => {
+            const { built, refund } = await refundWith((sync) =>
+                sync.mockResolvedValue({ deferred: false, unreleased: true })
+            );
+
+            await refund;
+
+            expect(
+                built.interactionLog.reopenPlanCheckouts
+            ).toHaveBeenCalledWith("group-1");
+            expect(emit).toHaveBeenCalledWith("newInteraction");
+        });
+
+        it("reopens no checkout when the refund sync left nothing held", async () => {
+            const { built, refund } = await refundWith((sync) =>
+                sync.mockResolvedValue({ deferred: false, unreleased: false })
+            );
+
+            await refund;
+
+            expect(
+                built.interactionLog.reopenPlanCheckouts
+            ).not.toHaveBeenCalled();
         });
 
         it("fails the refund when the sync is deferred", async () => {

@@ -8,13 +8,17 @@ import type { CreateAssetLogParams } from "../domain/rewards/types";
 import { BatchRewardOrchestrator } from "./BatchRewardOrchestrator";
 import type { PlannedBoost } from "./promotion";
 
-const { txInsert, txUpdate } = vi.hoisted(() => ({
+const { txInsert, txUpdate, lockedRow } = vi.hoisted(() => ({
     txInsert: vi.fn(),
     txUpdate: vi.fn(),
+    lockedRow: {
+        id: "interaction-1",
+        cancelledAt: null,
+        payload: {} as unknown,
+    },
 }));
 
 vi.mock("../infrastructure/persistence/postgres", () => {
-    const lockedRow = { id: "interaction-1", cancelledAt: null };
     const tx = {
         select: () => ({
             from: () => ({
@@ -101,6 +105,10 @@ function makeOrchestrator(opts: {
     boosts?: PlannedBoost[];
     reserved?: PlannedBoost[];
     payload?: unknown;
+    /** The payload the row lock reads; the evaluated one unless another writer changed it meanwhile. */
+    lockedPayload?: unknown;
+    /** The order's stored subscription state, read under the row lock. */
+    order?: { subscription: unknown; orderedAt: Date | null; createdAt: Date };
     hasPlan?: boolean;
     syncDeferred?: boolean;
 }) {
@@ -147,8 +155,12 @@ function makeOrchestrator(opts: {
                 { ...purchase, payload: opts.payload ?? purchase.payload },
             ]),
         markProcessedForGroup: vi.fn().mockResolvedValue(true),
-        reopen: vi.fn().mockResolvedValue(undefined),
+        setPurchaseSubscription: vi.fn().mockResolvedValue(true),
     };
+    const purchaseRepository = {
+        findSubscriptionState: vi.fn().mockResolvedValue(opts.order ?? null),
+    };
+    lockedRow.payload = opts.lockedPayload ?? opts.payload ?? purchase.payload;
 
     const orchestrator = new BatchRewardOrchestrator(
         interactionLogRepository as never,
@@ -172,11 +184,13 @@ function makeOrchestrator(opts: {
         { getDefaultRewardToken: vi.fn().mockResolvedValue(TOKEN) } as never,
         campaignRuleRepository as never,
         promotionOrchestrator as never,
-        planOrchestrator as never
+        planOrchestrator as never,
+        purchaseRepository as never
     );
 
     return {
         orchestrator,
+        purchaseRepository,
         interactionLogRepository,
         assetLogRepository,
         campaignRuleRepository,
@@ -300,7 +314,7 @@ describe("BatchRewardOrchestrator Frak referral policy", () => {
         expect(txUpdate).not.toHaveBeenCalled();
         expect(campaignRuleRepository.restoreBudget).toHaveBeenCalledWith(
             CAMPAIGN,
-            10
+            [{ amount: 10 }]
         );
     });
 });
@@ -622,6 +636,178 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
         });
     });
 
+    describe("an order whose subscription state moves during the evaluation", () => {
+        const orderedAt = new Date("2026-11-20T08:00:00Z");
+        const stored = (subscription: unknown) => ({
+            subscription,
+            orderedAt,
+            createdAt: new Date("2026-11-20T08:05:00Z"),
+        });
+        const pendingOrder = stored({
+            state: "pending",
+            attempts: 0,
+            nextAttemptAt: null,
+            candidate: "selling_plan",
+        });
+
+        it("leaves a plain purchase unpaid and waiting once its order got a subscription signal", async () => {
+            const made = makeOrchestrator({
+                rewards: [refereeReward],
+                referrer: null,
+                payload: { orderId: "order-1" },
+                order: pendingOrder,
+            });
+
+            const result = await made.orchestrator.processPendingInteractions({
+                limit: 10,
+            });
+
+            expect(result).toMatchObject({
+                deferredCount: 1,
+                processedCount: 0,
+                rewardsCreated: 0,
+            });
+            expect(txInsert).not.toHaveBeenCalled();
+            expect(txUpdate).not.toHaveBeenCalled();
+            expect(
+                made.purchaseRepository.findSubscriptionState
+            ).toHaveBeenCalledWith(
+                { merchantId: MERCHANT, externalId: "order-1" },
+                expect.anything()
+            );
+            expect(
+                made.interactionLogRepository.setPurchaseSubscription
+            ).toHaveBeenCalledWith(
+                "interaction-1",
+                { state: "pending" },
+                expect.objectContaining({ close: false, orderedAt })
+            );
+            expect(
+                made.campaignRuleRepository.restoreBudget
+            ).toHaveBeenCalledWith(CAMPAIGN, [{ amount: 5 }]);
+        });
+
+        it("leaves it unpaid when another writer put a subscription block on it meanwhile", async () => {
+            const made = makeOrchestrator({
+                rewards: [refereeReward],
+                referrer: null,
+                payload: { orderId: "order-1" },
+                lockedPayload: {
+                    orderId: "order-1",
+                    subscription: { state: "pending" },
+                },
+            });
+
+            const result = await made.orchestrator.processPendingInteractions({
+                limit: 10,
+            });
+
+            expect(result).toMatchObject({
+                deferredCount: 1,
+                processedCount: 0,
+            });
+            expect(txInsert).not.toHaveBeenCalled();
+            expect(txUpdate).not.toHaveBeenCalled();
+            expect(
+                made.interactionLogRepository.setPurchaseSubscription
+            ).not.toHaveBeenCalled();
+        });
+
+        it("closes a plain purchase with no reward when its order was given up as a possible renewal", async () => {
+            const made = makeOrchestrator({
+                rewards: [refereeReward],
+                referrer: null,
+                payload: { orderId: "order-1" },
+                order: stored({
+                    state: "unresolved",
+                    attempts: 3,
+                    nextAttemptAt: null,
+                    candidate: "possible_renewal",
+                }),
+            });
+
+            await made.orchestrator.processPendingInteractions({ limit: 10 });
+
+            expect(txInsert).not.toHaveBeenCalled();
+            expect(
+                made.interactionLogRepository.setPurchaseSubscription
+            ).toHaveBeenCalledWith(
+                "interaction-1",
+                null,
+                expect.objectContaining({ close: true })
+            );
+        });
+
+        it.each([
+            { name: "no purchase row", order: undefined },
+            { name: "no subscription", order: stored(null) },
+            {
+                name: "a plain answer",
+                order: stored({
+                    state: "resolved",
+                    attempts: 0,
+                    nextAttemptAt: null,
+                    kind: "none",
+                }),
+            },
+            {
+                name: "a given-up selling plan",
+                order: stored({
+                    state: "unresolved",
+                    attempts: 3,
+                    nextAttemptAt: null,
+                    candidate: "selling_plan",
+                }),
+            },
+        ])("pays a plain purchase whose order has $name", async ({ order }) => {
+            const made = makeOrchestrator({
+                rewards: [refereeReward],
+                referrer: null,
+                payload: { orderId: "order-1" },
+                order,
+            });
+
+            const result = await made.orchestrator.processPendingInteractions({
+                limit: 10,
+            });
+
+            expect(result).toMatchObject({
+                processedCount: 1,
+                rewardsCreated: 1,
+            });
+            expect(
+                made.interactionLogRepository.setPurchaseSubscription
+            ).not.toHaveBeenCalled();
+        });
+
+        it("pays a checkout whose order still reads the answer it was evaluated with", async () => {
+            const made = makeOrchestrator({
+                rewards: [planReward(1)],
+                referrer: null,
+                payload: resolvedPayload("checkout"),
+                order: stored({
+                    state: "resolved",
+                    attempts: 1,
+                    nextAttemptAt: null,
+                    kind: "checkout",
+                    providerSubscriptionIds: ["sub-1"],
+                    chargeIds: ["charge-1"],
+                    cyclesCovered: 1,
+                    merchandiseAmount: 30,
+                }),
+            });
+
+            const result = await made.orchestrator.processPendingInteractions({
+                limit: 10,
+            });
+
+            expect(result.rewardsCreated).toBe(1);
+            expect(
+                made.interactionLogRepository.setPurchaseSubscription
+            ).not.toHaveBeenCalled();
+        });
+    });
+
     it("leaves the checkout to the cron when its first release is deferred", async () => {
         const { orchestrator, interactionLogRepository } = makeOrchestrator({
             rewards: [planReward(1)],
@@ -632,9 +818,10 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
 
         await orchestrator.processPendingInteractions({ limit: 10 });
 
-        expect(interactionLogRepository.reopen).toHaveBeenCalledWith(
-            "interaction-1"
-        );
+        expect(txUpdate).not.toHaveBeenCalled();
+        expect(
+            interactionLogRepository.markProcessedForGroup
+        ).not.toHaveBeenCalled();
     });
 
     it("leaves the checkout to the cron when its first release fails", async () => {
@@ -646,23 +833,52 @@ describe("BatchRewardOrchestrator subscription interactions", () => {
             });
         planOrchestrator.syncPlan.mockRejectedValue(new Error("boom"));
 
+        const result = await orchestrator.processPendingInteractions({
+            limit: 10,
+        });
+
+        expect(result.rewardsCreated).toBe(1);
+        expect(txUpdate).not.toHaveBeenCalled();
+        expect(
+            interactionLogRepository.markProcessedForGroup
+        ).not.toHaveBeenCalled();
+    });
+
+    it("closes the checkout only after its first step was released", async () => {
+        const { orchestrator, planOrchestrator, interactionLogRepository } =
+            makeOrchestrator({
+                rewards: [planReward(1)],
+                referrer: null,
+                payload: resolvedPayload("checkout"),
+            });
+
         await orchestrator.processPendingInteractions({ limit: 10 });
 
-        expect(interactionLogRepository.reopen).toHaveBeenCalledWith(
-            "interaction-1"
+        expect(txUpdate).not.toHaveBeenCalled();
+        expect(
+            interactionLogRepository.markProcessedForGroup
+        ).toHaveBeenCalledWith("interaction-1", USER);
+        expect(
+            planOrchestrator.syncPlan.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            interactionLogRepository.markProcessedForGroup.mock
+                .invocationCallOrder[0] ?? 0
         );
     });
 
-    it("keeps the checkout processed when its first step was released", async () => {
+    it("closes a checkout that opens no plan in the transaction that pays it", async () => {
         const { orchestrator, interactionLogRepository } = makeOrchestrator({
-            rewards: [planReward(1)],
+            rewards: [],
             referrer: null,
             payload: resolvedPayload("checkout"),
         });
 
         await orchestrator.processPendingInteractions({ limit: 10 });
 
-        expect(interactionLogRepository.reopen).not.toHaveBeenCalled();
+        expect(txUpdate).toHaveBeenCalledOnce();
+        expect(
+            interactionLogRepository.markProcessedForGroup
+        ).not.toHaveBeenCalled();
     });
 
     it("evaluates a checkout that earned nothing like a plain purchase", async () => {

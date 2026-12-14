@@ -1,4 +1,4 @@
-import { log, productEvents } from "@backend-infrastructure";
+import { eventEmitter, log, productEvents } from "@backend-infrastructure";
 import { isDeadlock, sumAmountsBy } from "@backend-utils";
 import type { CampaignRuleRepository } from "../domain/campaign/repositories/CampaignRuleRepository";
 import type { PromotionRepository } from "../domain/promotion/repositories/PromotionRepository";
@@ -159,6 +159,13 @@ export class RewardLifecycleOrchestrator {
             throw new Error(
                 `Plan resync of refunded cycle ${interaction.id} deferred`
             );
+        }
+        if (sync.unreleased) {
+            // The reward job's next sync prices and releases what this one left held.
+            await this.interactionLogRepository.reopenPlanCheckouts(
+                interaction.identityGroupId
+            );
+            eventEmitter.emit("newInteraction");
         }
     }
 

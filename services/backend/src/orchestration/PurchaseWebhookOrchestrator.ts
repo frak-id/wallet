@@ -17,6 +17,8 @@ type UpsertPurchaseParams = {
     clientId?: string;
     /** A subscription renewal: stored for the record, never attributed as a purchase. */
     skipAttribution?: boolean;
+    /** What made `purchase.subscription` pending, for the audit of the signal set. */
+    subscriptionSignal?: string;
 };
 
 type UpsertPurchaseResult = {
@@ -42,6 +44,7 @@ export class PurchaseWebhookOrchestrator {
         merchantId,
         clientId,
         skipAttribution,
+        subscriptionSignal,
     }: UpsertPurchaseParams): Promise<UpsertPurchaseResult> {
         // Refunded/cancelled purchases never produce active rewards. We still
         // run the full identity-resolution + interaction-creation flow so the
@@ -58,6 +61,18 @@ export class PurchaseWebhookOrchestrator {
                 merchantId,
                 externalId: purchase.externalId,
             });
+        }
+
+        if (purchase.subscription) {
+            log.info(
+                {
+                    merchantId,
+                    orderId: purchase.externalId,
+                    signal: subscriptionSignal,
+                    candidate: purchase.subscription.candidate,
+                },
+                "Order delivered with a subscription signal"
+            );
         }
 
         if (skipAttribution) {
@@ -133,7 +148,7 @@ export class PurchaseWebhookOrchestrator {
         const identityGroupId = claim.claimingIdentityGroupId;
         await this.purchaseClaimRepository.delete(claim.id);
 
-        const { purchaseId, items, subscription, createdAt } =
+        const { purchaseId, items, subscription, createdAt, orderedAt } =
             await this.purchaseRepository.upsertWithItems({
                 purchase,
                 items: purchaseItems,
@@ -152,6 +167,7 @@ export class PurchaseWebhookOrchestrator {
             cancelled: isCancelled,
             subscription,
             createdAt: createdAt ?? undefined,
+            orderedAt,
         });
 
         return {
@@ -187,7 +203,7 @@ export class PurchaseWebhookOrchestrator {
         const { finalGroupId: identityGroupId } =
             await this.identityOrchestrator.resolveAndAssociate([identityNode]);
 
-        const { purchaseId, items, subscription, createdAt } =
+        const { purchaseId, items, subscription, createdAt, orderedAt } =
             await this.purchaseRepository.upsertWithItems({
                 purchase,
                 items: purchaseItems,
@@ -206,6 +222,7 @@ export class PurchaseWebhookOrchestrator {
             cancelled,
             subscription,
             createdAt: createdAt ?? undefined,
+            orderedAt,
         });
 
         log.info(

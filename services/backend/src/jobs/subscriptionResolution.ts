@@ -10,8 +10,9 @@ CronRegistry.register(
     new MutexCron({
         name: "subscriptionResolution",
         pattern: "* * * * *",
-        run: async ({ context: { logger } }) => {
-            const outcome = await tryWithAdvisoryLock(
+        // The orchestrator logs each run's summary itself.
+        run: async () => {
+            await tryWithAdvisoryLock(
                 SUBSCRIPTION_RESOLUTION_ADVISORY_LOCK_KEY,
                 () =>
                     OrchestrationContext.orchestrators.subscriptionResolution.resolveDue(
@@ -19,12 +20,6 @@ CronRegistry.register(
                     ),
                 "subscription-resolution"
             );
-            if (!outcome.ran) return;
-
-            const counts = outcome.result;
-            if (Object.values(counts).some((count) => count > 0)) {
-                logger.info(counts, "Subscription resolution job completed");
-            }
         },
     })
 );

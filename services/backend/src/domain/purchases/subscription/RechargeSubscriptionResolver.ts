@@ -3,10 +3,13 @@ import type {
     RechargeClient,
     RechargeLookup,
     RechargeOrder,
+    RechargeSubscription,
 } from "@backend-infrastructure/integrations/recharge";
 import {
     type ResolvedSubscriptionOrder,
+    type SubscriptionAnswer,
     SubscriptionAuthError,
+    type SubscriptionLookupScope,
     type SubscriptionOrderRef,
     SubscriptionRateLimitError,
     type SubscriptionResolver,
@@ -15,6 +18,8 @@ import {
 } from "./types";
 
 const SUBSCRIPTION_LINE = "subscription";
+// TODO(spike): confirm these are the only values of purchase_item_type
+const LINE_TYPES = new Set([SUBSCRIPTION_LINE, "onetime"]);
 
 /** What pays the most wins when one Shopify order is split into several Recharge orders. */
 const KIND_STRENGTH: Record<ResolvedSubscriptionOrder["kind"], number> = {
@@ -24,23 +29,54 @@ const KIND_STRENGTH: Record<ResolvedSubscriptionOrder["kind"], number> = {
     checkout: 3,
 };
 
-/** Credential, throttling and availability failures stop the resolution; the job decides what to retry. */
-function assertUsable<T>(
+const INCOMPLETE = { outcome: "incomplete" } as const;
+
+/** Credential, throttling, availability and truncation failures stop the whole batch; the job decides what to retry. */
+function assertFound<T>(
     lookup: RechargeLookup<T>
-): asserts lookup is Exclude<
-    RechargeLookup<T>,
-    { kind: "unauthorized" | "rate_limited" | "unavailable" }
-> {
+): asserts lookup is Extract<RechargeLookup<T>, { kind: "found" }> {
     if (lookup.kind === "unauthorized") throw new SubscriptionAuthError();
     if (lookup.kind === "rate_limited") {
         throw new SubscriptionRateLimitError(lookup.retryAfterMs);
     }
-    if (lookup.kind === "unavailable") throw new SubscriptionUnavailableError();
+    if (lookup.kind !== "found") throw new SubscriptionUnavailableError();
 }
 
-function toAmount(value: string | null | undefined): number {
-    const amount = Number(value);
-    return Number.isFinite(amount) && amount > 0 ? amount : 0;
+const ORDER_TYPES = new Set(["checkout", "recurring"]);
+
+/** A line of an unknown type, or a subscription line that names no subscription: dropping it could read a subscription order as a plain one. */
+function hasUnreadableLine(order: RechargeOrder): boolean {
+    return (order.line_items ?? []).some((line) => {
+        const type = line.purchase_item_type?.toLowerCase() ?? "";
+        return (
+            !LINE_TYPES.has(type) ||
+            (type === SUBSCRIPTION_LINE && line.purchase_item_id == null)
+        );
+    });
+}
+
+type ClassificationFields = {
+    recurring: boolean;
+    subtotal: number;
+};
+
+/** What decides the kind and the amount; `subtotal_price` is the line items less discounts, and `"0.00"` is a real, fully discounted cycle. */
+function classificationFields(
+    order: RechargeOrder
+): ClassificationFields | null {
+    const type = order.type?.toLowerCase() ?? "";
+    const subtotal = order.subtotal_price?.trim()
+        ? Number(order.subtotal_price)
+        : Number.NaN;
+    if (
+        !ORDER_TYPES.has(type) ||
+        !Array.isArray(order.line_items) ||
+        hasUnreadableLine(order) ||
+        !(Number.isFinite(subtotal) && subtotal >= 0)
+    ) {
+        return null;
+    }
+    return { recurring: type === "recurring", subtotal };
 }
 
 function unique(values: string[]): string[] {
@@ -52,7 +88,6 @@ function subscriptionIds(order: RechargeOrder): string[] {
         (order.line_items ?? [])
             .filter(
                 (line) =>
-                    line.purchase_item_id != null &&
                     line.purchase_item_type?.toLowerCase() === SUBSCRIPTION_LINE
             )
             .map((line) => String(line.purchase_item_id))
@@ -64,17 +99,74 @@ function chargeIdOf(order: RechargeOrder): string | null {
     return id == null ? null : String(id);
 }
 
-/** Charge interval over order interval: how many cycles one prepaid charge pays for. */
-function prepaidRatio(subscription: {
-    order_interval_frequency?: number | string | null;
-    charge_interval_frequency?: number | string | null;
-}): number {
+/** Charge interval over order interval: how many cycles one prepaid charge pays for, or null without both. */
+function prepaidRatio(subscription: RechargeSubscription): number | null {
     const order = Number(subscription.order_interval_frequency);
     const charge = Number(subscription.charge_interval_frequency);
     // TODO(spike): confirm the prepaid ratio is charge_interval_frequency / order_interval_frequency, as it stood at charge time
-    if (!(order > 0 && charge > 0)) return 1;
-    return Math.max(1, Math.round(charge / order));
+    if (!(order > 0 && charge > 0)) return null;
+    const ratio = charge / order;
+    return Number.isInteger(ratio) ? ratio : null;
 }
+
+/** The longest span among the order's subscriptions, read from those Recharge inlined; null if one is unreadable. */
+function prepaidSpan(
+    order: RechargeOrder,
+    subscriptionIds: string[]
+): number | null {
+    const inline = new Map(
+        (order.include?.subscriptions ?? []).map((subscription) => [
+            String(subscription.id),
+            subscription,
+        ])
+    );
+    let span = 0;
+    for (const id of subscriptionIds) {
+        const subscription = inline.get(id);
+        const ratio = subscription ? prepaidRatio(subscription) : null;
+        if (ratio === null) return null;
+        span = Math.max(span, ratio);
+    }
+    return span;
+}
+
+/**
+ * Whether `orderId` is the earliest processed order of its charge, the one
+ * the charge was paid with; null when the listing cannot tell.
+ */
+function isEarliestProcessed(
+    siblings: RechargeOrder[],
+    orderId: string
+): boolean | null {
+    // TODO(spike): confirm a prepaid charge is paid with its earliest processed order, and its queued shipments carry scheduled_at but no processed_at
+    if (!siblings.some((sibling) => String(sibling.id) === orderId))
+        return null;
+    let earliest: { id: string; at: number } | null = null;
+    let tied = false;
+    for (const sibling of siblings) {
+        const id = String(sibling.id);
+        const at = Date.parse(sibling.processed_at ?? "");
+        if (Number.isNaN(at)) {
+            if (id === orderId || !sibling.scheduled_at) return null;
+            continue;
+        }
+        if (!earliest || at < earliest.at) {
+            earliest = { id, at };
+            tied = false;
+        } else if (at === earliest.at) {
+            tied = true;
+        }
+    }
+    if (!earliest || tied) return null;
+    return earliest.id === orderId;
+}
+
+/** Lookups a batch shares: a charge's orders are listed once, whichever of them asks first. */
+type BatchLookups = {
+    token: string;
+    scope: SubscriptionLookupScope;
+    charges: Map<string, Promise<RechargeLookup<RechargeOrder[]>>>;
+};
 
 /** Several orders of one Shopify order: ids merged, amounts summed, strongest kind, longest prepaid span. */
 function merge(
@@ -115,114 +207,165 @@ export class RechargeSubscriptionResolver implements SubscriptionResolver {
         return this.client.checkToken(token);
     }
 
-    async resolve(
-        order: SubscriptionOrderRef,
-        token: string
-    ): Promise<ResolvedSubscriptionOrder | "retry"> {
-        // TODO(spike): confirm GET /orders?external_order_id= finds the Shopify order, and how long after the webhook
-        const lookup = await this.client.findOrdersByExternalId(
-            order.externalId,
-            token
+    async resolveBatch(
+        orders: SubscriptionOrderRef[],
+        token: string,
+        scope: SubscriptionLookupScope
+    ): Promise<Map<string, SubscriptionAnswer>> {
+        // TODO(spike): confirm GET /orders?external_order_ids= finds the Shopify order, and how long after the webhook
+        const lookup = await this.client.findOrdersByExternalIds(
+            orders.map((order) => order.externalId),
+            token,
+            scope
         );
-        assertUsable(lookup);
-        if (lookup.kind !== "found") return "retry";
+        assertFound(lookup);
 
+        const batch: BatchLookups = { token, scope, charges: new Map() };
+        const answers = new Map<string, SubscriptionAnswer>();
+        for (const ref of orders) {
+            const found = lookup.value.get(ref.externalId);
+            answers.set(
+                ref.externalId,
+                found
+                    ? await this.classify(found, ref, batch)
+                    : { outcome: "unknown" }
+            );
+        }
+        return answers;
+    }
+
+    private async classify(
+        rechargeOrders: RechargeOrder[],
+        ref: SubscriptionOrderRef,
+        batch: BatchLookups
+    ): Promise<SubscriptionAnswer> {
         const readings: ResolvedSubscriptionOrder[] = [];
-        const ordered = [...lookup.value].sort(
+        const ordered = [...rechargeOrders].sort(
             (a, b) => Number(a.id) - Number(b.id)
         );
         for (const rechargeOrder of ordered) {
-            readings.push(await this.readOrder(rechargeOrder, order, token));
+            const reading = await this.readOrder(rechargeOrder, ref, batch);
+            if (reading.outcome !== "resolved") return reading;
+            readings.push(reading.order);
         }
-        return merge(readings);
+        return { outcome: "resolved", order: merge(readings) };
     }
 
     private async readOrder(
         order: RechargeOrder,
         ref: SubscriptionOrderRef,
-        token: string
-    ): Promise<ResolvedSubscriptionOrder> {
+        batch: BatchLookups
+    ): Promise<SubscriptionAnswer> {
+        const fields = classificationFields(order);
+        if (!fields) {
+            log.warn(
+                { rechargeOrderId: order.id },
+                "Recharge order lacks a field its classification needs"
+            );
+            return INCOMPLETE;
+        }
+        const { recurring, subtotal } = fields;
         const providerSubscriptionIds = subscriptionIds(order);
         if (providerSubscriptionIds.length === 0) {
-            return {
+            return resolved({
                 kind: "none",
                 providerSubscriptionIds,
                 chargeIds: [],
                 cyclesCovered: 0,
                 merchandiseAmount: 0,
+            });
+        }
+
+        if (!sameCurrency(order.currency, ref.currencyCode)) {
+            return {
+                outcome: "currency_mismatch",
+                providerCurrency: order.currency ?? null,
+                orderCurrency: ref.currencyCode,
             };
         }
 
         const chargeId = chargeIdOf(order);
-        const chargeIds = chargeId ? [chargeId] : [];
-        // The docs name `subtotal_price` as the sum of line items less discounts.
-        const subtotal = toAmount(order.subtotal_price);
-        const recurring = order.type?.toLowerCase() === "recurring";
-        const prepaid = order.is_prepaid === true;
-
-        // TODO(spike): confirm a prepaid shipment is a recurring prepaid order on a charge already paid
-        if (
-            recurring &&
-            prepaid &&
-            (subtotal === 0 ||
-                (chargeId !== null && (await ref.isChargeCounted(chargeId))))
-        ) {
-            return {
-                kind: "prepaid_shipment",
-                providerSubscriptionIds,
-                chargeIds,
-                cyclesCovered: 0,
-                merchandiseAmount: 0,
-            };
+        const paid = {
+            providerSubscriptionIds,
+            chargeIds: chargeId ? [chargeId] : [],
+        };
+        const kind = recurring ? "renewal" : "checkout";
+        if (order.is_prepaid !== true) {
+            return resolved({
+                ...paid,
+                kind,
+                cyclesCovered: 1,
+                merchandiseAmount: subtotal,
+            });
         }
 
-        const cyclesCovered = prepaid
-            ? await this.prepaidCycles(providerSubscriptionIds[0], token)
-            : 1;
-
-        return {
-            kind: recurring ? "renewal" : "checkout",
-            providerSubscriptionIds,
-            chargeIds,
+        if (recurring) {
+            const charging = await this.isChargingOrder(
+                order,
+                chargeId,
+                ref,
+                batch
+            );
+            if (charging === null) return INCOMPLETE;
+            if (!charging) {
+                return resolved({
+                    ...paid,
+                    kind: "prepaid_shipment",
+                    cyclesCovered: 0,
+                    merchandiseAmount: 0,
+                });
+            }
+        }
+        const cyclesCovered = prepaidSpan(order, providerSubscriptionIds);
+        if (cyclesCovered === null) return INCOMPLETE;
+        return resolved({
+            ...paid,
+            kind,
             cyclesCovered,
-            merchandiseAmount: sameCurrency(order.currency, ref.currencyCode)
-                ? subtotal
-                : 0,
-        };
+            merchandiseAmount: subtotal,
+        });
     }
 
-    private async prepaidCycles(
-        subscriptionId: string | undefined,
-        token: string
-    ): Promise<number> {
-        if (!subscriptionId) return 1;
-        const lookup = await this.client.getSubscription(subscriptionId, token);
-        // The token passed the orders call: a refusal here is a missing scope, not a dead connection.
-        if (lookup.kind === "unauthorized") {
-            log.warn(
-                { subscriptionId },
-                "Recharge token cannot read subscriptions, counting one cycle"
+    /** A recurring prepaid order is a payment only if its charge was paid with it; any other is a shipment of that charge. */
+    private async isChargingOrder(
+        order: RechargeOrder,
+        chargeId: string | null,
+        ref: SubscriptionOrderRef,
+        batch: BatchLookups
+    ): Promise<boolean | null> {
+        if (chargeId === null) return null;
+        if (await ref.isChargeCounted(chargeId)) return false;
+        let siblings = batch.charges.get(chargeId);
+        if (!siblings) {
+            siblings = this.client.findOrdersByChargeId(
+                chargeId,
+                batch.token,
+                batch.scope
             );
-            return 1;
+            batch.charges.set(chargeId, siblings);
         }
-        assertUsable(lookup);
-        return lookup.kind === "found" ? prepaidRatio(lookup.value) : 1;
+        const lookup = await siblings;
+        assertFound(lookup);
+        const charging = isEarliestProcessed(lookup.value, String(order.id));
+        if (charging === null) {
+            log.warn(
+                { chargeId, rechargeOrderId: order.id },
+                "Recharge charge does not tell which order paid it"
+            );
+        }
+        return charging;
     }
 }
 
-/** An amount in another currency than the interaction's is not comparable, so it earns nothing. */
+function resolved(order: ResolvedSubscriptionOrder): SubscriptionAnswer {
+    return { outcome: "resolved", order };
+}
+
+/** An amount in another currency than the order's, or in none, cannot be compared: an operator decides. */
 function sameCurrency(
     rechargeCurrency: string | null | undefined,
     orderCurrency: string
 ): boolean {
     // TODO(spike): confirm whether Recharge's `currency` is the shop or the presentment currency (Shopify Markets) before trusting this comparison
-    if (!rechargeCurrency) return true;
-    const same = rechargeCurrency.toUpperCase() === orderCurrency.toUpperCase();
-    if (!same) {
-        log.warn(
-            { rechargeCurrency, orderCurrency },
-            "Recharge and Shopify disagree on the order currency"
-        );
-    }
-    return same;
+    return rechargeCurrency?.toUpperCase() === orderCurrency.toUpperCase();
 }

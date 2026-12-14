@@ -42,6 +42,8 @@ type PurchaseInteractionParams = {
     subscription?: PurchaseSubscription | null;
     /** Backdates a subscription order's interaction to its order, so cycle order and `paidAt` follow the payment, not the moment it was claimed or resolved. */
     createdAt?: Date;
+    /** The platform's order time: preferred over `createdAt`, the receipt time. */
+    orderedAt?: Date | null;
 };
 
 /**
@@ -93,7 +95,9 @@ export class PurchaseInteractionCreator {
                 payload,
                 cancelledAt: params.cancelled ? new Date() : null,
                 processedAt: withheld ? new Date() : null,
-                createdAt: params.subscription ? params.createdAt : undefined,
+                createdAt: params.subscription
+                    ? (params.orderedAt ?? params.createdAt)
+                    : undefined,
             });
 
         if (!interactionLog) {
@@ -144,7 +148,7 @@ export class PurchaseInteractionCreator {
         await writeInteractionSubscription(
             this.interactionLogRepository,
             interactionId,
-            current.subscription
+            { ...current, subscription: current.subscription }
         );
     }
 }

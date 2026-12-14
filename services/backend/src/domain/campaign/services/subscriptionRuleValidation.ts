@@ -11,6 +11,7 @@ import type {
     RewardDefinition,
     SubscriptionRule,
 } from "../types";
+import { percentageOfStepAmount, stepBasis } from "./subscriptionStepPricing";
 
 function validateCycles(reward: RewardDefinition): string | null {
     const { cycles } = reward;
@@ -92,21 +93,19 @@ function validateStepSize(subscription: SubscriptionRule): string | null {
     }
 }
 
-// The step size is in the plan's reward token: two tokens would leave it ambiguous.
+// A plan's history total and its amount step size are in one token.
 // An unset token is the merchant default, so it equals an explicit default address.
 function validateSingleToken(
     rewards: RewardDefinition[],
-    subscription: SubscriptionRule,
     merchantToken: Address | undefined
 ): string | null {
-    if (subscriptionStepBy({ subscription }) !== "amount") return null;
     const tokens = new Set(
         rewards.map((reward) =>
             (reward.token ?? merchantToken ?? "default").toLowerCase()
         )
     );
     return tokens.size > 1
-        ? "Amount steps count payments in one reward token: every reward must use the same token"
+        ? "A subscription plan pays in one token: every reward must use the same token"
         : null;
 }
 
@@ -157,7 +156,7 @@ export function validateSubscriptionRule(
     }
     const sizeError =
         validateStepSize(subscription) ??
-        validateSingleToken(rewards, subscription, merchantToken);
+        validateSingleToken(rewards, merchantToken);
     if (sizeError) return sizeError;
     for (const reward of rewards) {
         const error =
@@ -169,34 +168,60 @@ export function validateSubscriptionRule(
     return validateNoOverlap(rewards) ?? validatePaidFromFirstStep(rewards);
 }
 
-/** What one plan reserves up front: its fixed steps, and its capped percentage steps at their cap. */
-function reservedUpFront(rewards: RewardDefinition[]): number {
-    return roundAmount(
-        rewards.reduce((sum, reward) => {
-            const { cycles } = reward;
-            if (!cycles) return sum;
-            const steps = cycles.to - cycles.from + 1;
-            switch (reward.amountType) {
-                case "fixed":
-                    return sum + reward.amount * steps;
-                case "percentage":
-                    return sum + (reward.maxAmount ?? 0) * steps;
-                default:
-                    return sum;
-            }
-        }, 0)
-    );
+/** The known basis of a percentage step; undefined when it is priced on a payment not made yet. */
+function exactStepBasis(
+    step: number,
+    subscription: SubscriptionRule
+): number | undefined {
+    return stepBasis(step, subscription) === "step"
+        ? subscription.stepAmount
+        : undefined;
 }
 
-/** A percentage step without a cap has no known cost, so the budget check counts it as nothing. */
+function reservedForStep(
+    reward: RewardDefinition,
+    step: number,
+    subscription: SubscriptionRule
+): number {
+    switch (reward.amountType) {
+        case "fixed":
+            return reward.amount;
+        case "percentage": {
+            const basis = exactStepBasis(step, subscription);
+            return basis === undefined
+                ? (reward.maxAmount ?? 0)
+                : percentageOfStepAmount(reward, basis);
+        }
+        default:
+            return 0;
+    }
+}
+
+/** What one plan reserves up front: fixed and exact amount steps in full, payment-priced percentages at their cap. */
+function reservedUpFront(
+    rewards: RewardDefinition[],
+    subscription: SubscriptionRule
+): number {
+    let sum = 0;
+    for (const reward of rewards) {
+        const { cycles } = reward;
+        if (!cycles) continue;
+        for (let step = cycles.from; step <= cycles.to; step++) {
+            sum += reservedForStep(reward, step, subscription);
+        }
+    }
+    return roundAmount(sum);
+}
+
+/** A payment-priced percentage step without a cap has no known cost, so the budget check counts it as nothing. */
 export function hasUncappedPlanSteps(rule: CampaignRuleDefinition): boolean {
-    return (
-        rule.subscription !== undefined &&
-        (rule.rewards ?? []).some(
-            (reward) =>
-                reward.amountType === "percentage" &&
-                reward.maxAmount === undefined
-        )
+    const { subscription } = rule;
+    if (!subscription) return false;
+    return (rule.rewards ?? []).some(
+        (reward) =>
+            reward.amountType === "percentage" &&
+            reward.maxAmount === undefined &&
+            exactStepBasis(reward.cycles?.from ?? 1, subscription) === undefined
     );
 }
 
@@ -210,7 +235,7 @@ export function validateSubscriptionBudget(
     budgetConfig: BudgetConfig
 ): string | null {
     if (!rule.subscription) return null;
-    const needed = reservedUpFront(rule.rewards ?? []);
+    const needed = reservedUpFront(rule.rewards ?? [], rule.subscription);
     const short = budgetConfig.find((budget) => budget.amount < needed);
     return short
         ? `Budget "${short.label}" cannot hold one subscription plan: ${needed} is reserved up front`

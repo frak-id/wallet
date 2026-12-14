@@ -40,6 +40,19 @@ export function isReleasedUnsettled(row: AssetLogSelect): boolean {
     return row.releasedAt !== null && PAYABLE.has(row.status);
 }
 
+/** A released, unpaid step that the paid cycles now give to another cycle than the one it was released for. */
+export function isMisattributed(
+    row: AssetLogSelect,
+    stepCycles: StepCycle[]
+): boolean {
+    const stepCycle = stepCycles[(row.planStep ?? 0) - 1];
+    return (
+        isReleasedUnsettled(row) &&
+        stepCycle !== undefined &&
+        stepCycle.cycle.interactionLogId !== row.planCycleId
+    );
+}
+
 export function inactivityDaysOf(rule: {
     subscription?: { inactivityDays?: number };
 }): number {

@@ -336,12 +336,31 @@ describe("validateSubscriptionRule: amount steps", () => {
         expect(validateSubscriptionRule(mixed, B)).toContain("same token");
     });
 
-    it("lets cycle steps mix tokens", () => {
+    it.each([
+        {},
+        { stepBy: "cycle" as const },
+        { stepBy: "duration" as const, stepDays: 30 },
+    ])("rejects mixed tokens when stepping by $stepBy", (subscription) => {
         expect(
             validateSubscriptionRule(
-                rule([token(A), { ...token(B), recipient: "referrer" }])
+                rule([token(A), { ...token(B), recipient: "referrer" }], {
+                    subscription,
+                })
             )
-        ).toBeNull();
+        ).toBe(
+            "A subscription plan pays in one token: every reward must use the same token"
+        );
+    });
+
+    it("rejects one recipient's ranges paid in different tokens", () => {
+        expect(
+            validateSubscriptionRule(
+                rule([
+                    { ...fixed("referee", { from: 1, to: 1 }), token: A },
+                    { ...fixed("referee", { from: 2, to: 3 }), token: B },
+                ])
+            )
+        ).toContain("same token");
     });
 });
 
@@ -370,6 +389,38 @@ describe("hasUncappedPlanSteps", () => {
                 rule([percentage()], { subscription: undefined })
             )
         ).toBe(false);
+    });
+
+    it("flags only the payment-priced first step of an amount plan", () => {
+        const amountPlan = { stepBy: "amount" as const, stepAmount: 30 };
+        const later: RewardDefinition = {
+            ...percentage(),
+            cycles: { from: 2, to: 5 },
+        };
+
+        expect(
+            hasUncappedPlanSteps(
+                rule([percentage()], { subscription: amountPlan })
+            )
+        ).toBe(true);
+        expect(
+            hasUncappedPlanSteps(
+                rule([fixed("referee", { from: 1, to: 1 }), later], {
+                    subscription: amountPlan,
+                })
+            )
+        ).toBe(false);
+    });
+
+    it("flags the later uncapped steps of a cycle plan", () => {
+        expect(
+            hasUncappedPlanSteps(
+                rule([
+                    fixed("referee", { from: 1, to: 1 }),
+                    { ...percentage(), cycles: { from: 2, to: 5 } },
+                ])
+            )
+        ).toBe(true);
     });
 });
 
@@ -419,6 +470,109 @@ describe("validateSubscriptionBudget", () => {
         expect(
             validateSubscriptionBudget(rule([percentage()]), budget(1))
         ).toBeNull();
+    });
+
+    describe("amount plans", () => {
+        const amountPlan = { stepBy: "amount" as const, stepAmount: 30 };
+        const percentage = (
+            over: Partial<{
+                percent: number;
+                minAmount: number;
+                maxAmount: number;
+            }>,
+            cycles: { from: number; to: number }
+        ): RewardDefinition => ({
+            recipient: "referrer",
+            type: "token",
+            amountType: "percentage",
+            percent: 10,
+            percentOf: "purchase_amount",
+            cycles,
+            ...over,
+        });
+
+        it("reserves the exact later steps, as plan creation prices them", () => {
+            const plan = rule([percentage({}, { from: 1, to: 3 })], {
+                subscription: amountPlan,
+            });
+
+            expect(validateSubscriptionBudget(plan, budget(5))).toContain(
+                "6 is reserved up front"
+            );
+            expect(validateSubscriptionBudget(plan, budget(6))).toBeNull();
+        });
+
+        it("applies the cap to an exact step, as plan creation does", () => {
+            const plan = rule(
+                [
+                    fixed("referrer", { from: 1, to: 1 }),
+                    percentage(
+                        { percent: 50, maxAmount: 5 },
+                        { from: 2, to: 2 }
+                    ),
+                ],
+                { subscription: amountPlan }
+            );
+
+            expect(validateSubscriptionBudget(plan, budget(9))).toContain(
+                "10 is reserved up front"
+            );
+        });
+
+        it("applies the minimum to an exact step", () => {
+            const plan = rule(
+                [
+                    fixed("referrer", { from: 1, to: 1 }),
+                    percentage(
+                        { percent: 1, minAmount: 2 },
+                        { from: 2, to: 4 }
+                    ),
+                ],
+                { subscription: amountPlan }
+            );
+
+            expect(validateSubscriptionBudget(plan, budget(10))).toContain(
+                "11 is reserved up front"
+            );
+        });
+
+        it("counts a capped first step at its cap and the exact later steps in full", () => {
+            const plan = rule(
+                [percentage({ maxAmount: 4 }, { from: 1, to: 3 })],
+                { subscription: amountPlan }
+            );
+
+            expect(validateSubscriptionBudget(plan, budget(9))).toContain(
+                "10 is reserved up front"
+            );
+        });
+
+        it("demands 70 for 1 on step 1 then 10 percent of 30 on steps 2 to 24", () => {
+            const plan = rule(
+                [
+                    {
+                        ...fixed("referrer", { from: 1, to: 1 }),
+                        amount: 1,
+                    },
+                    percentage({}, { from: 2, to: 24 }),
+                ],
+                { subscription: amountPlan }
+            );
+
+            expect(validateSubscriptionBudget(plan, budget(69))).toContain(
+                "70 is reserved up front"
+            );
+            expect(validateSubscriptionBudget(plan, budget(70))).toBeNull();
+        });
+
+        it("keeps a cycle plan's later percentage steps at their cap", () => {
+            const plan = rule([
+                fixed("referrer", { from: 1, to: 1 }),
+                percentage({}, { from: 2, to: 24 }),
+            ]);
+
+            expect(validateSubscriptionBudget(plan, budget(5))).toBeNull();
+        });
     });
 
     it("leaves a campaign without a plan alone", () => {

@@ -196,6 +196,7 @@ export class PurchaseLinkingOrchestrator {
             cancelled: isCancelled,
             subscription: purchase.subscription,
             createdAt: purchase.createdAt ?? undefined,
+            orderedAt: purchase.orderedAt,
         });
 
         if (interactionLogId) {

@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Elysia } from "elysia";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+    resetMockBusinessSession,
+    setMockBusinessSession,
+} from "../../../../test/mock/common";
+import { CampaignContext } from "../../../domain/campaign";
+import { MerchantContext } from "../../../domain/merchant";
+import { PurchasesContext } from "../../../domain/purchases/context";
 import {
     merchantCampaignsRoutes,
     resolveRewardToken,
@@ -78,6 +85,188 @@ describe("campaign mutation without a session", () => {
     ])("rejects an anonymous %s %s", async (method, path) => {
         const response = await request(method, path);
         expect(response.status).toBe(401);
+    });
+});
+
+describe("POST /:campaignId/publish", () => {
+    const app = new Elysia().use(merchantCampaignsRoutes);
+    const fixedReward = {
+        recipient: "referrer" as const,
+        type: "token" as const,
+        amountType: "fixed" as const,
+        amount: 5,
+    };
+    const campaign = (subscription: boolean) => ({
+        id: CAMPAIGN_ID,
+        merchantId: MERCHANT_ID,
+        name: "Plan",
+        status: "draft" as const,
+        priority: 0,
+        rule: {
+            trigger: "purchase" as const,
+            conditions: [],
+            rewards: [
+                subscription
+                    ? { ...fixedReward, cycles: { from: 1, to: 3 } }
+                    : fixedReward,
+            ],
+            ...(subscription ? { subscription: {} } : {}),
+        },
+        metadata: null,
+        budgetConfig: null,
+        budgetUsed: null,
+        expiresAt: null,
+        publishedAt: null,
+        createdAt: new Date("2026-12-01T00:00:00Z"),
+        updatedAt: new Date("2026-12-01T00:00:00Z"),
+    });
+
+    function setup({
+        subscription,
+        provider,
+        lastError = null,
+    }: {
+        subscription: boolean;
+        provider: "recharge" | null;
+        lastError?: { at: string } | null;
+    }) {
+        setMockBusinessSession({
+            wallet: "0x0000000000000000000000000000000000000003",
+        });
+        vi.spyOn(
+            MerchantContext.repositories.merchant,
+            "findById"
+        ).mockResolvedValue(null);
+        vi.spyOn(
+            CampaignContext.services.management,
+            "getById"
+        ).mockResolvedValue(campaign(subscription) as never);
+        const publish = vi
+            .spyOn(CampaignContext.services.management, "publish")
+            .mockResolvedValue({
+                ...campaign(subscription),
+                status: "active",
+            } as never);
+        const getWebhook = vi
+            .spyOn(
+                PurchasesContext.repositories.purchase,
+                "getWebhookByMerchantId"
+            )
+            .mockResolvedValue(null);
+        vi.spyOn(
+            PurchasesContext.services.subscriptionConnection,
+            "statusOf"
+        ).mockReturnValue({
+            provider,
+            lastError,
+            disconnectedAt: null,
+        });
+        return { publish, getWebhook };
+    }
+
+    const publishRequest = () =>
+        app.handle(
+            new Request(
+                `http://localhost/${MERCHANT_ID}/campaigns/${CAMPAIGN_ID}/publish`,
+                {
+                    method: "POST",
+                    headers: { "x-business-auth": "valid-token" },
+                }
+            )
+        );
+
+    const resumeRequest = () =>
+        app.handle(
+            new Request(
+                `http://localhost/${MERCHANT_ID}/campaigns/${CAMPAIGN_ID}/resume`,
+                {
+                    method: "POST",
+                    headers: { "x-business-auth": "valid-token" },
+                }
+            )
+        );
+
+    afterEach(() => {
+        resetMockBusinessSession();
+        vi.restoreAllMocks();
+    });
+
+    it("refuses to resume a subscription campaign whose provider was disconnected", async () => {
+        setup({ subscription: true, provider: null });
+        const resume = vi.spyOn(CampaignContext.services.management, "resume");
+
+        const response = await resumeRequest();
+
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({
+            code: "SUBSCRIPTION_PROVIDER_REQUIRED",
+        });
+        expect(resume).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { name: "a subscription campaign with a provider", subscription: true },
+        { name: "a regular campaign without one", subscription: false },
+    ])("resumes $name", async ({ subscription }) => {
+        setup({ subscription, provider: subscription ? "recharge" : null });
+        const resume = vi
+            .spyOn(CampaignContext.services.management, "resume")
+            .mockResolvedValue({
+                ...campaign(subscription),
+                status: "active",
+            } as never);
+
+        const response = await resumeRequest();
+
+        expect(response.status).toBe(200);
+        expect(resume).toHaveBeenCalledWith(CAMPAIGN_ID);
+    });
+
+    it("refuses a subscription campaign while no provider is connected", async () => {
+        const { publish } = setup({ subscription: true, provider: null });
+
+        const response = await publishRequest();
+
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({
+            code: "SUBSCRIPTION_PROVIDER_REQUIRED",
+        });
+        expect(publish).not.toHaveBeenCalled();
+    });
+
+    it("publishes a subscription campaign once a provider is connected", async () => {
+        const { publish } = setup({ subscription: true, provider: "recharge" });
+
+        const response = await publishRequest();
+
+        expect(response.status).toBe(200);
+        expect(publish).toHaveBeenCalledWith(CAMPAIGN_ID, undefined);
+    });
+
+    it("publishes a subscription campaign whose rejected token awaits repair", async () => {
+        const { publish } = setup({
+            subscription: true,
+            provider: "recharge",
+            lastError: { at: "2026-12-01T00:00:00.000Z" },
+        });
+
+        const response = await publishRequest();
+
+        expect(response.status).toBe(200);
+        expect(publish).toHaveBeenCalled();
+    });
+
+    it("publishes a regular campaign without looking at the provider", async () => {
+        const { publish, getWebhook } = setup({
+            subscription: false,
+            provider: null,
+        });
+
+        const response = await publishRequest();
+
+        expect(response.status).toBe(200);
+        expect(publish).toHaveBeenCalled();
+        expect(getWebhook).not.toHaveBeenCalled();
     });
 });
 

@@ -138,6 +138,8 @@ export type TerminatedReward = {
     campaignRuleId: string | null;
     promotionId: string | null;
     amount: string;
+    /** When its campaign budget was reserved. */
+    createdAt: Date;
 };
 
 export class AssetLogRepository {
@@ -499,10 +501,15 @@ export class AssetLogRepository {
     /**
      * Release held rewards. Each stays unpaid until its `availableAt` (if
      * later) and payable for at least `graceMs` after that. A reward already
-     * past its expiry stays expired.
+     * past its expiry stays expired. `planCycleId` records the paid cycle a
+     * plan step is released for.
      */
     async releaseHeld(
-        items: { id: string; availableAt: Date | null }[],
+        items: {
+            id: string;
+            availableAt: Date | null;
+            planCycleId?: string;
+        }[],
         graceMs: number,
         runner: PgRunner = db
     ): Promise<string[]> {
@@ -510,18 +517,23 @@ export class AssetLogRepository {
 
         const now = new Date();
         const rows = JSON.stringify(
-            items.map(({ id, availableAt }) => ({ id, ready_at: availableAt }))
+            items.map(({ id, availableAt, planCycleId }) => ({
+                id,
+                ready_at: availableAt,
+                cycle_id: planCycleId ?? null,
+            }))
         );
         const opensAt = sql`GREATEST(${assetLogsTable.availableAt}, v.ready_at)`;
         const results = await runner
             .update(assetLogsTable)
             .set({
                 releasedAt: now,
+                planCycleId: sql`v.cycle_id`,
                 availableAt: opensAt,
                 expiresAt: sql`GREATEST(${assetLogsTable.expiresAt}, GREATEST(${opensAt}, ${now.toISOString()}::timestamp) + ${graceMs} * interval '1 millisecond')`,
             })
             .from(
-                sql`jsonb_to_recordset(${rows}::jsonb) AS v(id uuid, ready_at timestamp)`
+                sql`jsonb_to_recordset(${rows}::jsonb) AS v(id uuid, ready_at timestamp, cycle_id uuid)`
             )
             .where(
                 and(
@@ -549,7 +561,7 @@ export class AssetLogRepository {
 
         const results = await runner
             .update(assetLogsTable)
-            .set({ releasedAt: null, heldAt: new Date() })
+            .set({ releasedAt: null, planCycleId: null, heldAt: new Date() })
             .where(
                 and(
                     inArray(assetLogsTable.id, ids),
@@ -616,6 +628,7 @@ export class AssetLogRepository {
                 campaignRuleId: assetLogsTable.campaignRuleId,
                 promotionId: assetLogsTable.promotionId,
                 amount: assetLogsTable.amount,
+                createdAt: assetLogsTable.createdAt,
             });
 
         return rows;
@@ -794,6 +807,7 @@ export class AssetLogRepository {
                 campaignRuleId: assetLogsTable.campaignRuleId,
                 promotionId: assetLogsTable.promotionId,
                 amount: assetLogsTable.amount,
+                createdAt: assetLogsTable.createdAt,
                 identityGroupId: assetLogsTable.identityGroupId,
                 planStep: assetLogsTable.planStep,
                 releasedAt: assetLogsTable.releasedAt,
@@ -874,7 +888,7 @@ export class AssetLogRepository {
             .where(where);
     }
 
-    /** Per-token totals of the group's live rewards not on-chain yet: locked, pending, being pushed or waiting on funding. Reserved plan steps are not counted until earned. */
+    /** Per-token totals of the group's live rewards not on-chain yet: locked, pending, being pushed or waiting on funding, upcoming plan steps included. */
     async sumUnpaidByIdentityGroup(
         identityGroupId: string
     ): Promise<Array<{ tokenAddress: Address; total: string }>> {
@@ -894,8 +908,7 @@ export class AssetLogRepository {
                         "processing",
                         "bank_depleted",
                     ]),
-                    isNotNull(assetLogsTable.tokenAddress),
-                    sql`NOT ${unearnedPlanStep}`
+                    isNotNull(assetLogsTable.tokenAddress)
                 )
             )
             .groupBy(assetLogsTable.tokenAddress) as Promise<

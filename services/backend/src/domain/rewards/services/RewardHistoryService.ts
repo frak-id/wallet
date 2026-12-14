@@ -207,10 +207,10 @@ export class RewardHistoryService {
             if (unlocking.includes("bank_depleted")) return "bank_depleted";
             return "pending";
         }
-        if (plan.stepsEarned > 0) return "settled";
         if (plan.steps.some((step) => step.status === "upcoming")) {
             return "locked";
         }
+        if (plan.stepsEarned > 0) return "settled";
         return rows.some((row) => row.status === "cancelled")
             ? "cancelled"
             : "expired";

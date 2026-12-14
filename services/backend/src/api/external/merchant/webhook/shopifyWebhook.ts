@@ -9,9 +9,10 @@ import {
     toPurchaseItem,
 } from "../../../../domain/purchases";
 import { PurchasesContext } from "../../../../domain/purchases/context";
-import type {
-    OrderFinancialStatus,
-    ShopifyOrderUpdateWebhookDto,
+import {
+    type OrderFinancialStatus,
+    type ShopifyOrderUpdateWebhookDto,
+    shopifyNoteAttributes,
 } from "../../../../domain/purchases/dto/ShopifyWebhook";
 import { OrchestrationContext } from "../../../../orchestration/context";
 import { resolveAndVerifyWebhook } from "./resolveAndVerifyWebhook";
@@ -102,9 +103,11 @@ export const shopifyWebhook = new Elysia()
             );
 
             // Extract frak-client-id from cart note_attributes for ad-blocker-resistant identity linking
-            const frakClientId = webhookData.note_attributes?.find(
+            const clientIdNote = shopifyNoteAttributes(webhookData).find(
                 (attr) => attr.name === "_frak-client-id"
             )?.value;
+            const frakClientId =
+                typeof clientIdNote === "string" ? clientIdNote : undefined;
 
             log.debug(
                 {
@@ -117,7 +120,11 @@ export const shopifyWebhook = new Elysia()
                 "Handling new shopify webhook event"
             );
 
-            const externalCustomerId = webhookData.customer?.id?.toString();
+            const customerId: unknown = webhookData.customer?.id;
+            const externalCustomerId =
+                typeof customerId === "number" || typeof customerId === "string"
+                    ? String(customerId)
+                    : undefined;
             if (!externalCustomerId) {
                 log.warn(
                     {
@@ -130,7 +137,7 @@ export const shopifyWebhook = new Elysia()
             }
 
             const renewalSignal = hasRenewalSignal(webhookData);
-            const subscription = await pendingSubscription({
+            const pending = await pendingSubscription({
                 provider:
                     PurchasesContext.services.subscriptionConnection.trackedProvider(
                         resolved.webhook,
@@ -158,7 +165,8 @@ export const shopifyWebhook = new Elysia()
                         status: purchaseStatus,
                         totalPrice: webhookData.total_price,
                         currencyCode: webhookData.currency,
-                        subscription,
+                        orderedAt: parseOrderTime(webhookData.created_at),
+                        subscription: pending?.subscription,
                     },
                     purchaseItems: webhookData.line_items.map((item) =>
                         toPurchaseItem({
@@ -177,6 +185,7 @@ export const shopifyWebhook = new Elysia()
                     merchantId: resolved.merchantId,
                     clientId: frakClientId,
                     skipAttribution: renewalSignal,
+                    subscriptionSignal: pending?.signal,
                 }
             );
 
@@ -209,6 +218,12 @@ function lineTotalPaid(
         price * quantity - sumLineAmounts(item.discount_allocations);
     const tax = taxesIncluded ? 0 : sumLineAmounts(item.tax_lines);
     return formatLineAmount(discounted + tax);
+}
+
+/** An unparseable time is dropped: storing it would fail every redelivery of the order. */
+function parseOrderTime(createdAt: string | undefined): Date | undefined {
+    const time = new Date(createdAt ?? "");
+    return Number.isNaN(time.getTime()) ? undefined : time;
 }
 
 function mapFinancialStatus(

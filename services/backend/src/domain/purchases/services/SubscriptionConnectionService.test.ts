@@ -39,7 +39,7 @@ function setup(options: {
     const resolver = {
         provider: "recharge",
         verifyToken: vi.fn().mockResolvedValue(options.check ?? "valid"),
-        resolve: vi.fn(),
+        resolveBatch: vi.fn(),
     } satisfies SubscriptionResolver;
     const cipher = new SubscriptionCredentialsCipher(
         new AdminWalletsRepository()

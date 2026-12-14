@@ -1,4 +1,3 @@
-import { sumAmountsBy } from "@backend-utils";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import { db, type PgTx } from "../../../infrastructure/persistence/postgres";
@@ -88,19 +87,18 @@ export function hasRemainingBudget(
     ).canConsume;
 }
 
+/** Budget to hand back. Without `reservedAt`, it was reserved in the window that is running. */
+export type BudgetRelease = { amount: number; reservedAt?: Date };
+
 /**
- * Reverse a prior budget consumption. Mirrors the window-reset rule in
- * {@link processBudgetUsed}: for a time-windowed budget whose window has
- * already elapsed (`resetAt < now`), the amount being restored was spent in
- * that now-expired window, so the window is reset to zero rather than deducted
- * — subtracting would eat into the fresh window and under-count its real
- * usage, letting more rewards through than the cap allows. Non-windowed (or
- * still-current) budgets simply subtract, clamped at zero.
+ * Reverse prior budget consumptions. A windowed budget only takes back what
+ * its running window reserved: an amount from an earlier window was never
+ * counted in this one, and subtracting it would let the cap be exceeded.
  */
 export function processBudgetRestore(
     config: BudgetConfig,
     used: BudgetUsed,
-    amount: number
+    releases: BudgetRelease[]
 ): BudgetUsed {
     const now = new Date().toISOString();
     const updatedUsed: BudgetUsed = { ...used };
@@ -109,18 +107,31 @@ export function processBudgetRestore(
         const current = updatedUsed[budget.label];
         if (!current) continue;
 
-        if (
-            budget.durationInSeconds !== null &&
-            current.resetAt &&
-            current.resetAt < now
-        ) {
+        const windowMs =
+            budget.durationInSeconds !== null && current.resetAt
+                ? budget.durationInSeconds * 1000
+                : null;
+        if (windowMs !== null && current.resetAt && current.resetAt < now) {
             updatedUsed[budget.label] = {
                 used: 0,
-                resetAt: computeNextResetAt(budget.durationInSeconds),
+                resetAt: computeNextResetAt(windowMs / 1000),
             };
             continue;
         }
 
+        const windowStart =
+            windowMs !== null && current.resetAt
+                ? Date.parse(current.resetAt) - windowMs
+                : null;
+        const amount = releases.reduce(
+            (sum, release) =>
+                windowStart !== null &&
+                release.reservedAt &&
+                release.reservedAt.getTime() < windowStart
+                    ? sum
+                    : sum + release.amount,
+            0
+        );
         updatedUsed[budget.label] = {
             ...current,
             used: Math.max(0, current.used - amount),
@@ -359,12 +370,12 @@ export class CampaignRuleRepository {
 
     async restoreBudget(
         campaignRuleId: string,
-        amount: number,
+        releases: BudgetRelease[],
         tx?: PgTx
     ): Promise<void> {
-        if (tx) return this.restoreBudgetIn(tx, campaignRuleId, amount);
+        if (tx) return this.restoreBudgetIn(tx, campaignRuleId, releases);
         await db.transaction((inner) =>
-            this.restoreBudgetIn(inner, campaignRuleId, amount)
+            this.restoreBudgetIn(inner, campaignRuleId, releases)
         );
     }
 
@@ -423,7 +434,7 @@ export class CampaignRuleRepository {
     private async restoreBudgetIn(
         tx: PgTx,
         campaignRuleId: string,
-        amount: number
+        releases: BudgetRelease[]
     ): Promise<void> {
         const [campaign] = await tx
             .select({
@@ -442,7 +453,7 @@ export class CampaignRuleRepository {
         const updatedUsed = processBudgetRestore(
             campaign.budgetConfig,
             campaign.budgetUsed ?? {},
-            amount
+            releases
         );
 
         await tx
@@ -455,30 +466,42 @@ export class CampaignRuleRepository {
     }
 
     /**
-     * Restore campaign budget for a batch of terminated rewards. Sums amounts
-     * per `campaignRuleId` and applies a single restore call per campaign.
-     *
-     * Rewards without a `campaignRuleId` are silently ignored. Returns the
-     * total amount restored per campaign for logging.
+     * Restore campaign budget for a batch of terminated rewards, one restore
+     * call per campaign; a reward without a campaign is ignored.
+     * @returns The amount handed back per campaign, for logging.
      */
     async restoreBudgetsBatch(
-        rewards: { campaignRuleId: string | null; amount: string }[]
+        rewards: {
+            campaignRuleId: string | null;
+            amount: string;
+            createdAt: Date;
+        }[]
     ): Promise<Record<string, number>> {
-        const amountsByCampaign = sumAmountsBy(
-            rewards,
-            (reward) => reward.campaignRuleId
-        );
+        const releasesByCampaign = new Map<string, BudgetRelease[]>();
+        for (const reward of rewards) {
+            if (!reward.campaignRuleId) continue;
+            const releases =
+                releasesByCampaign.get(reward.campaignRuleId) ?? [];
+            releases.push({
+                amount: Number.parseFloat(reward.amount),
+                reservedAt: reward.createdAt,
+            });
+            releasesByCampaign.set(reward.campaignRuleId, releases);
+        }
 
         // Chunked to bound fan-out: an unbounded `Promise.all` here could
         // open one connection per campaign and exhaust the shared pool.
         const restored: Record<string, number> = {};
-        const entries = [...amountsByCampaign];
+        const entries = [...releasesByCampaign];
         for (let i = 0; i < entries.length; i += RESTORE_BUDGET_CONCURRENCY) {
             const chunk = entries.slice(i, i + RESTORE_BUDGET_CONCURRENCY);
             await Promise.all(
-                chunk.map(async ([campaignRuleId, amount]) => {
-                    await this.restoreBudget(campaignRuleId, amount);
-                    restored[campaignRuleId] = amount;
+                chunk.map(async ([campaignRuleId, releases]) => {
+                    await this.restoreBudget(campaignRuleId, releases);
+                    restored[campaignRuleId] = releases.reduce(
+                        (sum, release) => sum + release.amount,
+                        0
+                    );
                 })
             );
         }

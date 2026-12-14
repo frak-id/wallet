@@ -1,5 +1,5 @@
 {
-    "id": "7b659ab0-d43a-4168-85e8-baa640025290",
+    "id": "64e12f27-18b9-4b05-8772-3c5cf80146a1",
     "prevId": "bc9050a2-4863-4f48-a46f-f67049735db2",
     "version": "7",
     "dialect": "postgresql",
@@ -3999,6 +3999,12 @@
                     "notNull": false,
                     "default": "now()"
                 },
+                "ordered_at": {
+                    "name": "ordered_at",
+                    "type": "timestamp with time zone",
+                    "primaryKey": false,
+                    "notNull": false
+                },
                 "identity_group_id": {
                     "name": "identity_group_id",
                     "type": "uuid",
@@ -4379,6 +4385,12 @@
                 "plan_step": {
                     "name": "plan_step",
                     "type": "integer",
+                    "primaryKey": false,
+                    "notNull": false
+                },
+                "plan_cycle_id": {
+                    "name": "plan_cycle_id",
+                    "type": "uuid",
                     "primaryKey": false,
                     "notNull": false
                 }

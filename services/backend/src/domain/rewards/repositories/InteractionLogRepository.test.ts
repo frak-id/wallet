@@ -89,13 +89,6 @@ describe("InteractionLogRepository", () => {
         expect(closed).toBe(false);
     });
 
-    it("clears processed_at to reopen an interaction", async () => {
-        await repository.reopen("interaction-1");
-
-        expect(lastSql()).toContain('set "processed_at" = $1');
-        expect(unsafe.mock.calls.at(-1)?.[1]).toEqual([null, "interaction-1"]);
-    });
-
     it("reopens only processed, uncancelled checkouts of the group and reports how many", async () => {
         unsafe.mockReturnValue({ values: async () => [["a"], ["b"]] });
 
