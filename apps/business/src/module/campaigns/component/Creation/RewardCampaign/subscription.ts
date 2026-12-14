@@ -524,27 +524,65 @@ export function planTotalLabels(
     };
 }
 
-/** The cost of one stored plan in money, Frak's commission included; `undefined` unless every reward is a fixed amount. */
-export function storedPlanCpa(
-    rewards: readonly RewardDefinition[]
+type StoredPlan = Pick<CampaignRuleDefinition, "rewards" | "subscription">;
+
+/** The basis a later amount step pays a percentage of; `undefined` when the step is priced on a payment. */
+function exactStepBasis(
+    step: number,
+    subscription: StoredPlan["subscription"]
 ): number | undefined {
-    let pool = 0;
-    for (const reward of rewards) {
-        if (reward.amountType !== "fixed" || !reward.cycles) return undefined;
-        pool += reward.amount * (reward.cycles.to - reward.cycles.from + 1);
-    }
-    return pool > 0 ? roundTo(pool / REWARDS_SHARE) : undefined;
+    return step > 1 && subscription?.stepBy === "amount"
+        ? subscription.stepAmount
+        : undefined;
 }
 
-/** Whether a stored plan has a step paying a percentage with no maximum: no estimate can price it. */
-export function hasUncappedPercentStep(
-    rewards: readonly RewardDefinition[]
-): boolean {
+/** The backend's amount precision (`roundAmount`). */
+const RESERVE_DECIMALS = 6;
+
+/** What one plan step reserves, as the publish check counts it: a percentage of a future payment at its cap, or nothing. */
+function reservedForStep(
+    reward: RewardDefinition,
+    step: number,
+    subscription: StoredPlan["subscription"]
+): number {
+    if (reward.amountType === "fixed") return reward.amount;
+    if (reward.amountType !== "percentage") return 0;
+    const basis = exactStepBasis(step, subscription);
+    if (basis === undefined) return reward.maxAmount ?? 0;
+    let amount = (basis * reward.percent) / 100;
+    if (reward.minAmount !== undefined)
+        amount = Math.max(amount, reward.minAmount);
+    if (reward.maxAmount !== undefined)
+        amount = Math.min(amount, reward.maxAmount);
+    return roundTo(amount, RESERVE_DECIMALS);
+}
+
+/** What one stored plan reserves from the budget, as the publish check counts it; `undefined` when it reserves nothing. */
+export function storedPlanReserve({
+    rewards,
+    subscription,
+}: StoredPlan): number | undefined {
+    let pool = 0;
+    for (const reward of rewards) {
+        if (!reward.cycles) return undefined;
+        for (let step = reward.cycles.from; step <= reward.cycles.to; step++) {
+            pool += reservedForStep(reward, step, subscription);
+        }
+    }
+    return pool > 0 ? roundTo(pool, RESERVE_DECIMALS) : undefined;
+}
+
+/** Whether a stored plan has a step paying a percentage of a payment with no maximum: no estimate can price it. */
+export function hasUncappedPercentStep({
+    rewards,
+    subscription,
+}: StoredPlan): boolean {
     return rewards.some(
         (reward) =>
             reward.cycles !== undefined &&
             reward.amountType === "percentage" &&
-            reward.maxAmount === undefined
+            reward.maxAmount === undefined &&
+            exactStepBasis(reward.cycles.from, subscription) === undefined
     );
 }
 

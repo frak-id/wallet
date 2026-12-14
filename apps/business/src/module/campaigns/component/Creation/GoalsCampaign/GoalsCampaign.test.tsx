@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { campaignStore } from "@/stores/campaignStore";
 import { onboardingTourStore } from "@/stores/onboardingTourStore";
@@ -30,6 +36,8 @@ import * as styles from "./goalsCampaign.css";
 import { GoalsCampaign } from "./index";
 
 const REJECTED = "merchantEdit.subscriptionRejected";
+const CHECKING = "campaigns.create.goals.checkingConnection";
+const CONTINUE = "campaigns.create.actions.continue";
 const NOT_CONNECTED =
     "campaigns.create.goals.options.subscription.notConnected";
 
@@ -54,6 +62,15 @@ function renderStep(
         campaignStore.getState().reset();
     });
     return render(<GoalsCampaign />);
+}
+
+function chooseSubscriptionGoal() {
+    act(() =>
+        campaignStore.getState().updateDraft((d) => ({
+            ...d,
+            metadata: { ...d.metadata, goal: "subscription" },
+        }))
+    );
 }
 
 describe("GoalsCampaign subscription goal", () => {
@@ -120,11 +137,30 @@ describe("GoalsCampaign subscription goal", () => {
         ).toContain(styles.dimmed);
     });
 
-    it("leaves the subscription goal open while the merchant is loading", () => {
+    it("locks a new subscription goal, without the hint, while the merchant is loading", () => {
+        renderStep("loading");
+
+        expect(document.getElementById("goal-subscription")).toBeDisabled();
+        expect(screen.queryByText(NOT_CONNECTED)).not.toBeInTheDocument();
+    });
+
+    it("keeps a chosen subscription goal from moving on while the merchant is loading", async () => {
+        chooseSubscriptionGoal();
         renderStep("loading");
 
         expect(document.getElementById("goal-subscription")).toBeEnabled();
-        expect(screen.queryByText(NOT_CONNECTED)).not.toBeInTheDocument();
+        expect(await screen.findByText(CHECKING)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: CONTINUE })).toBeDisabled();
+    });
+
+    it("lets a chosen subscription goal move on once a provider is confirmed", async () => {
+        chooseSubscriptionGoal();
+        renderStep("recharge");
+
+        await waitFor(() =>
+            expect(screen.getByRole("button", { name: CONTINUE })).toBeEnabled()
+        );
+        expect(screen.queryByText(CHECKING)).not.toBeInTheDocument();
     });
 
     it("unlocks the subscription goal once a provider is connected", () => {
@@ -154,12 +190,7 @@ describe("GoalsCampaign subscription goal", () => {
     });
 
     it("keeps an already chosen subscription goal selectable after a disconnect", () => {
-        act(() =>
-            campaignStore.getState().updateDraft((d) => ({
-                ...d,
-                metadata: { ...d.metadata, goal: "subscription" },
-            }))
-        );
+        chooseSubscriptionGoal();
         renderStep(null);
 
         expect(document.getElementById("goal-subscription")).toBeEnabled();

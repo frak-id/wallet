@@ -11,7 +11,7 @@ import {
     planTotalLabels,
     progressionLabel,
     stepMoment,
-    storedPlanCpa,
+    storedPlanReserve,
     visibleIssues,
 } from "./subscription";
 import {
@@ -244,7 +244,7 @@ describe("addedPeriod", () => {
     });
 });
 
-describe("storedPlanCpa", () => {
+describe("storedPlanReserve", () => {
     const fixedReward = (
         recipient: "referrer" | "referee",
         amount: number,
@@ -256,70 +256,179 @@ describe("storedPlanCpa", () => {
         amount,
         cycles,
     });
-
-    it("prices a whole fixed plan with Frak's commission", () => {
-        expect(
-            storedPlanCpa([
-                fixedReward("referrer", 10, { from: 1, to: 1 }),
-                fixedReward("referrer", 5, { from: 2, to: 5 }),
-                fixedReward("referee", 2, { from: 1, to: 5 }),
-            ])
-        ).toBe(50);
-    });
-
-    it("has no money price for a percentage or a plain reward", () => {
-        expect(
-            storedPlanCpa([
-                {
-                    recipient: "referrer",
-                    type: "token",
-                    amountType: "percentage",
-                    percent: 10,
-                    percentOf: "purchase_amount",
-                    cycles: { from: 1, to: 3 },
-                },
-            ])
-        ).toBeUndefined();
-        expect(
-            storedPlanCpa([
-                {
-                    ...fixedReward("referrer", 5, { from: 1, to: 1 }),
-                    cycles: undefined,
-                },
-            ])
-        ).toBeUndefined();
-        expect(storedPlanCpa([])).toBeUndefined();
-    });
-});
-
-describe("hasUncappedPercentStep", () => {
-    const percentReward = (maxAmount?: number): RewardDefinition => ({
+    const percentReward = (
+        cycles: { from: number; to: number },
+        over: { percent?: number; maxAmount?: number } = {}
+    ): RewardDefinition => ({
         recipient: "referrer",
         type: "token",
         amountType: "percentage",
         percent: 10,
         percentOf: "purchase_amount",
-        cycles: { from: 2, to: 5 },
+        cycles,
+        ...over,
+    });
+    const amountPlan = { stepBy: "amount" as const, stepAmount: 30 };
+
+    it("adds up the rewards of a whole fixed plan, without Frak's commission", () => {
+        expect(
+            storedPlanReserve({
+                rewards: [
+                    fixedReward("referrer", 10, { from: 1, to: 1 }),
+                    fixedReward("referrer", 5, { from: 2, to: 5 }),
+                    fixedReward("referee", 2, { from: 1, to: 5 }),
+                ],
+                subscription: {},
+            })
+        ).toBe(40);
+    });
+
+    it("prices the exact later steps of an amount plan, as plan creation does", () => {
+        expect(
+            storedPlanReserve({
+                rewards: [
+                    fixedReward("referrer", 1, { from: 1, to: 1 }),
+                    percentReward({ from: 2, to: 24 }),
+                ],
+                subscription: amountPlan,
+            })
+        ).toBe(70);
+        expect(
+            storedPlanReserve({
+                rewards: [
+                    fixedReward("referrer", 5, { from: 1, to: 1 }),
+                    percentReward(
+                        { from: 2, to: 2 },
+                        { percent: 50, maxAmount: 5 }
+                    ),
+                ],
+                subscription: amountPlan,
+            })
+        ).toBe(10);
+    });
+
+    it("counts a percentage of a future payment at its cap, or at nothing, as the publish check does", () => {
+        expect(
+            storedPlanReserve({
+                rewards: [percentReward({ from: 1, to: 3 }, { maxAmount: 4 })],
+                subscription: {},
+            })
+        ).toBe(12);
+        expect(
+            storedPlanReserve({
+                rewards: [percentReward({ from: 1, to: 3 })],
+                subscription: amountPlan,
+            })
+        ).toBe(6);
+        expect(
+            storedPlanReserve({
+                rewards: [
+                    fixedReward("referrer", 5, { from: 1, to: 1 }),
+                    percentReward({ from: 2, to: 3 }),
+                ],
+                subscription: { stepBy: "cycle" },
+            })
+        ).toBe(5);
+    });
+
+    it("keeps the backend's six decimals", () => {
+        expect(
+            storedPlanReserve({
+                rewards: [
+                    fixedReward("referrer", 1, { from: 1, to: 1 }),
+                    percentReward({ from: 2, to: 4 }, { percent: 0.4 }),
+                ],
+                subscription: { stepBy: "amount", stepAmount: 1 },
+            })
+        ).toBe(1.012);
+    });
+
+    it("reserves nothing for an uncapped payment-priced plan or a plain reward", () => {
+        expect(
+            storedPlanReserve({
+                rewards: [percentReward({ from: 1, to: 3 })],
+                subscription: {},
+            })
+        ).toBeUndefined();
+        expect(
+            storedPlanReserve({
+                rewards: [
+                    {
+                        ...fixedReward("referrer", 5, { from: 1, to: 1 }),
+                        cycles: undefined,
+                    },
+                ],
+                subscription: {},
+            })
+        ).toBeUndefined();
+        expect(
+            storedPlanReserve({ rewards: [], subscription: {} })
+        ).toBeUndefined();
+    });
+});
+
+describe("hasUncappedPercentStep", () => {
+    const percentReward = (
+        maxAmount?: number,
+        cycles = { from: 2, to: 5 }
+    ): RewardDefinition => ({
+        recipient: "referrer",
+        type: "token",
+        amountType: "percentage",
+        percent: 10,
+        percentOf: "purchase_amount",
+        cycles,
         ...(maxAmount === undefined ? {} : { maxAmount }),
     });
 
-    it("flags a plan step paying a percentage with no maximum", () => {
-        expect(hasUncappedPercentStep([percentReward()])).toBe(true);
+    it("flags a cycle step paying a percentage with no maximum", () => {
+        expect(
+            hasUncappedPercentStep({
+                rewards: [percentReward()],
+                subscription: {},
+            })
+        ).toBe(true);
+    });
+
+    it("flags the first step of an amount plan, priced on the checkout", () => {
+        expect(
+            hasUncappedPercentStep({
+                rewards: [percentReward(undefined, { from: 1, to: 5 })],
+                subscription: { stepBy: "amount", stepAmount: 30 },
+            })
+        ).toBe(true);
+    });
+
+    it("leaves the exact later steps of an amount plan alone", () => {
+        expect(
+            hasUncappedPercentStep({
+                rewards: [percentReward()],
+                subscription: { stepBy: "amount", stepAmount: 30 },
+            })
+        ).toBe(false);
     });
 
     it("ignores a capped percentage, a fixed step and a reward outside a plan", () => {
-        expect(hasUncappedPercentStep([percentReward(20)])).toBe(false);
         expect(
-            hasUncappedPercentStep([
-                {
-                    recipient: "referrer",
-                    type: "token",
-                    amountType: "fixed",
-                    amount: 5,
-                    cycles: { from: 1, to: 1 },
-                },
-                { ...percentReward(), cycles: undefined },
-            ])
+            hasUncappedPercentStep({
+                rewards: [percentReward(20)],
+                subscription: {},
+            })
+        ).toBe(false);
+        expect(
+            hasUncappedPercentStep({
+                rewards: [
+                    {
+                        recipient: "referrer",
+                        type: "token",
+                        amountType: "fixed",
+                        amount: 5,
+                        cycles: { from: 1, to: 1 },
+                    },
+                    { ...percentReward(), cycles: undefined },
+                ],
+                subscription: {},
+            })
         ).toBe(false);
     });
 });

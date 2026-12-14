@@ -139,6 +139,7 @@ export default interface Resources {
         "errorDelete": "The campaign was not deleted. Try again. If it keeps failing, email hello@frak-labs.com.",
         "errorPause": "The campaign was not paused. Try again. If it keeps failing, email hello@frak-labs.com.",
         "errorResume": "The campaign was not resumed. Try again. If it keeps failing, email hello@frak-labs.com.",
+        "errorResumeProvider": "Connect Recharge before resuming a subscription campaign: open the “Connections” tab of your store, connect Recharge, then select “Resume” again.",
         "newCampaign": "Create campaign",
         "pause": "Pause",
         "pauseTitle": "Pause campaign",
@@ -253,9 +254,9 @@ export default interface Resources {
             "monthly": "Per month",
             "weekly": "Per week"
           },
-          "planBelowCap": "This budget ({{cap}}) is below the cost of one plan ({{cost}}), so no new subscriber can be rewarded. Raise the budget amount.",
-          "planCost_one": "A plan costs {{cost}} per subscriber: this budget covers {{count}} new subscriber ({{period}}).",
-          "planCost_other": "A plan costs {{cost}} per subscriber: this budget covers {{count}} new subscribers ({{period}}).",
+          "planBelowCap": "This budget ({{cap}}) is below the rewards of one plan ({{cost}}), so no new subscriber can be rewarded. Raise the budget amount.",
+          "planCost_one": "A plan sets aside {{cost}} of rewards per subscriber: this budget covers {{count}} new subscriber ({{period}}).",
+          "planCost_other": "A plan sets aside {{cost}} of rewards per subscriber: this budget covers {{count}} new subscribers ({{period}}).",
           "schedule": {
             "datePlaceholder": "dd/mm/yyyy",
             "description": "Choose when the campaign starts. You can also set an end date.",
@@ -282,8 +283,8 @@ export default interface Resources {
               "title": "Start on a date"
             }
           },
-          "subscriptionReserve": "For each new subscriber, the cost of the whole plan is set aside from this budget right away: every reward for the ambassador and the referred customer, plus Frak’s commission. Rewards that expire before they are paid go back to the budget.",
-          "uncappedPercent": "Some plan rewards pay a percentage with no maximum. Their cost depends on each payment, so it is not part of the plan cost and is not set aside for each subscriber. Leave some margin in your budget."
+          "subscriptionReserve": "For each new subscriber, the rewards of the whole plan are set aside from this budget right away: every reward for the ambassador and the referred customer. Frak’s commission is not counted in this budget. Rewards that expire before they are paid go back to the budget.",
+          "uncappedPercent": "Some plan rewards pay a percentage of a subscriber’s payment, with no maximum. Their cost depends on that payment, so it is not part of the plan cost and is not set aside for each subscriber. Leave some margin in your budget."
         },
         "cancel": {
           "close": "Close",
@@ -293,6 +294,7 @@ export default interface Resources {
           "title": "Close without saving this step?"
         },
         "goals": {
+          "checkingConnection": "Checking your Recharge connection…",
           "continueHint": "Choose a goal to continue.",
           "info": "Ambassadors are the people who share your store. The goal sets which action earns them a reward.",
           "options": {
@@ -803,6 +805,7 @@ export default interface Resources {
           "products": "Products",
           "productsAdvanced": "Custom selection",
           "productsAll": "All products",
+          "providerRequired": "Connect Recharge before publishing a subscription campaign: open the “Connections” tab of your store, connect Recharge, then select “Publish” again. Your campaign is saved as a draft.",
           "publishError": "We could not publish the campaign. If the 2-step verification window opened, finish it and select “Publish” again. Otherwise check each step, then try again. If it keeps failing, email hello@frak-labs.com.",
           "publishNote": "Publishing does not charge you. Rewards are paid from your budget.",
           "referee": "Referred customer: {{value}}",

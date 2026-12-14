@@ -594,6 +594,7 @@
                 "rewardLockup": "Délai avant versement",
                 "lockupValue": "{{count}} jours",
                 "publishError": "Impossible de publier la campagne. Si la fenêtre de vérification en deux étapes s’est ouverte, terminez-la puis sélectionnez « Publier » à nouveau. Sinon, vérifiez chaque étape et réessayez. Si le problème continue, écrivez à hello@frak-labs.com.",
+                "providerRequired": "Connectez Recharge avant de publier une campagne d’abonnement : ouvrez l’onglet « Connexions » de votre boutique, connectez Recharge, puis sélectionnez « Publier » à nouveau. Votre campagne est enregistrée en brouillon.",
                 "tieredTiers_one": "{{count}} palier",
                 "tieredTiers_other": "{{count}} paliers",
                 "tierRange": "De {{from}} {{currency}} à {{to}} {{currency}} : {{cost}}",
@@ -687,6 +688,7 @@
                         "description": "Une personne s’inscrit sur votre boutique. La récompense est un montant fixe."
                     }
                 },
+                "checkingConnection": "Vérification de votre connexion Recharge…",
                 "continueHint": "Choisissez un objectif pour continuer."
             },
             "basics": {
@@ -806,11 +808,11 @@
                     "schedule": "Choisissez quand la campagne démarre pour continuer.",
                     "dates": "Vérifiez les dates pour continuer."
                 },
-                "subscriptionReserve": "Pour chaque nouvel abonné, le coût du plan complet est mis de côté sur ce budget dès le départ : chaque récompense de l’ambassadeur et du client parrainé, plus la commission Frak. Les récompenses qui expirent avant d’être versées reviennent au budget.",
-                "planCost_one": "Un plan coûte {{cost}} par abonné : ce budget couvre {{count}} nouvel abonné ({{period}}).",
-                "planCost_other": "Un plan coûte {{cost}} par abonné : ce budget couvre {{count}} nouveaux abonnés ({{period}}).",
-                "planBelowCap": "Ce budget ({{cap}}) est inférieur au coût d’un plan ({{cost}}) : aucun nouvel abonné ne peut être récompensé. Augmentez le montant du budget.",
-                "uncappedPercent": "Certaines récompenses du plan versent un pourcentage sans plafond. Leur coût dépend de chaque paiement : il n’est pas inclus dans le coût du plan ni mis de côté pour chaque abonné. Prévoyez une marge sur votre budget."
+                "subscriptionReserve": "Pour chaque nouvel abonné, les récompenses du plan complet sont mises de côté sur ce budget dès le départ : chaque récompense de l’ambassadeur et du client parrainé. La commission Frak n’est pas comptée dans ce budget. Les récompenses qui expirent avant d’être versées reviennent au budget.",
+                "planCost_one": "Un plan met de côté {{cost}} de récompenses par abonné : ce budget couvre {{count}} nouvel abonné ({{period}}).",
+                "planCost_other": "Un plan met de côté {{cost}} de récompenses par abonné : ce budget couvre {{count}} nouveaux abonnés ({{period}}).",
+                "planBelowCap": "Ce budget ({{cap}}) est inférieur aux récompenses d’un plan ({{cost}}) : aucun nouvel abonné ne peut être récompensé. Augmentez le montant du budget.",
+                "uncappedPercent": "Certaines récompenses du plan versent un pourcentage du paiement de l’abonné, sans plafond. Leur coût dépend de ce paiement : il n’est pas inclus dans le coût du plan ni mis de côté pour chaque abonné. Prévoyez une marge sur votre budget."
             },
             "referralChain": {
                 "enable": {
@@ -1258,6 +1260,7 @@
             "confirmDelete": "Supprimer <strong>{{name}}</strong> ? Cette action est définitive.",
             "errorPause": "La campagne n'a pas été mise en pause. Réessayez. Si cela continue, écrivez à hello@frak-labs.com.",
             "errorResume": "La campagne n'a pas été reprise. Réessayez. Si cela continue, écrivez à hello@frak-labs.com.",
+            "errorResumeProvider": "Connectez Recharge avant de reprendre une campagne d’abonnement : ouvrez l’onglet « Connexions » de votre boutique, connectez Recharge, puis sélectionnez « Reprendre » à nouveau.",
             "errorArchive": "La campagne n'a pas été archivée. Réessayez. Si cela continue, écrivez à hello@frak-labs.com.",
             "errorDelete": "La campagne n'a pas été supprimée. Réessayez. Si cela continue, écrivez à hello@frak-labs.com."
         },

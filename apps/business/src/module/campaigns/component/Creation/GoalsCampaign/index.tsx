@@ -63,15 +63,20 @@ const GOALS = [
     },
 ] as const;
 
+/** Why a goal cannot be picked: still checking the connection, or no provider connected. */
+type GoalLock = "loading" | "notConnected";
+
 function GoalOption({
     goal,
-    locked,
+    lock,
 }: {
     goal: (typeof GOALS)[number];
-    locked: boolean;
+    lock: GoalLock | undefined;
 }) {
     const { t } = useTranslation();
     const hintId = `goal-${goal.id}-hint`;
+    const locked = lock !== undefined;
+    const hinted = lock === "notConnected";
     const dimmed = locked ? styles.dimmed : undefined;
     return (
         <label
@@ -87,7 +92,7 @@ function GoalOption({
                     value={goal.id}
                     size="l"
                     disabled={locked}
-                    aria-describedby={locked ? hintId : undefined}
+                    aria-describedby={hinted ? hintId : undefined}
                 />
                 <span className={clsx(styles.badge, dimmed)}>{goal.icon}</span>
             </span>
@@ -100,7 +105,7 @@ function GoalOption({
                         {t(goal.descKey)}
                     </Text>
                 </span>
-                {locked && (
+                {hinted && (
                     <Text id={hintId} variant="bodySmall" color="action">
                         {t(
                             "campaigns.create.goals.options.subscription.notConnected"
@@ -120,10 +125,12 @@ export function GoalsCampaign() {
     const saveCampaign = useSaveCampaign();
     const { data: merchant } = useMerchant({ merchantId, fresh: true });
     // Subscription orders are only resolved through a connected provider.
-    const subscriptionLocked =
-        merchant !== undefined &&
-        !merchant.subscriptionProvider &&
-        draft.metadata.goal !== "subscription";
+    const connectionLoading = merchant === undefined;
+    const subscriptionLock: GoalLock | undefined = connectionLoading
+        ? "loading"
+        : merchant.subscriptionProvider
+          ? undefined
+          : "notConnected";
     // A rejected token keeps the goal selectable: the campaign can be set up while the token is fixed.
     const subscriptionRejected = merchant?.subscriptionStatus === "rejected";
 
@@ -133,6 +140,8 @@ export function GoalsCampaign() {
     });
 
     const goal = useWatch({ control: form.control, name: "metadata.goal" });
+    // An already chosen goal stays selectable, but cannot move on before the connection is known.
+    const waitsForConnection = goal === "subscription" && connectionLoading;
     const tourGoal = GOALS.find((option) => option.id === goal)?.id;
     useTourVariant("goal", tourGoal);
 
@@ -142,6 +151,7 @@ export function GoalsCampaign() {
         applyGoalTrigger({ ...values, merchantId }, values.metadata.goal);
 
     async function onSubmit(values: CampaignDraft) {
+        if (waitsForConnection) return;
         const saved = await saveCampaign.mutateAsync(withTrigger(values));
         navigate({
             to: "/m/$merchantId/campaigns/draft/$campaignId/territory",
@@ -157,9 +167,13 @@ export function GoalsCampaign() {
         <WizardStep
             stepKey="goals"
             formId={FORM_ID}
-            isValid={form.formState.isValid}
+            isValid={form.formState.isValid && !waitsForConnection}
             save={saveCampaign}
-            disabledReason={t("campaigns.create.goals.continueHint")}
+            disabledReason={t(
+                waitsForConnection
+                    ? "campaigns.create.goals.checkingConnection"
+                    : "campaigns.create.goals.continueHint"
+            )}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(draft)}
             hasUnsavedChanges={form.formState.isDirty}
@@ -190,10 +204,13 @@ export function GoalsCampaign() {
                                                 <GoalOption
                                                     key={goal.id}
                                                     goal={goal}
-                                                    locked={
+                                                    lock={
                                                         goal.id ===
                                                             "subscription" &&
-                                                        subscriptionLocked
+                                                        draft.metadata.goal !==
+                                                            "subscription"
+                                                            ? subscriptionLock
+                                                            : undefined
                                                     }
                                                 />
                                             ))}

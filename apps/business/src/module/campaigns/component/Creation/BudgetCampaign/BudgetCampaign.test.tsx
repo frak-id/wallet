@@ -175,7 +175,7 @@ describe("PlanBudgetNotice", () => {
         const form = useForm<BudgetFormValues>({
             defaultValues: { period: "monthly", amount },
         });
-        return <PlanBudgetNotice control={form.control} planCpa={20} />;
+        return <PlanBudgetNotice control={form.control} planReserve={20} />;
     }
 
     it("warns when the cap is below the cost of one plan", () => {
@@ -205,12 +205,16 @@ describe("PlanBudgetNotice", () => {
 });
 
 describe("UncappedPercentNotice", () => {
-    function draftWith(maxAmount?: number) {
+    function draftWith(
+        maxAmount?: number,
+        subscription: { stepBy?: "amount"; stepAmount?: number } = {}
+    ) {
         onTestFinished(() => campaignStore.getState().reset());
         campaignStore.getState().updateDraft((draft) => ({
             ...draft,
             rule: {
                 ...draft.rule,
+                subscription,
                 rewards: [
                     {
                         recipient: "referrer",
@@ -237,6 +241,13 @@ describe("UncappedPercentNotice", () => {
 
     it("stays silent once the percentage has a maximum", () => {
         draftWith(20);
+        const { container } = render(<UncappedPercentNotice />);
+
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it("stays silent on the exact later steps of an amount plan", () => {
+        draftWith(undefined, { stepBy: "amount", stepAmount: 30 });
         const { container } = render(<UncappedPercentNotice />);
 
         expect(container).toBeEmptyDOMElement();

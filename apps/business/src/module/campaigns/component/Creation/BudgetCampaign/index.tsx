@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import {
     formatMoney,
     hasUncappedPercentStep,
-    storedPlanCpa,
+    storedPlanReserve,
 } from "@/module/campaigns/component/Creation/RewardCampaign/subscription";
 import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCurrencyGlyph";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
@@ -273,21 +273,21 @@ export function BudgetCapField({
     );
 }
 
-/** One stored plan's cost against the cap: how many new subscribers a window covers. */
+/** One stored plan's reserve against the cap: how many new subscribers a window covers. */
 export function PlanBudgetNotice({
     control,
-    planCpa,
+    planReserve,
 }: {
     control: Control<BudgetFormValues>;
-    planCpa: number;
+    planReserve: number;
 }) {
     const { t } = useTranslation();
     const glyph = useCampaignCurrencyGlyph();
     const amount = useWatch({ control, name: "amount" }) ?? 0;
     const period = useWatch({ control, name: "period" });
-    const cost = formatMoney(planCpa, glyph);
+    const cost = formatMoney(planReserve, glyph);
     if (amount <= 0) return null;
-    if (amount < planCpa) {
+    if (amount < planReserve) {
         return (
             <InfoBanner tone="error">
                 {t("campaigns.create.budget.planBelowCap", {
@@ -301,7 +301,7 @@ export function PlanBudgetNotice({
         <InfoBanner>
             {t("campaigns.create.budget.planCost", {
                 cost,
-                count: Math.floor(amount / planCpa),
+                count: Math.floor(amount / planReserve),
                 period: t(
                     `campaigns.create.budget.period.${period}`
                 ).toLowerCase(),
@@ -310,12 +310,10 @@ export function PlanBudgetNotice({
     );
 }
 
-/** Warns that percentage steps with no maximum sit outside the plan cost and the reserve. */
+/** Warns that percentage steps of a payment with no maximum sit outside the plan cost and the reserve. */
 export function UncappedPercentNotice() {
     const { t } = useTranslation();
-    const uncapped = campaignStore((s) =>
-        hasUncappedPercentStep(s.draft.rule.rewards)
-    );
+    const uncapped = campaignStore((s) => hasUncappedPercentStep(s.draft.rule));
     if (!uncapped) return null;
     return (
         <InfoBanner>{t("campaigns.create.budget.uncappedPercent")}</InfoBanner>
@@ -533,7 +531,7 @@ export function BudgetCampaign() {
     const isSubscription = campaignStore(
         (s) => s.draft.rule.subscription !== undefined
     );
-    const planCpa = campaignStore((s) => storedPlanCpa(s.draft.rule.rewards));
+    const planReserve = campaignStore((s) => storedPlanReserve(s.draft.rule));
     const saveCampaign = useSaveCampaign();
 
     const defaultValues = useMemo(() => draftToBudgetValues(draft), [draft]);
@@ -601,10 +599,10 @@ export function BudgetCampaign() {
                         </InfoBanner>
                     )}
                     {isSubscription && <UncappedPercentNotice />}
-                    {isSubscription && planCpa !== undefined && (
+                    {isSubscription && planReserve !== undefined && (
                         <PlanBudgetNotice
                             control={form.control}
-                            planCpa={planCpa}
+                            planReserve={planReserve}
                         />
                     )}
 

@@ -8,6 +8,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
+    isSubscriptionProviderRequired,
+    subscriptionProviderRequiredError,
+} from "@/module/campaigns/api/campaignApi";
+import {
     editableScopeCondition,
     isAdvancedScope,
 } from "@/module/campaigns/component/Creation/ProductsCampaign/utils";
@@ -30,6 +34,7 @@ import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
 import { getCountryName } from "@/module/common/utils/countries";
 import { formatDate } from "@/module/common/utils/formatDate";
 import { useMerchant } from "@/module/merchant/hook/useMerchant";
+import { merchantQueryOptions } from "@/module/merchant/queries/queryOptions";
 import {
     type CampaignDraft,
     campaignStore,
@@ -62,6 +67,7 @@ export function ValidationCampaign() {
         mutate: publish,
         isPending,
         isError,
+        error,
     } = useMutation({
         mutationKey: ["campaign", "save-publish"],
         mutationFn: async () => {
@@ -71,6 +77,15 @@ export function ValidationCampaign() {
             }
             const saved = await saveCampaign.mutateAsync(draft);
             if (!saved?.id) throw new Error("Failed to save campaign");
+            if (draft.rule.subscription) {
+                const merchant = await queryClient.fetchQuery({
+                    ...merchantQueryOptions(draft.merchantId, isDemoMode),
+                    staleTime: 0,
+                });
+                if (!merchant.subscriptionProvider) {
+                    throw subscriptionProviderRequiredError();
+                }
+            }
             await publishCampaign({
                 merchantId: draft.merchantId,
                 campaignId: saved.id,
@@ -109,7 +124,11 @@ export function ValidationCampaign() {
                 <Stack space="m">
                     {isError && (
                         <InfoBanner tone="error">
-                            {t("campaigns.create.validation.publishError")}
+                            {t(
+                                isSubscriptionProviderRequired(error)
+                                    ? "campaigns.create.validation.providerRequired"
+                                    : "campaigns.create.validation.publishError"
+                            )}
                         </InfoBanner>
                     )}
                     <Card
