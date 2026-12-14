@@ -1,5 +1,6 @@
 import {
     isInAppBrowser,
+    type Language,
     type ProductDetails,
     redirectToExternalBrowser,
     sanitizeProductDetailsList,
@@ -26,12 +27,15 @@ import { useLightDomStyles } from "@/hooks/useLightDomStyles";
 import { usePlacement } from "@/hooks/usePlacement";
 import { useReward } from "@/hooks/useReward";
 import { bannerCopy } from "@/i18n/banner";
+import { PromotionText } from "@/rewards/PromotionText";
+import type { PromotionOffer } from "@/rewards/promotionOffer";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import { GiftIcon } from "../icons/GiftIcon";
 import {
     cssSource,
     frakLogo,
     iconSvg,
+    promotionLine,
     referral,
     referralBody,
     referralCta,
@@ -48,6 +52,31 @@ type BannerMode = "referral" | "inapp" | "pending";
 
 function toPreviewMode(value: string | undefined): BannerMode {
     return value === "inapp" || value === "pending" ? value : "referral";
+}
+
+/** During a promotion, the notice replaces the default description, or follows the merchant's own. */
+function ReferralDescription({
+    description,
+    isCustom,
+    offer,
+    lang,
+}: {
+    description: string;
+    isCustom: boolean;
+    offer: PromotionOffer | undefined;
+    lang: Language;
+}) {
+    const line = offer && <PromotionText offer={offer} lang={lang} />;
+    return (
+        <>
+            <p class={`${referralDescription} frak-banner__description`}>
+                {line && !isCustom ? line : description}
+            </p>
+            {line && isCustom && (
+                <p class={`${promotionLine} frak-banner__promotion`}>{line}</p>
+            )}
+        </>
+    );
 }
 
 /**
@@ -152,7 +181,7 @@ export function Banner({
         () => sanitizeProductDetailsList(products),
         [products]
     );
-    const { reward } = useReward(
+    const { reward, promotion } = useReward(
         mode === "referral" && shouldRender,
         interaction,
         "referee",
@@ -255,6 +284,8 @@ export function Banner({
             const defaultTitle = reward
                 ? defaults.referralTitleReward
                 : defaults.referralTitle;
+            const customDescription =
+                propReferralDescription ?? bannerConfig?.referralDescription;
 
             return {
                 title: applyRewardPlaceholder(
@@ -264,11 +295,10 @@ export function Banner({
                     reward
                 ),
                 description: applyRewardPlaceholder(
-                    propReferralDescription ??
-                        bannerConfig?.referralDescription ??
-                        defaults.referralDescription,
+                    customDescription ?? defaults.referralDescription,
                     reward
                 ),
+                isCustomDescription: customDescription !== undefined,
                 cta:
                     propReferralCta ??
                     bannerConfig?.referralCta ??
@@ -292,6 +322,7 @@ export function Banner({
                     defaults.inappDescription,
                 undefined
             ),
+            isCustomDescription: false,
             cta: propInappCta ?? bannerConfig?.inappCta ?? defaults.inappCta,
         };
     }, [
@@ -378,9 +409,12 @@ export function Banner({
                 <p class={`${referralTitle} frak-banner__title`}>
                     {texts.title}
                 </p>
-                <p class={`${referralDescription} frak-banner__description`}>
-                    {texts.description}
-                </p>
+                <ReferralDescription
+                    description={texts.description}
+                    isCustom={texts.isCustomDescription}
+                    offer={promotion}
+                    lang={lang}
+                />
                 <button
                     type="button"
                     class={`${referralCta} frak-banner__cta`}

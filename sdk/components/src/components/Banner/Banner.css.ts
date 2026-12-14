@@ -10,6 +10,8 @@ import { alias, brand, fontSize } from "@frak-labs/design-system/tokens";
 import { style } from "@vanilla-extract/css";
 import { buttonReset } from "@/styles/sharedBaseCss.css";
 
+const mutedGrey = "#979797";
+
 const rootBase = style({
     position: "relative",
     display: "flex",
@@ -76,7 +78,7 @@ export const referralDescription = style([
     {
         marginBottom: alias.spacing.xs,
         fontSize: fontSize.s,
-        color: "#979797",
+        color: mutedGrey,
         lineHeight: "22px",
     },
 ]);
@@ -110,7 +112,17 @@ export const pendingClose = style([
         height: "24px",
         fontSize: "18px",
         lineHeight: "24px",
-        color: "#979797",
+        color: mutedGrey,
+    },
+]);
+
+export const promotionLine = style([
+    base,
+    {
+        marginBottom: alias.spacing.xs,
+        fontSize: fontSize.xs,
+        lineHeight: "16px",
+        color: mutedGrey,
     },
 ]);
 
