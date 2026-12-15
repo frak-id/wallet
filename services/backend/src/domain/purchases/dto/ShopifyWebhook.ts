@@ -6,9 +6,11 @@ export type ShopifyOrderUpdateWebhookDto = Readonly<{
     test?: boolean;
     created_at: string;
     updated_at?: string;
+    // Null for POS sales, orders created through the API, or a removed customer.
     customer: {
         id: number;
-    };
+    } | null;
+    source_name?: string;
     token: string;
     checkout_token?: string;
     // When true, `line_items[].price` already carries tax.
