@@ -11,6 +11,7 @@ export {
     type ResolvedEnvironment,
     sdkConfigStore,
     setEnvironment,
+    startEarlyRequests,
 } from "./config";
 // Constants
 export { DEEP_LINK_SCHEME } from "./constants";

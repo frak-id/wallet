@@ -20,6 +20,7 @@ import {
     type ConfigCacheEntry,
     configCacheKey,
     isConfigEntryFresh,
+    knownMerchantId,
     readConfigCacheEntry,
     resolveUrl,
     takeEarlyRequest,
@@ -241,17 +242,7 @@ export const sdkConfigStore: {
     },
 
     getMerchantId(): string | undefined {
-        const config = getConfig();
-        if (config.isResolved && config.merchantId) {
-            return config.merchantId;
-        }
-
-        if (isBrowser) {
-            try {
-                return sessionStorage.getItem(MERCHANT_ID_KEY) ?? undefined;
-            } catch {}
-        }
-        return undefined;
+        return knownMerchantId(getConfig());
     },
 
     async resolveMerchantId(domain?: string): Promise<string | undefined> {

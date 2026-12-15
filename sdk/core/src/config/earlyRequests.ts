@@ -2,6 +2,9 @@ import type { MerchantReward } from "../types";
 import type { FrakWalletSdkConfig, Language } from "../types/config";
 import type { SdkResolvedConfig } from "../types/resolvedConfig";
 import { detectPageLanguage } from "../utils/i18n/detectPageLanguage";
+import { isUuid } from "../utils/uuid";
+import { peekEnvironment } from "./environment";
+import { MERCHANT_ID_KEY } from "./merchantIdKey";
 
 /** localStorage prefix of the resolved-config cache; the full key is {@link configCacheKey}. */
 export const CONFIG_CACHE_PREFIX = "frak-config-cache";
@@ -100,6 +103,65 @@ export function storeRewards(merchantId: string, entry: RewardsEntry): void {
             JSON.stringify(entry)
         );
     } catch {}
+}
+
+function readSessionMerchantId(): string | null {
+    try {
+        return sessionStorage.getItem(MERCHANT_ID_KEY);
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The merchant id the SDK holds for a page, best first: the resolved config's, the tab's
+ * sessionStorage id, then a UUID the page states in `metadata.merchantId`. Whoever asks for the
+ * rewards early and whoever asks at setup must agree on it, or the early request goes unused.
+ */
+export function knownMerchantId(
+    resolved: SdkResolvedConfig | undefined,
+    stated?: string
+): string | undefined {
+    if (resolved?.isResolved && resolved.merchantId) return resolved.merchantId;
+    return readSessionMerchantId() ?? (isUuid(stated) ? stated : undefined);
+}
+
+function startOnce(url: string): void {
+    const requests = window[EARLY_REQUESTS_KEY] ?? new Map();
+    window[EARLY_REQUESTS_KEY] = requests;
+    if (requests.has(url)) return;
+    const response = fetch(url);
+    // Marks a rejection handled, so a request the SDK never takes stays silent.
+    response.catch(() => {});
+    requests.set(url, { response, startedAt: Date.now() });
+}
+
+/**
+ * Called by the components.js shim after it requests the loader. Starts `/resolve` and
+ * estimated-rewards only when the page names its merchant and those caches are stale.
+ * @returns whether the page names its merchant, which also gates the shim's chunk preload
+ * @ignore
+ */
+export function startEarlyRequests(config: FrakWalletSdkConfig): boolean {
+    // `FrakSetup.config` is written by the merchant, so it may lack `metadata`.
+    if (!config.metadata) return false;
+    const scope = pageScope(config);
+    const cached = readConfigCacheEntry(configCacheKey(scope));
+    const merchantId = knownMerchantId(
+        cached?.config,
+        config.metadata.merchantId
+    );
+    if (!isUuid(merchantId)) return false;
+
+    const { backend } = peekEnvironment(config.env);
+    if (!readFreshRewards(merchantId)) {
+        startOnce(rewardsUrl(backend, merchantId));
+    }
+    // No domain, no `/resolve`: the store resolves nothing for one, so the request would go unused.
+    if (scope.domain && (!cached || !isConfigEntryFresh(cached))) {
+        startOnce(resolveUrl(backend, scope));
+    }
+    return true;
 }
 
 /** The response the shim already requested for `url`, handed over once. */

@@ -663,6 +663,112 @@ describe("setupClient", () => {
         });
     });
 
+    describe("rewards request shared with the components.js shim", () => {
+        const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+        const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+        const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+        const config = {
+            domain: "shop.example.com",
+            env: {
+                wallet: "https://wallet.fra466.test",
+                backend: "https://backend.fra466.test",
+            },
+            metadata: { name: "Test App", lang: "en" as const },
+        };
+        const rewardsUrl = (id: string) =>
+            `https://backend.fra466.test/user/merchant/estimated-rewards?merchantId=${id}`;
+        const resolveUrl =
+            "https://backend.fra466.test/user/merchant/resolve?domain=shop.example.com&lang=en";
+        let fetchMock: ReturnType<typeof vi.fn>;
+        const requested = (path: string) =>
+            fetchMock.mock.calls
+                .map(([url]) => String(url))
+                .filter((url) => url.includes(path));
+        const rewardsUrls = () => requested("/estimated-rewards");
+        const resolveUrls = () => requested("/resolve");
+
+        beforeEach(async () => {
+            const { sdkConfigStore } = await import("../config/sdkConfigStore");
+            const { clearAllCache } = await import("../utils/cache");
+            const { createIframe } = await import("../utils");
+            sdkConfigStore.clearCache();
+            clearAllCache();
+            localStorage.clear();
+            sessionStorage.clear();
+            window.__frakSdkConfig = undefined;
+            delete window.__frakEarlyRequests;
+            fetchMock = vi.fn(async (url: string) => ({
+                ok: true,
+                json: async () =>
+                    url.includes("/estimated-rewards")
+                        ? { rewards: [] }
+                        : {
+                              merchantId: "merchant-resolved",
+                              domain: "shop.example.com",
+                              allowedDomains: [],
+                          },
+            }));
+            vi.stubGlobal("fetch", fetchMock);
+            vi.mocked(createIframe).mockReturnValue(new Promise(() => {}));
+        });
+
+        // `cached` is stored an hour old: the SDK still reads its id, whatever its age.
+        test.each([
+            { cached: A, session: undefined, page: undefined, asks: A },
+            { cached: A, session: B, page: C, asks: A },
+            { cached: A, session: undefined, page: C, asks: A },
+            { cached: A, session: A, page: C, asks: A },
+            { cached: A, session: B, page: A, asks: A },
+            { cached: undefined, session: B, page: C, asks: B },
+            { cached: undefined, session: B, page: undefined, asks: B },
+            { cached: undefined, session: undefined, page: C, asks: C },
+            {
+                cached: undefined,
+                session: "not-a-uuid",
+                page: C,
+                asks: "not-a-uuid",
+            },
+        ])(
+            "requests rewards once, for $asks, and /resolve once, when cache is $cached, session $session and page $page",
+            async ({ cached, session, page, asks }) => {
+                const { setupClient } = await import("./setupClient");
+                const { startEarlyRequests } = await import(
+                    "../config/earlyRequests"
+                );
+                if (cached) {
+                    localStorage.setItem(
+                        "frak-config-cache:shop.example.com:en",
+                        JSON.stringify({
+                            config: { isResolved: true, merchantId: cached },
+                            timestamp: Date.now() - 60 * 60 * 1000,
+                        })
+                    );
+                }
+                if (session)
+                    sessionStorage.setItem("frak-merchant-id", session);
+                const pageConfig = {
+                    ...config,
+                    metadata: { ...config.metadata, merchantId: page },
+                };
+
+                startEarlyRequests(pageConfig);
+                const startedResolves = [
+                    ...(window.__frakEarlyRequests?.keys() ?? []),
+                ].filter((url) => url.includes("/resolve"));
+                void setupClient({ config: pageConfig });
+
+                await vi.waitFor(() =>
+                    expect(rewardsUrls()).toEqual([rewardsUrl(asks)])
+                );
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                expect(rewardsUrls()).toEqual([rewardsUrl(asks)]);
+                expect(resolveUrls()).toEqual([resolveUrl]);
+                expect([[], [resolveUrl]]).toContainEqual(startedResolves);
+                expect(window.__frakEarlyRequests?.size ?? 0).toBe(0);
+            }
+        );
+    });
+
     describe("config preparation", () => {
         test("should use default currency when none provided", async () => {
             const { setupClient } = await import("./setupClient");
