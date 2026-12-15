@@ -123,27 +123,15 @@ describe("resolveJoinRedirect", () => {
         });
     });
 
-    it.each([
-        { isFrak: false, expected: { to: "/game" } },
-        {
-            isFrak: true,
-            expected: {
-                to: "/profile/referral/redeem",
-                search: { code: "LOLA10" },
-            },
-        },
-    ])(
-        "reads the current referrer (isFrak $isFrak) for a player's friend code",
-        async ({ isFrak, expected }) => {
-            statusFn.mockResolvedValue({
-                ownedCode: { code: "MINE01" },
-                crossMerchantReferrer: { code: "PREV01", isFrak },
-            });
-            await expect(
-                resolveJoinRedirect(queryClient, "LOLA10")
-            ).resolves.toEqual(expected);
-        }
-    );
+    it("sends a player with a current referrer to the game", async () => {
+        statusFn.mockResolvedValue({
+            ownedCode: { code: "MINE01" },
+            crossMerchantReferrer: { code: "PREV01" },
+        });
+        await expect(
+            resolveJoinRedirect(queryClient, "LOLA10")
+        ).resolves.toEqual({ to: "/game" });
+    });
 
     it("skips the referral status without a code", async () => {
         await expect(

@@ -8,14 +8,10 @@ import type { RedeemContext } from "../../domain/referral-code/schemas";
 import { FrakGameOrchestrator } from "../game";
 import { ReferralCodeRedemptionOrchestrator } from "./ReferralCodeRedemptionOrchestrator";
 
-const { frakCodeRejected, emit } = vi.hoisted(() => ({
-    frakCodeRejected: vi.fn(),
-    emit: vi.fn(),
-}));
+const { emit } = vi.hoisted(() => ({ emit: vi.fn() }));
 
 vi.mock("@backend-infrastructure", () => ({
     log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-    businessMetrics: { frakCodeRejected },
     eventEmitter: { emit },
     productEvents: { track: vi.fn() },
 }));
@@ -89,28 +85,24 @@ const signupRule = {
 const GATE_CASES = [
     {
         name: "without the onboarding context",
-        reason: "no_onboarding_context",
         context: undefined,
         ageMs: HOUR_MS,
         hasPurchase: false,
     },
     {
         name: "from an account older than the onboarding window",
-        reason: "outside_onboarding_window",
         context: "onboarding",
         ageMs: 3 * 24 * HOUR_MS,
         hasPurchase: false,
     },
     {
         name: "from an unknown identity group",
-        reason: "outside_onboarding_window",
         context: "onboarding",
         ageMs: null,
         hasPurchase: false,
     },
     {
         name: "from an account with a purchase",
-        reason: "has_purchase",
         context: "onboarding",
         ageMs: HOUR_MS,
         hasPurchase: true,
@@ -123,7 +115,6 @@ function makeOrchestrator() {
         wouldCreateCycle: vi.fn().mockResolvedValue(false),
         create: vi.fn().mockResolvedValue({ id: "link-id" }),
         findByReferee: vi.fn().mockResolvedValue(null),
-        removeReferrer: vi.fn().mockResolvedValue({ id: "frak-link" }),
     };
     const identityRepository = {
         findGroupById: vi
@@ -168,15 +159,11 @@ function makeOrchestrator() {
     );
 
     return {
-        redeem: (
-            context: RedeemContext | undefined,
-            replaceFrakReferrer?: boolean
-        ) =>
+        redeem: (context: RedeemContext | undefined) =>
             orchestrator.redeem({
                 code: "CODE42",
                 refereeIdentityGroupId: REFEREE,
                 context,
-                replaceFrakReferrer,
             }),
         applyGate: (gate: (typeof GATE_CASES)[number]) => {
             identityRepository.findGroupById.mockResolvedValue(
@@ -207,44 +194,12 @@ describe("ReferralCodeRedemptionOrchestrator.redeem", () => {
         ctx.referralCodeService.findByCode.mockResolvedValue(code());
     });
 
-    it("accepts a Frak code during onboarding and reports its kind", async () => {
-        const result = await ctx.redeem("onboarding");
-
-        expect(result).toEqual({
-            referrerIdentityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID,
-            kind: "frak",
-        });
-        expect(ctx.referralLinkRepository.create).toHaveBeenCalledWith(
-            expect.objectContaining({
-                scope: "cross_merchant",
-                referrerIdentityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID,
-                refereeIdentityGroupId: REFEREE,
-                sourceData: { type: "code", codeId: "code-id" },
-            })
-        );
-    });
-
-    it.each(GATE_CASES)(
-        "rejects a Frak code $name as NOT_FOUND",
-        async (gate) => {
-            ctx.applyGate(gate);
-
-            await expect(ctx.redeem(gate.context)).rejects.toMatchObject({
-                status: 404,
-                code: "NOT_FOUND",
-            });
-            expect(frakCodeRejected).toHaveBeenCalledWith(gate.reason);
-            expect(ctx.referralLinkRepository.create).not.toHaveBeenCalled();
-        }
-    );
-
-    it("still reports ALREADY_REDEEMED for a Frak code when a referrer exists", async () => {
-        ctx.referralLinkRepository.create.mockResolvedValue(null);
-
+    it("returns NOT_FOUND for a Frak code without a game and links nothing", async () => {
         await expect(ctx.redeem("onboarding")).rejects.toMatchObject({
-            status: 409,
-            code: "ALREADY_REDEEMED",
+            status: 404,
+            code: "NOT_FOUND",
         });
+        expect(ctx.referralLinkRepository.create).not.toHaveBeenCalled();
     });
 
     it("returns NOT_FOUND for an unknown code", async () => {
@@ -253,7 +208,6 @@ describe("ReferralCodeRedemptionOrchestrator.redeem", () => {
         await expect(ctx.redeem("onboarding")).rejects.toMatchObject({
             code: "NOT_FOUND",
         });
-        expect(frakCodeRejected).not.toHaveBeenCalled();
     });
 });
 
@@ -338,12 +292,6 @@ describe("ReferralCodeRedemptionOrchestrator referral signup", () => {
             referralCode: userCode,
             context: "onboarding",
             ageMs: 3 * 24 * HOUR_MS,
-        },
-        {
-            name: "a Frak code",
-            referralCode: code(),
-            context: "onboarding",
-            ageMs: HOUR_MS,
         },
     ] as const)("does not emit for $name", async (testCase) => {
         ctx.referralCodeService.findByCode.mockResolvedValue(
@@ -469,7 +417,7 @@ describe("ReferralCodeRedemptionOrchestrator game join", () => {
         ctx.gameRepository.findByReferralCodeId.mockResolvedValue(openGame);
     });
 
-    it("joins the game and sets Frak as referrer for a new account in onboarding", async () => {
+    it("joins the game for a newcomer in onboarding and writes no referral link", async () => {
         const result = await ctx.redeem("onboarding");
 
         expect(result).toEqual({
@@ -494,15 +442,11 @@ describe("ReferralCodeRedemptionOrchestrator game join", () => {
             externalEventId: `game_join:game-1:${REFEREE}`,
             payload: { gameId: "game-1", newcomer: true },
         });
-        expect(ctx.referralLinkRepository.create).toHaveBeenCalledWith(
-            expect.objectContaining({
-                referrerIdentityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID,
-            })
-        );
+        expect(ctx.referralLinkRepository.create).not.toHaveBeenCalled();
     });
 
     it.each(GATE_CASES)(
-        "lets a user join $name without touching their referrer",
+        "lets a user join $name without a join reward",
         async (gate) => {
             ctx.applyGate(gate);
 
@@ -518,18 +462,8 @@ describe("ReferralCodeRedemptionOrchestrator game join", () => {
                 })
             );
             expect(ctx.referralLinkRepository.create).not.toHaveBeenCalled();
-            expect(frakCodeRejected).not.toHaveBeenCalled();
         }
     );
-
-    it("still joins when the referrer slot is already taken", async () => {
-        ctx.referralLinkRepository.create.mockResolvedValue(null);
-
-        await expect(ctx.redeem("onboarding")).resolves.toMatchObject({
-            kind: "frak",
-        });
-        expect(ctx.referralLinkRepository.create).toHaveBeenCalled();
-    });
 
     it("does not join when the eligibility check fails", async () => {
         ctx.interactionLogRepository.hasPurchaseForGroup.mockRejectedValue(
@@ -610,38 +544,18 @@ describe("ReferralCodeRedemptionOrchestrator game join", () => {
     });
 });
 
-describe("ReferralCodeRedemptionOrchestrator friend's code over Frak", () => {
+describe("ReferralCodeRedemptionOrchestrator friend's code", () => {
     let ctx: ReturnType<typeof makeOrchestrator>;
 
     beforeEach(() => {
         ctx = makeOrchestrator();
         ctx.referralCodeService.findByCode.mockResolvedValue(userCode);
-        ctx.referralLinkRepository.findByReferee.mockResolvedValue({
-            referrerIdentityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID,
-        });
     });
 
-    it("asks to confirm with FRAK_REFERRER and writes nothing", async () => {
-        await expect(ctx.redeem(undefined)).rejects.toMatchObject({
-            status: 409,
-            code: "FRAK_REFERRER",
-        });
-        expect(
-            ctx.referralLinkRepository.removeReferrer
-        ).not.toHaveBeenCalled();
-        expect(ctx.referralLinkRepository.create).not.toHaveBeenCalled();
-    });
-
-    it("replaces Frak with the friend once confirmed", async () => {
-        const result = await ctx.redeem(undefined, true);
+    it("links the friend as cross-merchant referrer", async () => {
+        const result = await ctx.redeem(undefined);
 
         expect(result.referrerIdentityGroupId).toBe("owner-group");
-        expect(ctx.referralLinkRepository.removeReferrer).toHaveBeenCalledWith({
-            merchantId: null,
-            refereeIdentityGroupId: REFEREE,
-            scope: "cross_merchant",
-            reason: "removed",
-        });
         expect(ctx.referralLinkRepository.create).toHaveBeenCalledWith(
             expect.objectContaining({
                 scope: "cross_merchant",
@@ -651,72 +565,21 @@ describe("ReferralCodeRedemptionOrchestrator friend's code over Frak", () => {
         );
     });
 
-    it("asks to confirm even while a game is open", async () => {
-        ctx.gameRepository.findCurrent.mockResolvedValue(openGame);
-
-        await expect(ctx.redeem(undefined)).rejects.toMatchObject({
-            code: "FRAK_REFERRER",
-        });
-        expect(
-            ctx.interactionLogRepository.createIdempotent
-        ).not.toHaveBeenCalled();
-    });
-
-    it("replaces Frak and joins the open game once confirmed", async () => {
-        ctx.gameRepository.findCurrent.mockResolvedValue(openGame);
-
-        const result = await ctx.redeem(undefined, true);
-
-        expect(result.game).toMatchObject({ id: "game-1" });
-        expect(ctx.referralLinkRepository.removeReferrer).toHaveBeenCalled();
-        expect(ctx.referralLinkRepository.create).toHaveBeenCalled();
-    });
-
-    it("keeps Frak and joins the open game when the user declines", async () => {
-        ctx.gameRepository.findCurrent.mockResolvedValue(openGame);
-
-        const result = await ctx.redeem(undefined, false);
-
-        expect(result.game).toMatchObject({ id: "game-1" });
-        expect(
-            ctx.referralLinkRepository.removeReferrer
-        ).not.toHaveBeenCalled();
-        expect(ctx.referralLinkRepository.create).not.toHaveBeenCalled();
-    });
-
-    it("reports ALREADY_REDEEMED when the user keeps Frak with no game open", async () => {
-        await expect(ctx.redeem(undefined, false)).rejects.toMatchObject({
-            status: 409,
-            code: "ALREADY_REDEEMED",
-        });
-        expect(
-            ctx.referralLinkRepository.removeReferrer
-        ).not.toHaveBeenCalled();
-    });
-
-    it("keeps ALREADY_REDEEMED when a friend already holds the slot", async () => {
-        ctx.referralLinkRepository.findByReferee.mockResolvedValue({
-            referrerIdentityGroupId: "another-friend",
-        });
+    it("reports ALREADY_REDEEMED when a referrer already holds the slot", async () => {
         ctx.referralLinkRepository.create.mockResolvedValue(null);
 
-        await expect(ctx.redeem(undefined, true)).rejects.toMatchObject({
+        await expect(ctx.redeem(undefined)).rejects.toMatchObject({
             status: 409,
             code: "ALREADY_REDEEMED",
         });
-        expect(
-            ctx.referralLinkRepository.removeReferrer
-        ).not.toHaveBeenCalled();
     });
 
-    it("checks the cycle before touching the Frak link", async () => {
+    it("reports WOULD_CYCLE without writing a link", async () => {
         ctx.referralLinkRepository.wouldCreateCycle.mockResolvedValue(true);
 
-        await expect(ctx.redeem(undefined, true)).rejects.toMatchObject({
+        await expect(ctx.redeem(undefined)).rejects.toMatchObject({
             code: "WOULD_CYCLE",
         });
-        expect(
-            ctx.referralLinkRepository.removeReferrer
-        ).not.toHaveBeenCalled();
+        expect(ctx.referralLinkRepository.create).not.toHaveBeenCalled();
     });
 });

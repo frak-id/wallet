@@ -85,6 +85,22 @@ export type OwedByBankRow = {
     later: OwedBucket;
 };
 
+export type PromotionSpendRow = {
+    promotionId: string;
+    rewards: number;
+    owed: number;
+    paid: number;
+    voided: number;
+};
+
+/** A reward moved to `cancelled`/`expired`, with what to give back to its budget. */
+export type TerminatedReward = {
+    id: string;
+    campaignRuleId: string | null;
+    promotionId: string | null;
+    amount: string;
+};
+
 export class AssetLogRepository {
     /**
      * The claim window opens when the lockup ends: counted from creation, a
@@ -124,6 +140,7 @@ export class AssetLogRepository {
                 identityGroupId: p.identityGroupId,
                 merchantId: p.merchantId,
                 campaignRuleId: p.campaignRuleId,
+                promotionId: p.promotionId,
                 assetType: p.assetType,
                 amount: p.amount.toString(),
                 tokenAddress: p.tokenAddress,
@@ -198,6 +215,26 @@ export class AssetLogRepository {
             })
             .from(assetLogsTable)
             .where(inArray(assetLogsTable.id, ids));
+    }
+
+    /** What each promotion's boosts amount to, in the boost token: owed, paid and voided. */
+    async sumByPromotion(promotionIds: string[]): Promise<PromotionSpendRow[]> {
+        if (promotionIds.length === 0) return [];
+        const bucket = (statuses: AssetStatus[]) =>
+            sql<number>`coalesce(sum(${assetLogsTable.amount}) filter (where ${inArray(assetLogsTable.status, statuses)}), 0)`.mapWith(
+                Number
+            );
+        return db
+            .select({
+                promotionId: sql<string>`${assetLogsTable.promotionId}`,
+                rewards: sql<number>`(count(*) filter (where ${inArray(assetLogsTable.status, [...LIVE_ASSET_STATUSES])}))::int`,
+                owed: bucket(["pending", "processing", "bank_depleted"]),
+                paid: bucket(["settled"]),
+                voided: bucket(["cancelled", "expired"]),
+            })
+            .from(assetLogsTable)
+            .where(inArray(assetLogsTable.promotionId, promotionIds))
+            .groupBy(assetLogsTable.promotionId);
     }
 
     /**
@@ -495,15 +532,14 @@ export class AssetLogRepository {
      * Skipped rows:
      *  - rewards in `processing`/`settled` (already pushed on-chain — must not
      *    be flipped from underneath the transaction);
-     *  - rewards without a `campaignRuleId` (campaign was deleted — nothing
-     *    to restore, ignore gracefully).
+     *  - rewards tied to neither a campaign (deleted) nor a promotion.
      *
      * Single SQL round-trip; eliminates the find-then-update race window.
      */
     async cancelPendingByInteractionLogs(
         interactionLogIds: string[],
         reason: CancellationReason
-    ): Promise<{ id: string; campaignRuleId: string; amount: string }[]> {
+    ): Promise<TerminatedReward[]> {
         if (interactionLogIds.length === 0) return [];
 
         const now = new Date();
@@ -525,17 +561,20 @@ export class AssetLogRepository {
                         "pending",
                         "bank_depleted",
                     ]),
-                    isNotNull(assetLogsTable.campaignRuleId)
+                    or(
+                        isNotNull(assetLogsTable.campaignRuleId),
+                        isNotNull(assetLogsTable.promotionId)
+                    )
                 )
             )
             .returning({
                 id: assetLogsTable.id,
                 campaignRuleId: assetLogsTable.campaignRuleId,
+                promotionId: assetLogsTable.promotionId,
                 amount: assetLogsTable.amount,
             });
 
-        // `campaignRuleId` is non-null thanks to the WHERE clause.
-        return rows as { id: string; campaignRuleId: string; amount: string }[];
+        return rows;
     }
 
     async updateStatusBatch(
@@ -680,9 +719,7 @@ export class AssetLogRepository {
      * NULL `campaignRuleId` carry no budget to restore and are ignored by
      * `restoreBudgetsBatch`. Single SQL round-trip; no find-then-update race.
      */
-    async expirePendingPastDeadline(): Promise<
-        { id: string; campaignRuleId: string | null; amount: string }[]
-    > {
+    async expirePendingPastDeadline(): Promise<TerminatedReward[]> {
         const now = new Date();
         return db
             .update(assetLogsTable)
@@ -705,6 +742,7 @@ export class AssetLogRepository {
             .returning({
                 id: assetLogsTable.id,
                 campaignRuleId: assetLogsTable.campaignRuleId,
+                promotionId: assetLogsTable.promotionId,
                 amount: assetLogsTable.amount,
             });
     }
@@ -890,7 +928,8 @@ export class AssetLogRepository {
                     scopeCondition,
                     eq(assetLogsTable.identityGroupId, identityGroupId),
                     inArray(assetLogsTable.status, LIVE_ASSET_STATUSES),
-                    eq(assetLogsTable.recipientType, "referee")
+                    eq(assetLogsTable.recipientType, "referee"),
+                    isNull(assetLogsTable.promotionId)
                 )
             );
         return result?.count ?? 0;
@@ -927,7 +966,8 @@ export class AssetLogRepository {
         return and(
             eq(assetLogsTable.identityGroupId, identityGroupId),
             eq(assetLogsTable.recipientType, "welcome_bonus"),
-            inArray(assetLogsTable.status, LIVE_ASSET_STATUSES)
+            inArray(assetLogsTable.status, LIVE_ASSET_STATUSES),
+            isNull(assetLogsTable.promotionId)
         );
     }
 

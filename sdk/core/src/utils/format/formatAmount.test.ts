@@ -92,8 +92,20 @@ describe("formatAmount", () => {
         expect(formatAmount(1000, "usd")).toBe("$1,000");
     });
 
-    it("should format decimal amounts with up to 2 decimal places", () => {
+    it("should format decimal amounts with 2 decimal places", () => {
         expect(formatAmount(1234.56, "eur")).toBe("1\u00a0234,56\u00a0\u20ac");
+    });
+
+    it("should pad a single decimal to cents", () => {
+        expect(formatAmount(8.5, "eur")).toBe("8,50\u00a0\u20ac");
+        expect(formatAmount(0.5, "eur")).toBe("0,50\u00a0\u20ac");
+        expect(formatAmount(12.3, "usd")).toBe("$12.30");
+        expect(formatAmount(12.3, "gbp")).toBe("\u00a312.30");
+    });
+
+    it("should drop the cents of an amount that is whole once rounded to cents", () => {
+        expect(formatAmount(22.999, "eur")).toBe("23\u00a0\u20ac");
+        expect(formatAmount(23.0, "usd")).toBe("$23");
     });
 
     it("should handle zero amount", () => {
@@ -128,6 +140,15 @@ describe("formatAmount", () => {
         expect(formatAmount(1234.5612, "eur")).toBe(
             "1\u00a0234,56\u00a0\u20ac"
         );
+    });
+
+    it("drops the cents when they round to zero", () => {
+        expect(formatAmount(9.995, "eur")).toBe("10\u00a0\u20ac");
+        expect(formatAmount(9.995, "usd")).toBe("$10");
+    });
+
+    it("keeps a cent that rounds up from a half", () => {
+        expect(formatAmount(1.005, "eur")).toBe("1,01\u00a0\u20ac");
     });
 
     it("should format small decimal amounts", () => {

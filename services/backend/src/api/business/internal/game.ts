@@ -23,9 +23,10 @@ import {
 } from "../../../orchestration/schemas";
 import { businessSessionContext } from "../middleware/session";
 import { actorOf, ownerOf } from "./actor";
+import { IdSchema } from "./schemas";
 
 const GameIdParamSchema = t.Object({ gameId: t.String({ format: "uuid" }) });
-const IdSchema = t.Object({ id: t.String() });
+const CreatedGameSchema = t.Object({ id: t.String(), code: t.String() });
 const DrawStatusResponseSchema = t.Object({ status: DrawStatusSchema });
 
 const admin = () => OrchestrationContext.orchestrators.frakGameAdmin;
@@ -78,13 +79,13 @@ export const internalGameRoutes = new Elysia({ prefix: "/game" })
     .post(
         "/",
         async ({ body }) => {
-            const { id } = await admin().createGame(body);
-            return { id };
+            const { game, code } = await admin().createGame(body);
+            return { id: game.id, code };
         },
         {
             requireStepUp: true,
             body: CreateGameBodySchema,
-            response: { 200: IdSchema },
+            response: { 200: CreatedGameSchema },
         }
     )
     .post("/run-draws", () => gameDraw().runDue(), {

@@ -1,7 +1,12 @@
-import { Button } from "@frak-labs/design-system/components/Button";
+import { Button, button } from "@frak-labs/design-system/components/Button";
 import { DetailSheetFooter } from "@frak-labs/design-system/components/DetailSheet";
-import { CheckIcon, CoinsIcon, CopyIcon } from "@frak-labs/design-system/icons";
-import { ua } from "@frak-labs/wallet-shared";
+import {
+    CheckIcon,
+    CoinsIcon,
+    CopyIcon,
+    ExternalLinkIcon,
+} from "@frak-labs/design-system/icons";
+import { ExternalLink, openExternalUrl, ua } from "@frak-labs/wallet-shared";
 import { useTranslation } from "react-i18next";
 import { useNativeBottomAction } from "@/module/native-glass/hook/useNativeBottomAction";
 import { useNativeDetailChrome } from "@/module/native-glass/hook/useNativeDetailChrome";
@@ -9,7 +14,7 @@ import { useDetailSheetChromeVisible } from "@/module/native-glass/hook/useOverl
 import { AffiliateLinkCreateError } from "./AffiliateLinkCreateError";
 import * as styles from "./index.css";
 
-export type ExplorerDetailFooterProps = {
+type ShareActionProps = {
     /** Step 1: the per-user tracking link still has to be minted. */
     needsLink: boolean;
     creating: boolean;
@@ -18,13 +23,21 @@ export type ExplorerDetailFooterProps = {
     onCreate: () => void;
     /** Step 2: share (or copy where sharing is unavailable) the ready link. */
     onShare: () => void;
-    copied: boolean;
-    onCopy: () => void;
 };
 
+export type ExplorerDetailFooterProps = ShareActionProps & {
+    copied: boolean;
+    onCopy: () => void;
+    /** The merchant's site, where the user's cashback is waiting. */
+    shop?: ShopAction;
+};
+
+type ShopAction = { href: string; label: string; onOpen: () => void };
+
 /**
- * Explorer detail's primary "share and earn" CTA: a native prominent glass
- * button on iOS 26, the floating frosted web footer elsewhere.
+ * Explorer detail's bottom actions: "buy" above "share and earn" when there is a
+ * shop. A native prominent glass button on iOS 26 (the buy one when there is a
+ * shop), the floating frosted web footer elsewhere.
  */
 export function ExplorerDetailFooter(props: ExplorerDetailFooterProps) {
     const native = useNativeDetailChrome();
@@ -32,34 +45,17 @@ export function ExplorerDetailFooter(props: ExplorerDetailFooterProps) {
 }
 
 function WebFooter({
-    needsLink,
-    creating,
-    createDisabled,
-    createError,
-    onCreate,
-    onShare,
     copied,
     onCopy,
+    shop,
+    ...share
 }: ExplorerDetailFooterProps) {
     const { t } = useTranslation();
     return (
         <DetailSheetFooter className={styles.floatingFooter}>
-            <Button
-                variant="primary"
-                width="full"
-                onClick={needsLink ? onCreate : onShare}
-                disabled={needsLink && createDisabled}
-                size="large"
-                fontSize="s"
-            >
-                {t(primaryLabelKey(needsLink, creating))}
-                <CoinsIcon width={16} height={16} />
-            </Button>
-            <AffiliateLinkCreateError
-                show={createError}
-                message={t("explorer.detail.createShareLinkError")}
-            />
-            {!ua.isMobile && !needsLink && (
+            {shop && <ShopLink {...shop} />}
+            <ShareButton {...share} variant={shop ? "secondary" : "primary"} />
+            {!ua.isMobile && !share.needsLink && (
                 <Button
                     variant="ghost"
                     width="full"
@@ -79,6 +75,55 @@ function WebFooter({
     );
 }
 
+function ShopLink({ href, label, onOpen }: ShopAction) {
+    return (
+        <ExternalLink
+            href={href}
+            onClick={onOpen}
+            className={button({
+                variant: "primary",
+                width: "full",
+                size: "large",
+                fontSize: "s",
+            })}
+        >
+            {label}
+            <ExternalLinkIcon width={16} height={16} />
+        </ExternalLink>
+    );
+}
+
+function ShareButton({
+    needsLink,
+    creating,
+    createDisabled,
+    createError,
+    onCreate,
+    onShare,
+    variant,
+}: ShareActionProps & { variant: "primary" | "secondary" }) {
+    const { t } = useTranslation();
+    return (
+        <>
+            <Button
+                variant={variant}
+                width="full"
+                onClick={needsLink ? onCreate : onShare}
+                disabled={needsLink && createDisabled}
+                size="large"
+                fontSize="s"
+            >
+                {t(primaryLabelKey(needsLink, creating))}
+                <CoinsIcon width={16} height={16} />
+            </Button>
+            <AffiliateLinkCreateError
+                show={createError}
+                message={t("explorer.detail.createShareLinkError")}
+            />
+        </>
+    );
+}
+
 function NativeFooter({
     needsLink,
     creating,
@@ -86,21 +131,25 @@ function NativeFooter({
     createError,
     onCreate,
     onShare,
+    shop,
 }: ExplorerDetailFooterProps) {
     const { t } = useTranslation();
     const visible = useDetailSheetChromeVisible("bottom");
 
     useNativeBottomAction({
-        title: t(primaryLabelKey(needsLink, creating)),
-        icon: "glass-coins",
-        enabled: !(needsLink && createDisabled),
-        loading: needsLink && creating,
+        title: shop?.label ?? t(primaryLabelKey(needsLink, creating)),
+        icon: shop ? "arrow.up.right" : "glass-coins",
+        enabled: shop ? true : !(needsLink && createDisabled),
+        loading: !shop && needsLink && creating,
         visible,
         // UIKit only learns of a disable one round trip later: a fast double tap
         // or a tap during the slide-out still arrives here.
         onPress: () => {
             if (!visible) return;
-            if (!needsLink) onShare();
+            if (shop) {
+                shop.onOpen();
+                void openExternalUrl(shop.href);
+            } else if (!needsLink) onShare();
             else if (!createDisabled) onCreate();
         },
     });

@@ -556,14 +556,14 @@ function buildFixtures(): Fixture[] {
             "gbp"
         ),
         formatEstimatedRewardFixture(
-            "estimated-fixed-rounds-down",
-            "formatEstimatedReward: fixed amount 5.4 rounds DOWN to 5 before formatting",
+            "estimated-fixed-keeps-cents-low",
+            "formatEstimatedReward: fixed amount 5.4 keeps its cents (5,40), no rounding to the euro",
             fixedReward(flat(5.4)),
             "eur"
         ),
         formatEstimatedRewardFixture(
-            "estimated-fixed-rounds-up",
-            "formatEstimatedReward: fixed amount 5.6 rounds UP to 6 before formatting",
+            "estimated-fixed-keeps-cents-high",
+            "formatEstimatedReward: fixed amount 5.6 keeps its cents (5,60), no rounding to the euro",
             fixedReward(flat(5.6)),
             "eur"
         ),
@@ -593,7 +593,7 @@ function buildFixtures(): Fixture[] {
         ),
         formatEstimatedRewardFixture(
             "estimated-tiered-amounts-gbp",
-            "formatEstimatedReward: the same tiered reward through the gbp key, richest tier rounds",
+            "formatEstimatedReward: the same tiered reward through the gbp key, richest tier keeps its cents",
             tieredWithAmounts,
             "gbp"
         ),

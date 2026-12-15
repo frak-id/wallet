@@ -34,23 +34,50 @@ export function readRenderPhase() {
     return window.__STORYBOOK_PREVIEW__?.currentRender?.phase;
 }
 
-/** Runs in the page: how far the story's content is wider than the root's own box. */
+/** Runs in the page: how far the story's content spills out of the root's own box, on either side. */
 export function readOverflow() {
     const root = document.querySelector("#storybook-root");
     if (!root) return null;
     const box = root.getBoundingClientRect();
-    const px = root.scrollWidth - root.clientWidth;
-    if (px <= 0) return null;
-    const wide = [...root.querySelectorAll("*")].filter(
-        (el) => el.getBoundingClientRect().right > box.right + 1
-    );
-    const deepest = wide.find(
-        (el) => !wide.some((o) => o !== el && el.contains(o))
-    );
-    const blamed = deepest
-        ? ` (<${deepest.tagName.toLowerCase()}> "${deepest.textContent?.trim().slice(0, 30)}")`
-        : "";
-    return `content is ${px}px wider than its box${blamed}`;
+    const blame = (spilled: Element[]) => {
+        const deepest = spilled.find(
+            (el) => !spilled.some((o) => o !== el && el.contains(o))
+        );
+        return deepest
+            ? ` (<${deepest.tagName.toLowerCase()}> "${deepest.textContent?.trim().slice(0, 30)}")`
+            : "";
+    };
+    const problems: string[] = [];
+    const right = root.scrollWidth - root.clientWidth;
+    if (right > 0) {
+        const wide = [...root.querySelectorAll("*")].filter(
+            (el) => el.getBoundingClientRect().right > box.right + 1
+        );
+        problems.push(`content is ${right}px wider than its box${blame(wide)}`);
+    }
+    // scrollWidth leaves out content pushed past the left edge, so boxes measure that side.
+    const edge = box.left + root.clientLeft;
+    const pushed: Element[] = [];
+    let left = 0;
+    const visit = (parent: Element) => {
+        for (const el of parent.children) {
+            const cs = getComputedStyle(el);
+            if (cs.clip === "rect(0px, 0px, 0px, 0px)") continue;
+            const r = el.getBoundingClientRect();
+            // `display: contents` and empty boxes report a rect at the origin.
+            if ((r.width > 0 || r.height > 0) && edge - r.left > 1) {
+                pushed.push(el);
+                left = Math.max(left, Math.round(edge - r.left));
+            }
+            if (cs.overflowX === "visible") visit(el);
+        }
+    };
+    visit(root);
+    if (left > 0)
+        problems.push(
+            `content spills ${left}px past the left of its box${blame(pushed)}`
+        );
+    return problems.length > 0 ? problems.join("; ") : null;
 }
 
 /** Runs in the page: reads what the element Tab just focused looks like. */
@@ -270,12 +297,20 @@ export function readOverlay(el: Element) {
     // Visually hidden text (`clip: rect(0 0 0 0)`) is a 1px box on purpose.
     const clipped = (n: Element) =>
         getComputedStyle(n).clip === "rect(0px, 0px, 0px, 0px)";
-    if (
-        [el, ...el.querySelectorAll("*")].some(
-            (n) => n.scrollWidth > n.clientWidth + 1 && !clipped(n)
-        )
-    )
+    const all = [el, ...el.querySelectorAll("*")];
+    if (all.some((n) => n.scrollWidth > n.clientWidth + 1 && !clipped(n)))
         problems.push("content is wider than its box");
+    // scrollWidth leaves out content pushed past the left edge, so boxes measure that side.
+    const pushedLeft = (n: Element) => {
+        const parent = n.parentElement;
+        if (!parent || !el.contains(parent) || clipped(n)) return false;
+        const r = n.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return false;
+        const p = parent.getBoundingClientRect();
+        return r.left < p.left + parent.clientLeft - 1;
+    };
+    if (all.some(pushedLeft))
+        problems.push("content spills past the left of its box");
     if (!el.contains(document.activeElement))
         problems.push("focus did not move into it");
     return problems;

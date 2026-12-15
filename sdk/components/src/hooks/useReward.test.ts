@@ -578,4 +578,184 @@ describe("useReward", () => {
             expect(result.current.reward).toContain("5");
         });
     });
+
+    it("returns the promotion boosting the reward, with the brand's own amount", async () => {
+        window.FrakSetup.client = undefined;
+        vi.mocked(getMerchantRewards).mockResolvedValue([
+            {
+                campaignId: "c1",
+                name: "Campaign 1",
+                conditions: [],
+                interactionTypeKey: "purchase",
+                referrer: fixed(20),
+                promotion: {
+                    code: "CHRISTMAS_26",
+                    name: "Christmas 2026",
+                    multiplier: 2,
+                    recipients: ["referrer"],
+                    startsAt: "2026-12-01T00:00:00+01:00",
+                    endsAt: "2027-01-01T00:00:00+01:00",
+                    regular: { referrer: fixed(10) },
+                },
+            },
+        ]);
+
+        const { result } = renderHook(() =>
+            useReward(true, undefined, "referrer")
+        );
+
+        await waitFor(() => {
+            expect(result.current.promotion).toEqual({
+                promotion: expect.objectContaining({ code: "CHRISTMAS_26" }),
+                amount: result.current.reward,
+                regular: expect.stringContaining("10"),
+                isTiered: false,
+            });
+        });
+        expect(result.current.reward).toContain("20");
+    });
+
+    it("returns no promotion for a reward without one", async () => {
+        window.FrakSetup.client = undefined;
+        vi.mocked(getMerchantRewards).mockResolvedValue([
+            {
+                campaignId: "c1",
+                name: "Campaign 1",
+                conditions: [],
+                interactionTypeKey: "purchase",
+                referrer: fixed(20),
+            },
+        ]);
+
+        const { result } = renderHook(() =>
+            useReward(true, undefined, "referrer")
+        );
+
+        await waitFor(() => {
+            expect(result.current.reward).toContain("20");
+        });
+        expect(result.current.promotion).toBeUndefined();
+    });
+
+    describe("when the inputs change", () => {
+        const promoted = [
+            {
+                campaignId: "c1",
+                name: "Campaign 1",
+                conditions: [],
+                interactionTypeKey: "purchase",
+                referrer: fixed(36),
+                promotion: {
+                    code: "CHRISTMAS_26",
+                    name: "Christmas 2026",
+                    multiplier: 2,
+                    recipients: ["referrer" as const],
+                    startsAt: "2026-12-01T00:00:00+01:00",
+                    endsAt: "2027-01-01T00:00:00+01:00",
+                    regular: { referrer: fixed(18) },
+                },
+            },
+        ];
+        const percentage = [
+            {
+                campaignId: "c2",
+                name: "Campaign 2",
+                conditions: [],
+                interactionTypeKey: "purchase",
+                referrer: {
+                    payoutType: "percentage" as const,
+                    percent: 10,
+                    percentOf: "purchase_amount" as const,
+                },
+            },
+        ];
+        type Props = { targetInteraction?: InteractionTypeKey };
+
+        async function promotedThenRerendered() {
+            const hook = renderHook(
+                (props: Props) =>
+                    useReward(true, props.targetInteraction, "referrer"),
+                { initialProps: { targetInteraction: undefined } as Props }
+            );
+            await waitFor(() => {
+                expect(hook.result.current.promotion).toBeDefined();
+            });
+            hook.rerender({ targetInteraction: "purchase" });
+            return hook;
+        }
+
+        it("drops the old amount and promotion when the new best reward is a percentage", async () => {
+            vi.mocked(getMerchantRewards)
+                .mockResolvedValueOnce(promoted)
+                .mockResolvedValueOnce(percentage);
+
+            const { result } = await promotedThenRerendered();
+
+            await waitFor(() => {
+                expect(result.current.reward).toBeUndefined();
+            });
+            expect(result.current.promotion).toBeUndefined();
+            expect(result.current.hasReward).toBe(true);
+        });
+
+        it("drops the old amount and promotion when no reward matches any more", async () => {
+            vi.mocked(getMerchantRewards)
+                .mockResolvedValueOnce(promoted)
+                .mockResolvedValueOnce([]);
+
+            const { result } = await promotedThenRerendered();
+
+            await waitFor(() => {
+                expect(result.current.hasReward).toBe(false);
+            });
+            expect(result.current.reward).toBeUndefined();
+            expect(result.current.promotion).toBeUndefined();
+        });
+
+        it("ignores a response for inputs that have since changed", async () => {
+            let resolveFirst: (rewards: typeof promoted) => void = () => {};
+            vi.mocked(getMerchantRewards)
+                .mockReturnValueOnce(
+                    new Promise((resolve) => {
+                        resolveFirst = resolve;
+                    })
+                )
+                .mockResolvedValueOnce([
+                    {
+                        ...promoted[0],
+                        referrer: fixed(5),
+                        promotion: undefined,
+                    },
+                ]);
+
+            const { result, rerender } = renderHook(
+                (props: Props) =>
+                    useReward(true, props.targetInteraction, "referrer"),
+                { initialProps: { targetInteraction: undefined } as Props }
+            );
+            rerender({ targetInteraction: "purchase" });
+            await waitFor(() => {
+                expect(result.current.reward).toContain("5");
+            });
+
+            await act(async () => {
+                resolveFirst(promoted);
+            });
+
+            expect(result.current.reward).toContain("5");
+            expect(result.current.promotion).toBeUndefined();
+        });
+    });
 });
+
+function fixed(eur: number) {
+    return {
+        payoutType: "fixed" as const,
+        amount: {
+            amount: eur,
+            eurAmount: eur,
+            usdAmount: eur,
+            gbpAmount: eur,
+        },
+    };
+}

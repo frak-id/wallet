@@ -1,10 +1,16 @@
-import { alias } from "@frak-labs/design-system/tokens";
+import { textStyles } from "@frak-labs/design-system/components/Text/styles";
+import { vars } from "@frak-labs/design-system/theme";
+import { alias, brand, fontSize } from "@frak-labs/design-system/tokens";
 import { style } from "@vanilla-extract/css";
 import { recipe } from "@vanilla-extract/recipes";
+
+// Below 400px the slide text tightens so it holds in the 150px card.
+const compact = "screen and (max-width: 399px)";
 
 export const cardAction = style({
     display: "block",
     width: "100%",
+    height: "100%",
     padding: 0,
     border: 0,
     background: "none",
@@ -15,7 +21,9 @@ export const cardAction = style({
     outline: "none",
 });
 
+// Fills its slide: the slider stretches every slide to the tallest one.
 export const cardContainer = style({
+    height: "100%",
     overflow: "hidden",
     borderRadius: alias.cornerRadius.l,
     position: "relative",
@@ -105,7 +113,8 @@ export const layoutRow = style({
     display: "flex",
     flexDirection: "row",
     width: "100%",
-    height: "150px",
+    height: "100%",
+    minHeight: "150px",
 });
 
 export const contentArea = style({
@@ -114,6 +123,15 @@ export const contentArea = style({
     gap: alias.spacing.xxs,
     padding: alias.spacing.m,
     flex: "1 1 70%",
+});
+
+// Each line takes its text row and the spacer row under it (see slideText).
+export const slideLine = style({
+    // Its content becomes a flex item, so it keeps its own line height, not the page's 16px.
+    display: "flex",
+    flexDirection: "column",
+    gridRow: "span 2",
+    selectors: { "&:last-child": { gridRow: "auto" } },
 });
 
 export const checkItem = style({
@@ -129,6 +147,7 @@ export const checkItemIcon = style({
     height: "12px",
     flexShrink: 0,
     marginTop: "3px",
+    "@media": { [compact]: { marginTop: "2px" } },
 });
 
 export const logosSection = style({
@@ -139,7 +158,10 @@ export const logosSection = style({
     justifyContent: "center",
 });
 
+// Out of flow so the picture covers the row without setting its height; the text does.
 export const logosImage = style({
+    position: "absolute",
+    inset: 0,
     width: "100%",
     height: "100%",
     objectFit: "cover",
@@ -149,14 +171,51 @@ export const slideText = style({
     display: "flex",
     flexDirection: "column",
     gap: alias.spacing.xxs,
+    "@media": {
+        // Spacer rows capped by a percentage count as zero when the card sizes itself,
+        // then share the height left over; a px gap would grow the card instead.
+        [compact]: {
+            display: "grid",
+            flex: "1 1 auto",
+            gap: 0,
+            alignContent: "start",
+            gridTemplateRows: `auto minmax(0, min(${alias.spacing.s}, 100%))`,
+            gridAutoRows: `auto minmax(0, min(${alias.spacing.xs}, 100%))`,
+        },
+    },
 });
 
-export const slideDescription = style({
-    margin: 0,
-});
+// Raw elements on Text's own styles: its variants have no fluid size or tighter leading.
+export const slideTitle = style([
+    slideLine,
+    textStyles.body,
+    {
+        fontWeight: brand.typography.fontWeight.semiBold,
+        "@media": {
+            [compact]: {
+                fontSize: `clamp(${fontSize.s}, 4.4vw, ${fontSize.m})`,
+                lineHeight: 1.25,
+            },
+        },
+    },
+]);
+
+export const slideBody = style([
+    textStyles.caption,
+    {
+        color: vars.text.secondary,
+        "@media": {
+            [compact]: {
+                fontSize: `clamp(11px, 3.4vw, ${fontSize.xs})`,
+                lineHeight: 1.35,
+            },
+        },
+    },
+]);
 
 export const featureIcon = style({
     width: "12px",
     height: "20px",
     flexShrink: 0,
+    "@media": { [compact]: { height: "16px" } },
 });

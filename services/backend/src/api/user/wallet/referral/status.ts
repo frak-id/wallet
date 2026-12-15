@@ -1,22 +1,15 @@
 import { t } from "@backend-utils";
 import { Elysia, status } from "elysia";
 import { AttributionContext } from "../../../../domain/attribution/context";
-import {
-    FRAK_REFERRAL_IDENTITY_GROUP_ID,
-    ReferralCodeContext,
-} from "../../../../domain/referral-code";
+import { ReferralCodeContext } from "../../../../domain/referral-code";
 import { RewardsContext } from "../../../../domain/rewards/context";
 import { identityContext } from "../../../middleware/identity";
 
 /**
- * Global referral status for the authenticated wallet. One-stop shop for
- * the wallet settings UI to render both the "you are an influencer" panel
- * (own code) AND the "you were referred by" panel (merchant + cross-merchant).
- *
- * `merchantId` is optional: when provided, merchant-scoped referrer info is
- * included; without it, only the cross-merchant referrer (and the owned
- * code) are returned. `frakReferral` is set while Frak is the cross-merchant
- * referrer, listing the merchants where the welcome bonus is already claimed.
+ * Referral status of the authenticated wallet: owned code plus merchant and
+ * cross-merchant referrers (`merchantId` is optional and adds the former).
+ * `frakReferral` is set while the user has no cross-merchant referrer and
+ * lists the merchants where the welcome bonus is claimed.
  */
 export const referralStatusRoute = new Elysia().use(identityContext).get(
     "/status",
@@ -40,10 +33,6 @@ export const referralStatusRoute = new Elysia().use(identityContext).get(
                 : Promise.resolve(null),
         ]);
 
-        const isFrakReferred =
-            crossMerchantLink?.referrerIdentityGroupId ===
-            FRAK_REFERRAL_IDENTITY_GROUP_ID;
-
         // Resolve the 6-char code string for code-redemption referrers.
         // `source='link'` referrers (shared-link clicks) carry no code.
         // `findById` skips the `revoked_at` filter so a referrer who has
@@ -60,11 +49,11 @@ export const referralStatusRoute = new Elysia().use(identityContext).get(
                           merchantLink.sourceData.codeId
                       )
                     : Promise.resolve(null),
-                isFrakReferred
-                    ? RewardsContext.repositories.assetLog.findLiveWelcomeBonusMerchantIds(
+                crossMerchantLink
+                    ? Promise.resolve([])
+                    : RewardsContext.repositories.assetLog.findLiveWelcomeBonusMerchantIds(
                           identityGroupId
-                      )
-                    : Promise.resolve([]),
+                      ),
             ]);
 
         return {
@@ -78,10 +67,9 @@ export const referralStatusRoute = new Elysia().use(identityContext).get(
                 ? {
                       code: crossMerchantCode?.code ?? null,
                       since: crossMerchantLink.createdAt.toISOString(),
-                      isFrak: isFrakReferred,
                   }
                 : null,
-            frakReferral: isFrakReferred ? { claimedMerchantIds } : null,
+            frakReferral: crossMerchantLink ? null : { claimedMerchantIds },
             merchantReferrer: merchantLink?.merchantId
                 ? {
                       code: merchantCode?.code ?? null,
@@ -110,7 +98,6 @@ export const referralStatusRoute = new Elysia().use(identityContext).get(
                     t.Object({
                         code: t.Union([t.String(), t.Null()]),
                         since: t.String(),
-                        isFrak: t.Boolean(),
                     }),
                     t.Null(),
                 ]),

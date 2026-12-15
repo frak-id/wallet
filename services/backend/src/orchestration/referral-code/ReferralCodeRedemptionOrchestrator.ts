@@ -1,14 +1,11 @@
-import { businessMetrics, log } from "@backend-infrastructure";
+import { log } from "@backend-infrastructure";
 import { HttpError } from "@backend-utils";
 import type { ReferralLinkRepository } from "../../domain/attribution/repositories/ReferralLinkRepository";
 import type { GameSelect } from "../../domain/game/db/schema";
 import type { GameRepository } from "../../domain/game/repositories/GameRepository";
 import type { GameSummary } from "../../domain/game/schemas";
 import type { IdentityRepository } from "../../domain/identity/repositories/IdentityRepository";
-import {
-    FRAK_CODE_ONBOARDING_WINDOW_MS,
-    FRAK_REFERRAL_IDENTITY_GROUP_ID,
-} from "../../domain/referral-code/constants";
+import { NEWCOMER_WINDOW_MS } from "../../domain/referral-code/constants";
 import type { ReferralCodeSelect } from "../../domain/referral-code/db/schema";
 import type {
     RedeemContext,
@@ -18,8 +15,6 @@ import type { ReferralCodeService } from "../../domain/referral-code/services/Re
 import type { InteractionLogRepository } from "../../domain/rewards/repositories/InteractionLogRepository";
 import type { FrakGameOrchestrator } from "../game";
 
-type FrakCodeRejection = Parameters<typeof businessMetrics.frakCodeRejected>[0];
-
 /** Why a code left the referrer slot as it was. */
 type LinkRefusal = "WOULD_CYCLE" | "ALREADY_REDEEMED";
 
@@ -27,8 +22,6 @@ type RedeemParams = {
     code: string;
     refereeIdentityGroupId: string;
     context?: RedeemContext;
-    /** Frak holds the slot: `true` replaces it (no welcome bonus), `false` keeps it, unset asks. */
-    replaceFrakReferrer?: boolean;
 };
 
 export type RedeemResult = {
@@ -53,11 +46,11 @@ export class ReferralCodeRedemptionOrchestrator {
     ) {}
 
     /**
-     * Redeem a referral code: a friend's or Frak code sets the caller's single
-     * cross-merchant referrer, a game code joins its game. A friend's code also
-     * joins the open game, then keeps a referrer already in place instead of
-     * failing. `HttpError`s: 404 `NOT_FOUND`, 400 `SELF_REFERRAL`, 409
-     * `WOULD_CYCLE`, `ALREADY_REDEEMED`, `GAME_CLOSED`, `FRAK_REFERRER`.
+     * Redeem a referral code: a friend's code sets the caller's cross-merchant
+     * referrer and joins the open game (keeping a referrer already in place), a
+     * game code joins its game; a Frak code without a game is not redeemable.
+     * `HttpError`s: 404 `NOT_FOUND`, 400 `SELF_REFERRAL`, 409 `WOULD_CYCLE`,
+     * `ALREADY_REDEEMED`, `GAME_CLOSED`.
      */
     async redeem(params: RedeemParams): Promise<RedeemResult> {
         const referralCode = await this.referralCodeService.findByCode(
@@ -73,21 +66,8 @@ export class ReferralCodeRedemptionOrchestrator {
         const game = await this.gameRepository.findByReferralCodeId(
             referralCode.id
         );
-        if (game) {
-            return this.joinGame(game, referralCode, params);
-        }
-        await this.assertFrakCodeRedeemable(
-            referralCode,
-            params.refereeIdentityGroupId,
-            params.context
-        );
-        const refusal = await this.linkReferrer(referralCode, params);
-        if (refusal) throw linkRefusalError(refusal);
-
-        return {
-            referrerIdentityGroupId: referralCode.ownerIdentityGroupId,
-            kind: referralCode.kind,
-        };
+        if (!game) throw codeNotFound();
+        return this.joinGame(game, referralCode, params);
     }
 
     /** With a game open, a referrer already in place is kept and the user joins all the same. */
@@ -134,7 +114,7 @@ export class ReferralCodeRedemptionOrchestrator {
     /** `null` once linked; a refusal leaves the current referrer in place. */
     private async linkReferrer(
         referralCode: ReferralCodeSelect,
-        { refereeIdentityGroupId, replaceFrakReferrer }: RedeemParams
+        { refereeIdentityGroupId }: RedeemParams
     ): Promise<LinkRefusal | null> {
         if (referralCode.ownerIdentityGroupId === refereeIdentityGroupId) {
             throw HttpError.badRequest(
@@ -148,23 +128,6 @@ export class ReferralCodeRedemptionOrchestrator {
             refereeIdentityGroupId
         );
         if (wouldCycle) return "WOULD_CYCLE";
-
-        if (await this.frakHoldsSlot(referralCode, refereeIdentityGroupId)) {
-            if (replaceFrakReferrer === undefined) {
-                throw HttpError.conflict(
-                    "FRAK_REFERRER",
-                    "Replacing Frak as referrer ends the welcome bonus"
-                );
-            }
-            if (!replaceFrakReferrer) return "ALREADY_REDEEMED";
-            await this.referralLinkRepository.removeReferrer({
-                merchantId: null,
-                refereeIdentityGroupId,
-                scope: "cross_merchant",
-                reason: "removed",
-            });
-            log.info({ refereeIdentityGroupId }, "Frak referrer replaced");
-        }
 
         const created = await this.createCrossMerchantLink(
             referralCode,
@@ -185,26 +148,6 @@ export class ReferralCodeRedemptionOrchestrator {
         return null;
     }
 
-    private async frakHoldsSlot(
-        referralCode: ReferralCodeSelect,
-        refereeIdentityGroupId: string
-    ): Promise<boolean> {
-        if (
-            referralCode.ownerIdentityGroupId ===
-            FRAK_REFERRAL_IDENTITY_GROUP_ID
-        ) {
-            return false;
-        }
-        const current = await this.referralLinkRepository.findByReferee({
-            merchantId: null,
-            refereeIdentityGroupId,
-            scope: "cross_merchant",
-        });
-        return (
-            current?.referrerIdentityGroupId === FRAK_REFERRAL_IDENTITY_GROUP_ID
-        );
-    }
-
     private createCrossMerchantLink(
         referralCode: ReferralCodeSelect,
         refereeIdentityGroupId: string
@@ -220,34 +163,23 @@ export class ReferralCodeRedemptionOrchestrator {
     }
 
     /**
-     * Joining never takes the referrer slot, so existing users and users with
-     * a friend as referrer can join the game, but only a new account from
-     * onboarding earns the join reward and gets Frak as referrer.
+     * Joining never touches the referrer, so any user can join the game, but
+     * only a newcomer (new account, onboarding, no purchase) earns the join reward.
      */
     private async joinGame(
         game: GameSelect,
         referralCode: ReferralCodeSelect,
         { refereeIdentityGroupId, context }: RedeemParams
     ): Promise<RedeemResult> {
-        const rejection = await this.frakGateRejection(
-            refereeIdentityGroupId,
-            context
-        );
+        const newcomer = await this.isNewcomer(refereeIdentityGroupId, context);
         const joined = await this.frakGame.joinGame(
             game,
             refereeIdentityGroupId,
-            !rejection
+            newcomer
         );
-        if (!rejection) {
-            // Null when the slot is taken: the user keeps their referrer.
-            await this.createCrossMerchantLink(
-                referralCode,
-                refereeIdentityGroupId
-            );
-        }
 
         log.info(
-            { gameId: game.id, refereeIdentityGroupId, linkedFrak: !rejection },
+            { gameId: game.id, refereeIdentityGroupId, newcomer },
             "Game joined"
         );
 
@@ -262,48 +194,21 @@ export class ReferralCodeRedemptionOrchestrator {
         const group =
             await this.identityRepository.findGroupById(identityGroupId);
         if (!group?.createdAt) return false;
-        return (
-            Date.now() - group.createdAt.getTime() <=
-            FRAK_CODE_ONBOARDING_WINDOW_MS
-        );
+        return Date.now() - group.createdAt.getTime() <= NEWCOMER_WINDOW_MS;
     }
 
-    private async frakGateRejection(
+    private async isNewcomer(
         refereeIdentityGroupId: string,
         context: RedeemContext | undefined
-    ): Promise<FrakCodeRejection | null> {
-        if (context !== "onboarding") return "no_onboarding_context";
+    ): Promise<boolean> {
+        if (context !== "onboarding") return false;
         const [isNew, hasPurchase] = await Promise.all([
             this.isNewAccount(refereeIdentityGroupId),
             this.interactionLogRepository.hasPurchaseForGroup(
                 refereeIdentityGroupId
             ),
         ]);
-        if (!isNew) return "outside_onboarding_window";
-        return hasPurchase ? "has_purchase" : null;
-    }
-
-    private async assertFrakCodeRedeemable(
-        referralCode: ReferralCodeSelect,
-        refereeIdentityGroupId: string,
-        context: RedeemContext | undefined
-    ): Promise<void> {
-        const reason = await this.frakGateRejection(
-            refereeIdentityGroupId,
-            context
-        );
-        if (!reason) return;
-
-        businessMetrics.frakCodeRejected(reason);
-        log.info(
-            {
-                code: referralCode.code,
-                identityGroupId: refereeIdentityGroupId,
-                reason,
-            },
-            "Frak referral code rejected"
-        );
-        throw codeNotFound();
+        return isNew && !hasPurchase;
     }
 }
 

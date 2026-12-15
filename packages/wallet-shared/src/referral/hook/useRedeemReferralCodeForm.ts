@@ -1,6 +1,5 @@
 import type { RedeemContext } from "@frak-labs/backend-elysia/domain/referral-code/schemas";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
-import { trackEvent } from "../../common/analytics";
 import { getErrorCode, resolveApiErrorKey } from "../../common/api/errors";
 import { readClipboardText } from "../../common/utils/readClipboardText";
 import type { DefaultTranslationKey } from "../../types";
@@ -10,9 +9,6 @@ import {
 } from "./useRedeemReferralCode";
 
 export const REDEMPTION_CODE_LENGTH = 6;
-
-/** Frak holds the referrer slot: the caller confirms before the friend's code replaces it. */
-const FRAK_REFERRER_CODE = "FRAK_REFERRER";
 
 const NOT_FOUND_CODE = "NOT_FOUND";
 
@@ -50,8 +46,6 @@ type UseRedeemReferralCodeFormOptions = {
     initialCode?: string;
     /** Forwarded to `/redeem`; only the onboarding step sets it. */
     context?: RedeemContext;
-    /** Keeps Frak as referrer without asking: the game join screen, where a code is for joining. */
-    keepFrakReferrer?: boolean;
     /** Second chance for a code `/redeem` 404s on, e.g. an install code typed in this field. */
     onUnknownCode?: (code: string) => Promise<UnknownCodeOutcome>;
 };
@@ -77,10 +71,8 @@ export function useRedeemReferralCodeForm({
     resetErrorOnChange = true,
     initialCode,
     context,
-    keepFrakReferrer = false,
     onUnknownCode,
 }: UseRedeemReferralCodeFormOptions = {}) {
-    const [confirmingFrakReplace, setConfirmingFrakReplace] = useState(false);
     const [code, setCode] = useState(() => sanitizeCode(initialCode ?? ""));
     const [isResolvingUnknown, setIsResolvingUnknown] = useState(false);
     const [unknownErrorKey, setUnknownErrorKey] =
@@ -128,17 +120,10 @@ export function useRedeemReferralCodeForm({
     const redeem = useRedeemReferralCode({
         mutations: {
             onSuccess: (result) => {
-                setConfirmingFrakReplace(false);
                 onApplied?.(result);
             },
             onError: (error, variables) => {
                 const errorCode = getErrorCode(error);
-                const asksConfirm = errorCode === FRAK_REFERRER_CODE;
-                setConfirmingFrakReplace(asksConfirm);
-                if (asksConfirm) {
-                    trackEvent("frak_referrer_replace_prompted");
-                    return;
-                }
                 if (onUnknownCode && errorCode === NOT_FOUND_CODE) {
                     resolveUnknown(onUnknownCode, variables.code, error);
                     return;
@@ -179,34 +164,18 @@ export function useRedeemReferralCodeForm({
         return true;
     };
 
-    const submit = (replaceFrakReferrer: boolean | undefined) => {
-        clearUnknown();
-        submittedAttemptRef.current = unknownAttemptRef.current;
-        redeem.mutate({ code, context, replaceFrakReferrer });
-    };
-
     const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!canSubmit) return;
-        submit(keepFrakReferrer ? false : undefined);
+        clearUnknown();
+        submittedAttemptRef.current = unknownAttemptRef.current;
+        redeem.mutate({ code, context });
     };
 
-    const confirmFrakReplace = () => {
-        trackEvent("frak_referrer_replace_resolved", { outcome: "confirmed" });
-        submit(true);
-    };
-
-    const cancelFrakReplace = () => {
-        trackEvent("frak_referrer_replace_resolved", { outcome: "cancelled" });
-        setConfirmingFrakReplace(false);
-        redeem.reset();
-    };
-
-    const errorMessageKey =
-        isResolvingUnknown || getErrorCode(redeem.error) === FRAK_REFERRER_CODE
-            ? null
-            : (unknownErrorKey ??
-              resolveApiErrorKey(redeem.error, REDEEM_ERROR_KEY_MAP));
+    const errorMessageKey = isResolvingUnknown
+        ? null
+        : (unknownErrorKey ??
+          resolveApiErrorKey(redeem.error, REDEEM_ERROR_KEY_MAP));
 
     return {
         code,
@@ -219,8 +188,5 @@ export function useRedeemReferralCodeForm({
         handleClear,
         handlePaste,
         handleSubmit,
-        confirmingFrakReplace,
-        confirmFrakReplace,
-        cancelFrakReplace,
     };
 }

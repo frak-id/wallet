@@ -1,6 +1,7 @@
 import type { Address } from "viem";
 import type { ReferralLinkRepository } from "../../domain/attribution/repositories/ReferralLinkRepository";
 import type { PurchaseContext } from "../../domain/campaign";
+import { FRAK_REFERRAL_IDENTITY_GROUP_ID } from "../../domain/referral-code/constants";
 import type { InteractionLogSelect } from "../../domain/rewards/db/schema";
 import type {
     CustomPayload,
@@ -33,16 +34,18 @@ export class InteractionContextBuilder {
                 identityGroupId
             );
 
+        // No link: a user with a wallet is referred by Frak, nothing stored.
+        const referrerIdentityGroupId =
+            referrerLink?.referrerIdentityGroupId ??
+            (walletAddress ? FRAK_REFERRAL_IDENTITY_GROUP_ID : null);
+
         const { trigger, typeContext } = this.buildTypeSpecific(interaction);
 
         return {
             trigger,
             context: {
                 ...typeContext,
-                attribution: {
-                    referrerIdentityGroupId:
-                        referrerLink?.referrerIdentityGroupId ?? null,
-                },
+                attribution: { referrerIdentityGroupId },
                 user: {
                     identityGroupId,
                     walletAddress,

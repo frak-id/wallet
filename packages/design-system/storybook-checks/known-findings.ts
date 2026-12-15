@@ -1,8 +1,5 @@
 /** `<overflow|clip|focus|overlay|name|pointer>:<story id>` → reason; the spec fails when an entry stops occurring. */
 
-const UNNAMED_POPOVER =
-    "Radix Popover content has role=dialog and PopoverContent gives it no aria-label or aria-labelledby";
-
 const UNBREAKABLE =
     "a string with no break opportunity keeps its flex or grid item at full width; break-word only wraps it once the item is already narrower";
 
@@ -35,7 +32,4 @@ export const knownFindings: Record<string, string> = {
     "overflow:typography-text--long-unbreakable": UNBREAKABLE,
     "overlay:overlays-alertdialog--long-unbreakable": UNBREAKABLE,
     "overlay:overlays-drawer--long-unbreakable": UNBREAKABLE,
-    "name:overlays-popover--default": UNNAMED_POPOVER,
-    "name:overlays-popover--long-unbreakable": UNNAMED_POPOVER,
-    "name:overlays-popover--long-sentence": UNNAMED_POPOVER,
 };

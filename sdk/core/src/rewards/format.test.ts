@@ -4,6 +4,7 @@ import goldenRewards from "./fixtures/golden-rewards.json";
 import {
     applyRewardPlaceholder,
     formatEstimatedReward,
+    formatEstimatedRewardParts,
     formatRewardOrHide,
 } from "./format";
 
@@ -175,16 +176,28 @@ const amount = (eur: number) => ({
 });
 
 describe("formatEstimatedReward", () => {
-    it("formats a fixed reward in the default currency, rounded", () => {
+    it("keeps the cents of a fixed reward in the default currency", () => {
         const reward: EstimatedReward = {
             payoutType: "fixed",
-            amount: amount(5.4),
+            amount: amount(8.5),
         };
-        // Intl renders a narrow no-break space before "€" — assert content.
-        const formatted = formatEstimatedReward(reward);
-        expect(formatted).toContain("5");
-        expect(formatted).not.toContain("6");
-        expect(formatted).toContain("€");
+        expect(formatEstimatedReward(reward)).toBe("8,50\u00a0€");
+    });
+
+    it("shows a whole fixed reward without cents", () => {
+        const reward: EstimatedReward = {
+            payoutType: "fixed",
+            amount: amount(23),
+        };
+        expect(formatEstimatedReward(reward)).toBe("23\u00a0€");
+    });
+
+    it("keeps the cents of a fixed reward in dollars", () => {
+        const reward: EstimatedReward = {
+            payoutType: "fixed",
+            amount: amount(12.3),
+        };
+        expect(formatEstimatedReward(reward, "usd")).toBe("$12.30");
     });
 
     it("renders a percentage reward as a percent string (never a basket amount)", () => {
@@ -211,6 +224,18 @@ describe("formatEstimatedReward", () => {
         expect(formatted).toContain("€");
     });
 
+    it("keeps the cents of the richest tier", () => {
+        const reward: EstimatedReward = {
+            payoutType: "tiered",
+            tierField: "purchase.amount",
+            tiers: [
+                { minValue: 0, maxValue: 50, amount: amount(1) },
+                { minValue: 50, amount: amount(2.5) },
+            ],
+        };
+        expect(formatEstimatedReward(reward)).toBe("2,50\u00a0€");
+    });
+
     it("falls back to the max percent when tiers carry no token amount", () => {
         const reward: EstimatedReward = {
             payoutType: "tiered",
@@ -231,6 +256,30 @@ describe("formatEstimatedReward", () => {
         const formatted = formatEstimatedReward(reward, "usd");
         expect(formatted).toContain("5");
         expect(formatted).toContain("$");
+    });
+});
+
+describe("formatEstimatedRewardParts", () => {
+    it("keeps the cents of a fixed reward", () => {
+        expect(
+            formatEstimatedRewardParts({
+                payoutType: "fixed",
+                amount: amount(8.5),
+            })
+        ).toMatchObject({ integer: "8", decimals: ",50", unit: "€" });
+    });
+
+    it("keeps the cents of the richest tier", () => {
+        expect(
+            formatEstimatedRewardParts({
+                payoutType: "tiered",
+                tierField: "purchase.amount",
+                tiers: [
+                    { minValue: 0, maxValue: 50, amount: amount(1) },
+                    { minValue: 50, amount: amount(2.5) },
+                ],
+            })
+        ).toMatchObject({ integer: "2", decimals: ",50" });
     });
 });
 

@@ -1,11 +1,8 @@
-import type {
-    EstimatedReward,
-    MerchantReward,
-    RuleConditions,
-} from "@frak-labs/core-sdk";
+import type { EstimatedReward, MerchantReward } from "@frak-labs/core-sdk";
 import { formatAmount } from "@frak-labs/core-sdk";
 import {
     extractMinPurchaseAmount,
+    formatPromotionEnd,
     formatRewardOrHide,
     selectDisplayCampaign,
 } from "@frak-labs/core-sdk/rewards";
@@ -22,6 +19,14 @@ function formatDate(date: Date, locale: string): string {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
+    });
+}
+
+function formatDay(date: Date, locale: string): string {
+    return date.toLocaleDateString(locale, {
+        weekday: "short",
+        day: "numeric",
+        month: "long",
     });
 }
 
@@ -42,6 +47,8 @@ export type CampaignView = {
     headlineReferrerReward?: string;
     formattedStartDate?: string;
     formattedEndDate?: string;
+    /** The end date as a day, e.g. "sam. 2 janvier", for the photo. */
+    formattedEndDay?: string;
     daysRemaining?: number | null;
     isImmediate: boolean;
     pendingDays?: number;
@@ -50,24 +57,30 @@ export type CampaignView = {
     /** Whether the campaign is gated to a `productScope`. This is a gate, not
      * the reward's basis: use `isMatchedItemsBasis` for basis-dependent copy. */
     hasProductScope: boolean;
-    /** The referee reward is only paid when the buyer has a referrer. */
-    isReferralOnly: boolean;
     /** Referrer share of the purchase campaign: what the Frak welcome bonus pays. */
     welcomeBonus?: EstimatedReward;
+    promotion?: CampaignPromotion;
 };
 
-const REFERRAL_FIELD = "attribution.referrerIdentityGroupId";
+/** A Frak promotion boosting this campaign: the view's amounts already include it. */
+export type CampaignPromotion = {
+    code: string;
+    multiplier: number;
+    /** Day and month only, e.g. "31 décembre", unlike the campaign's `formattedEndDay`. */
+    formattedEnd: string;
+    /** The same campaign without the promotion, for the "instead of" amounts. */
+    regular: CampaignView | null;
+};
 
-function isReferralOnly(conditions: RuleConditions): boolean {
-    if (!Array.isArray(conditions) && conditions.logic !== "all") return false;
-    const nodes = Array.isArray(conditions)
-        ? conditions
-        : conditions.conditions;
-    return nodes.some(
-        (node) =>
-            !("logic" in node) &&
-            node.field === REFERRAL_FIELD &&
-            node.operator === "exists"
+function withoutPromotion(rewards: MerchantReward[]): MerchantReward[] {
+    return rewards.map(({ promotion, ...reward }) =>
+        promotion
+            ? {
+                  ...reward,
+                  referrer: promotion.regular.referrer ?? reward.referrer,
+                  referee: promotion.regular.referee ?? reward.referee,
+              }
+            : reward
     );
 }
 
@@ -106,6 +119,7 @@ export function buildCampaignView(
         headlineReferrerReward: formatRewardOrHide(campaign.referrer),
         formattedStartDate: startsAt ? formatDate(startsAt, locale) : undefined,
         formattedEndDate: endDate ? formatDate(endDate, locale) : undefined,
+        formattedEndDay: endDate ? formatDay(endDate, locale) : undefined,
         daysRemaining: endDate ? getDaysRemaining(endDate, now) : undefined,
         isImmediate: pendingDays == null || pendingDays === 0,
         pendingDays,
@@ -115,8 +129,13 @@ export function buildCampaignView(
                 ? formatAmount(minPurchaseAmount)
                 : undefined,
         hasProductScope: campaign.productScope != null,
-        isReferralOnly: isReferralOnly(campaign.conditions),
         welcomeBonus: purchaseCampaign(campaign, rewards, now)?.referrer,
+        promotion: campaign.promotion && {
+            code: campaign.promotion.code,
+            multiplier: campaign.promotion.multiplier,
+            formattedEnd: formatPromotionEnd(campaign.promotion.endsAt, locale),
+            regular: buildCampaignView(withoutPromotion(rewards), locale, now),
+        },
     };
 }
 

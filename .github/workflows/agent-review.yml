@@ -15,7 +15,8 @@ name: "🔬 Agent review (Atelier)"
 # console's pi toolbox installs it); with upstream pi-acp the action falls
 # back to one agent after the other, the issues' one first.
 #
-# Pinned to Atelier's main past v3.1.0: `parallel` isn't in a release yet.
+# Pinned to the commit of Atelier's v3.2.0, the first release with
+# `parallel`: bump both `uses:` together.
 #
 # Defaults on purpose: `subagents: auto` and the default `allowed-findings`
 # (5 minor, 3 per improvement category, more on a bigger diff). Before tuning
@@ -74,7 +75,7 @@ jobs:
       pull-requests: write
     steps:
       - name: "🔬 Review"
-        uses: KONFeature/atelier/actions/agent-review@a01b78eda31d3aa4404fdbf519766cd754147748 # main (v3.1.0+3)
+        uses: KONFeature/atelier/actions/agent-review@f907fcb3237eee411cbba53737c97dc9a44ab95a # v3.2.0
         with:
           atelier-url: ${{ vars.ATELIER_URL }}
           api-key: ${{ secrets.ATELIER_REVIEWER_API_KEY }}
@@ -86,7 +87,7 @@ jobs:
       # improvements, it also replaces the review's "on the way" line.
       - name: "🧹 Destroy the cancelled review's sandbox"
         if: cancelled()
-        uses: KONFeature/atelier/actions/agent-review@a01b78eda31d3aa4404fdbf519766cd754147748 # main (v3.1.0+3)
+        uses: KONFeature/atelier/actions/agent-review@f907fcb3237eee411cbba53737c97dc9a44ab95a # v3.2.0
         with:
           atelier-url: ${{ vars.ATELIER_URL }}
           api-key: ${{ secrets.ATELIER_REVIEWER_API_KEY }}

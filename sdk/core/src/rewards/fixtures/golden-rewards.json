@@ -324,11 +324,14 @@
                 }
             },
             "currency": "usd",
-            "formatted": "$13",
+            "formatted": "$13.20",
             "formattedCodepoints": [
                 "U+0024",
                 "U+0031",
-                "U+0033"
+                "U+0033",
+                "U+002E",
+                "U+0032",
+                "U+0030"
             ]
         },
         {
@@ -345,15 +348,18 @@
                 }
             },
             "currency": "gbp",
-            "formatted": "\u00a39",
+            "formatted": "\u00a38.50",
             "formattedCodepoints": [
                 "U+00A3",
-                "U+0039"
+                "U+0038",
+                "U+002E",
+                "U+0035",
+                "U+0030"
             ]
         },
         {
-            "name": "estimated-fixed-rounds-down",
-            "description": "formatEstimatedReward: fixed amount 5.4 rounds DOWN to 5 before formatting",
+            "name": "estimated-fixed-keeps-cents-low",
+            "description": "formatEstimatedReward: fixed amount 5.4 keeps its cents (5,40), no rounding to the euro",
             "kind": "format-estimated-reward",
             "reward": {
                 "payoutType": "fixed",
@@ -365,16 +371,19 @@
                 }
             },
             "currency": "eur",
-            "formatted": "5\u00a0\u20ac",
+            "formatted": "5,40\u00a0\u20ac",
             "formattedCodepoints": [
                 "U+0035",
+                "U+002C",
+                "U+0034",
+                "U+0030",
                 "U+00A0",
                 "U+20AC"
             ]
         },
         {
-            "name": "estimated-fixed-rounds-up",
-            "description": "formatEstimatedReward: fixed amount 5.6 rounds UP to 6 before formatting",
+            "name": "estimated-fixed-keeps-cents-high",
+            "description": "formatEstimatedReward: fixed amount 5.6 keeps its cents (5,60), no rounding to the euro",
             "kind": "format-estimated-reward",
             "reward": {
                 "payoutType": "fixed",
@@ -386,9 +395,12 @@
                 }
             },
             "currency": "eur",
-            "formatted": "6\u00a0\u20ac",
+            "formatted": "5,60\u00a0\u20ac",
             "formattedCodepoints": [
+                "U+0035",
+                "U+002C",
                 "U+0036",
+                "U+0030",
                 "U+00A0",
                 "U+20AC"
             ]
@@ -513,7 +525,7 @@
         },
         {
             "name": "estimated-tiered-amounts-gbp",
-            "description": "formatEstimatedReward: the same tiered reward through the gbp key, richest tier rounds",
+            "description": "formatEstimatedReward: the same tiered reward through the gbp key, richest tier keeps its cents",
             "kind": "format-estimated-reward",
             "reward": {
                 "payoutType": "tiered",
@@ -551,11 +563,14 @@
                 ]
             },
             "currency": "gbp",
-            "formatted": "\u00a326",
+            "formatted": "\u00a325.50",
             "formattedCodepoints": [
                 "U+00A3",
                 "U+0032",
-                "U+0036"
+                "U+0035",
+                "U+002E",
+                "U+0035",
+                "U+0030"
             ]
         },
         {
@@ -2160,10 +2175,13 @@
                 "products": null
             },
             "best": {
-                "formatted": "\u00a39",
+                "formatted": "\u00a39.40",
                 "formattedCodepoints": [
                     "U+00A3",
-                    "U+0039"
+                    "U+0039",
+                    "U+002E",
+                    "U+0034",
+                    "U+0030"
                 ],
                 "payoutType": "fixed",
                 "minPurchaseAmount": null,

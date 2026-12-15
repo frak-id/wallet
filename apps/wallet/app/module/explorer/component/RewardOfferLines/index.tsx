@@ -1,11 +1,8 @@
-import { Box } from "@frak-labs/design-system/components/Box";
-import { Inline } from "@frak-labs/design-system/components/Inline";
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
-import { CartIcon, CoinsIcon } from "@frak-labs/design-system/icons";
-import type { ComponentType, SVGProps } from "react";
 import { useTranslation } from "react-i18next";
 import type { RewardOffer } from "../../rewardOffer";
+import * as styles from "./index.css";
 
 type RewardOfferLinesProps = {
     offer: RewardOffer;
@@ -18,6 +15,21 @@ export function hasRewardOfferLines(offer: RewardOffer): boolean {
     return !!(offer.purchase || offer.share);
 }
 
+function Suffix({ text }: { text?: string }) {
+    if (!text) return null;
+    return (
+        <>
+            <span className={styles.separator}>{"\u00a0- "}</span>
+            <span className={styles.suffix}>{text}</span>
+        </>
+    );
+}
+
+function Regular({ amount, boosted }: { amount?: string; boosted: string }) {
+    if (!amount || amount === boosted) return null;
+    return <del className={styles.regular}>{amount}</del>;
+}
+
 export function RewardOfferLines({
     offer,
     size,
@@ -25,72 +37,33 @@ export function RewardOfferLines({
 }: RewardOfferLinesProps) {
     const { t } = useTranslation();
     const { purchase, share } = offer;
-    const shareAmount = share?.amount;
-    const iconSize = size === "body" ? 18 : 16;
+    const regular = offer.promotion?.regular;
+    if (!purchase && !share) return null;
 
     return (
         <Stack space="xxs">
             {purchase && (
-                <OfferLine
-                    icon={purchase.welcomeBonus ? CoinsIcon : CartIcon}
-                    iconSize={iconSize}
-                    size={size}
-                    highlight={!!purchase.welcomeBonus}
-                    text={t(
-                        purchase.welcomeBonus
-                            ? "explorer.offer.purchaseFirst"
-                            : "explorer.offer.purchase",
-                        { amount: purchase.amount }
-                    )}
-                    suffix={shareAmount ? undefined : suffix}
-                />
+                <Text variant={size} weight="medium" color="success">
+                    {t("explorer.offer.purchase", { amount: purchase.amount })}
+                    <Regular
+                        amount={regular?.purchase?.amount}
+                        boosted={purchase.amount}
+                    />
+                    {!share && <Suffix text={suffix} />}
+                </Text>
             )}
-            {shareAmount && (
+            {share && (
                 <Text variant={size} weight="medium">
                     {t("explorer.detail.rewardPerReferral", {
-                        amount: shareAmount,
+                        amount: share.amount,
                     })}
-                    {suffix && ` - ${suffix}`}
+                    <Regular
+                        amount={regular?.share?.amount}
+                        boosted={share.amount}
+                    />
+                    <Suffix text={suffix} />
                 </Text>
             )}
         </Stack>
-    );
-}
-
-function OfferLine({
-    icon: Icon,
-    iconSize,
-    size,
-    text,
-    suffix,
-    highlight = false,
-}: {
-    icon: ComponentType<SVGProps<SVGSVGElement>>;
-    iconSize: number;
-    size: "body" | "bodySmall";
-    text: string;
-    suffix?: string;
-    highlight?: boolean;
-}) {
-    return (
-        <Inline space="xxs" alignY="center" wrap={false}>
-            <Box
-                as="span"
-                display="inline-flex"
-                flexShrink={0}
-                color={highlight ? "success" : "secondary"}
-            >
-                <Icon width={iconSize} height={iconSize} />
-            </Box>
-            <Text
-                as="span"
-                variant={size}
-                weight="medium"
-                color={highlight ? "success" : undefined}
-            >
-                {text}
-                {suffix && ` - ${suffix}`}
-            </Text>
-        </Inline>
     );
 }

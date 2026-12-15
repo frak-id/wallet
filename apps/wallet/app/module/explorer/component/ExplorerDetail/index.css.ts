@@ -1,6 +1,7 @@
 import { vars } from "@frak-labs/design-system/theme";
 import {
     alias,
+    fontSize,
     glass,
     safeArea,
     shadow,
@@ -165,39 +166,73 @@ export const heroImage = style({
     objectPosition: "center",
 });
 
-/** Dark pill over the hero photo, readable on light and dark images alike. */
-const heroBadge = style({
+/**
+ * End date and image count share one row so a long date wraps before the count.
+ */
+export const heroBadges = style({
     position: "absolute",
     bottom: heroBadgeBottom,
+    left: alias.spacing.m,
+    right: alias.spacing.m,
+    display: "flex",
+    alignItems: "flex-end",
+    gap: alias.spacing.xs,
+    // Spans the photo's width: let swipes through to the slider.
+    pointerEvents: "none",
+    // `heroImage` is z-index 1 too; without it the photo paints over the row.
+    zIndex: 1,
+});
+
+export const endDate = style({
+    display: "inline-flex",
+    alignItems: "flex-start",
+    gap: alias.spacing.xs,
+    color: vars.text.onAction,
+    opacity: 0.8,
+});
+
+// Centres the 16px clock on the first 22px bodySmall line when the date wraps.
+export const endDateIcon = style({
+    flexShrink: 0,
+    marginTop: (22 - 16) / 2,
+});
+
+export const imageCountBadge = style({
+    flexShrink: 0,
+    marginLeft: "auto",
     display: "inline-flex",
     alignItems: "center",
     gap: alias.spacing.xxs,
-    height: 28,
-    padding: "0 10px",
+    padding: "6px 10px",
     borderRadius: alias.cornerRadius.full,
     backgroundColor: "rgba(0, 0, 0, 0.7)",
     backdropFilter: "blur(16px)",
     color: vars.text.onAction,
-    // `heroImage` is z-index 1 too; without it the photo paints over the badge.
-    zIndex: 1,
 });
-
-export const endDate = style([heroBadge, { left: alias.spacing.m }]);
-
-export const imageCountBadge = style([heroBadge, { right: alias.spacing.m }]);
 
 /**
  * Body content area.
  * Extra bottom padding reserves room for the floating footer so the last
  * section isn't hidden behind the blurred "Partager et gagner" bar.
  */
+const footerClearance = "96px";
+const largeButtonMinHeight = "48px";
+
 export const bodyContent = style({
     display: "flex",
     flexDirection: "column",
     gap: alias.spacing.m,
     margin: 0,
-    paddingBottom: `calc(96px + ${safeArea.bottom})`,
+    paddingBottom: `calc(${footerClearance} + ${safeArea.bottom})`,
 });
+
+/** Room for the second button the footer stacks above "share and earn". */
+export const bodyContentShopFooter = style([
+    bodyContent,
+    {
+        paddingBottom: `calc(${footerClearance} + ${largeButtonMinHeight} + ${alias.spacing.m} + ${safeArea.bottom})`,
+    },
+]);
 
 /** Clears the native prominent glass CTA (iOS 26), whose height UIKit reports. */
 export const bodyContentNativeFooter = style([
@@ -252,7 +287,17 @@ export const brandInfo = style({
     minWidth: 0,
 });
 
+const brandLogoSize = 48;
+
+// Body padding on both sides, then the gap and the logo beside the title.
+const brandTitleColumn = `(100vw - 3 * ${alias.spacing.m} - ${brandLogoSize}px)`;
+
+// heading1's 28px from a ~376px screen up; scaled down to a 22px floor
+// below so typical merchant names hold on one line at 320px.
 export const brandLink = style({
+    fontSize: `clamp(22px, calc(${brandTitleColumn} / 10), ${fontSize["3xl"]})`,
+    // heading1's 38px at 28px; scaling with the font keeps the line box at 38px.
+    lineHeight: 38 / 28,
     color: "inherit",
     textDecoration: "none",
     selectors: {
@@ -266,6 +311,12 @@ export const brandLink = style({
     },
 });
 
+// Not `nowrap`: that would stop an over-long last word from breaking.
+export const brandLinkTail = style({
+    display: "inline-block",
+    maxWidth: "100%",
+});
+
 export const brandLinkIcon = style({
     display: "inline-block",
     verticalAlign: ".05em",
@@ -276,8 +327,8 @@ export const brandLinkIcon = style({
  * Brand logo — circular image.
  */
 export const brandLogo = style({
-    width: 48,
-    height: 48,
+    width: brandLogoSize,
+    height: brandLogoSize,
     borderRadius: "50%",
     objectFit: "cover",
     flexShrink: 0,
@@ -304,31 +355,8 @@ export const descriptionText = style({
 });
 
 /**
- * Info row value — icon + text.
- */
-export const infoValue = style({
-    display: "inline-flex",
-    alignItems: "center",
-    gap: alias.spacing.xxs,
-    flexShrink: 0,
-});
-
-/**
  * "Starting on" badge shown above the reward card for upcoming campaigns.
  */
 export const startingBadge = style({
-    display: "inline-flex",
-    alignItems: "center",
-    gap: alias.spacing.xxs,
     alignSelf: "flex-start",
-});
-
-/**
- * Tiered reward block — recipient header stacked above the tier rows. Padding
- * is applied via Box sprinkles to match the InfoRow rows it sits beside.
- */
-export const tierBlock = style({
-    display: "flex",
-    flexDirection: "column",
-    gap: alias.spacing.xs,
 });

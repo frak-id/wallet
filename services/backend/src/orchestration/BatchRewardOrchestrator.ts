@@ -6,6 +6,7 @@ import {
     buildTimeContext,
     type CalculatedReward,
     type CampaignTrigger,
+    type ReferralChainFetcher,
 } from "../domain/campaign";
 import type { CampaignRuleRepository } from "../domain/campaign/repositories/CampaignRuleRepository";
 import type { RuleEngineService } from "../domain/campaign/services/RuleEngineService";
@@ -22,10 +23,12 @@ import type { InteractionLogRepository } from "../domain/rewards/repositories/In
 import type { CreateAssetLogParams } from "../domain/rewards/types";
 import { db } from "../infrastructure/persistence/postgres";
 import type { IdentityOrchestrator } from "./identity";
+import type { PromotionOrchestrator } from "./promotion";
 import {
-    applyFrakReferralPolicy,
+    createFrakShareFilter,
     type InteractionContextBuilder,
     type PolicyReward,
+    payFrakShareAsWelcomeBonus,
 } from "./reward";
 
 type BatchProcessResult = {
@@ -33,6 +36,8 @@ type BatchProcessResult = {
     rewardsCreated: number;
     /** Subset of `rewardsCreated` that are Frak welcome bonuses. */
     welcomeBonusesCreated: number;
+    /** Frak-paid promotion boosts, on top of `rewardsCreated`. */
+    boostsCreated: number;
     /** Interactions left unprocessed because a reward couldn't be priced. */
     deferredCount: number;
     errors: {
@@ -45,6 +50,7 @@ type ProcessSingleResult = {
     success: boolean;
     rewardsCreated: number;
     welcomeBonusesCreated?: number;
+    boostsCreated?: number;
     /** True when the interaction was already cancelled by a concurrent refund. */
     cancelled?: boolean;
     /** True when left unprocessed for a later retry (unpriceable reward). */
@@ -57,6 +63,7 @@ type MerchantGroupResult = Pick<
     | "processedCount"
     | "rewardsCreated"
     | "welcomeBonusesCreated"
+    | "boostsCreated"
     | "deferredCount"
     | "errors"
 >;
@@ -75,7 +82,8 @@ export class BatchRewardOrchestrator {
         private readonly identityOrchestrator: IdentityOrchestrator,
         private readonly contextBuilder: InteractionContextBuilder,
         private readonly merchantRepository: MerchantRepository,
-        private readonly campaignRuleRepository: CampaignRuleRepository
+        private readonly campaignRuleRepository: CampaignRuleRepository,
+        private readonly promotionOrchestrator: PromotionOrchestrator
     ) {}
 
     async processPendingInteractions(options: {
@@ -91,6 +99,7 @@ export class BatchRewardOrchestrator {
                 processedCount: 0,
                 rewardsCreated: 0,
                 welcomeBonusesCreated: 0,
+                boostsCreated: 0,
                 deferredCount: 0,
                 errors: [],
             };
@@ -105,6 +114,7 @@ export class BatchRewardOrchestrator {
             processedCount: 0,
             rewardsCreated: 0,
             welcomeBonusesCreated: 0,
+            boostsCreated: 0,
             deferredCount: 0,
             errors: [],
         };
@@ -124,6 +134,7 @@ export class BatchRewardOrchestrator {
                 result.rewardsCreated += groupResult.rewardsCreated;
                 result.welcomeBonusesCreated +=
                     groupResult.welcomeBonusesCreated;
+                result.boostsCreated += groupResult.boostsCreated;
                 result.deferredCount += groupResult.deferredCount;
                 result.errors.push(...groupResult.errors);
             }
@@ -134,6 +145,7 @@ export class BatchRewardOrchestrator {
                 processedCount: result.processedCount,
                 rewardsCreated: result.rewardsCreated,
                 welcomeBonusesCreated: result.welcomeBonusesCreated,
+                boostsCreated: result.boostsCreated,
                 deferredCount: result.deferredCount,
                 errorCount: result.errors.length,
             },
@@ -151,6 +163,7 @@ export class BatchRewardOrchestrator {
             processedCount: 0,
             rewardsCreated: 0,
             welcomeBonusesCreated: 0,
+            boostsCreated: 0,
             deferredCount: 0,
             errors: [],
         };
@@ -168,6 +181,7 @@ export class BatchRewardOrchestrator {
                 groupResult.rewardsCreated += processResult.rewardsCreated;
                 groupResult.welcomeBonusesCreated +=
                     processResult.welcomeBonusesCreated ?? 0;
+                groupResult.boostsCreated += processResult.boostsCreated ?? 0;
             } else if (processResult.error) {
                 groupResult.errors.push({
                     interactionLogId: interaction.id,
@@ -235,6 +249,10 @@ export class BatchRewardOrchestrator {
                     merchantId
                 )) ?? undefined;
 
+            const directReferrerId =
+                context.attribution?.referrerIdentityGroupId ?? null;
+            const userIdentityGroupId = interaction.identityGroupId;
+
             const evaluationResult = await this.ruleEngineService.evaluateRules(
                 {
                     merchantId,
@@ -242,12 +260,22 @@ export class BatchRewardOrchestrator {
                     context,
                     time,
                     merchantDefaultToken,
+                    filterRewards: createFrakShareFilter({
+                        frakIdentityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID,
+                        isBonusPayable: () =>
+                            this.isWelcomeBonusPayable({
+                                userIdentityGroupId,
+                                merchantId,
+                                trigger,
+                                directReferrerId,
+                            }),
+                    }),
                 },
-                (args) => this.referralService.getReferralChain(args)
+                this.chainFetcherFor(directReferrerId, referralLinkId)
             );
 
-            // Pre-policy on purpose: dropped Frak shares are then restored
-            // by `restoreUnpersistedBudget`.
+            // A kept Frak share whose campaign then exceeds its budget leaves
+            // the bonus unclaimed until the next purchase.
             consumedByCampaign = this.sumRewardAmountsByCampaign(
                 evaluationResult.rewards
             );
@@ -261,14 +289,11 @@ export class BatchRewardOrchestrator {
                 );
             }
 
-            const rewards = await this.resolveFrakReferralRewards({
-                rewards: evaluationResult.rewards,
-                userIdentityGroupId: interaction.identityGroupId,
-                merchantId,
-                trigger,
-                directReferrerId:
-                    context.attribution?.referrerIdentityGroupId ?? null,
-            });
+            const rewards = payFrakShareAsWelcomeBonus(
+                evaluationResult.rewards,
+                FRAK_REFERRAL_IDENTITY_GROUP_ID,
+                interaction.identityGroupId
+            );
 
             const assetParams =
                 rewards.length > 0
@@ -279,6 +304,18 @@ export class BatchRewardOrchestrator {
                           merchantDefaultToken,
                           referralLinkId ?? undefined
                       )
+                    : [];
+
+            const plannedBoosts =
+                assetParams.length > 0
+                    ? await this.promotionOrchestrator.planBoosts({
+                          merchantId,
+                          rewards,
+                          at: interaction.createdAt,
+                          interactionLogId: interaction.id,
+                          referralLinkId: referralLinkId ?? undefined,
+                          merchantDefaultToken,
+                      })
                     : [];
 
             // Atomically: lock the interaction, verify it isn't cancelled, then
@@ -329,10 +366,18 @@ export class BatchRewardOrchestrator {
 
                 let createdAssets: AssetLogSelect[] = [];
                 if (assetParams.length > 0) {
+                    // Reserved in this tx: a rollback hands the promotion budget back too.
+                    const boosts = await this.promotionOrchestrator.reserve(
+                        plannedBoosts,
+                        tx
+                    );
                     createdAssets = await tx
                         .insert(assetLogsTable)
                         .values(
-                            this.assetLogRepository.buildInserts(assetParams)
+                            this.assetLogRepository.buildInserts([
+                                ...assetParams,
+                                ...boosts,
+                            ])
                         )
                         .returning();
                 }
@@ -350,10 +395,17 @@ export class BatchRewardOrchestrator {
                 txOutcome.createdAssets
             );
 
-            if (txOutcome.createdAssets.length > 0) {
+            const brandAssets = txOutcome.createdAssets.filter(
+                (asset) => asset.promotionId === null
+            );
+            const boostsCreated =
+                txOutcome.createdAssets.length - brandAssets.length;
+
+            if (brandAssets.length > 0) {
                 try {
+                    // A boost is part of the reward it doubles: one notification each.
                     await this.sendRewardPendingNotifications(
-                        txOutcome.createdAssets,
+                        brandAssets,
                         merchantId
                     );
                 } catch (error) {
@@ -370,7 +422,8 @@ export class BatchRewardOrchestrator {
                     interactionType: interaction.type,
                     merchantId,
                     trigger,
-                    rewardsCreated: txOutcome.createdAssets.length,
+                    rewardsCreated: brandAssets.length,
+                    boostsCreated,
                     cancelled: txOutcome.cancelled,
                     budgetExceeded: evaluationResult.budgetExceeded,
                 },
@@ -381,10 +434,11 @@ export class BatchRewardOrchestrator {
 
             return {
                 success: true,
-                rewardsCreated: txOutcome.createdAssets.length,
-                welcomeBonusesCreated: txOutcome.createdAssets.filter(
+                rewardsCreated: brandAssets.length,
+                welcomeBonusesCreated: brandAssets.filter(
                     (asset) => asset.recipientType === "welcome_bonus"
                 ).length,
+                boostsCreated,
                 cancelled: txOutcome.cancelled,
             };
         } catch (error) {
@@ -413,36 +467,40 @@ export class BatchRewardOrchestrator {
         }
     }
 
-    /** Skips the claim lookup unless Frak is among the recipients (hot path). */
-    private async resolveFrakReferralRewards(params: {
-        rewards: CalculatedReward[];
+    /** An implicit Frak referrer (no link) is the whole chain when the user has none. */
+    private chainFetcherFor(
+        directReferrerId: string | null,
+        referralLinkId: string | null
+    ): ReferralChainFetcher {
+        const implicitFrak =
+            referralLinkId === null &&
+            directReferrerId === FRAK_REFERRAL_IDENTITY_GROUP_ID;
+        return async (args) => {
+            const chain = await this.referralService.getReferralChain(args);
+            if (chain.length > 0 || !implicitFrak) return chain;
+            return [
+                { identityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID, depth: 1 },
+            ];
+        };
+    }
+
+    /** Only a purchase by a user whose direct referrer is Frak can claim; no lookup otherwise (hot path). */
+    private async isWelcomeBonusPayable(params: {
         userIdentityGroupId: string;
         merchantId: string;
         trigger: CampaignTrigger;
         directReferrerId: string | null;
-    }): Promise<PolicyReward[]> {
-        const { rewards, userIdentityGroupId, merchantId } = params;
-        const hasFrakRecipient = rewards.some(
-            (reward) =>
-                reward.recipientIdentityGroupId ===
-                FRAK_REFERRAL_IDENTITY_GROUP_ID
-        );
-        if (!hasFrakRecipient) return rewards;
-
-        const bonusAlreadyClaimed =
-            await this.assetLogRepository.hasLiveWelcomeBonus(
-                userIdentityGroupId,
-                merchantId
-            );
-        return applyFrakReferralPolicy({
-            rewards,
-            frakIdentityGroupId: FRAK_REFERRAL_IDENTITY_GROUP_ID,
-            userIdentityGroupId,
-            trigger: params.trigger,
-            directReferrerIsFrak:
-                params.directReferrerId === FRAK_REFERRAL_IDENTITY_GROUP_ID,
-            bonusAlreadyClaimed,
-        });
+    }): Promise<boolean> {
+        if (
+            params.trigger !== "purchase" ||
+            params.directReferrerId !== FRAK_REFERRAL_IDENTITY_GROUP_ID
+        ) {
+            return false;
+        }
+        return !(await this.assetLogRepository.hasLiveWelcomeBonus(
+            params.userIdentityGroupId,
+            params.merchantId
+        ));
     }
 
     private sumRewardAmountsByCampaign(

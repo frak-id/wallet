@@ -87,6 +87,12 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
         slideCount: images.length,
     });
 
+    // Keeps the link icon with the name's last word when the title wraps.
+    const displayName = merchant.name.trimEnd();
+    const lastSpace = displayName.lastIndexOf(" ");
+    const nameHead = displayName.slice(0, lastSpace + 1);
+    const nameTail = displayName.slice(lastSpace + 1);
+
     const logoUrl = merchant.explorerConfig?.logoUrl;
     const description = merchant.explorerConfig?.description;
 
@@ -195,6 +201,24 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
         });
     }, [copy, affiliateNeedsLink, shareUrl, merchant.id]);
 
+    // Before the campaign starts, a purchase earns nothing.
+    const shop =
+        view?.status === "live" && offer.purchase && !isAffiliate
+            ? {
+                  href: brandLinkUrl,
+                  label: t("explorer.detail.shop", { name: merchant.name }),
+                  onOpen: () =>
+                      trackEvent("explorer_shop_clicked", {
+                          merchant_id: merchant.id,
+                      }),
+              }
+            : undefined;
+    const bodyClassName = nativeChrome
+        ? styles.bodyContentNativeFooter
+        : shop
+          ? styles.bodyContentShopFooter
+          : styles.bodyContent;
+
     const handlePrimaryAction = resolvePrimaryShareAction(
         canShare,
         handleShare,
@@ -255,37 +279,37 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                     />
                 </DetailSheetActions>
 
-                {view &&
-                    view.daysRemaining != null &&
-                    view.formattedEndDate && (
-                        <Text
-                            variant="caption"
-                            weight="medium"
-                            className={styles.endDate}
-                        >
-                            <ClockIcon width={14} height={14} />
-                            {t("explorer.detail.endDateBadge", {
-                                date: view.formattedEndDate,
-                                days: view.daysRemaining,
-                            })}
+                <div className={styles.heroBadges}>
+                    {view &&
+                        view.daysRemaining != null &&
+                        view.formattedEndDay && (
+                            <Text
+                                variant="bodySmall"
+                                weight="medium"
+                                className={styles.endDate}
+                            >
+                                <ClockIcon
+                                    width={16}
+                                    height={16}
+                                    className={styles.endDateIcon}
+                                />
+                                {t("explorer.detail.endDateBadge", {
+                                    date: view.formattedEndDay,
+                                    days: view.daysRemaining,
+                                })}
+                            </Text>
+                        )}
+
+                    {images.length > 1 && (
+                        <Text variant="tiny" className={styles.imageCountBadge}>
+                            <ImageIcon width={12} height={12} />{" "}
+                            {currentIndex + 1} / {images.length}
                         </Text>
                     )}
-
-                {images.length > 1 && (
-                    <Text variant="tiny" className={styles.imageCountBadge}>
-                        <ImageIcon width={12} height={12} /> {currentIndex + 1}{" "}
-                        / {images.length}
-                    </Text>
-                )}
+                </div>
             </DetailSheetHero>
 
-            <DetailSheetBody
-                className={
-                    nativeChrome
-                        ? styles.bodyContentNativeFooter
-                        : styles.bodyContent
-                }
-            >
+            <DetailSheetBody className={bodyClassName}>
                 <Spread align="top" space="m">
                     <div className={styles.brandInfo}>
                         <Text as="h1" variant="heading1" ref={brandTitleRef}>
@@ -293,9 +317,15 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                                 href={brandLinkUrl}
                                 className={styles.brandLink}
                             >
-                                {merchant.name}{" "}
-                                <span className={styles.brandLinkIcon}>
-                                    <ExternalLinkIcon width={14} height={14} />
+                                {nameHead}
+                                <span className={styles.brandLinkTail}>
+                                    {nameTail}{" "}
+                                    <span className={styles.brandLinkIcon}>
+                                        <ExternalLinkIcon
+                                            width={14}
+                                            height={14}
+                                        />
+                                    </span>
                                 </span>
                             </ExternalLink>
                         </Text>
@@ -370,6 +400,7 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                 onShare={handlePrimaryAction}
                 copied={copied}
                 onCopy={handleCopy}
+                shop={shop}
             />
         </DetailSheet>
     );

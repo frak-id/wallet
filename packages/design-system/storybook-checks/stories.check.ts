@@ -160,9 +160,13 @@ async function checkOverlayName(page: Page) {
                 if (dialog.getAttribute("aria-label")?.trim()) return false;
                 const ids =
                     dialog.getAttribute("aria-labelledby")?.split(/\s+/) ?? [];
-                return !ids.some((id) =>
-                    document.getElementById(id)?.textContent?.trim()
-                );
+                return !ids.some((id) => {
+                    const label = document.getElementById(id);
+                    return (
+                        label?.getAttribute("aria-label")?.trim() ||
+                        label?.textContent?.trim()
+                    );
+                });
             }).length
     );
     return unnamed > 0 ? ["open dialog has no accessible name"] : [];

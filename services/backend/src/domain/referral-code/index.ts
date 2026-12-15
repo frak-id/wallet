@@ -1,6 +1,6 @@
 export {
-    FRAK_CODE_ONBOARDING_WINDOW_MS,
     FRAK_REFERRAL_IDENTITY_GROUP_ID,
+    NEWCOMER_WINDOW_MS,
 } from "./constants";
 export { ReferralCodeContext } from "./context";
 export {
@@ -15,4 +15,7 @@ export {
     type ReferralCodeKind,
     ReferralCodeKindSchema,
 } from "./schemas";
-export { ReferralCodeService } from "./services/ReferralCodeService";
+export {
+    parseReferralCode,
+    ReferralCodeService,
+} from "./services/ReferralCodeService";

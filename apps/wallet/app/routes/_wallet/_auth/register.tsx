@@ -6,7 +6,6 @@ import {
     authenticatorStorage,
     getPasskeyPresence,
     type RedeemResult,
-    type ReferralCodeKind,
     type ReferralPrefillSource,
     recoveryHintStorage,
     trackEvent,
@@ -183,8 +182,6 @@ function RegisterPage() {
     });
 
     const [referralToast, setReferralToast] = useState<ToastState>("idle");
-    const [referralToastKind, setReferralToastKind] =
-        useState<ReferralCodeKind>("user");
 
     const { data: referralStatus } = useReferralStatus();
     // The redeem refetches this status, which must not auto-skip the step it was just applied on.
@@ -339,7 +336,6 @@ function RegisterPage() {
                 goToStep("gameReward");
                 return;
             }
-            setReferralToastKind(result.kind);
             setReferralToast("shown");
             goToStep("notification");
         },
@@ -587,11 +583,7 @@ function RegisterPage() {
                     <ConfirmationTooltip
                         isLeaving={referralToast === "leaving"}
                     >
-                        {t(
-                            referralToastKind === "frak"
-                                ? "onboarding.referral.frakAppliedToast"
-                                : "onboarding.referral.appliedToast"
-                        )}
+                        {t("onboarding.referral.appliedToast")}
                     </ConfirmationTooltip>
                 </ToastSurface>
             ) : null}

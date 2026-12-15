@@ -48,10 +48,5 @@ export async function resolveJoinRedirect(
     ]);
     if (!current) return null;
     const referrer = status?.crossMerchantReferrer;
-    return joinRedirectOf(
-        current,
-        code,
-        status?.ownedCode?.code,
-        !!referrer && !referrer.isFrak
-    );
+    return joinRedirectOf(current, code, status?.ownedCode?.code, !!referrer);
 }

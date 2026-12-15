@@ -15,7 +15,10 @@ const emitterMock = vi.hoisted(() => vi.fn());
 const clearRequestMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/ui/ListenerUiProvider", () => ({
-    useListenerTranslation: () => ({ t: (key: string) => key }),
+    useListenerTranslation: () => ({
+        t: (key: string) => key,
+        i18n: { language: "fr" },
+    }),
     useSharingListenerUI: () => ({
         currentRequest: {
             appName: "Acme",

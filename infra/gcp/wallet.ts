@@ -19,7 +19,6 @@ import {
 import { isProd, normalizedStageName } from "../utils";
 import { backendUpstreamTraffic, gatewayRoute } from "./gateway";
 import {
-    cachedImage,
     getRegistryPath,
     walletNamespace,
     withPostHogKey,
@@ -52,7 +51,7 @@ const dependency: Resource[] = [];
 
 if (!$dev) {
     // Build the custom Nginx image with frontend files built-in
-    const walletImage = cachedImage("wallet", {
+    const walletImage = new dockerbuild.Image("wallet", {
         context: {
             location: $cli.paths.root,
         },
@@ -85,7 +84,7 @@ if (!$dev) {
     });
 
     // Build the custom Nginx image with frontend files built-in
-    const listenerImage = cachedImage("wallet-listener", {
+    const listenerImage = new dockerbuild.Image("wallet-listener", {
         context: {
             location: $cli.paths.root,
         },

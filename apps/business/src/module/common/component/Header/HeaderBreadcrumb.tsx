@@ -48,8 +48,10 @@ function labelFor(segment: string, t: TFunction): string {
             return pageNav(t, "internalGame");
         case "bank":
             return pageNav(t, "internalBank");
-        case "codes":
-            return pageNav(t, "internalCodes");
+        case "cashback":
+            return pageNav(t, "internalCashback");
+        case "promotions":
+            return pageNav(t, "internalPromotions");
         case "lookup":
             return pageNav(t, "internalLookup");
         case "setup-code":

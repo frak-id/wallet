@@ -63,6 +63,7 @@ export type {
     ReferralChainMember,
     RewardChaining,
     RewardDefinition,
+    RewardsFilter,
     RuleCondition,
     RuleContext,
     TieredRewardDefinition,

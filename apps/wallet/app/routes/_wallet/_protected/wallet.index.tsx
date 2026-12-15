@@ -12,6 +12,8 @@ import { useAppShellScroll } from "@/module/common/component/AppShell";
 import { Title } from "@/module/common/component/Title";
 import { GameCard } from "@/module/game/component/GameCard";
 import { useOpenMoneriumFromLink } from "@/module/monerium/hooks/useOpenMoneriumFromLink";
+import { PromotionHomeCard } from "@/module/promotion/component/PromotionHomeCard";
+import { PromotionLaunchScreen } from "@/module/promotion/component/PromotionLaunchScreen";
 import { Balance } from "@/module/tokens/component/Balance";
 import { AddEmailCard } from "@/module/wallet/component/AddEmailCard";
 import { DemoAccount } from "@/module/wallet/component/DemoAccount";
@@ -58,6 +60,8 @@ function WalletPage() {
                 <Title size="page">{t("wallet.pageTitle")}</Title>
                 <DemoAccount />
                 <Balance />
+                <PromotionHomeCard />
+                <PromotionLaunchScreen />
                 <AddEmailCard />
                 <GameCard />
                 <WelcomeCard />

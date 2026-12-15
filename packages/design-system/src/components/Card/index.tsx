@@ -21,6 +21,7 @@ export function Card({
     tone,
     selected,
     interactive,
+    pressable,
     children,
     className,
     color: _color,
@@ -28,7 +29,7 @@ export function Card({
 }: CardProps) {
     return (
         <Box
-            className={`${card({ variant, padding, radius, tone, selected, interactive })}${className ? ` ${className}` : ""}`}
+            className={`${card({ variant, padding, radius, tone, selected, interactive, pressable })}${className ? ` ${className}` : ""}`}
             {...rest}
         >
             {children}

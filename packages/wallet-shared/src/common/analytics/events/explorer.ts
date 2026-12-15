@@ -15,4 +15,13 @@ export type ExplorerEventMap = {
     explorer_card_viewed: {
         merchant_id: string;
     };
+    /** "Acheter chez …" in the detail sheet: web button or iOS 26 native one. */
+    explorer_shop_clicked: {
+        merchant_id: string;
+    };
+    /** The wallet-home promotion card's button to the Explorer. */
+    promotion_home_card_clicked: { code: string };
+    /** The once-per-promotion launch screen opened on this device. */
+    promotion_screen_viewed: { code: string };
+    promotion_screen_closed: { code: string; action: "explorer" | "close" };
 };

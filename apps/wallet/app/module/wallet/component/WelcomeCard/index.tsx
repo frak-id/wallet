@@ -32,7 +32,7 @@ export function WelcomeCard() {
     const { data: referralStatus, isPending: isReferralStatusPending } =
         useReferralStatus();
     const hasOwnedCode = !!referralStatus?.ownedCode;
-    const isFrakReferred = !!referralStatus?.frakReferral;
+    const hasWelcomeBonus = !!referralStatus?.frakReferral;
     const [dismissedSlides, setDismissedSlides] =
         useState<WelcomeSlideId[]>(getDismissedSlides);
 
@@ -56,7 +56,7 @@ export function WelcomeCard() {
         [isReferralStatusPending, hasOwnedCode, navigate, t]
     );
 
-    const frakBonusSlide: FrakBonusWelcomeSlide | null = isFrakReferred
+    const frakBonusSlide: FrakBonusWelcomeSlide | null = hasWelcomeBonus
         ? {
               id: "frakBonus",
               kind: "frakBonus",

@@ -15,6 +15,20 @@ export function toNumber(value: string | number | null | undefined): number {
     return Number.isFinite(n) ? n : 0;
 }
 
+/** Sums decimal `amount` strings per key, skipping rows without one. */
+export function sumAmountsBy<T extends { amount: string }>(
+    rows: readonly T[],
+    keyOf: (row: T) => string | null | undefined
+): Map<string, number> {
+    const sums = new Map<string, number>();
+    for (const row of rows) {
+        const key = keyOf(row);
+        if (!key) continue;
+        sums.set(key, (sums.get(key) ?? 0) + Number.parseFloat(row.amount));
+    }
+    return sums;
+}
+
 /**
  * Guarded division — returns `0` when the denominator is zero or
  * either operand is non-finite. Centralises the

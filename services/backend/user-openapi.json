@@ -1234,6 +1234,9 @@
                                         "ctaNoRewardText": {
                                           "type": "string"
                                         },
+                                        "claimCtaText": {
+                                          "type": "string"
+                                        },
                                         "imageUrl": {
                                           "type": "string"
                                         },
@@ -1263,7 +1266,48 @@
                                         "inappCta": {
                                           "type": "string"
                                         },
+                                        "pendingTitle": {
+                                          "type": "string"
+                                        },
+                                        "pendingDescription": {
+                                          "type": "string"
+                                        },
+                                        "pendingCta": {
+                                          "type": "string"
+                                        },
                                         "imageUrl": {
+                                          "type": "string"
+                                        },
+                                        "css": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "rewardReminder": {
+                                      "type": "object",
+                                      "properties": {
+                                        "enabled": {
+                                          "type": "boolean"
+                                        },
+                                        "position": {
+                                          "anyOf": [
+                                            {
+                                              "const": "right",
+                                              "type": "string"
+                                            },
+                                            {
+                                              "const": "left",
+                                              "type": "string"
+                                            }
+                                          ]
+                                        },
+                                        "title": {
+                                          "type": "string"
+                                        },
+                                        "description": {
+                                          "type": "string"
+                                        },
+                                        "cta": {
                                           "type": "string"
                                         },
                                         "css": {
@@ -1431,6 +1475,9 @@
                                 "ctaNoRewardText": {
                                   "type": "string"
                                 },
+                                "claimCtaText": {
+                                  "type": "string"
+                                },
                                 "imageUrl": {
                                   "type": "string"
                                 },
@@ -1460,7 +1507,43 @@
                                 "inappCta": {
                                   "type": "string"
                                 },
+                                "pendingTitle": {
+                                  "type": "string"
+                                },
+                                "pendingDescription": {
+                                  "type": "string"
+                                },
+                                "pendingCta": {
+                                  "type": "string"
+                                },
                                 "imageUrl": {
+                                  "type": "string"
+                                },
+                                "css": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "rewardReminder": {
+                              "type": "object",
+                              "properties": {
+                                "enabled": {
+                                  "type": "boolean"
+                                },
+                                "position": {
+                                  "type": "string",
+                                  "enum": [
+                                    "right",
+                                    "left"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "cta": {
                                   "type": "string"
                                 },
                                 "css": {
@@ -3237,6 +3320,236 @@
           }
         },
         "operationId": "getUserMerchantReferral-status"
+      }
+    },
+    "/user/merchant/rewards-summary": {
+      "get": {
+        "parameters": [
+          {
+            "name": "merchantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-frak-client-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-frak-proof",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "linked",
+                    "pending",
+                    "earned"
+                  ],
+                  "properties": {
+                    "linked": {
+                      "type": "boolean"
+                    },
+                    "pending": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "total",
+                        "cashback",
+                        "fromFriends",
+                        "count",
+                        "lockedCount",
+                        "nextUnlockAt",
+                        "expiresAt"
+                      ],
+                      "properties": {
+                        "total": {
+                          "type": "object",
+                          "required": [
+                            "eurAmount",
+                            "usdAmount",
+                            "gbpAmount"
+                          ],
+                          "properties": {
+                            "eurAmount": {
+                              "type": "number"
+                            },
+                            "usdAmount": {
+                              "type": "number"
+                            },
+                            "gbpAmount": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "cashback": {
+                          "type": "object",
+                          "required": [
+                            "eurAmount",
+                            "usdAmount",
+                            "gbpAmount"
+                          ],
+                          "properties": {
+                            "eurAmount": {
+                              "type": "number"
+                            },
+                            "usdAmount": {
+                              "type": "number"
+                            },
+                            "gbpAmount": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "fromFriends": {
+                          "type": "object",
+                          "required": [
+                            "eurAmount",
+                            "usdAmount",
+                            "gbpAmount"
+                          ],
+                          "properties": {
+                            "eurAmount": {
+                              "type": "number"
+                            },
+                            "usdAmount": {
+                              "type": "number"
+                            },
+                            "gbpAmount": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "count": {
+                          "type": "number"
+                        },
+                        "lockedCount": {
+                          "type": "number"
+                        },
+                        "nextUnlockAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "earned": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "total"
+                      ],
+                      "properties": {
+                        "total": {
+                          "type": "object",
+                          "required": [
+                            "eurAmount",
+                            "usdAmount",
+                            "gbpAmount"
+                          ],
+                          "properties": {
+                            "eurAmount": {
+                              "type": "number"
+                            },
+                            "usdAmount": {
+                              "type": "number"
+                            },
+                            "gbpAmount": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error",
+                    "code"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Response for status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "error",
+                    "code"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getUserMerchantRewards-summary"
       }
     },
     "/user/affiliate/{merchantId}/link": {
@@ -6909,7 +7222,8 @@
                 "reward_settled",
                 "game_won",
                 "game_candidate_drawn",
-                "game_candidate_reminder"
+                "game_candidate_reminder",
+                "game_opened"
               ]
             }
           },
@@ -7648,9 +7962,6 @@
                   "context": {
                     "const": "onboarding",
                     "type": "string"
-                  },
-                  "replaceFrakReferrer": {
-                    "type": "boolean"
                   }
                 }
               }
@@ -7670,9 +7981,6 @@
                   "context": {
                     "const": "onboarding",
                     "type": "string"
-                  },
-                  "replaceFrakReferrer": {
-                    "type": "boolean"
                   }
                 }
               }
@@ -7692,9 +8000,6 @@
                   "context": {
                     "const": "onboarding",
                     "type": "string"
-                  },
-                  "replaceFrakReferrer": {
-                    "type": "boolean"
                   }
                 }
               }
@@ -8134,8 +8439,7 @@
                       ],
                       "required": [
                         "code",
-                        "since",
-                        "isFrak"
+                        "since"
                       ],
                       "properties": {
                         "code": {
@@ -8146,9 +8450,6 @@
                         },
                         "since": {
                           "type": "string"
-                        },
-                        "isFrak": {
-                          "type": "boolean"
                         }
                       }
                     },

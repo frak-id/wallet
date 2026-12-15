@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { frakCodeAdmin, frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(
+const { cashbackRecap, frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(
     () => ({
-        frakCodeAdmin: {
-            list: vi.fn(async () => []),
-            issue: vi.fn(async () => ({ id: "c1", code: "FRAK26" })),
-            revoke: vi.fn(async () => ({ id: "c1", code: "FRAK26" })),
+        cashbackRecap: {
+            recap: vi.fn(async () => []),
         },
         frakGameAdmin: {
             setup: vi.fn(async () => ({ merchant: null, signupRules: [] })),
@@ -15,7 +13,10 @@ const { frakCodeAdmin, frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(
             })),
             publishSignupRule: vi.fn(async () => ({ id: "r1" })),
             listGames: vi.fn(async () => []),
-            createGame: vi.fn(async () => ({ id: "g1" })),
+            createGame: vi.fn(async () => ({
+                game: { id: "g1" },
+                code: "FRAK26",
+            })),
             setStatus: vi.fn(async () => ({ status: "paused" })),
             playersOf: vi.fn(async () => ({
                 source: "live",
@@ -38,7 +39,7 @@ const { frakCodeAdmin, frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(
 vi.mock("../../../src/orchestration/context", () => ({
     OrchestrationContext: {
         orchestrators: {
-            frakCodeAdmin,
+            cashbackRecap,
             frakGameAdmin,
             gameDraw,
             identityLookup,
@@ -96,9 +97,7 @@ const MONEY_ROUTES: Route[] = [
 ];
 
 const OTHER_ROUTES: Route[] = [
-    { method: "GET", path: "/internal/referral-codes" },
-    { method: "POST", path: "/internal/referral-codes", body: {} },
-    { method: "POST", path: "/internal/referral-codes/FRAK26/revoke" },
+    { method: "GET", path: "/internal/cashback" },
     { method: "GET", path: "/internal/game/setup" },
     {
         method: "POST",

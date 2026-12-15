@@ -2,6 +2,8 @@ import clsx from "clsx";
 import type { ComponentProps, ComponentPropsWithRef } from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 import {
+    drawerBodyEdgeStyle,
+    drawerBodyStyle,
     drawerContentEdgeStyle,
     drawerContentMutedStyle,
     drawerContentStyle,
@@ -98,7 +100,14 @@ export function DrawerContent({
                             aria-hidden="true"
                         />
                     )}
-                    {children}
+                    <div
+                        className={clsx(
+                            drawerBodyStyle,
+                            edgeToEdge && drawerBodyEdgeStyle
+                        )}
+                    >
+                        {children}
+                    </div>
                 </div>
             </DrawerPrimitive.Content>
         </DrawerPrimitive.Portal>

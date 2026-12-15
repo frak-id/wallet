@@ -1,0 +1,37 @@
+name: "Vitest module cache"
+description: "Restore, or save, Vitest's on-disk transform cache (`fsModuleCache`) for one test slice"
+
+# Vitest drops the whole cache itself when `bun.lock` changes, so the key is the
+# lockfile hash and nothing else: an entry is written once per lockfile and reused
+# until the next one, instead of a new one per commit. The repo is at GitHub's
+# 10 GB cache cap, where a per-commit key would evict the Rust and SwiftPM caches.
+# Restore everywhere; save from push runs only (call it again with `save: "true"`).
+
+inputs:
+  slice:
+    description: "Namespace for this job or shard; each transforms a different set of files"
+    required: true
+  save:
+    description: "'true' saves the cache instead of restoring it"
+    required: false
+    default: "false"
+
+outputs:
+  cache-hit:
+    description: "Whether the restore found an entry for this lockfile"
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - id: restore
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.vitest-cache
+        key: vitest-${{ inputs.slice }}-${{ hashFiles('bun.lock') }}
+    - if: inputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.vitest-cache
+        key: vitest-${{ inputs.slice }}-${{ hashFiles('bun.lock') }}

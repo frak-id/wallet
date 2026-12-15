@@ -30,7 +30,7 @@ describe("Card", () => {
         expect(elevatedClass).not.toBe(mutedClass);
     });
 
-    it("adds a class for the error tone, the selected ring, the cell padding and the interactive card", () => {
+    it("adds a class for the error tone, the selected ring, the cell padding, the interactive and the pressable card", () => {
         const { rerender } = render(<Card>test</Card>);
         const defaultClass = screen.getByText("test").className;
 
@@ -39,6 +39,7 @@ describe("Card", () => {
             { selected: true },
             { padding: "cell" },
             { interactive: true },
+            { pressable: true },
         ] as const) {
             rerender(<Card {...props}>test</Card>);
             expect(screen.getByText("test").className).not.toBe(defaultClass);

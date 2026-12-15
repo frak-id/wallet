@@ -37,7 +37,6 @@ vi.mock("../api", () => ({
         queryKey: ["players", gameId],
         queryFn: async () => players,
     }),
-    useRefreshPlayers: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 import { PlayersTable } from "./PlayersTable";
@@ -97,11 +96,6 @@ describe("PlayersTable", () => {
         expect(
             screen.getByText("internal.game.players.wouldNotCount")
         ).toBeInTheDocument();
-        expect(
-            screen.getByRole("button", {
-                name: "internal.game.players.refresh",
-            })
-        ).toBeInTheDocument();
     });
 
     it("filters by Instagram handle", async () => {
@@ -122,7 +116,7 @@ describe("PlayersTable", () => {
         expect(screen.queryByText("internal.instagram.none")).toBeNull();
     });
 
-    it("shows why a frozen player's tickets were thrown out, and offers no recount", async () => {
+    it("shows why a frozen player's tickets were thrown out", async () => {
         await renderTable({
             source: "frozen",
             computedAt: new Date(),
@@ -140,10 +134,5 @@ describe("PlayersTable", () => {
             screen.getByText("internal.draw.discarded.not_linked")
         ).toBeInTheDocument();
         expect(screen.getByText("1 → 0")).toBeInTheDocument();
-        expect(
-            screen.queryByRole("button", {
-                name: "internal.game.players.refresh",
-            })
-        ).toBeNull();
     });
 });

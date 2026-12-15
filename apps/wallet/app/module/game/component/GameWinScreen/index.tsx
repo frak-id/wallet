@@ -3,6 +3,7 @@ import { trackEvent } from "@frak-labs/wallet-shared";
 import { useEffect } from "react";
 import { useGameHistory } from "@/module/game/hook/useGameHistory";
 import { gameWinStore } from "@/module/game/stores/gameWinStore";
+import { usePendingSignature } from "@/module/pairing/hook/usePendingSignature";
 import { modalStore } from "@/module/stores/modalStore";
 
 /** A device that first opens the wallet later than this skips the celebration. */
@@ -22,9 +23,10 @@ export function GameWinScreen() {
     const { data } = useGameHistory();
     const celebrated = gameWinStore((s) => s.celebrated);
     const win = data?.find((result) => isFreshWin(result, celebrated));
+    const isSigning = usePendingSignature();
 
     useEffect(() => {
-        if (!win) return;
+        if (!win || isSigning) return;
         const store = gameWinStore.getState();
         // Read fresh, not from the render: a re-run must not open the same win twice.
         if (store.celebrated[win.game.id]) return;
@@ -34,7 +36,7 @@ export function GameWinScreen() {
             prize_amount: win.game.prizeAmount,
         });
         modalStore.getState().openModal({ id: "gameWin", result: win });
-    }, [win]);
+    }, [win, isSigning]);
 
     return null;
 }

@@ -264,8 +264,11 @@
             "internalBank": {
                 "nav": "Banque"
             },
-            "internalCodes": {
-                "nav": "Codes de parrainage"
+            "internalCashback": {
+                "nav": "Cashback"
+            },
+            "internalPromotions": {
+                "nav": "Promotions"
             },
             "internalLookup": {
                 "nav": "Recherche"
@@ -2460,10 +2463,12 @@
         "errors": {
             "generic": "Une erreur est survenue, réessaie."
         },
+        "refresh": "Actualiser",
         "form": {
             "budget": "Budget (EURe)",
             "unlockDays": "Jours pour débloquer une récompense",
-            "stepUpHint": "Ton second facteur te sera demandé pour confirmer."
+            "stepUpHint": "Ton second facteur te sera demandé pour confirmer.",
+            "timeZone": "Heures en {{timeZone}}"
         },
         "setup": {
             "ready": "Prêt",
@@ -2555,9 +2560,8 @@
             },
             "create": {
                 "title": "Ouvrir un jeu",
-                "noFreeCode": "Tous les codes Frak actifs ont déjà un jeu : crée-en un dans Codes de parrainage d'abord.",
-                "code": "Code Frak",
-                "codePlaceholder": "Choisis un code",
+                "code": "Code personnalisé (optionnel)",
+                "codePlaceholder": "6 caractères, aléatoire si vide",
                 "startsAt": "Début",
                 "endsAt": "Fin",
                 "reward": "Récompense de participation (EURe)",
@@ -2578,7 +2582,8 @@
                 "hours_one": "{{count}} heure",
                 "hours_other": "{{count}} heures",
                 "days_one": "{{count}} jour",
-                "days_other": "{{count}} jours"
+                "days_other": "{{count}} jours",
+                "showQr": "Voir le QR"
             },
             "stats": {
                 "players": "Joueurs",
@@ -2602,7 +2607,6 @@
                 "live": "En direct, compté à {{time}}, rafraîchi toutes les {{seconds}} s",
                 "frozen": "Tels que gelés pour le tirage",
                 "search": "Wallet, Instagram ou id",
-                "refresh": "Recompter",
                 "player": "Joueur",
                 "instagram": "Instagram",
                 "joinedAt": "Arrivé",
@@ -2611,11 +2615,14 @@
                 "counts": "Compte",
                 "wouldNotCount": "Ne compterait pas",
                 "empty": "Personne n'a encore participé"
+            },
+            "qr": {
+                "download": "Télécharger le QR (SVG)",
+                "link": "Lien derrière le QR"
             }
         },
         "draw": {
             "title": "Tirage",
-            "reload": "Recharger",
             "status": {
                 "frozen": "Gelé",
                 "drawn": "En revue",
@@ -2721,12 +2728,33 @@
             },
             "missing": "Aucun versement trouvé"
         },
+        "cashback": {
+            "title": "Cashback versé aux acheteurs",
+            "description": "Ce que les acheteurs ont reçu pour leurs achats, par marque : le bonus de bienvenue Frak et la part filleul des campagnes.",
+            "stats": {
+                "distributed": "Total distribué",
+                "pending": "En attente",
+                "pendingHint": "Retenue, en cours de traitement ou en attente de fonds. Annulées et expirées exclues.",
+                "welcomeBonuses": "Bonus de bienvenue"
+            },
+            "table": {
+                "title": "Par marque",
+                "brand": "Marque",
+                "users": "Acheteurs",
+                "welcomeBonus": "Bonus de bienvenue",
+                "referee": "Cashback filleul",
+                "kindValue": "{{rewards}} · {{amount}}",
+                "pending": "En attente",
+                "total": "Total",
+                "lastReward": "Dernière récompense",
+                "empty": "Aucun cashback versé pour l'instant"
+            }
+        },
         "bank": {
             "title": "Banque Frak",
             "open": "Ouverte",
             "closed": "Fermée",
             "description": "Paie les récompenses d'inscription et les lots du jeu Frak. Toutes les marques rattachées à la banque partagée puisent dans le même solde.",
-            "reload": "Recharger",
             "address": "Adresse",
             "checkedAt": "Lu on-chain",
             "shortfall": "Il manque {{amount}} : alimente la banque ou augmente son autorisation. D'ici là, ces récompenses s'affichent « En attente de financement par la marque ».",
@@ -2767,40 +2795,79 @@
                 "empty": "Aucun lot confirmé"
             }
         },
-        "codes": {
-            "showQr": "QR",
-            "downloadQr": "Télécharger le QR (SVG)",
-            "issue": {
-                "title": "Créer un code Frak",
-                "description": "Les nouveaux utilisateurs qui le saisissent à l'inscription ont Frak comme parrain. Ouvre un jeu dessus pour en faire un code de jeu.",
-                "vanityLabel": "Code personnalisé (optionnel)",
-                "vanityPlaceholder": "6 caractères, aléatoire si vide",
-                "submitRandom": "Créer un code aléatoire",
-                "submitVanity": "Créer ce code",
-                "issued": "Lien derrière le QR"
-            },
-            "status": {
-                "active": "Actif",
-                "revoked": "Révoqué"
+        "promotions": {
+            "list": {
+                "description": "Multiplie les récompenses des marques sur une période. La banque Frak paie le supplément.",
+                "create": "Nouvelle promotion",
+                "empty": "Aucune promotion pour le moment"
             },
             "table": {
-                "title_one": "{{count}} code",
-                "title_other": "{{count}} codes",
-                "code": "Code",
-                "status": "Statut",
-                "redemptions": "Filleuls",
-                "redemptionsValue": "{{active}} / {{total}}",
-                "game": "Jeu",
-                "viewGame": "Voir le jeu",
-                "createdAt": "Créé",
-                "empty": "Aucun code Frak pour l'instant"
+                "promotion": "Promotion",
+                "multiplier": "Multiplicateur",
+                "scope": "Marques",
+                "period": "Période",
+                "budget": "Budget",
+                "spendValue_one": "{{owed}} dû · {{paid}} payé · {{rewards}} récompense",
+                "spendValue_other": "{{owed}} dû · {{paid}} payé · {{rewards}} récompenses",
+                "moreBrands_one": "+{{count}} autre",
+                "moreBrands_other": "+{{count}} autres"
             },
-            "revoke": {
-                "trigger": "Révoquer",
-                "title": "Révoquer {{code}} ?",
-                "description": "Plus personne ne pourra l'utiliser. Ceux qui l'ont déjà fait gardent Frak comme parrain.",
-                "descriptionGame": "Plus personne ne pourra l'utiliser ni rejoindre son jeu. Ceux qui l'ont déjà fait gardent Frak comme parrain.",
-                "confirm": "Révoquer"
+            "status": {
+                "scheduled": "Programmée",
+                "live": "En cours",
+                "exhausted": "Budget épuisé",
+                "ended": "Terminée",
+                "disabled": "Désactivée"
+            },
+            "scope": {
+                "all": "Toutes les marques de l'explorer",
+                "selected": "Marques choisies"
+            },
+            "recipient": {
+                "referrer": "Parrain",
+                "referee": "Filleul",
+                "welcome_bonus": "Bonus de bienvenue"
+            },
+            "actions": {
+                "edit": "Modifier",
+                "enable": "Activer",
+                "disable": "Désactiver"
+            },
+            "disable": {
+                "title": "Désactiver {{code}} ?",
+                "description": "La promotion arrête de booster les récompenses tout de suite. Tu peux la réactiver tant qu'elle n'est pas terminée.",
+                "confirm": "Désactiver la promotion"
+            },
+            "form": {
+                "createTitle": "Nouvelle promotion",
+                "editTitle": "Modifier {{code}}",
+                "code": "Code",
+                "codeHint": "Majuscules, chiffres, _ ou -. Les clients s'en servent pour identifier la promotion, il ne peut plus changer.",
+                "name": "Nom",
+                "multiplier": "Multiplicateur",
+                "multiplierHint": "2 double les récompenses. De 1,01 à 10.",
+                "startsAt": "Début",
+                "endsAt": "Fin",
+                "recipients": "Récompenses boostées",
+                "scope": "Marques",
+                "brandSearch": "Rechercher une marque",
+                "brandsSelected_one": "{{count}} marque choisie",
+                "brandsSelected_other": "{{count}} marques choisies",
+                "brandsEmpty": "Aucune marque ne correspond",
+                "explorer": "Explorer",
+                "create": "Créer la promotion",
+                "save": "Enregistrer"
+            },
+            "issue": {
+                "code": "Le code doit faire 3 à 32 caractères : majuscules, chiffres, _ ou -, en commençant par une lettre ou un chiffre.",
+                "name": "Donne un nom à la promotion, 80 caractères maximum.",
+                "multiplier": "Le multiplicateur doit être compris entre 1,01 et 10.",
+                "recipients": "Choisis au moins une récompense à booster.",
+                "brands": "Choisis au moins une marque, ou booste toutes les marques de l'explorer.",
+                "window": "La fin doit être après le début.",
+                "ended": "La fin est déjà dans le passé.",
+                "budget": "Le budget doit être supérieur à 0 et ne pas dépasser 1 000 000 000.",
+                "budgetBelowSpent": "Le budget ne peut pas descendre sous ce que la promotion a déjà utilisé."
             }
         },
         "lookup": {

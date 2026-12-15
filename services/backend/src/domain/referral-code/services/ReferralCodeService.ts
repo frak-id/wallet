@@ -14,6 +14,25 @@ import type { ReferralCodeRepository } from "../repositories/ReferralCodeReposit
 // (and `5` only gives 1 random char, which is just "pick a digit for me").
 const ALLOWED_STEM_LENGTHS: ReadonlySet<number> = new Set([3, 4]);
 
+/** Uppercases `raw`; 400 unless it is a 6-character code from the stem alphabet. */
+export function parseReferralCode(raw: string): string {
+    const code = raw.toUpperCase();
+    if (code.length !== CODE_LENGTH) {
+        throw HttpError.badRequest(
+            "INVALID_CODE_LENGTH",
+            `code must be exactly ${CODE_LENGTH} characters`
+        );
+    }
+    const invalid = [...code].find((ch) => !STEM_ALPHABET.includes(ch));
+    if (invalid) {
+        throw HttpError.badRequest(
+            "INVALID_CODE_CHARS",
+            `code contains invalid character: ${invalid}`
+        );
+    }
+    return code;
+}
+
 const DEFAULT_SUGGEST_COUNT = 10;
 const MAX_SUGGEST_COUNT = 20;
 
@@ -54,23 +73,10 @@ export class ReferralCodeService {
             );
         }
 
-        const preferredCode = params.preferredCode?.toUpperCase();
-        if (preferredCode !== undefined) {
-            if (preferredCode.length !== CODE_LENGTH) {
-                throw HttpError.badRequest(
-                    "INVALID_CODE_LENGTH",
-                    `code must be exactly ${CODE_LENGTH} characters`
-                );
-            }
-            for (const ch of preferredCode) {
-                if (!STEM_ALPHABET.includes(ch)) {
-                    throw HttpError.badRequest(
-                        "INVALID_CODE_CHARS",
-                        `code contains invalid character: ${ch}`
-                    );
-                }
-            }
-        }
+        const preferredCode =
+            params.preferredCode === undefined
+                ? undefined
+                : parseReferralCode(params.preferredCode);
 
         const created = await this.referralCodeRepository.create({
             ownerIdentityGroupId: params.ownerIdentityGroupId,

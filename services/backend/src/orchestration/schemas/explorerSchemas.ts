@@ -1,6 +1,7 @@
 import { t } from "@backend-utils";
 import type { Static } from "elysia";
 import { ExplorerConfigSchema } from "../../domain/merchant/schemas";
+import { RewardPromotionSchema } from "../../domain/promotion/schemas";
 
 export const ExplorerMerchantItemSchema = t.Object({
     id: t.String(),
@@ -31,7 +32,15 @@ export const ExplorerMerchantItemSchema = t.Object({
     // Highest reward a user could earn across the merchant's active campaigns,
     // expressed in euros. Percentage rewards are valued against a reference
     // basket (see ExplorerOrchestrator). Null when no reward can be valued.
+    // Already boosted when `promotion` is set.
     reward: t.Union([t.Number(), t.Null()]),
+    // Live Frak promotion on this brand; `regularReward` is `reward` without it.
+    promotion: t.Optional(
+        t.Object({
+            ...RewardPromotionSchema.properties,
+            regularReward: t.Number(),
+        })
+    ),
 });
 
 export type ExplorerMerchantItem = Static<typeof ExplorerMerchantItemSchema>;

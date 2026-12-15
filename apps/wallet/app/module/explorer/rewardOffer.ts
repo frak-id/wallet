@@ -3,22 +3,29 @@ import { formatRewardOrHide } from "@frak-labs/core-sdk/rewards";
 import { useReferralStatus } from "@frak-labs/wallet-shared";
 import { useMemo } from "react";
 import { addRewards } from "./addRewards";
-import type { CampaignView } from "./campaignView";
+import type { CampaignPromotion, CampaignView } from "./campaignView";
 
 type ReferralStatusSlice = {
-    crossMerchantReferrer: object | null;
     merchantReferrer: object | null;
+    crossMerchantReferrer: object | null;
     frakReferral: { claimedMerchantIds: readonly string[] } | null;
 };
 
-export type PurchaseOffer = {
-    cashback?: EstimatedReward;
-    /** One-time Frak welcome bonus, paid on top of `cashback`. */
-    welcomeBonus?: EstimatedReward;
-    /** Cashback + bonus as one reward; unset when their shapes can't be added exactly. */
-    total?: EstimatedReward;
-    amount: string;
-};
+export type PurchaseOffer =
+    | {
+          /** One-time Frak welcome bonus, paid on top of the referee cashback when there is one. */
+          source: "welcome";
+          welcomeBonus: EstimatedReward;
+          cashback?: EstimatedReward;
+          /** The sum when cashback + bonus add up exactly; otherwise both, spelled out. */
+          amount: string;
+      }
+    | {
+          /** `friend`: a person referred this user, through a merchant or a cross-merchant link. */
+          source: "friend" | "standard";
+          cashback: EstimatedReward;
+          amount: string;
+      };
 
 export type ShareOffer = {
     amount: string;
@@ -27,29 +34,42 @@ export type ShareOffer = {
 export type RewardOffer = {
     purchase?: PurchaseOffer;
     share?: ShareOffer;
+    promotion?: OfferPromotion;
 };
 
-function purchaseTotal(
+export type OfferPromotion = Omit<CampaignPromotion, "regular"> & {
+    regular: RewardOffer;
+};
+
+function welcomeOffer(
     cashback: EstimatedReward | undefined,
-    welcomeBonus: EstimatedReward | undefined
-): { total?: EstimatedReward; amount?: string } {
-    if (cashback && welcomeBonus) {
-        const total = addRewards(cashback, welcomeBonus);
-        return {
-            total,
-            amount: total
-                ? formatRewardOrHide(total)
-                : `${formatRewardOrHide(cashback)} + ${formatRewardOrHide(welcomeBonus)}`,
-        };
+    welcomeBonus: EstimatedReward
+): PurchaseOffer | undefined {
+    if (!cashback) {
+        const amount = formatRewardOrHide(welcomeBonus);
+        if (!amount) return undefined;
+        return { source: "welcome", welcomeBonus, amount };
     }
-    const single = welcomeBonus ?? cashback;
-    return { total: single, amount: formatRewardOrHide(single) };
+    const total = addRewards(cashback, welcomeBonus);
+    const amount = total
+        ? formatRewardOrHide(total)
+        : `${formatRewardOrHide(cashback)} + ${formatRewardOrHide(welcomeBonus)}`;
+    if (!amount) return undefined;
+    return { source: "welcome", welcomeBonus, cashback, amount };
+}
+
+function hasFriendReferrer(status: ReferralStatusSlice | undefined): boolean {
+    return (
+        status?.merchantReferrer != null ||
+        status?.crossMerchantReferrer != null
+    );
 }
 
 /**
  * Splits a campaign into what this user earns by buying and by sharing.
- * `status` without a `merchantId` scope can't see a friend link shadowing
- * Frak, so the bonus is then a hint rather than a promise.
+ * Every user counts as referred (a friend, or Frak implicitly), so the referee
+ * cashback always shows. `status` without a `merchantId` scope can't see a
+ * merchant-scoped friend link, so the bonus is then a hint, not a promise.
  */
 export function buildRewardOffer(
     view: CampaignView | null,
@@ -58,30 +78,41 @@ export function buildRewardOffer(
 ): RewardOffer {
     if (!view) return {};
 
-    const hasReferrer =
-        status?.crossMerchantReferrer != null ||
-        status?.merchantReferrer != null;
     const isBonusEligible =
         status?.frakReferral != null &&
         status.merchantReferrer == null &&
         !status.frakReferral.claimedMerchantIds.includes(merchantId);
 
-    const cashback =
-        hasReferrer || !view.isReferralOnly
-            ? keepIfDisplayable(view.referee)
-            : undefined;
+    const cashback = keepIfDisplayable(view.referee);
     const welcomeBonus = isBonusEligible
         ? keepIfDisplayable(view.welcomeBonus)
         : undefined;
-    const { total, amount } = purchaseTotal(cashback, welcomeBonus);
 
+    const promotion = view.promotion && {
+        ...view.promotion,
+        regular: buildRewardOffer(view.promotion.regular, status, merchantId),
+    };
     return {
-        purchase: amount
-            ? { cashback, welcomeBonus, total, amount }
-            : undefined,
+        purchase: buildPurchase(cashback, welcomeBonus, status),
         share: view.headlineReferrerReward
             ? { amount: view.headlineReferrerReward }
             : undefined,
+        promotion,
+    };
+}
+
+function buildPurchase(
+    cashback: EstimatedReward | undefined,
+    welcomeBonus: EstimatedReward | undefined,
+    status: ReferralStatusSlice | undefined
+): PurchaseOffer | undefined {
+    if (welcomeBonus) return welcomeOffer(cashback, welcomeBonus);
+    const amount = formatRewardOrHide(cashback);
+    if (!cashback || !amount) return undefined;
+    return {
+        source: hasFriendReferrer(status) ? "friend" : "standard",
+        cashback,
+        amount,
     };
 }
 

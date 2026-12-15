@@ -18,12 +18,7 @@ import {
 import { isProd, normalizedStageName } from "../utils";
 import { gatewayRoute } from "./gateway";
 import { shopifyPostgresEnv } from "./secrets";
-import {
-    cachedImage,
-    dbTunnelLocalPort,
-    getRegistryPath,
-    walletNamespace,
-} from "./utils";
+import { dbTunnelLocalPort, getRegistryPath, walletNamespace } from "./utils";
 
 const subDomain = isProd ? "extension-shop" : "extension-shop-dev";
 
@@ -134,7 +129,7 @@ if (!$dev) {
     // have CREATE on `public`.
 
     // Runtime SSR image
-    const image = cachedImage("shopify", {
+    const image = new dockerbuild.Image("shopify", {
         context: { location: $cli.paths.root },
         dockerfile: {
             location: path.join($cli.paths.root, "apps/shopify/Dockerfile"),

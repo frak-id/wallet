@@ -62,6 +62,19 @@ export const card = recipe({
                 },
             },
         },
+        // A borderless whole card that opens something, among borderless cards: presses in on tap.
+        pressable: {
+            true: {
+                cursor: "pointer",
+                transition: "transform 150ms cubic-bezier(0.23, 1, 0.32, 1)",
+                selectors: {
+                    "&:active": { transform: "scale(0.98)" },
+                },
+                "@media": {
+                    "(prefers-reduced-motion: reduce)": { transition: "none" },
+                },
+            },
+        },
     },
     defaultVariants: {
         radius: "l",

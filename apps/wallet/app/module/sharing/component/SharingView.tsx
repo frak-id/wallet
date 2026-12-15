@@ -191,6 +191,8 @@ export function SharingView({
         sdkVersion,
         canHandOff,
         t,
+        // Not `resolvedLanguage`: it stays "fr" while the English bundle loads on demand.
+        locale: i18n.language,
         outcomes: {
             // Handed to the SDK: `navigator.share` does not exist in an Android
             // WebView, and the interaction has to be signed by the SDK keypair.

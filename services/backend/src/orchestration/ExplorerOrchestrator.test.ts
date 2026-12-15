@@ -1,6 +1,14 @@
+import type { Address } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RewardDefinition } from "../domain/campaign/schemas";
+import type { PromotionSelect } from "../domain/promotion";
 import type { PricingRepository } from "../infrastructure/pricing/PricingRepository";
-import { ExplorerOrchestrator } from "./ExplorerOrchestrator";
+import {
+    ExplorerOrchestrator,
+    explorerPromotion,
+    maxRewardEurValue,
+} from "./ExplorerOrchestrator";
+import type { PromotionOrchestrator } from "./promotion";
 
 const { queryExplorerCardViews } = vi.hoisted(() => ({
     queryExplorerCardViews: vi.fn<() => Promise<Map<string, number> | null>>(),
@@ -33,7 +41,10 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
     }
 
     function makeOrchestrator() {
-        return new ExplorerOrchestrator({} as PricingRepository);
+        return new ExplorerOrchestrator(
+            {} as PricingRepository,
+            {} as PromotionOrchestrator
+        );
     }
 
     // The cache sits behind a private method that queryMerchants awaits.
@@ -114,5 +125,78 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
         await viewsOf(orchestrator);
 
         expect(queryExplorerCardViews).toHaveBeenCalledTimes(1);
+    });
+});
+
+const EURE = "0x00000000000000000000000000000000000000e0" as Address;
+const PRICES = new Map([[EURE, { eur: 1, usd: 1.1, gbp: 0.9 }]]);
+
+const christmas = (over: Partial<PromotionSelect> = {}): PromotionSelect => ({
+    id: "promo-1",
+    code: "CHRISTMAS_26",
+    name: "Christmas",
+    multiplier: 2,
+    recipients: ["referrer", "referee", "welcome_bonus"],
+    merchantIds: null,
+    startsAt: new Date("2026-12-10T00:00:00Z"),
+    endsAt: new Date("2026-12-24T00:00:00Z"),
+    budget: 1000,
+    budgetUsed: 0,
+    disabledAt: null,
+    createdBy: null,
+    createdAt: new Date("2026-12-01T00:00:00Z"),
+    updatedAt: new Date("2026-12-01T00:00:00Z"),
+    ...over,
+});
+
+const fixed = (
+    recipient: "referrer" | "referee",
+    amount: number
+): RewardDefinition => ({
+    recipient,
+    type: "token",
+    amountType: "fixed",
+    amount,
+});
+
+describe("maxRewardEurValue", () => {
+    const rewards = [fixed("referrer", 5), fixed("referee", 4)];
+
+    it("boosts each side the promotion covers", () => {
+        expect(
+            maxRewardEurValue(rewards, EURE, PRICES, undefined, christmas())
+        ).toBe(10);
+        expect(
+            maxRewardEurValue(
+                rewards,
+                EURE,
+                PRICES,
+                undefined,
+                christmas({ recipients: ["referee"] })
+            )
+        ).toBe(8);
+    });
+
+    it("keeps the regular value without a promotion", () => {
+        expect(maxRewardEurValue(rewards, EURE, PRICES, undefined)).toBe(5);
+    });
+});
+
+describe("explorerPromotion", () => {
+    it("exposes the regular reward next to the boosted one", () => {
+        expect(
+            explorerPromotion(christmas(), { boosted: 10, regular: 5 })
+        ).toMatchObject({
+            promotion: { code: "CHRISTMAS_26", regularReward: 5 },
+        });
+    });
+
+    it("hides a promotion that does not raise the shown reward", () => {
+        expect(
+            explorerPromotion(christmas(), { boosted: 5, regular: 5 })
+        ).toEqual({});
+        expect(
+            explorerPromotion(undefined, { boosted: 5, regular: 5 })
+        ).toEqual({});
     });
 });

@@ -30,9 +30,10 @@ export const option = style([
     },
 ]);
 
-/** Stretch options to share the row equally (currency: 3 across). */
+/** Stretch options to share the row equally (currency: 3 across), wrapping before one gets narrower than its label. */
 export const optionFill = style({
     flex: "1 0 0",
+    minWidth: "max-content",
 });
 
 export const content = style({

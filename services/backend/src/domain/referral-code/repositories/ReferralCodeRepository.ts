@@ -1,6 +1,6 @@
 import { db } from "@backend-infrastructure";
 import { generateCandidates } from "@backend-utils";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { FRAK_REFERRAL_IDENTITY_GROUP_ID } from "../constants";
 import { type ReferralCodeSelect, referralCodesTable } from "../db/schema";
 
@@ -157,30 +157,6 @@ export class ReferralCodeRepository {
             .onConflictDoNothing()
             .returning();
         return created ?? null;
-    }
-
-    async revokeFrakCode(code: string): Promise<ReferralCodeSelect | null> {
-        const [revoked] = await db
-            .update(referralCodesTable)
-            .set({ revokedAt: new Date() })
-            .where(
-                and(
-                    eq(referralCodesTable.code, code.toUpperCase()),
-                    eq(referralCodesTable.kind, "frak"),
-                    isNull(referralCodesTable.revokedAt)
-                )
-            )
-            .returning();
-        return revoked ?? null;
-    }
-
-    /** Every Frak code, revoked included, newest first. */
-    async listFrakCodes(): Promise<ReferralCodeSelect[]> {
-        return db
-            .select()
-            .from(referralCodesTable)
-            .where(eq(referralCodesTable.kind, "frak"))
-            .orderBy(desc(referralCodesTable.createdAt));
     }
 
     /**

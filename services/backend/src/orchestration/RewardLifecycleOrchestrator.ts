@@ -1,6 +1,11 @@
 import { log } from "@backend-infrastructure";
+import { sumAmountsBy } from "@backend-utils";
 import type { CampaignRuleRepository } from "../domain/campaign/repositories/CampaignRuleRepository";
-import type { AssetLogRepository } from "../domain/rewards/repositories/AssetLogRepository";
+import type { PromotionRepository } from "../domain/promotion/repositories/PromotionRepository";
+import type {
+    AssetLogRepository,
+    TerminatedReward,
+} from "../domain/rewards/repositories/AssetLogRepository";
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
 import type { CancellationReason } from "../domain/rewards/schemas";
 
@@ -15,11 +20,14 @@ type LifecycleResult = {
     affectedCount: number;
     /** Total amount restored to each campaign budget, keyed by `campaignRuleId`. */
     budgetRestoredByCampaign: Record<string, number>;
+    /** Total amount restored to each promotion budget, keyed by `promotionId`. */
+    budgetRestoredByPromotion: Record<string, number>;
 };
 
 const emptyResult = (): LifecycleResult => ({
     affectedCount: 0,
     budgetRestoredByCampaign: {},
+    budgetRestoredByPromotion: {},
 });
 
 /**
@@ -41,7 +49,8 @@ export class RewardLifecycleOrchestrator {
     constructor(
         private readonly assetLogRepository: AssetLogRepository,
         private readonly interactionLogRepository: InteractionLogRepository,
-        private readonly campaignRuleRepository: CampaignRuleRepository
+        private readonly campaignRuleRepository: CampaignRuleRepository,
+        private readonly promotionRepository: PromotionRepository
     ) {}
 
     /**
@@ -93,9 +102,9 @@ export class RewardLifecycleOrchestrator {
         return this.finalize(terminated, "expired", { scope: "expiration" });
     }
 
-    /** Restore campaign budgets and emit a structured log. */
+    /** Restore campaign and promotion budgets and emit a structured log. */
     private async finalize(
-        terminated: { campaignRuleId: string | null; amount: string }[],
+        terminated: TerminatedReward[],
         reason: CancellationReason,
         logCtx: Record<string, unknown>
     ): Promise<LifecycleResult> {
@@ -103,8 +112,17 @@ export class RewardLifecycleOrchestrator {
             return emptyResult();
         }
 
-        const budgetRestoredByCampaign =
-            await this.campaignRuleRepository.restoreBudgetsBatch(terminated);
+        const byPromotion = sumAmountsBy(
+            terminated,
+            (reward) => reward.promotionId
+        );
+        const [budgetRestoredByCampaign] = await Promise.all([
+            this.campaignRuleRepository.restoreBudgetsBatch(terminated),
+            byPromotion.size > 0
+                ? this.promotionRepository.restore(byPromotion)
+                : undefined,
+        ]);
+        const budgetRestoredByPromotion = Object.fromEntries(byPromotion);
 
         log.info(
             {
@@ -112,6 +130,7 @@ export class RewardLifecycleOrchestrator {
                 reason,
                 affectedCount: terminated.length,
                 budgetRestoredByCampaign,
+                budgetRestoredByPromotion,
             },
             "Reward lifecycle: terminated rewards and restored budgets"
         );
@@ -119,6 +138,7 @@ export class RewardLifecycleOrchestrator {
         return {
             affectedCount: terminated.length,
             budgetRestoredByCampaign,
+            budgetRestoredByPromotion,
         };
     }
 }

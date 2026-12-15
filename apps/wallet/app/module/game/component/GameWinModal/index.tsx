@@ -6,12 +6,16 @@ import { trackEvent } from "@frak-labs/wallet-shared";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useConfettiBurst } from "@/module/common/hook/useConfettiBurst";
+import {
+    celebrationActions,
+    celebrationAmount,
+    celebrationBody,
+    celebrationScreen,
+} from "@/module/common/styles/celebration.css";
 import { maybeAskForReview } from "@/module/common/utils/maybeAskForReview";
-import { useConfettiBurst } from "@/module/game/hook/useConfettiBurst";
-import { celebrationAmount } from "@/module/game/styles/celebration.css";
 import { formatGameAmount } from "@/module/game/utils/formatGameAmount";
 import { modalStore } from "@/module/stores/modalStore";
-import * as styles from "./index.css";
 
 /** The full-screen celebration of a confirmed win, with the way to the prize. */
 export function GameWinModal({
@@ -45,8 +49,8 @@ export function GameWinModal({
     };
 
     return (
-        <Box className={styles.screen}>
-            <Box className={styles.body}>
+        <Box className={celebrationScreen}>
+            <Box className={celebrationBody}>
                 <Text variant="display1" as="p" className={celebrationAmount}>
                     {prize}
                 </Text>
@@ -57,7 +61,7 @@ export function GameWinModal({
                     {t("game.win.description", { prize })}
                 </Text>
             </Box>
-            <Box className={styles.actions}>
+            <Box className={celebrationActions}>
                 <Button onClick={seePrize}>{t("game.win.cta")}</Button>
                 <Button variant="secondary" onClick={close}>
                     {t("game.win.close")}

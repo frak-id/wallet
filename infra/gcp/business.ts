@@ -12,12 +12,7 @@ import {
 } from "../config";
 import { normalizedStageName } from "../utils";
 import { gatewayRoute } from "./gateway";
-import {
-    cachedImage,
-    getRegistryPath,
-    walletNamespace,
-    withPostHogKey,
-} from "./utils";
+import { getRegistryPath, walletNamespace, withPostHogKey } from "./utils";
 
 export const businessEnv = {
     STAGE: normalizedStageName,
@@ -34,7 +29,7 @@ const dependency: Resource[] = [];
 
 if (!$dev) {
     // Build the business SPA image
-    const image = cachedImage("business", {
+    const image = new dockerbuild.Image("business", {
         context: {
             location: $cli.paths.root,
         },

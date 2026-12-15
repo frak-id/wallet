@@ -13,9 +13,9 @@ const USAGE = `Usage: bun scripts/frakGame.ts <command> [options]
       seed the Frak merchant on the shared campaign bank (idempotent)
   signup-rule --referrer <amount> --referee <amount> --budget <amount> [--unlock-days 30]
       publish the referral signup rule (pause it from the business dashboard)
-  game create --code <CODE> --reward <amount> --budget <amount> --starts <iso> --ends <iso> --prize-amount <eur>
+  game create [--code <CODE>] --reward <amount> --budget <amount> --starts <iso> --ends <iso> --prize-amount <eur>
               [--prize <text>] [--sponsor <merchantId>] [--unlock-days 30]
-      open a game on a Frak code issued with scripts/frakReferralCode.ts
+      open a game and issue its Frak code: --code is a 6-character vanity code, random when omitted
   game list | game pause <CODE> | game resume <CODE>
   game announce <CODE>        push "new game" to every wallet with notifications on (once, open games only)
   game draw show <CODE>       the frozen list, the beacon and the candidate under review
@@ -55,6 +55,12 @@ const { values: opts, positionals } = parseArgs({
 
 const admin = OrchestrationContext.orchestrators.frakGameAdmin;
 const gameDraw = OrchestrationContext.orchestrators.gameDraw;
+
+// All uppercase so the QR encoder can use its denser alphanumeric mode.
+function qrUrl(code: string): string {
+    const walletUrl = process.env.FRAK_WALLET_URL ?? "https://wallet.frak.id";
+    return `${walletUrl}/r/${code}`.toUpperCase();
+}
 
 function fail(message: string): never {
     console.error(message);
@@ -104,8 +110,8 @@ async function createSignupRule() {
 }
 
 async function createGame() {
-    const game = await admin.createGame({
-        code: required("code"),
+    const { game, code } = await admin.createGame({
+        code: opts.code,
         reward: positive("reward"),
         budget: positive("budget"),
         startsAt: date("starts"),
@@ -116,6 +122,8 @@ async function createGame() {
         unlockDays: positive("unlock-days"),
     });
     console.log(`Opened game ${game.id} (rule ${game.campaignRuleId})`);
+    console.log(`Frak code: ${code}`);
+    console.log(`QR link: ${qrUrl(code)}`);
 }
 
 async function listGames() {

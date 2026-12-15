@@ -23,6 +23,11 @@ import {
     merchantExplorerRankingTable,
     merchantsTable,
 } from "../domain/merchant/db/schema";
+import {
+    boostsRecipient,
+    type PromotionSelect,
+    toRewardPromotion,
+} from "../domain/promotion";
 import { interactionLogsTable } from "../domain/rewards/db/schema";
 import { queryExplorerCardViews } from "../infrastructure/integrations/posthog/endpoints";
 import { db } from "../infrastructure/persistence/postgres";
@@ -30,10 +35,13 @@ import type {
     PricingRepository,
     TokenPrice,
 } from "../infrastructure/pricing/PricingRepository";
+import type { PromotionOrchestrator } from "./promotion";
 import type {
     ExplorerMerchantItem,
     ExplorerQueryResult,
 } from "./schemas/explorerSchemas";
+
+type MerchantReward = { boosted: number; regular: number };
 
 type ExplorerQueryParams = {
     limit?: number;
@@ -50,7 +58,10 @@ const VIEWS_FAILURE_CACHE_TTL_MS = 5 * 60 * 1000;
 const VIEWS_CACHE_KEY = "all";
 
 export class ExplorerOrchestrator {
-    constructor(private readonly pricingRepository: PricingRepository) {}
+    constructor(
+        private readonly pricingRepository: PricingRepository,
+        private readonly promotionOrchestrator: PromotionOrchestrator
+    ) {}
 
     private readonly cache = new LRUCache<string, ExplorerQueryResult>({
         max: 128,
@@ -186,12 +197,18 @@ export class ExplorerOrchestrator {
 
         const totalResult = rows[0]?.totalResult ?? 0;
 
+        const promotionByMerchant =
+            await this.promotionOrchestrator.forExplorerMerchants(
+                rows.map((row) => row.id),
+                now
+            );
         const [rewardByMerchant, viewsByMerchant] = await Promise.all([
             this.computeMaxRewardByMerchant(
                 rows.map((row) => ({
                     merchantId: row.id,
                     defaultRewardToken: row.defaultRewardToken,
                 })),
+                promotionByMerchant,
                 now
             ),
             this.getViewsByMerchant(),
@@ -210,7 +227,11 @@ export class ExplorerOrchestrator {
             expiring: row.expiringAt
                 ? new Date(row.expiringAt).toISOString()
                 : null,
-            reward: rewardByMerchant.get(row.id) ?? null,
+            reward: rewardByMerchant.get(row.id)?.boosted ?? null,
+            ...explorerPromotion(
+                promotionByMerchant.get(row.id),
+                rewardByMerchant.get(row.id)
+            ),
         }));
 
         return { totalResult, merchants };
@@ -238,8 +259,9 @@ export class ExplorerOrchestrator {
      */
     private async computeMaxRewardByMerchant(
         merchants: { merchantId: string; defaultRewardToken: Address }[],
+        promotionByMerchant: Map<string, PromotionSelect>,
         now: Date
-    ): Promise<Map<string, number>> {
+    ): Promise<Map<string, MerchantReward>> {
         const merchantIds = merchants.map((m) => m.merchantId);
         const defaultTokenByMerchant = new Map(
             merchants.map((m) => [m.merchantId, m.defaultRewardToken])
@@ -267,21 +289,34 @@ export class ExplorerOrchestrator {
             defaultTokenByMerchant
         );
 
-        const rewardByMerchant = new Map<string, number>();
+        const rewardByMerchant = new Map<string, MerchantReward>();
         for (const campaign of campaigns) {
             const fallback = defaultTokenByMerchant.get(campaign.merchantId);
             const minPurchase = extractMinPurchaseAmount(
                 campaign.rule.conditions
             );
-            const value = maxRewardEurValue(
-                campaign.rule.rewards,
-                fallback,
-                priceByToken,
-                minPurchase
+            const promotion = promotionByMerchant.get(campaign.merchantId);
+            const campaignValue = (boost: boolean) =>
+                maxRewardEurValue(
+                    campaign.rule.rewards,
+                    fallback,
+                    priceByToken,
+                    minPurchase,
+                    boost ? promotion : undefined
+                );
+            const current = rewardByMerchant.get(campaign.merchantId);
+            const boosted = Math.max(
+                current?.boosted ?? 0,
+                campaignValue(true)
             );
-            const current = rewardByMerchant.get(campaign.merchantId) ?? 0;
-            if (value > current) {
-                rewardByMerchant.set(campaign.merchantId, value);
+            if (boosted > 0) {
+                rewardByMerchant.set(campaign.merchantId, {
+                    boosted,
+                    regular: Math.max(
+                        current?.regular ?? 0,
+                        campaignValue(false)
+                    ),
+                });
             }
         }
 
@@ -328,18 +363,37 @@ function rewardToken(
     return (reward.token as Address | undefined) ?? fallback;
 }
 
-// Highest euro value among a campaign's reward definitions.
-function maxRewardEurValue(
+export function explorerPromotion(
+    promotion: PromotionSelect | undefined,
+    reward: MerchantReward | undefined
+): Pick<ExplorerMerchantItem, "promotion"> {
+    if (!(promotion && reward && reward.boosted > reward.regular)) return {};
+    return {
+        promotion: {
+            ...toRewardPromotion(promotion),
+            regularReward: reward.regular,
+        },
+    };
+}
+
+// Highest euro value among a campaign's reward definitions, boosted by `promotion` when given.
+export function maxRewardEurValue(
     rewards: RewardDefinition[],
     fallbackToken: Address | undefined,
     priceByToken: Map<Address, TokenPrice>,
-    minPurchase: number | undefined
+    minPurchase: number | undefined,
+    promotion?: PromotionSelect
 ): number {
     let max = 0;
     for (const reward of rewards) {
         const token = rewardToken(reward, fallbackToken);
         const price = token ? priceByToken.get(token) : undefined;
-        const value = rewardDefinitionEurValue(reward, price, minPurchase);
+        const multiplier =
+            promotion && boostsRecipient(promotion, reward.recipient)
+                ? promotion.multiplier
+                : 1;
+        const value =
+            rewardDefinitionEurValue(reward, price, minPurchase) * multiplier;
         if (value > max) max = value;
     }
     return max;

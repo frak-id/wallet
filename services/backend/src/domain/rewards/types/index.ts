@@ -142,7 +142,9 @@ export type SettlementResult = {
 export type CreateAssetLogParams = {
     identityGroupId: string;
     merchantId: string;
-    campaignRuleId: string;
+    /** `null` on a promotion boost: Frak pays it, no campaign budget moves. */
+    campaignRuleId: string | null;
+    promotionId?: string;
     assetType: AssetType;
     amount: number;
     tokenAddress?: Address;

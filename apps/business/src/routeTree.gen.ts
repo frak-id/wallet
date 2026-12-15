@@ -29,8 +29,9 @@ import { Route as RestrictedCampaignsCampaignIdRouteImport } from './routes/_res
 import { Route as RestrictedCampaignsListRouteImport } from './routes/_restricted/campaigns/list'
 import { Route as RestrictedInternalIndexRouteImport } from './routes/_restricted/internal/index'
 import { Route as RestrictedInternalBankRouteImport } from './routes/_restricted/internal/bank'
-import { Route as RestrictedInternalCodesRouteImport } from './routes/_restricted/internal/codes'
+import { Route as RestrictedInternalCashbackRouteImport } from './routes/_restricted/internal/cashback'
 import { Route as RestrictedInternalLookupRouteImport } from './routes/_restricted/internal/lookup'
+import { Route as RestrictedInternalPromotionsRouteImport } from './routes/_restricted/internal/promotions'
 import { Route as RestrictedInternalSetupCodeRouteImport } from './routes/_restricted/internal/setup-code'
 import { Route as RestrictedMMerchantIdRouteImport } from './routes/_restricted/m/$merchantId'
 import { Route as RestrictedMerchantNewRouteImport } from './routes/_restricted/merchant/new'
@@ -173,15 +174,22 @@ const RestrictedInternalBankRoute = RestrictedInternalBankRouteImport.update({
   path: '/bank',
   getParentRoute: () => RestrictedInternalRoute,
 } as any)
-const RestrictedInternalCodesRoute = RestrictedInternalCodesRouteImport.update({
-  id: '/codes',
-  path: '/codes',
-  getParentRoute: () => RestrictedInternalRoute,
-} as any)
+const RestrictedInternalCashbackRoute =
+  RestrictedInternalCashbackRouteImport.update({
+    id: '/cashback',
+    path: '/cashback',
+    getParentRoute: () => RestrictedInternalRoute,
+  } as any)
 const RestrictedInternalLookupRoute =
   RestrictedInternalLookupRouteImport.update({
     id: '/lookup',
     path: '/lookup',
+    getParentRoute: () => RestrictedInternalRoute,
+  } as any)
+const RestrictedInternalPromotionsRoute =
+  RestrictedInternalPromotionsRouteImport.update({
+    id: '/promotions',
+    path: '/promotions',
     getParentRoute: () => RestrictedInternalRoute,
   } as any)
 const RestrictedInternalSetupCodeRoute =
@@ -439,8 +447,9 @@ export interface FileRoutesByFullPath {
   '/campaigns/$campaignId': typeof RestrictedCampaignsCampaignIdRoute
   '/campaigns/list': typeof RestrictedCampaignsListRoute
   '/internal/bank': typeof RestrictedInternalBankRoute
-  '/internal/codes': typeof RestrictedInternalCodesRoute
+  '/internal/cashback': typeof RestrictedInternalCashbackRoute
   '/internal/lookup': typeof RestrictedInternalLookupRoute
+  '/internal/promotions': typeof RestrictedInternalPromotionsRoute
   '/internal/setup-code': typeof RestrictedInternalSetupCodeRoute
   '/m/$merchantId': typeof RestrictedMMerchantIdRouteWithChildren
   '/merchant/new': typeof RestrictedMerchantNewRoute
@@ -499,8 +508,9 @@ export interface FileRoutesByTo {
   '/campaigns/$campaignId': typeof RestrictedCampaignsCampaignIdRoute
   '/campaigns/list': typeof RestrictedCampaignsListRoute
   '/internal/bank': typeof RestrictedInternalBankRoute
-  '/internal/codes': typeof RestrictedInternalCodesRoute
+  '/internal/cashback': typeof RestrictedInternalCashbackRoute
   '/internal/lookup': typeof RestrictedInternalLookupRoute
+  '/internal/promotions': typeof RestrictedInternalPromotionsRoute
   '/internal/setup-code': typeof RestrictedInternalSetupCodeRoute
   '/m/$merchantId': typeof RestrictedMMerchantIdRouteWithChildren
   '/merchant/new': typeof RestrictedMerchantNewRoute
@@ -563,8 +573,9 @@ export interface FileRoutesById {
   '/_restricted/campaigns/$campaignId': typeof RestrictedCampaignsCampaignIdRoute
   '/_restricted/campaigns/list': typeof RestrictedCampaignsListRoute
   '/_restricted/internal/bank': typeof RestrictedInternalBankRoute
-  '/_restricted/internal/codes': typeof RestrictedInternalCodesRoute
+  '/_restricted/internal/cashback': typeof RestrictedInternalCashbackRoute
   '/_restricted/internal/lookup': typeof RestrictedInternalLookupRoute
+  '/_restricted/internal/promotions': typeof RestrictedInternalPromotionsRoute
   '/_restricted/internal/setup-code': typeof RestrictedInternalSetupCodeRoute
   '/_restricted/m/$merchantId': typeof RestrictedMMerchantIdRouteWithChildren
   '/_restricted/merchant/new': typeof RestrictedMerchantNewRoute
@@ -628,8 +639,9 @@ export interface FileRouteTypes {
     | '/campaigns/$campaignId'
     | '/campaigns/list'
     | '/internal/bank'
-    | '/internal/codes'
+    | '/internal/cashback'
     | '/internal/lookup'
+    | '/internal/promotions'
     | '/internal/setup-code'
     | '/m/$merchantId'
     | '/merchant/new'
@@ -688,8 +700,9 @@ export interface FileRouteTypes {
     | '/campaigns/$campaignId'
     | '/campaigns/list'
     | '/internal/bank'
-    | '/internal/codes'
+    | '/internal/cashback'
     | '/internal/lookup'
+    | '/internal/promotions'
     | '/internal/setup-code'
     | '/m/$merchantId'
     | '/merchant/new'
@@ -751,8 +764,9 @@ export interface FileRouteTypes {
     | '/_restricted/campaigns/$campaignId'
     | '/_restricted/campaigns/list'
     | '/_restricted/internal/bank'
-    | '/_restricted/internal/codes'
+    | '/_restricted/internal/cashback'
     | '/_restricted/internal/lookup'
+    | '/_restricted/internal/promotions'
     | '/_restricted/internal/setup-code'
     | '/_restricted/m/$merchantId'
     | '/_restricted/merchant/new'
@@ -950,11 +964,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RestrictedInternalBankRouteImport
       parentRoute: typeof RestrictedInternalRoute
     }
-    '/_restricted/internal/codes': {
-      id: '/_restricted/internal/codes'
-      path: '/codes'
-      fullPath: '/internal/codes'
-      preLoaderRoute: typeof RestrictedInternalCodesRouteImport
+    '/_restricted/internal/cashback': {
+      id: '/_restricted/internal/cashback'
+      path: '/cashback'
+      fullPath: '/internal/cashback'
+      preLoaderRoute: typeof RestrictedInternalCashbackRouteImport
       parentRoute: typeof RestrictedInternalRoute
     }
     '/_restricted/internal/lookup': {
@@ -962,6 +976,13 @@ declare module '@tanstack/react-router' {
       path: '/lookup'
       fullPath: '/internal/lookup'
       preLoaderRoute: typeof RestrictedInternalLookupRouteImport
+      parentRoute: typeof RestrictedInternalRoute
+    }
+    '/_restricted/internal/promotions': {
+      id: '/_restricted/internal/promotions'
+      path: '/promotions'
+      fullPath: '/internal/promotions'
+      preLoaderRoute: typeof RestrictedInternalPromotionsRouteImport
       parentRoute: typeof RestrictedInternalRoute
     }
     '/_restricted/internal/setup-code': {
@@ -1249,8 +1270,9 @@ declare module '@tanstack/react-router' {
 
 interface RestrictedInternalRouteChildren {
   RestrictedInternalBankRoute: typeof RestrictedInternalBankRoute
-  RestrictedInternalCodesRoute: typeof RestrictedInternalCodesRoute
+  RestrictedInternalCashbackRoute: typeof RestrictedInternalCashbackRoute
   RestrictedInternalLookupRoute: typeof RestrictedInternalLookupRoute
+  RestrictedInternalPromotionsRoute: typeof RestrictedInternalPromotionsRoute
   RestrictedInternalSetupCodeRoute: typeof RestrictedInternalSetupCodeRoute
   RestrictedInternalIndexRoute: typeof RestrictedInternalIndexRoute
   RestrictedInternalGameGameIdRoute: typeof RestrictedInternalGameGameIdRoute
@@ -1259,8 +1281,9 @@ interface RestrictedInternalRouteChildren {
 
 const RestrictedInternalRouteChildren: RestrictedInternalRouteChildren = {
   RestrictedInternalBankRoute: RestrictedInternalBankRoute,
-  RestrictedInternalCodesRoute: RestrictedInternalCodesRoute,
+  RestrictedInternalCashbackRoute: RestrictedInternalCashbackRoute,
   RestrictedInternalLookupRoute: RestrictedInternalLookupRoute,
+  RestrictedInternalPromotionsRoute: RestrictedInternalPromotionsRoute,
   RestrictedInternalSetupCodeRoute: RestrictedInternalSetupCodeRoute,
   RestrictedInternalIndexRoute: RestrictedInternalIndexRoute,
   RestrictedInternalGameGameIdRoute: RestrictedInternalGameGameIdRoute,

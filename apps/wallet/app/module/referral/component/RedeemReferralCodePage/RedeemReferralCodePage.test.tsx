@@ -40,9 +40,6 @@ vi.mock("@frak-labs/wallet-shared", async (importOriginal) => {
                 handleChange: vi.fn(),
                 handleClear: vi.fn(),
                 handleSubmit: vi.fn(),
-                confirmingFrakReplace: false,
-                confirmFrakReplace: vi.fn(),
-                cancelFrakReplace: vi.fn(),
             };
         },
     };
@@ -70,34 +67,20 @@ vi.mock("../ReferralPageShell", () => ({
     ),
 }));
 
-const referrer = (isFrak: boolean) => ({
+const referrer = {
     crossMerchantReferrer: {
-        code: isFrak ? "STORY1" : "LOLA10",
+        code: "LOLA10",
         since: "2026-10-20T10:00:00.000Z",
-        isFrak,
     },
-});
+};
 
 describe("RedeemReferralCodePage", () => {
     beforeEach(() => {
         vi.clearAllMocks();
     });
 
-    it("shows the code form under an active Frak code", () => {
-        mockUseReferralStatus.mockReturnValue({ data: referrer(true) });
-
-        render(<RedeemReferralCodePage />);
-
-        expect(screen.getByText("STORY1")).toBeInTheDocument();
-        expect(
-            screen.getByRole("textbox", {
-                name: "wallet.referral.redeem.label",
-            })
-        ).toBeInTheDocument();
-    });
-
     it("hides the code form under a friend's active code", () => {
-        mockUseReferralStatus.mockReturnValue({ data: referrer(false) });
+        mockUseReferralStatus.mockReturnValue({ data: referrer });
 
         render(<RedeemReferralCodePage />);
 

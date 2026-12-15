@@ -55,16 +55,21 @@ function view(overrides: Partial<MerchantReward> = {}) {
 }
 
 const someone = { code: "ABCDEF" };
-const noReferrer = {
-    crossMerchantReferrer: null,
+const friendReferred = {
     merchantReferrer: null,
+    crossMerchantReferrer: someone,
     frakReferral: null,
 };
 const frak = {
-    crossMerchantReferrer: someone,
     merchantReferrer: null,
+    crossMerchantReferrer: null,
     frakReferral: { claimedMerchantIds: [] },
 };
+const frakClaimedHere = {
+    ...frak,
+    frakReferral: { claimedMerchantIds: ["m1"] },
+};
+const merchantFriend = { ...frak, merchantReferrer: someone };
 
 describe("buildRewardOffer", () => {
     test("is empty without a campaign", () => {
@@ -72,53 +77,51 @@ describe("buildRewardOffer", () => {
     });
 
     test("always carries the per-referral amount", () => {
-        expect(buildRewardOffer(view(), noReferrer, "m1").share).toEqual({
+        expect(buildRewardOffer(view(), friendReferred, "m1").share).toEqual({
             amount: formatAmount(5),
         });
     });
 
     test.for([
-        ["the user has no referrer", noReferrer],
-        ["the referral status is not loaded", undefined],
+        ["merchantReferrer", "a merchant-scoped friend link", merchantFriend],
+        [
+            "crossMerchantReferrer",
+            "a cross-merchant friend link",
+            friendReferred,
+        ],
     ] as const)(
-        "offers nothing on purchase of a referral-only campaign when %s",
-        ([, status]) => {
-            expect(
-                buildRewardOffer(view(), status, "m1").purchase
-            ).toBeUndefined();
+        "sources the cashback from a friend through %s (%s), without bonus",
+        ([, , status]) => {
+            const offer = buildRewardOffer(view(), status, "m1");
+            expect(offer.purchase).toEqual({
+                source: "friend",
+                cashback: fixed(4),
+                amount: formatAmount(4),
+            });
         }
     );
 
-    test("offers cashback to anyone when the campaign is not referral-only", () => {
-        const offer = buildRewardOffer(
-            view({ conditions: [] }),
-            noReferrer,
-            "m1"
-        );
-        expect(offer.purchase).toEqual({
-            cashback: fixed(4),
-            welcomeBonus: undefined,
-            total: fixed(4),
-            amount: formatAmount(4),
-        });
-    });
-
-    test("offers cashback, without bonus, to a user referred by someone else", () => {
-        const offer = buildRewardOffer(
-            view(),
-            { ...noReferrer, crossMerchantReferrer: someone },
-            "m1"
-        );
-        expect(offer.purchase?.cashback).toEqual(fixed(4));
-        expect(offer.purchase?.welcomeBonus).toBeUndefined();
-    });
+    test.for([
+        ["the Frak bonus is already claimed at this merchant", frakClaimedHere],
+        ["the referral status is not loaded", undefined],
+    ] as const)(
+        "offers a standard cashback, without bonus, when %s",
+        ([, status]) => {
+            const offer = buildRewardOffer(view(), status, "m1");
+            expect(offer.purchase).toEqual({
+                source: "standard",
+                cashback: fixed(4),
+                amount: formatAmount(4),
+            });
+        }
+    );
 
     test("adds the Frak welcome bonus and sums it into the first-purchase amount", () => {
         const offer = buildRewardOffer(view(), frak, "m1");
         expect(offer.purchase).toEqual({
+            source: "welcome",
             cashback: fixed(4),
             welcomeBonus: fixed(5),
-            total: fixed(9),
             amount: formatAmount(9),
         });
     });
@@ -132,10 +135,11 @@ describe("buildRewardOffer", () => {
             frak,
             "m1"
         );
+        expect(offer.purchase?.source).toBe("welcome");
         expect(offer.purchase?.amount).toBe("15 %");
     });
 
-    test("keeps the tiers when adding the bonus to tiered cashback", () => {
+    test("headlines the top tier plus the bonus for tiered cashback", () => {
         const offer = buildRewardOffer(
             view({
                 referee: {
@@ -150,15 +154,10 @@ describe("buildRewardOffer", () => {
             frak,
             "m1"
         );
-        expect(offer.purchase?.total).toEqual({
-            payoutType: "tiered",
-            tierField: "purchase.amount",
-            tiers: [
-                { minValue: 0, maxValue: 50, amount: money(7) },
-                { minValue: 50, amount: money(11) },
-            ],
+        expect(offer.purchase).toMatchObject({
+            source: "welcome",
+            amount: formatAmount(11),
         });
-        expect(offer.purchase?.amount).toBe(formatAmount(11));
     });
 
     test("spells out both parts when they can't be summed", () => {
@@ -167,8 +166,10 @@ describe("buildRewardOffer", () => {
             frak,
             "m1"
         );
-        expect(offer.purchase?.total).toBeUndefined();
-        expect(offer.purchase?.amount).toBe(`10 % + ${formatAmount(5)}`);
+        expect(offer.purchase).toMatchObject({
+            source: "welcome",
+            amount: `10 % + ${formatAmount(5)}`,
+        });
     });
 
     test("headlines the bonus alone when the campaign has no referee reward", () => {
@@ -178,25 +179,54 @@ describe("buildRewardOffer", () => {
             "m1"
         );
         expect(offer.purchase).toEqual({
-            cashback: undefined,
+            source: "welcome",
             welcomeBonus: fixed(5),
-            total: fixed(5),
             amount: formatAmount(5),
         });
     });
 
     test.for([
-        [
-            "the bonus is already claimed here",
-            { ...frak, frakReferral: { claimedMerchantIds: ["m1"] } },
-        ],
-        [
-            "a friend's link shadows Frak here",
-            { ...frak, merchantReferrer: someone },
-        ],
+        ["the bonus is already claimed here", frakClaimedHere],
+        ["a friend's link shadows Frak here", merchantFriend],
     ] as const)("drops the bonus but keeps cashback when %s", ([, status]) => {
         const offer = buildRewardOffer(view(), status, "m1");
-        expect(offer.purchase?.welcomeBonus).toBeUndefined();
+        expect(offer.purchase?.source).not.toBe("welcome");
         expect(offer.purchase?.amount).toBe(formatAmount(4));
+    });
+});
+
+describe("buildRewardOffer during a promotion", () => {
+    const christmas = view({
+        referrer: fixed(36),
+        referee: fixed(10),
+        promotion: {
+            code: "CHRISTMAS_26",
+            name: "Christmas 2026",
+            multiplier: 2,
+            recipients: ["referrer", "referee", "welcome_bonus"],
+            startsAt: "2025-12-01T00:00:00+01:00",
+            endsAt: "2026-12-31T23:59:59+01:00",
+            regular: { referrer: fixed(18), referee: fixed(5) },
+        },
+    });
+
+    test("offers the boosted amounts and the regular ones for the same user", () => {
+        const offer = buildRewardOffer(christmas, frak, "m1");
+        expect(offer.purchase?.amount).toBe(formatAmount(46));
+        expect(offer.share?.amount).toBe(formatAmount(36));
+        expect(offer.promotion?.regular.purchase?.amount).toBe(
+            formatAmount(23)
+        );
+        expect(offer.promotion?.regular.share?.amount).toBe(formatAmount(18));
+    });
+
+    test("applies the same eligibility to the regular amounts", () => {
+        const offer = buildRewardOffer(christmas, friendReferred, "m1");
+        expect(offer.purchase?.amount).toBe(formatAmount(10));
+        expect(offer.promotion?.regular.purchase?.amount).toBe(formatAmount(5));
+    });
+
+    test("has no promotion outside one", () => {
+        expect(buildRewardOffer(view(), frak, "m1").promotion).toBeUndefined();
     });
 });

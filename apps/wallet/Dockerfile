@@ -2,10 +2,11 @@
 #
 # Wallet app — self-contained multi-stage build.
 #
-# Caching strategy (in-cluster zot via cacheFrom/cacheTo, applied by infra/gcp/utils.ts):
-#   - Stage `tooling`        : Bun + Node 24 install. Identical content hash across all
-#                              SDK-consuming Dockerfiles, so the underlying blobs are
-#                              deduped in zot regardless of which image first pushed them.
+# Caching strategy (the in-cluster BuildKit's persistent local cache, no registry cache):
+#   - Stage `tooling`        : Bun + Node 24 install. Byte-identical through `sdk-builder`
+#                              in every SDK-consuming Dockerfile (wallet, listener, business,
+#                              shopify, backend), so BuildKit runs those stages once for all
+#                              concurrent builds. Keep them identical, `brotli` included.
 #   - Stage `deps`           : Workspace package.jsons + frozen-lockfile install. Cache
 #                              mount `id=bun-store` is shared across every image in this
 #                              repo, so a touched package.json only redownloads diffs.

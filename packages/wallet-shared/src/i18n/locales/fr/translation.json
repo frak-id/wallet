@@ -74,6 +74,15 @@
         "share": "Partager"
     },
     "wallet": {
+        "promotion": {
+            "homeLine": "Jusqu'au {{date}}, chez les marques.",
+            "launch": {
+                "description_doubled": "Jusqu'au {{date}}, ton cashback et tes récompenses de parrainage sont doublés chez les marques. Fais-toi plaisir et fais-en profiter tes proches !",
+                "description_multiplied": "Jusqu'au {{date}}, ton cashback et tes récompenses de parrainage sont multipliés par {{multiplier}} chez les marques. Fais-toi plaisir et fais-en profiter tes proches !",
+                "cta": "Découvrir les marques",
+                "close": "Plus tard"
+            }
+        },
         "balance": {
             "label": "Solde total"
         },
@@ -402,12 +411,6 @@
                     "description": "Tu ne bénéficieras plus des avantages liés à ce code pour tes prochains achats. Tu pourras en ajouter un nouveau à tout moment.",
                     "confirmCta": "Supprimer le code",
                     "cancelCta": "Annuler"
-                },
-                "replaceFrak": {
-                    "title": "Remplacer ton\ncode Frak ?",
-                    "description": "En utilisant ce code de parrainage, tu perds ton cashback exclusif sur ton premier achat chez chaque marque.",
-                    "confirmCta": "Utiliser ce code",
-                    "cancelCta": "Garder mon cashback"
                 }
             }
         },
@@ -750,8 +753,8 @@
                 "legal": "Les <termsLink>conditions générales</termsLink> de FRAK s'appliquent."
             },
             "frakBonus": {
-                "title": "Ton cashback exclusif",
-                "description": "Tu fais partie de nos premiers membres : profite d'un bonus de cashback exclusif sur ton premier achat chez les marques participantes."
+                "title": "Du cashback sur ton premier achat",
+                "description": "Profite d'un bonus de cashback sur ton premier achat chez chaque marque partenaire."
             }
         },
         "stats": {
@@ -810,6 +813,9 @@
             },
             "gameWin": {
                 "ariaLabel": "Tu as gagné le Jeu Frak"
+            },
+            "promotionLaunch": {
+                "ariaLabel": "Offre spéciale Frak"
             },
             "moneriumOrderDetail": {
                 "ariaLabel": "Détails du transfert"
@@ -976,7 +982,6 @@
             "placeholder": "Ex : LOLA10",
             "submitCta": "Appliquer le code",
             "appliedToast": "Code de parrainage appliqué",
-            "frakAppliedToast": "Cashback exclusif débloqué !",
             "paste": "Coller"
         },
         "welcome": {
@@ -1408,7 +1413,7 @@
         "frakBonus": {
             "label": "Bonus de bienvenue",
             "detailTitle": "Ton bonus de bienvenue",
-            "detailDescription": "Comme tu as rejoint Frak avec une invitation, Frak t'a reversé sa récompense de parrain sur ton premier achat chez {{merchant}}."
+            "detailDescription": "Frak t'a reversé sa récompense de parrain sur ton premier achat chez {{merchant}}, pour te souhaiter la bienvenue."
         },
         "gamePrize": {
             "label": "Gagné au tirage",
@@ -1639,27 +1644,24 @@
         "detail": {
             "close": "Fermer",
             "share": "Partager",
-            "endDateBadge": "Se termine {{date}} ({{days}} j)",
+            "endDateBadge": "Se termine {{date}} ({{days}} j)",
             "rewardPerReferral": "{{amount}} par parrainage",
             "readMore": "Lire la suite",
             "legal": "Les <termsLink>conditions générales de {{merchantName}}</termsLink> et les <termsLink>conditions générales de FRAK</termsLink> s'appliquent.",
             "shareAndEarn": "Partager et gagner",
+            "shop": "Acheter chez {{name}}",
             "createShareLink": "Créer mon lien de partage",
             "creatingShareLink": "Création du lien…",
             "createShareLinkError": "Une erreur est survenue lors de la création de votre lien. Veuillez réessayer.",
             "endsIn": "Se termine dans {{count}} jour",
             "endsIn_other": "Se termine dans {{count}} jours",
-            "referrerReward": "Récompense en tant que parrain",
-            "refereeReward": "Récompense en tant que filleul",
             "earningsAvailability": "Disponibilité des gains",
             "immediate": "Immédiate",
             "pendingDays": "{{count}} jour",
             "pendingDays_other": "{{count}} jours",
-            "minPurchase": "Achat minimum",
+            "minPurchase": "Montant minimum d'achat",
             "productScopeNote": "Uniquement sur une sélection de produits",
-            "percentOfBasket": "{{percent}}% du panier",
             "percentOfEligible": "{{percent}}% des produits éligibles",
-            "percentExample": "Ex. {{reward}} pour {{basket}} d'achat",
             "tierAndAbove": "{{min}} et plus",
             "startingOn": "Débute le {{date}}",
             "instructions": "Instructions",
@@ -1671,13 +1673,39 @@
             "step3Description": "En un clic, transfère tes gains vers ton compte bancaire."
         },
         "offer": {
-            "purchaseTitle": "Quand tu achètes",
-            "purchase": "{{amount}} de cashback sur tes achats",
-            "purchaseFirst": "{{amount}} de cashback sur ton premier achat",
-            "cashback": "Ton cashback",
-            "welcomeBonus": "Cashback premier achat",
-            "welcomeBonusNote": "Ton cashback et un bonus unique offert par ton invitation Frak, versés dans ton porte-monnaie après ton premier achat chez {{name}}.",
-            "welcomeBonusOnlyNote": "Un bonus unique offert par ton invitation Frak, versé dans ton porte-monnaie après ton premier achat chez {{name}}."
+            "purchase": "{{amount}} de cashback",
+            "welcomeBonusNote": "Versés dans ton porte-monnaie après ton premier achat chez {{name}}.",
+            "welcomeBonusOnlyNote": "Versé dans ton porte-monnaie après ton premier achat chez {{name}}."
+        },
+        "promotion": {
+            "christmasTitle": "Offre spéciale Noël",
+            "genericTitle": "Offre spéciale",
+            "doubled": "Frak double tous tes gains",
+            "multiplied": "Frak multiplie tes gains par {{multiplier}}",
+            "welcome": "L'occasion unique de découvrir {{name}} : jusqu'à {{amount}} de cashback (au lieu de {{regular}}) versés dans ton porte-monnaie pour tout premier achat chez {{name}}.",
+            "purchase": "Jusqu'à {{amount}} de cashback (au lieu de {{regular}}) sur tes achats chez {{name}}.",
+            "share": "{{amount}} par parrainage (au lieu de {{regular}}).",
+            "validUntil": "Offre valable jusqu'au {{date}}"
+        },
+        "rewardList": {
+            "welcome": "Cashback de bienvenue",
+            "friend": "Cashback filleul",
+            "standard": "Cashback",
+            "share": "Parrainage",
+            "friendNote": "Versé dans ton porte-monnaie après ton achat chez {{name}}, grâce à l'ami·e qui t'a parrainé·e.",
+            "standardNote": "Versé dans ton porte-monnaie après ton achat chez {{name}}.",
+            "shareNote": "Versé pour chaque achat d'un·e ami·e passé via ton lien."
+        },
+        "rewardTable": {
+            "yourBasket": "Ton panier",
+            "friendBasket": "Panier de ton ami·e",
+            "cashback": "Cashback",
+            "welcomeBonus": "Bonus de bienvenue",
+            "you": "Toi",
+            "friend": "Ton ami·e",
+            "everyPurchase": "Chaque achat",
+            "below": "Moins de {{max}}",
+            "percent": "{{percent}} %"
         }
     },
     "version": {

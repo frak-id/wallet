@@ -76,6 +76,14 @@ export default interface Resources {
         "share": "Share",
         "shareSuccess": "Link shared!"
       },
+      "promotion": {
+        "christmasTitle": "Christmas special",
+        "doubled": "Frak doubles your rewards: {{amount}} instead of {{regular}}, until {{date}}.",
+        "doubled_tiered": "Frak doubles your rewards: up to {{amount}} instead of {{regular}}, until {{date}}.",
+        "genericTitle": "Special offer",
+        "multiplied": "Frak multiplies your rewards by {{multiplier}}: {{amount}} instead of {{regular}}, until {{date}}.",
+        "multiplied_tiered": "Frak multiplies your rewards by {{multiplier}}: up to {{amount}} instead of {{regular}}, until {{date}}."
+      },
       "text": "Discover this amazing product!",
       "title": "{{productName}} invite link"
     },
@@ -444,19 +452,16 @@ export default interface Resources {
         "immediate": "Immediate",
         "instructions": "Instructions",
         "legal": "<termsLink>{{merchantName}}'s terms and conditions</termsLink> and <termsLink>FRAK's terms and conditions</termsLink> apply.",
-        "minPurchase": "Minimum purchase",
+        "minPurchase": "Minimum purchase amount",
         "pendingDays": "{{count}} day",
         "pendingDays_other": "{{count}} days",
-        "percentExample": "e.g. {{reward}} for a {{basket}} order",
-        "percentOfBasket": "{{percent}}% of basket",
         "percentOfEligible": "{{percent}}% of eligible products",
         "productScopeNote": "On selected products only",
         "readMore": "Read more",
-        "refereeReward": "Reward as referee",
-        "referrerReward": "Reward as referrer",
         "rewardPerReferral": "{{amount}} per referral",
         "share": "Share",
         "shareAndEarn": "Share and earn",
+        "shop": "Shop at {{name}}",
         "startingOn": "Starting on {{date}}",
         "step1Description": "A personal link is automatically generated with each share.",
         "step1Title": "Share a product with your friends",
@@ -471,15 +476,41 @@ export default interface Resources {
         "title": "No offers available"
       },
       "offer": {
-        "cashback": "Your cashback",
-        "purchase": "{{amount}} cashback on your purchases",
-        "purchaseFirst": "{{amount}} cashback on your first purchase",
-        "purchaseTitle": "When you shop",
-        "welcomeBonus": "First-purchase cashback",
-        "welcomeBonusNote": "Your cashback plus a one-time bonus from your Frak invitation, paid into your wallet after your first purchase at {{name}}.",
-        "welcomeBonusOnlyNote": "A one-time bonus from your Frak invitation, paid into your wallet after your first purchase at {{name}}."
+        "purchase": "{{amount}} cashback",
+        "welcomeBonusNote": "Paid into your wallet after your first purchase at {{name}}.",
+        "welcomeBonusOnlyNote": "Paid into your wallet after your first purchase at {{name}}."
       },
       "pageTitle": "Explorer",
+      "promotion": {
+        "christmasTitle": "Christmas special",
+        "doubled": "Frak doubles all your earnings",
+        "genericTitle": "Special offer",
+        "multiplied": "Frak multiplies your earnings by {{multiplier}}",
+        "purchase": "Up to {{amount}} cashback (instead of {{regular}}) on your purchases at {{name}}.",
+        "share": "{{amount}} per referral (instead of {{regular}}).",
+        "validUntil": "Offer valid until {{date}}",
+        "welcome": "A unique chance to discover {{name}}: up to {{amount}} cashback (instead of {{regular}}) paid into your wallet on your very first purchase at {{name}}."
+      },
+      "rewardList": {
+        "friend": "Referral cashback",
+        "friendNote": "Paid into your wallet after your purchase at {{name}}, thanks to the friend who referred you.",
+        "share": "Referrals",
+        "shareNote": "Paid for every purchase a friend makes through your link.",
+        "standard": "Cashback",
+        "standardNote": "Paid into your wallet after your purchase at {{name}}.",
+        "welcome": "Welcome cashback"
+      },
+      "rewardTable": {
+        "below": "Under {{max}}",
+        "cashback": "Cashback",
+        "everyPurchase": "Every purchase",
+        "friend": "Your friend",
+        "friendBasket": "Your friend's basket",
+        "percent": "{{percent}}%",
+        "welcomeBonus": "Welcome bonus",
+        "you": "You",
+        "yourBasket": "Your basket"
+      },
       "sort": {
         "apply": "Apply",
         "expiring": "Ending soonest",
@@ -1131,7 +1162,6 @@ export default interface Resources {
       "referral": {
         "appliedToast": "Referral code applied",
         "description": "Got a creator code? Enter it here.",
-        "frakAppliedToast": "Exclusive cashback unlocked!",
         "label": "Referral code",
         "paste": "Paste",
         "placeholder": "Ex: LOLA10",
@@ -1189,7 +1219,7 @@ export default interface Resources {
         "updatedAt": "Updated on {{date}} · {{time}}"
       },
       "frakBonus": {
-        "detailDescription": "Because you joined Frak with an invitation, Frak passed its referrer reward to you on your first purchase at {{merchant}}.",
+        "detailDescription": "Frak passed its referrer reward to you on your first purchase at {{merchant}}, as a welcome to Frak.",
         "detailTitle": "Your welcome bonus",
         "label": "Welcome bonus"
       },
@@ -1506,6 +1536,9 @@ export default interface Resources {
         "moneriumOrderDetail": {
           "ariaLabel": "Transfer details"
         },
+        "promotionLaunch": {
+          "ariaLabel": "Frak special offer"
+        },
         "rewardDetail": {
           "ariaLabel": "Reward details"
         },
@@ -1600,6 +1633,15 @@ export default interface Resources {
               "title": "Validate your email"
             }
           }
+        }
+      },
+      "promotion": {
+        "homeLine": "Until {{date}}, at the brands.",
+        "launch": {
+          "close": "Later",
+          "cta": "Discover the brands",
+          "description_doubled": "Until {{date}}, your cashback and referral rewards are doubled at the brands. Treat yourself and share it with your friends!",
+          "description_multiplied": "Until {{date}}, your cashback and referral rewards are multiplied by {{multiplier}} at the brands. Treat yourself and share it with your friends!"
         }
       },
       "reauth": {
@@ -1867,12 +1909,6 @@ export default interface Resources {
           "errorSelf": "You can't use your own code.",
           "label": "Referral code",
           "placeholder": "e.g. LOLA10",
-          "replaceFrak": {
-            "cancelCta": "Keep my cashback",
-            "confirmCta": "Use this code",
-            "description": "By using this referral code, you lose your exclusive cashback on your first purchase at every brand.",
-            "title": "Replace your\nFrak code?"
-          },
           "submitCta": "Apply the code",
           "title": "Got a referral code?"
         },
@@ -2025,8 +2061,8 @@ export default interface Resources {
           "step3Title": "Earn money"
         },
         "frakBonus": {
-          "description": "You're one of our first members — enjoy an exclusive cashback bonus on your first purchase at participating brands.",
-          "title": "Your exclusive cashback"
+          "description": "Enjoy a cashback bonus on your first purchase at each partner brand.",
+          "title": "Cashback on your first purchase"
         },
         "invite": {
           "check1": "Create your referral code.",

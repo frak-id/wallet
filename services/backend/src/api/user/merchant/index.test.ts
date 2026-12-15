@@ -7,6 +7,7 @@ vi.mock("@frak-labs/app-essentials", async (importOriginal) => ({
 
 import type { MerchantReward } from "@frak-labs/core-sdk";
 import { selectBestReward } from "@frak-labs/core-sdk/rewards";
+import { OrchestrationContext } from "../../../orchestration";
 import {
     decodeProductsQueryParam,
     userMerchantApi,
@@ -262,5 +263,52 @@ describe("estimated-rewards `products` query contract", () => {
             "&formatted=1&products=W3sic2t1IjoiU0hPRS00MiJ9XQ"
         );
         expect(res.status).not.toBe(422);
+    });
+});
+
+describe("estimated-rewards during a promotion", () => {
+    const fixed = (eur: number) => ({
+        payoutType: "fixed" as const,
+        amount: { amount: eur, eurAmount: eur, usdAmount: eur, gbpAmount: eur },
+    });
+
+    it("serves the boosted reward with the regular one alongside", async () => {
+        const getEstimatedRewards = vi.fn().mockResolvedValue({
+            rewards: [
+                {
+                    campaignId: "campaign-1",
+                    name: "Purchase",
+                    interactionTypeKey: "purchase",
+                    conditions: [],
+                    referrer: fixed(10),
+                    promotion: {
+                        code: "CHRISTMAS_26",
+                        name: "Christmas",
+                        multiplier: 2,
+                        recipients: ["referrer", "referee"],
+                        startsAt: "2026-12-10T00:00:00.000Z",
+                        endsAt: "2026-12-24T00:00:00.000Z",
+                        regular: { referrer: fixed(5) },
+                    },
+                },
+            ],
+        });
+        Object.assign(OrchestrationContext.orchestrators, {
+            promotion: { getEstimatedRewards },
+        });
+
+        const res = await estimatedRewards("&formatted=1&currency=eur");
+        const body = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(body.rewards[0].referrer.amount.amount).toBe(10);
+        expect(body.rewards[0].promotion).toMatchObject({
+            code: "CHRISTMAS_26",
+            multiplier: 2,
+            regular: { referrer: { amount: { amount: 5 } } },
+        });
+        expect(body.best.formatted).toContain("10");
+        expect(body.best.regularFormatted).toContain("5");
+        expect(body.best.promotion.code).toBe("CHRISTMAS_26");
     });
 });

@@ -1,4 +1,5 @@
-import { render } from "@testing-library/react";
+import { getTargetPairingClient } from "@frak-labs/wallet-shared";
+import { act, render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +8,13 @@ const { gameHistory, trackEvent } = vi.hoisted(() => ({
     trackEvent: vi.fn(),
 }));
 
-vi.mock("@frak-labs/wallet-shared", () => ({ trackEvent }));
+vi.mock("@frak-labs/wallet-shared", async () => {
+    const { createStore } = await import("zustand/vanilla");
+    const store = createStore(() => ({
+        pendingSignatures: new Map<string, unknown>(),
+    }));
+    return { trackEvent, getTargetPairingClient: () => ({ store }) };
+});
 vi.mock("@/module/game/hook/useGameHistory", () => ({
     useGameHistory: () => gameHistory,
 }));
@@ -34,6 +41,9 @@ describe("GameWinScreen", () => {
         trackEvent.mockClear();
         gameWinStore.setState({ celebrated: {} });
         modalStore.setState({ modal: null, stack: [] });
+        getTargetPairingClient().store.setState({
+            pendingSignatures: new Map(),
+        });
     });
 
     it("opens the win modal once for a fresh win, even under a double effect", () => {
@@ -65,6 +75,31 @@ describe("GameWinScreen", () => {
         render(<GameWinScreen />);
 
         expect(modalStore.getState().modal).toBeNull();
+    });
+
+    it("waits while a paired device asks for a signature", () => {
+        gameHistory.data = [result("g1", "won")];
+        const pairing = getTargetPairingClient().store;
+        pairing.setState({
+            pendingSignatures: new Map([
+                [
+                    "request",
+                    {
+                        id: "request",
+                        pairingId: "pairing",
+                        request: "0x00" as const,
+                        from: "Phone",
+                    },
+                ],
+            ]),
+        });
+        render(<GameWinScreen />);
+
+        expect(modalStore.getState().modal).toBeNull();
+
+        act(() => pairing.setState({ pendingSignatures: new Map() }));
+
+        expect(modalStore.getState().modal).toMatchObject({ id: "gameWin" });
     });
 
     it.each([

@@ -2,6 +2,7 @@ import { t } from "@backend-utils";
 import { REWARD_LOCKUP } from "@frak-labs/app-essentials/constants/rewards";
 import type { Static, TSchema } from "elysia";
 import { DistributionStatusSchema } from "../../campaign-bank/schemas";
+import { RewardPromotionSchema } from "../../promotion/schemas";
 import {
     AssetTypeSchema,
     type InteractionType,
@@ -276,6 +277,15 @@ const EstimatedRewardSchema = t.Union([
 ]);
 export type EstimatedReward = Static<typeof EstimatedRewardSchema>;
 
+/** `referrer`/`referee` next to it are already boosted; `regular` holds them as the brand pays them. */
+const EstimatedRewardPromotionSchema = t.Object({
+    ...RewardPromotionSchema.properties,
+    regular: t.Object({
+        referrer: t.Optional(EstimatedRewardSchema),
+        referee: t.Optional(EstimatedRewardSchema),
+    }),
+});
+
 const EstimatedRewardItemSchema = t.Object({
     token: t.Optional(t.Address()),
     campaignId: t.String(),
@@ -290,6 +300,7 @@ const EstimatedRewardItemSchema = t.Object({
     maxRewardsPerUser: t.Optional(t.Number()),
     merchantMaxRewardsPerUser: t.Optional(t.Number()),
     expiresAt: t.Optional(t.Union([t.String(), t.Null()])),
+    promotion: t.Optional(EstimatedRewardPromotionSchema),
 });
 export type EstimatedRewardItem = Omit<
     Static<typeof EstimatedRewardItemSchema>,
@@ -328,6 +339,8 @@ const BestRewardSchema = t.Object({
     // The subset of the caller's `products` that matched the winning campaign's scope.
     // Absent for an unscoped winner or when the caller supplied no products.
     matchedProducts: t.Optional(t.Array(ProductDetailsSchema)),
+    promotion: t.Optional(EstimatedRewardPromotionSchema),
+    regularFormatted: t.Optional(t.String()),
 });
 
 export const EstimatedRewardsResultSchema = t.Object({

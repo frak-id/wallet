@@ -29,12 +29,9 @@ export function FrakCodeQr({ code }: { code: string }) {
                 href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
                 download={`${code}.svg`}
             >
-                {t("internal.codes.downloadQr")}
+                {t("internal.game.qr.download")}
             </a>
-            <CopyableValue
-                value={url}
-                helper={t("internal.codes.issue.issued")}
-            />
+            <CopyableValue value={url} helper={t("internal.game.qr.link")} />
         </Stack>
     );
 }

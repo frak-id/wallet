@@ -4,7 +4,9 @@ import type {
 } from "@frak-labs/backend-elysia/domain/game/schemas";
 import type {
     CreateGameInput,
+    CreatePromotionInput,
     PublishSignupRuleInput,
+    UpdatePromotionInput,
 } from "@frak-labs/backend-elysia/orchestration/schemas";
 import {
     queryOptions,
@@ -24,7 +26,6 @@ function unwrap<T>({ data, error }: { data: T | null; error: unknown }): T {
 
 export const internalKeys = {
     all: ["internal"] as const,
-    codes: ["internal", "codes"] as const,
     game: ["internal", "game"] as const,
     setup: ["internal", "game", "setup"] as const,
     games: ["internal", "game", "list"] as const,
@@ -35,16 +36,13 @@ export const internalKeys = {
     verify: (gameId: string) => ["internal", "game", gameId, "verify"] as const,
     lookup: (query: string) => ["internal", "lookup", query] as const,
     bank: ["internal", "bank"] as const,
+    cashback: ["internal", "cashback"] as const,
+    promotions: ["internal", "promotions"] as const,
+    promotionMerchants: ["internal", "promotions", "merchants"] as const,
 };
 
 /** How often the live player count refreshes; the backend serves one count for 30 s. */
 export const LIVE_REFRESH_MS = 30_000;
-
-export const frakCodesQueryOptions = () =>
-    queryOptions({
-        queryKey: internalKeys.codes,
-        queryFn: async () => unwrap(await api()["referral-codes"].get()).codes,
-    });
 
 export const gameSetupQueryOptions = () =>
     queryOptions({
@@ -62,23 +60,27 @@ export const gamesQueryOptions = () =>
 export const gamePlayersQueryOptions = (gameId: string) =>
     queryOptions({
         queryKey: internalKeys.players(gameId),
-        queryFn: async () =>
-            unwrap(await api().game({ gameId }).players.get({ query: {} })),
+        // Polling reads the backend's 30 s count; an invalidation (refresh, a draw move) recounts.
+        queryFn: async ({ client, queryKey }) => {
+            const fresh = client.getQueryState(queryKey)?.isInvalidated;
+            return unwrap(
+                await api()
+                    .game({ gameId })
+                    .players.get({ query: fresh ? { fresh: true } : {} })
+            );
+        },
         refetchInterval: LIVE_REFRESH_MS,
     });
 
-/** Recounts now instead of reading the backend's 30 s cache. */
-export function useRefreshPlayers(gameId: string) {
+/** Refetches every Internal query on screen; the others refetch when next shown. */
+export function useRefreshInternal() {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async () =>
-            unwrap(
-                await api()
-                    .game({ gameId })
-                    .players.get({ query: { fresh: true } })
+        mutationFn: () =>
+            queryClient.invalidateQueries(
+                { queryKey: internalKeys.all },
+                { throwOnError: true }
             ),
-        onSuccess: (players) =>
-            queryClient.setQueryData(internalKeys.players(gameId), players),
     });
 }
 
@@ -129,22 +131,6 @@ function useInvalidating<TInput, TOutput>(
     });
 }
 
-export function useIssueFrakCode() {
-    return useInvalidating(
-        async (code?: string) =>
-            unwrap(await api()["referral-codes"].post({ code })),
-        () => [internalKeys.codes]
-    );
-}
-
-export function useRevokeFrakCode() {
-    return useInvalidating(
-        async (code: string) =>
-            unwrap(await api()["referral-codes"]({ code }).revoke.post()),
-        () => [internalKeys.codes, internalKeys.games]
-    );
-}
-
 export function useSeedFrakMerchant() {
     return useInvalidating(
         async (body: { domain: string; owner?: string }) =>
@@ -164,7 +150,7 @@ export function usePublishSignupRule() {
 export function useCreateGame() {
     return useInvalidating(
         async (body: CreateGameInput) => unwrap(await api().game.post(body)),
-        () => [internalKeys.games, internalKeys.codes]
+        () => [internalKeys.games]
     );
 }
 
@@ -220,10 +206,59 @@ export const frakBankQueryOptions = () =>
         staleTime: Number.POSITIVE_INFINITY,
     });
 
+export const cashbackRecapQueryOptions = () =>
+    queryOptions({
+        queryKey: internalKeys.cashback,
+        queryFn: async () => unwrap(await api().cashback.get()),
+    });
+
 export function useRecheckBank() {
     return useInvalidating(
         async () => unwrap(await api().bank.recheck.post()),
         () => [internalKeys.bank]
+    );
+}
+
+export const promotionsQueryOptions = () =>
+    queryOptions({
+        queryKey: internalKeys.promotions,
+        queryFn: async () => unwrap(await api().promotions.get()).promotions,
+    });
+
+export const promotionMerchantsQueryOptions = () =>
+    queryOptions({
+        queryKey: internalKeys.promotionMerchants,
+        queryFn: async () =>
+            unwrap(await api().promotions.merchants.get()).merchants,
+    });
+
+export function useCreatePromotion() {
+    return useInvalidating(
+        async (body: CreatePromotionInput) =>
+            unwrap(await api().promotions.post(body)),
+        () => [internalKeys.promotions]
+    );
+}
+
+export function useUpdatePromotion(promotionId: string) {
+    return useInvalidating(
+        async (body: UpdatePromotionInput) =>
+            unwrap(await api().promotions({ promotionId }).patch(body)),
+        () => [internalKeys.promotions]
+    );
+}
+
+export function useSetPromotionEnabled(promotionId: string) {
+    return useInvalidating(
+        async (enabled: boolean) => {
+            const promotion = api().promotions({ promotionId });
+            return unwrap(
+                enabled
+                    ? await promotion.enable.post()
+                    : await promotion.disable.post()
+            );
+        },
+        () => [internalKeys.promotions]
     );
 }
 

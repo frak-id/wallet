@@ -95,7 +95,7 @@ describe("RewardBreakdown", () => {
         expect(
             screen.getByText("1\u00a0000–5\u00a0000\u00a0€", exact)
         ).toBeInTheDocument();
-        expect(screen.getByText("12,5–20\u00a0€", exact)).toBeInTheDocument();
+        expect(screen.getByText("12,50–20\u00a0€", exact)).toBeInTheDocument();
         expect(screen.getByText("13–30\u00a0€", exact)).toBeInTheDocument();
     });
 

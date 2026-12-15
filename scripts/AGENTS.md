@@ -162,11 +162,16 @@ upsert-dependency-issue.ts  posts the agent's report + the mechanical appendix t
 
 ## The PR review
 
-- **No script here: the review is Atelier's.** `.github/workflows/agent-review.yml` runs Atelier's
-  agent-review action, which reviews each PR in an Atelier sandbox and posts as `github-actions[bot]`,
-  keeping its findings (F1, F2…) across pushes. Its logic lives in `KONFeature/atelier`
-  (`actions/agent-review/`), not in this repo. It stays off while `vars.ATELIER_URL` is empty, and then
-  no PR is reviewed.
+- **The review is Atelier's; `review-findings.ts` only reads it.** `.github/workflows/agent-review.yml`
+  runs Atelier's agent-review action, which reviews each PR in an Atelier sandbox and posts as
+  `github-actions[bot]`, keeping its findings (F1, F2…) across pushes. Its logic lives in
+  `KONFeature/atelier` (`actions/agent-review/`), not in this repo. It stays off while
+  `vars.ATELIER_URL` is empty, and then no PR is reviewed.
+- **`bun run review:findings` decodes the action's private state**: the last
+  `<!-- agent-review-state:1:… -->` block of the latest review (gzipped JSON, `src/memory.ts` in
+  Atelier; an earlier block can be quoted inside a finding). An Atelier bump that changes that format
+  breaks the script and the `agent-review` skill built on it, never the review: rerun it on a
+  reviewed PR after bumping the pin.
 - **What it is told about this repo is root `REVIEW.md`**, read on the PR's *target* branch, so an edit
   to it only applies once merged. The AGENTS.md files hold the rules; REVIEW.md holds only what a
   review needs on top of them. Its inputs stay at the action's defaults until `src/stats.ts` (atelier
