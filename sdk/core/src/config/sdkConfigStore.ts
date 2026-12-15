@@ -15,20 +15,24 @@ import type {
     SdkResolvedConfig,
 } from "../types/resolvedConfig";
 import { clearAllCache, withCache } from "../utils/cache";
+import {
+    CONFIG_CACHE_PREFIX,
+    type ConfigCacheEntry,
+    configCacheKey,
+    isConfigEntryFresh,
+    readConfigCacheEntry,
+    resolveUrl,
+} from "./earlyRequests";
 import { getBackendUrl } from "./environment";
 import { MERCHANT_ID_KEY } from "./merchantIdKey";
 
 const GLOBAL_KEY = "__frakSdkConfig";
-const CACHE_TTL = 30_000; // 30 seconds
-const DEFAULT_CACHE_KEY = "frak-config-cache";
 
 const cacheState: { key: string; domain?: string; lang?: Language } = {
-    key: DEFAULT_CACHE_KEY,
+    key: CONFIG_CACHE_PREFIX,
 };
 
 const isBrowser = typeof window !== "undefined";
-
-type CacheEntry = { config: SdkResolvedConfig; timestamp: number };
 
 declare global {
     interface Window {
@@ -44,20 +48,13 @@ function freshEmptyConfig(): SdkResolvedConfig {
 }
 
 // localStorage cache, with an in-memory parsed copy.
-let memoryEntry: CacheEntry | null = null;
+let memoryEntry: ConfigCacheEntry | null = null;
 
-function loadCacheEntry(): CacheEntry | null {
+function loadCacheEntry(): ConfigCacheEntry | null {
     if (!isBrowser) return null;
-    try {
-        const raw = localStorage.getItem(cacheState.key);
-        if (!raw) return null;
-        const entry: CacheEntry = JSON.parse(raw);
-        if (!entry.config?.isResolved) return null;
-        memoryEntry = entry;
-        return entry;
-    } catch {
-        return null;
-    }
+    const entry = readConfigCacheEntry(cacheState.key);
+    if (entry) memoryEntry = entry;
+    return entry;
 }
 
 function readCache(): SdkResolvedConfig | undefined {
@@ -66,14 +63,13 @@ function readCache(): SdkResolvedConfig | undefined {
 
 function isCacheFresh(): boolean {
     const entry = memoryEntry ?? loadCacheEntry();
-    if (!entry) return false;
-    return Date.now() - entry.timestamp < CACHE_TTL;
+    return entry ? isConfigEntryFresh(entry) : false;
 }
 
 function writeCache(config: SdkResolvedConfig): void {
     if (!isBrowser || !config.isResolved) return;
     try {
-        const entry: CacheEntry = { config, timestamp: Date.now() };
+        const entry: ConfigCacheEntry = { config, timestamp: Date.now() };
         localStorage.setItem(cacheState.key, JSON.stringify(entry));
         memoryEntry = entry;
     } catch {}
@@ -117,10 +113,8 @@ async function fetchFromBackend(
     lang?: Language
 ): Promise<MerchantConfigResponse | undefined> {
     try {
-        const backendUrl = getBackendUrl();
-        const langParam = lang ? `&lang=${encodeURIComponent(lang)}` : "";
         const response = await fetch(
-            `${backendUrl}/user/merchant/resolve?domain=${encodeURIComponent(targetDomain)}${langParam}`
+            resolveUrl(getBackendUrl(), { domain: targetDomain, lang })
         );
 
         if (!response.ok) {
@@ -178,7 +172,7 @@ export const sdkConfigStore: {
     },
 
     setCacheScope(domain: string, lang?: Language): void {
-        const key = `${DEFAULT_CACHE_KEY}:${domain}:${lang ?? ""}`;
+        const key = configCacheKey({ domain, lang });
         // Keeping the parsed entry makes a repeat `reset()` publish the same
         // object, so subscribers skip the render.
         if (key === cacheState.key) return;
