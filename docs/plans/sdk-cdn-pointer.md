@@ -51,10 +51,9 @@ with an `onerror` fallback and asymmetric preconnects:
 ></script>
 ```
 
-The pointer file is a single `import()` statement, so a failed load executed
-nothing — the fallback replaces it wholesale without double-evaluating
-anything. The `crossorigin` asymmetry is deliberate: the pointer's own fetch
-is no-cors, so its preconnect must not carry `crossorigin`, while the
+A script that fails to load never executes, so the fallback replaces the
+pointer wholesale without double-evaluating anything. The `crossorigin`
+asymmetry is deliberate: the pointer's own fetch is no-cors, so its preconnect must not carry `crossorigin`, while the
 fallback's `import()` is a CORS-mode module fetch, so jsDelivr's must — the
 browser only reuses a preconnected socket when the credentials mode matches.
 
@@ -147,9 +146,9 @@ metafield, so nothing per shop lives on the CDN.
   up the current file. On every other run on `main`, the `ambassador-page`
   job runs after the release job and deploys `sdk-pointer` with
   `SDK_POINTER_VERSION` set to the version `sdk.frak.id/components.js`
-  serves at that moment (parsed from the shim; the job fails if it cannot
-  be parsed), so the SDK pointer never moves. It keys on the repo state,
-  not on a per-push diff, so a run cancelled by a newer push cannot lose a
+  serves at that moment (parsed from `sdk.frak.id/loader.js`, the re-export
+  of that version's loader; the job fails if it cannot be parsed), so the
+  SDK pointer never moves. It keys on the repo state, not on a per-push diff, so a run cancelled by a newer push cannot lose a
   page change; an unchanged file is a no-op deploy and its purge is keyed
   on the file hash.
 - **Deploy order**: the stack first (`curl -I
