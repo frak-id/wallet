@@ -5,7 +5,9 @@ import {
     addComponentPreloads,
     type ChunkGraph,
     findUnresolvedReferences,
+    type NamedChunkGraph,
     preloadFilesFor,
+    shimPreloadsFor,
 } from "./componentPreload";
 
 const MERCHANT = { uuid: UUID_RE, storageKey: MERCHANT_ID_KEY };
@@ -304,5 +306,81 @@ describe("findUnresolvedReferences", () => {
                 "Share.Cd34.js",
             ])
         ).toEqual([]);
+    });
+});
+
+describe("shimPreloadsFor", () => {
+    const NAMES = { "frak-button-share": "Share" };
+    const chunk = (
+        name: string,
+        imports: string[] = [],
+        dynamicImports: string[] = []
+    ) => ({ name, imports, dynamicImports });
+    const chunks: NamedChunkGraph = {
+        "loader.js": chunk(
+            "loader",
+            ["shared.js"],
+            ["Share.a.js", "Wallet.b.js"]
+        ),
+        "shared.js": chunk("shared"),
+        "Share.a.js": chunk("Share", ["loader.js", "jsx.c.js", "rewards.d.js"]),
+        "Wallet.b.js": chunk("Wallet", ["loader.js", "shared.js"]),
+        "jsx.c.js": chunk("jsx"),
+        "rewards.d.js": chunk("rewards", ["jsx.c.js"]),
+    };
+
+    it("lists the chunk first, then its static dependencies, never the loader", () => {
+        const [first, ...rest] = shimPreloadsFor(chunks, "loader.js", NAMES)[
+            "frak-button-share"
+        ];
+        expect(first).toBe("Share.a.js");
+        expect(rest.sort()).toEqual(["jsx.c.js", "rewards.d.js"]);
+    });
+
+    it("leaves out what the loader already imports", () => {
+        const files = shimPreloadsFor(chunks, "loader.js", NAMES)[
+            "frak-button-share"
+        ];
+        expect(files).not.toContain("shared.js");
+        expect(files).not.toContain("loader.js");
+    });
+
+    it("lists one entry per named component and nothing else", () => {
+        expect(
+            Object.keys(
+                shimPreloadsFor(chunks, "loader.js", {
+                    ...NAMES,
+                    "frak-wallet": "Wallet",
+                })
+            )
+        ).toEqual(["frak-button-share", "frak-wallet"]);
+    });
+
+    it("throws when no chunk has the name", () => {
+        expect(() =>
+            shimPreloadsFor(chunks, "loader.js", {
+                "frak-button-share": "Missing",
+            })
+        ).toThrow(/expected one chunk named "Missing", found 0/);
+    });
+
+    it("throws when two chunks share the name", () => {
+        expect(() =>
+            shimPreloadsFor(
+                { ...chunks, "Share.z.js": chunk("Share") },
+                "loader.js",
+                NAMES
+            )
+        ).toThrow(/found 2/);
+    });
+
+    it("throws when the loader does not import the chunk", () => {
+        expect(() =>
+            shimPreloadsFor(
+                { ...chunks, "loader.js": chunk("loader", ["shared.js"]) },
+                "loader.js",
+                NAMES
+            )
+        ).toThrow(/loader.js does not import Share.a.js/);
     });
 });

@@ -16,6 +16,9 @@ import { UUID_RE } from "../core/src/utils/uuid.ts";
 import {
     addComponentPreloads,
     findUnresolvedReferences,
+    SHIM_PRELOAD_CHUNKS,
+    SHIM_PRELOADS_FILE,
+    shimPreloadsFor,
 } from "./src/buildGuards/componentPreload.ts";
 import {
     extractExpectedTags,
@@ -209,6 +212,7 @@ function assertComponentRegistrations(): Plugin {
  * Make the loader fetch a component chunk's static dependencies together with
  * the chunk. Runs before the minifier; throws when an import site or a final
  * file name does not match. See `src/buildGuards/componentPreload.ts`.
+ * Also writes `cdn/shim-preloads.json`, the same lists for the shim's build.
  */
 function preloadComponentChunks(): Plugin {
     let rewroteLoader = false;
@@ -243,6 +247,22 @@ function preloadComponentChunks(): Plugin {
                     `[preload-component-chunks] loader.js references files that are not emitted: ${unresolved.join(", ")}.`
                 );
             }
+
+            const chunks = Object.fromEntries(
+                Object.values(bundle).flatMap((output) =>
+                    output.type === "chunk" ? [[output.fileName, output]] : []
+                )
+            );
+            const shimPreloads = shimPreloadsFor(
+                chunks,
+                "loader.js",
+                SHIM_PRELOAD_CHUNKS
+            );
+            this.emitFile({
+                type: "asset",
+                fileName: SHIM_PRELOADS_FILE,
+                source: JSON.stringify(shimPreloads),
+            });
         },
     };
 }

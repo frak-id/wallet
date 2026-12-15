@@ -106,7 +106,7 @@
     "format": "biome check --write .",
     "clean": "rimraf cdn dist",
     "build": "tsdown && tsdown -c tsdown.config.shim.ts",
-    "build:watch": "tsdown --watch",
+    "build:watch": "tsdown && tsdown -c tsdown.config.shim.ts && tsdown --watch --no-clean",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:ui": "vitest --ui",
