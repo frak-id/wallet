@@ -1,5 +1,11 @@
 # @frak-labs/core-sdk
 
+## 1.9.1
+
+### Patch Changes
+
+- [#652](https://github.com/frak-id/wallet/pull/652) [`5729264`](https://github.com/frak-id/wallet/commit/572926448ca192ac88b458fdc0a29b8b8ac4cc9c) Thanks [@srod](https://github.com/srod)! - The SDK sends no analytics from a page on a reserved `.invalid` host. Automated npm scanners run every release in a sandbox that imitates a browser on such a host, and their runs were reaching Frak's product analytics as fake page views.
+
 ## 1.9.0
 
 ### Minor Changes

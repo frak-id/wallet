@@ -1,5 +1,12 @@
 # @frak-labs/components
 
+## 1.7.1
+
+### Patch Changes
+
+- Updated dependencies [[`5729264`](https://github.com/frak-id/wallet/commit/572926448ca192ac88b458fdc0a29b8b8ac4cc9c)]:
+  - @frak-labs/core-sdk@1.9.1
+
 ## 1.7.0
 
 ### Minor Changes
