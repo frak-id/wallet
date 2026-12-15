@@ -15,6 +15,16 @@ export function hasRewardOfferLines(offer: RewardOffer): boolean {
     return !!(offer.purchase || offer.share);
 }
 
+function Suffix({ text }: { text?: string }) {
+    if (!text) return null;
+    return (
+        <>
+            <span className={styles.separator}>{"\u00a0- "}</span>
+            <span className={styles.suffix}>{text}</span>
+        </>
+    );
+}
+
 function Regular({ amount, boosted }: { amount?: string; boosted: string }) {
     if (!amount || amount === boosted) return null;
     return <del className={styles.regular}>{amount}</del>;
@@ -39,7 +49,7 @@ export function RewardOfferLines({
                         amount={regular?.purchase?.amount}
                         boosted={purchase.amount}
                     />
-                    {!share && suffix && ` - ${suffix}`}
+                    {!share && <Suffix text={suffix} />}
                 </Text>
             )}
             {share && (
@@ -51,7 +61,7 @@ export function RewardOfferLines({
                         amount={regular?.share?.amount}
                         boosted={share.amount}
                     />
-                    {suffix && ` - ${suffix}`}
+                    <Suffix text={suffix} />
                 </Text>
             )}
         </Stack>
