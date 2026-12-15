@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import nodePolyfills from "@rolldown/plugin-node-polyfills";
 import {
@@ -22,6 +21,7 @@ import {
     extractExpectedTags,
     findMissingRegistrations,
 } from "./src/buildGuards/componentRegistrations.ts";
+import { cdnMinify, sdkVersion } from "./tsdown.shared.ts";
 
 /**
  * Vanilla Extract inline plugin for Web Components.
@@ -277,13 +277,6 @@ const preactCompatAlias: Record<string, string> = {
     "preact/jsx-runtime": preactJsxRuntime,
 };
 
-// The shim (`src/components.ts`) pins the CDN loader to this exact version,
-// so jsDelivr serves it `immutable` instead of the 7-day floating-tag TTL.
-const packageJson = JSON.parse(
-    readFileSync(new URL("./package.json", import.meta.url), "utf8")
-) as { version: string };
-const sdkVersion = packageJson.version;
-
 export default defineConfig([
     {
         entry: {
@@ -311,18 +304,12 @@ export default defineConfig([
         ],
     },
     {
-        entry: {
-            components: "./src/components.ts",
-            loader: "./src/bootstrap/loader.ts",
-        },
+        entry: { loader: "./src/bootstrap/loader.ts" },
         format: "esm",
         platform: "browser",
         target: "es2022",
         clean: true,
-        minify:
-            process.env.STAGE === "production"
-                ? { compress: { dropConsole: true } }
-                : true,
+        minify: cdnMinify,
         dts: false,
         outDir: "./cdn",
         deps: { alwaysBundle: [/.*/] },
