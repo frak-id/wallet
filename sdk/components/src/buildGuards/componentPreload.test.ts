@@ -55,16 +55,18 @@ const PAGE_ID = "0a799880-ba54-4276-a734-db8721911bab";
 function runPreloads(
     code: string,
     sites: string[],
-    page: { merchantId?: string; storedId?: string } = { merchantId: PAGE_ID }
+    page: PageState = { merchantId: PAGE_ID }
 ) {
     return appendedLinks(code, sites, page).map((link) => link.href);
 }
 
-function appendedLinks(
-    code: string,
-    sites: string[],
-    page: { merchantId?: string; storedId?: string }
-) {
+type PageState = {
+    merchantId?: string;
+    storedId?: string;
+    linked?: string[];
+};
+
+function appendedLinks(code: string, sites: string[], page: PageState) {
     const links: { rel: string; href: string; ep?: boolean }[] = [];
     const window = {
         FrakSetup: { config: { metadata: { merchantId: page.merchantId } } },
@@ -75,6 +77,12 @@ function appendedLinks(
     };
     const document = {
         createElement: () => ({ rel: "", href: "" }),
+        querySelector: (selector: string) =>
+            [...(page.linked ?? []), ...links.map((link) => link.href)].some(
+                (href) => selector === `link[rel=modulepreload][href='${href}']`
+            )
+                ? {}
+                : null,
         head: { append: (link: (typeof links)[number]) => links.push(link) },
     };
     const source = code
@@ -211,6 +219,18 @@ describe("addComponentPreloads", () => {
                 '__frakPreload(["./jsx.js","./rewards.js"])',
             ],
             {}
+        );
+        expect(hrefs).toEqual(["https://cdn.test/sdk/rewards.js"]);
+    });
+
+    it("adds no link for a file the page already links, such as the shim's", () => {
+        const hrefs = runPreloads(
+            result,
+            ['__frakPreload(["./jsx.js","./rewards.js"])'],
+            {
+                merchantId: PAGE_ID,
+                linked: ["https://cdn.test/sdk/jsx.js"],
+            }
         );
         expect(hrefs).toEqual(["https://cdn.test/sdk/rewards.js"]);
     });

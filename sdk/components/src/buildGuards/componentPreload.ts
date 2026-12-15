@@ -21,8 +21,9 @@ export type MerchantSignals = { uuid: RegExp; storageKey: string };
 
 // Links only when the page already names its merchant (Shopify's theme block, or the SDK on a
 // previous page): otherwise the rewards wait on /resolve, and an earlier button shows an empty amount.
-// Files are recorded either way, so no link is added for a file an earlier import already fetched.
+// Files are recorded either way, and a file the page already links (the shim's) gets no second link.
 // `ep` is es-module-shims' "already processed" flag: where Shopify's polyfill runs, it refetches unflagged links.
+// `src/components.ts` links the same way.
 function preloadHelper({ uuid, storageKey }: MerchantSignals): string {
     return (
         "var __frakRequested=new Set;" +
@@ -31,7 +32,8 @@ function preloadHelper({ uuid, storageKey }: MerchantSignals): string {
         `||!!sessionStorage.getItem(${JSON.stringify(storageKey)})}catch{return false}}` +
         "function __frakPreload(files){const known=__frakKnowsMerchant();for(const file of files){" +
         "const href=new URL(file,import.meta.url).href;" +
-        "if(__frakRequested.has(href))continue;__frakRequested.add(href);if(!known)continue;" +
+        "if(__frakRequested.has(href))continue;__frakRequested.add(href);" +
+        'if(!known||document.querySelector("link[rel=modulepreload][href=\'"+href+"\']"))continue;' +
         "const link=document.createElement(`link`);link.rel=`modulepreload`;link.ep=true;" +
         "link.href=href;document.head.append(link)}}\n"
     );

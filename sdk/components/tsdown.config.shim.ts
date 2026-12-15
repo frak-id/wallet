@@ -5,6 +5,7 @@ import {
     type ShimPreloads,
 } from "./src/buildGuards/componentPreload.ts";
 import { cdnMinify, sdkVersion } from "./tsdown.shared.ts";
+import { assertShimOutput } from "./tsdown.shim-output.ts";
 
 const outDir = "./cdn";
 const cdnDir = new URL(outDir, import.meta.url).pathname;
@@ -50,4 +51,18 @@ export default defineConfig({
     outputOptions(options) {
         return { ...options, entryFileNames: "[name].js" };
     },
+    plugins: [
+        {
+            name: "frak:assert-shim-output",
+            generateBundle(_options, bundle) {
+                const shim = bundle["components.js"];
+                if (shim?.type !== "chunk") {
+                    throw new Error(
+                        "[shim-output] components.js was not emitted."
+                    );
+                }
+                assertShimOutput(shim.code, sdkVersion);
+            },
+        },
+    ],
 });
