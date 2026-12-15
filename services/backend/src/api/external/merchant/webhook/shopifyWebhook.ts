@@ -104,6 +104,20 @@ export const shopifyWebhook = new Elysia()
                 (attr) => attr.name === "_frak-client-id"
             )?.value;
 
+            // Nothing reads the customer id, so the order still goes through for linking and refunds.
+            if (!webhookData.customer) {
+                log.warn(
+                    {
+                        merchantId: resolved.merchantId,
+                        purchaseExternalId: webhookData.id,
+                        topic: headers["x-shopify-topic"],
+                        sourceName: webhookData.source_name,
+                        hasFrakClientId: frakClientId !== undefined,
+                    },
+                    "Shopify order without a customer"
+                );
+            }
+
             log.debug(
                 {
                     merchantId: resolved.merchantId,
@@ -120,7 +134,8 @@ export const shopifyWebhook = new Elysia()
                     purchase: {
                         webhookId: resolved.webhook.id,
                         externalId: webhookData.id.toString(),
-                        externalCustomerId: webhookData.customer.id.toString(),
+                        externalCustomerId:
+                            webhookData.customer?.id.toString() ?? "",
                         purchaseToken:
                             webhookData.checkout_token ?? webhookData.token,
                         status: purchaseStatus,
