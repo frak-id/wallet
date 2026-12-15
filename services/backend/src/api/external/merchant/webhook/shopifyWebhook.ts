@@ -104,7 +104,7 @@ export const shopifyWebhook = new Elysia()
                 (attr) => attr.name === "_frak-client-id"
             )?.value;
 
-            // Mostly POS or API orders no Frak checkout saw; the log flags any that carry a client id.
+            // Nothing reads the customer id, so the order still goes through for linking and refunds.
             if (!webhookData.customer) {
                 log.warn(
                     {
@@ -114,9 +114,8 @@ export const shopifyWebhook = new Elysia()
                         sourceName: webhookData.source_name,
                         hasFrakClientId: frakClientId !== undefined,
                     },
-                    "Skipping shopify order without a customer"
+                    "Shopify order without a customer"
                 );
-                return "ok";
             }
 
             log.debug(
@@ -135,7 +134,8 @@ export const shopifyWebhook = new Elysia()
                     purchase: {
                         webhookId: resolved.webhook.id,
                         externalId: webhookData.id.toString(),
-                        externalCustomerId: webhookData.customer.id.toString(),
+                        externalCustomerId:
+                            webhookData.customer?.id.toString() ?? "",
                         purchaseToken:
                             webhookData.checkout_token ?? webhookData.token,
                         status: purchaseStatus,

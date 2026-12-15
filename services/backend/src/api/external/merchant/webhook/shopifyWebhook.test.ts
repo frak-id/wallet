@@ -31,11 +31,14 @@ describe("isSupportedShopifyApiVersion", () => {
 });
 
 describe("shopify order webhook", () => {
-    const order = (customer: { id: number } | null) => ({
+    const order = (
+        customer: { id: number } | null,
+        financial_status = "paid"
+    ) => ({
         id: 1001,
         total_price: "42.00",
         currency: "EUR",
-        financial_status: "paid",
+        financial_status,
         created_at: "2026-12-14T15:00:00Z",
         customer,
         token: "order-token",
@@ -75,11 +78,23 @@ describe("shopify order webhook", () => {
         upsertPurchase.mockReset();
     });
 
-    it("skips an order that has no customer and acknowledges it", async () => {
+    it("records an order that has no customer, keeping its client id", async () => {
         const res = await post(order(null));
 
         expect(res.status).toBe(200);
-        expect(upsertPurchase).not.toHaveBeenCalled();
+        expect(upsertPurchase).toHaveBeenCalledOnce();
+        expect(upsertPurchase.mock.calls[0]?.[0]).toMatchObject({
+            purchase: { externalId: "1001", externalCustomerId: "" },
+            clientId: "client-1",
+        });
+    });
+
+    it("passes on the refund of an order that has no customer", async () => {
+        await post(order(null, "refunded"));
+
+        expect(upsertPurchase.mock.calls[0]?.[0]).toMatchObject({
+            purchase: { externalId: "1001", status: "refunded" },
+        });
     });
 
     it("records an order that has a customer", async () => {
