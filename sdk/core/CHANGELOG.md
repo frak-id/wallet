@@ -1,5 +1,15 @@
 # @frak-labs/core-sdk
 
+## 1.9.0
+
+### Minor Changes
+
+- [#641](https://github.com/frak-id/wallet/pull/641) [`082d5bc`](https://github.com/frak-id/wallet/commit/082d5bc2e4a7c092c266376e565ce0503a94bd7e) Thanks [@srod](https://github.com/srod)! - `@frak-labs/core-sdk/rewards` exports two promotion helpers, so every surface shows the same day and title. `formatPromotionEnd(endsAt, locale)` names the promotion's last day in Paris time, reading `endsAt` as exclusive, so a midnight end shows the day before. `isChristmasPromotion(code)` tells whether a promotion gets the Christmas title.
+
+- [#635](https://github.com/frak-id/wallet/pull/635) [`9b0730f`](https://github.com/frak-id/wallet/commit/9b0730fb6f54f45073d927903ac495b29c268b45) Thanks [@srod](https://github.com/srod)! - Reward amounts keep their cents: an 8.50 € reward now shows as "8,50 €" instead of "9 €", and `formatAmount` pads "8,5 €" to "8,50 €" and "$12.3" to "$12.30". Whole amounts are unchanged ("23 €"). `formatAmountParts` returns a new `whole` field on `RewardAmountParts`, `true` when the cents round to zero (where `formatAmount` drops them).
+
+- [#620](https://github.com/frak-id/wallet/pull/620) [`a48c7ea`](https://github.com/frak-id/wallet/commit/a48c7eaf4acd8f63f701a601bae64fd5e4be7c46) Thanks [@KONFeature](https://github.com/KONFeature)! - Rewards can now carry a Frak promotion. When Frak runs a promotional period on a brand (for example `CHRISTMAS_26`, 2× from December 10 to 24), `MerchantReward.referrer` and `referee` already hold the boosted rewards, and the new optional `MerchantReward.promotion` gives the period's `code`, `multiplier`, `recipients` and dates, with the brand's own reward of each boosted side in `promotion.regular`. `selectBestReward` passes the promotion through on `BestReward.promotion` and adds `regularFormatted`, the same reward formatted without the boost, so a surface can show both; both are set only when the requested audience's side is boosted. A reward without a promotion is unchanged.
+
 ## 1.8.1
 
 ### Patch Changes
