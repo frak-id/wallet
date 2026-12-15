@@ -35,6 +35,13 @@ describe("sdkAnalytics", () => {
         vi.unstubAllEnvs();
     });
 
+    it("still builds a client where there is no window", async () => {
+        vi.stubGlobal("window", undefined);
+        const { getSdkAnalytics } = await loadModule();
+
+        expect(getSdkAnalytics()).toBeDefined();
+    });
+
     it("is undefined when the build carries no PostHog project", async () => {
         vi.stubEnv("POSTHOG_TOKEN", undefined);
         const { getSdkAnalytics, acquireSdkAnalytics } = await loadModule();
