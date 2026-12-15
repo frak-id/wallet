@@ -10,12 +10,25 @@ const CONFIG_CACHE_TTL_MS = 30_000;
 const REWARDS_STORAGE_PREFIX = "frak-rewards:";
 /** The listener's `staleTime` for the same query. */
 export const REWARDS_TTL_MS: number = 5 * 60 * 1000;
+/** Past this age the SDK ignores a request the shim started: the SDK skipped it at setup, and adopting it later would store a stale answer as fresh. */
+const EARLY_REQUEST_MAX_AGE_MS = 30_000;
 
 /** @ignore */
 export type RewardsEntry = { rewards: MerchantReward[]; fetchedAt: number };
 
 /** The domain and language a page's config cache and `/resolve` are scoped to. */
 export type PageScope = { domain: string; lang?: Language };
+
+const EARLY_REQUESTS_KEY = "__frakEarlyRequests";
+
+/** A request the shim started, and when. */
+export type EarlyRequest = { response: Promise<Response>; startedAt: number };
+
+declare global {
+    interface Window {
+        [EARLY_REQUESTS_KEY]?: Map<string, EarlyRequest>;
+    }
+}
 
 /** What the config cache stores under {@link configCacheKey}. */
 export type ConfigCacheEntry = {
@@ -87,4 +100,15 @@ export function storeRewards(merchantId: string, entry: RewardsEntry): void {
             JSON.stringify(entry)
         );
     } catch {}
+}
+
+/** The response the shim already requested for `url`, handed over once. */
+export function takeEarlyRequest(url: string): Promise<Response> | undefined {
+    if (typeof window === "undefined") return undefined;
+    const requests = window[EARLY_REQUESTS_KEY];
+    const request = requests?.get(url);
+    requests?.delete(url);
+    const fresh =
+        request && Date.now() - request.startedAt < EARLY_REQUEST_MAX_AGE_MS;
+    return fresh ? request.response : undefined;
 }

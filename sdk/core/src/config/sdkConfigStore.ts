@@ -22,6 +22,7 @@ import {
     isConfigEntryFresh,
     readConfigCacheEntry,
     resolveUrl,
+    takeEarlyRequest,
 } from "./earlyRequests";
 import { getBackendUrl } from "./environment";
 import { MERCHANT_ID_KEY } from "./merchantIdKey";
@@ -113,9 +114,8 @@ async function fetchFromBackend(
     lang?: Language
 ): Promise<MerchantConfigResponse | undefined> {
     try {
-        const response = await fetch(
-            resolveUrl(getBackendUrl(), { domain: targetDomain, lang })
-        );
+        const url = resolveUrl(getBackendUrl(), { domain: targetDomain, lang });
+        const response = await (takeEarlyRequest(url) ?? fetch(url));
 
         if (!response.ok) {
             console.warn(

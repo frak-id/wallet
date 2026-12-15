@@ -8,6 +8,7 @@ import {
     resolveUrl,
     rewardsUrl,
     storeRewards,
+    takeEarlyRequest,
 } from "./earlyRequests";
 
 const BACKEND = "https://backend.frak.id";
@@ -136,5 +137,57 @@ describe("the freshness rules", () => {
 
         store(5 * 60 * 1000);
         expect(readFreshRewards("m")).toBeUndefined();
+    });
+});
+
+describe("takeEarlyRequest", () => {
+    const URL =
+        "https://backend.frak.id/user/merchant/resolve?domain=shop.example";
+
+    function plant(url = URL) {
+        const response = Promise.resolve(new Response());
+        window.__frakEarlyRequests = new Map([
+            [url, { response, startedAt: Date.now() }],
+        ]);
+        return response;
+    }
+
+    beforeEach(() => {
+        delete window.__frakEarlyRequests;
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        delete window.__frakEarlyRequests;
+    });
+
+    it("has nothing to hand over when none was started", () => {
+        expect(takeEarlyRequest(URL)).toBeUndefined();
+    });
+
+    it("hands the request over once", () => {
+        const response = plant();
+
+        expect(takeEarlyRequest(URL)).toBe(response);
+        expect(takeEarlyRequest(URL)).toBeUndefined();
+    });
+
+    it("hands over only the request for that URL", () => {
+        const response = plant();
+
+        expect(takeEarlyRequest(`${URL}&lang=fr`)).toBeUndefined();
+        expect(takeEarlyRequest(URL)).toBe(response);
+    });
+
+    it("hands a request over for 30 s, then drops it", () => {
+        const response = plant();
+        vi.advanceTimersByTime(29_999);
+        expect(takeEarlyRequest(URL)).toBe(response);
+
+        plant();
+        vi.advanceTimersByTime(30_000);
+        expect(takeEarlyRequest(URL)).toBeUndefined();
+        expect(takeEarlyRequest(URL)).toBeUndefined();
     });
 });

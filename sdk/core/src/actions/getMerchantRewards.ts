@@ -4,6 +4,7 @@ import {
     readFreshRewards,
     rewardsUrl,
     storeRewards,
+    takeEarlyRequest,
 } from "../config/earlyRequests";
 import { getBackendUrl } from "../config/environment";
 import { sdkConfigStore } from "../config/sdkConfigStore";
@@ -15,7 +16,8 @@ async function fetchEntry(merchantId: string): Promise<RewardsEntry> {
     if (stored) return stored;
 
     // No credentials and no custom header: a simple CORS GET, so no preflight.
-    const response = await fetch(rewardsUrl(getBackendUrl(), merchantId));
+    const url = rewardsUrl(getBackendUrl(), merchantId);
+    const response = await (takeEarlyRequest(url) ?? fetch(url));
     if (!response.ok) {
         throw new Error(`Estimated rewards failed: ${response.status}`);
     }

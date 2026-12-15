@@ -103,6 +103,7 @@ The mutants also check fixes:
   - how long the iframe takes to load, and `setupClient` returning early when `createIframe` yields nothing: the fetch started in `Start` is then discarded (`resolve` writes nothing; only `mergeAndSetConfig` does), which the model shows as a page that stays in `starting`;
   - two clients alive on one page (React provider remount, `createIframe` replacing an iframe, a second `setupClient` with another `lang`), so a cache-scope change under a live client is not covered;
   - other tabs writing the same `localStorage` key, and `memoryEntry` going stale against them;
+  - who started the `/resolve` fetch: `components.js` may start it before the SDK runs, and core's `takeEarlyRequest` adopts it by URL, once; the model treats it as the SDK's own fetch;
   - `withCache` beyond `Attach` reusing `Start`'s request: other `resolve` callers, and a language change between `Start` and `Attach`, which gives another cache key;
   - the handshake deadline and `waitForConnection` timing out;
   - the merge token and SSO;
