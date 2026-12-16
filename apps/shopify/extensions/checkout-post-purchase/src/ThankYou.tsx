@@ -8,6 +8,7 @@ import {
     useLanguage,
     useSettings,
     useShop,
+    useTotalAmount,
     useTranslate,
 } from "@shopify/ui-extensions/checkout/preact";
 import { render } from "preact";
@@ -22,6 +23,7 @@ function ThankYouExtension() {
     const shop = useShop();
     const cartLines = useCartLines();
     const checkoutToken = useCheckoutToken();
+    const { currencyCode } = useTotalAmount();
     const editor = useExtensionEditor();
     const t = useTranslate();
     const language = useLanguage();
@@ -64,6 +66,7 @@ function ThankYouExtension() {
             shopName={shop.name}
             storefrontUrl={shop.storefrontUrl}
             products={products}
+            currency={currencyCode}
             merchantId={frakConfig.merchantId}
             logoUrl={frakConfig.logoUrl}
             checkoutToken={checkoutToken ?? undefined}

@@ -8,6 +8,7 @@ import {
     useSettings,
     useShop,
     useSubscription,
+    useTotalAmount,
     useTranslate,
 } from "@shopify/ui-extensions/customer-account/preact";
 import { render } from "preact";
@@ -21,6 +22,7 @@ function OrderStatusExtension() {
     const [clientId] = useAttributeValues(["_frak-client-id"]);
     const shop = useShop();
     const cartLines = useCartLines();
+    const { currencyCode } = useTotalAmount();
     const editor = useExtensionEditor();
     const t = useTranslate();
     const language = useLanguage();
@@ -69,6 +71,7 @@ function OrderStatusExtension() {
             shopName={shop.name}
             storefrontUrl={shop.storefrontUrl}
             products={products}
+            currency={currencyCode}
             merchantId={frakConfig.merchantId}
             logoUrl={frakConfig.logoUrl}
             checkoutToken={checkoutToken ?? undefined}
