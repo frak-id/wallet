@@ -291,6 +291,8 @@ test.describe("Sharing page — host bridge", () => {
         await expect
             .poll(() => page.evaluate(() => navigator.clipboard.readText()))
             .toContain("fCtx=");
+        // The toaster is a lazy chunk: this is what proves it still mounts.
+        await expect(page.getByText(/link copied|lien copié/i)).toBeVisible();
 
         await context.close();
     });

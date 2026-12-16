@@ -8,7 +8,6 @@ import type {
 } from "@frak-labs/core-sdk";
 import { formatPromotionEnd } from "@frak-labs/core-sdk/rewards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import type { Address } from "viem";
 import { trackEvent } from "../../common/analytics";
 import type { SharingSource } from "../../common/analytics/events";
@@ -35,6 +34,7 @@ import {
 } from "../utils/confirmation";
 import { sanitizeShareImage } from "../utils/sanitizeShareImage";
 import { SHARE_BUDGET, truncateForShare } from "../utils/shareBudget";
+import { toastSuccess } from "../utils/toast";
 import { useShareLink } from "./useShareLink";
 
 /** The resolved share payload, after precedence and sanitization: what actually goes out. */
@@ -379,7 +379,7 @@ export function useSharingPageController({
             onShared: outcomes.recordSharing,
             onSuccess: (result) => {
                 if (!result) return;
-                toast.success(t("sharing.btn.shareSuccess"));
+                toastSuccess(t("sharing.btn.shareSuccess"));
                 confirm("shared");
             },
         }
@@ -436,7 +436,7 @@ export function useSharingPageController({
             native,
         });
         outcomes.recordSharing?.();
-        toast.success(t("sharing.btn.copySuccess"));
+        toastSuccess(t("sharing.btn.copySuccess"));
         confirm("copied");
     }, [outcomes, sharingLink, copy, source, merchantId, native, t, confirm]);
 
