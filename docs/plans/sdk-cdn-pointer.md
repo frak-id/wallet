@@ -3,8 +3,8 @@
 ## What ships in this PR
 
 A stable, first-party URL — `https://sdk.frak.id/components.js` (prod) /
-`https://sdk-dev.frak.id/components.js` (dev) — serving the same one-line
-shim `sdk/components/cdn/components.js` builds, which pins one exact jsDelivr
+`https://sdk-dev.frak.id/components.js` (dev) — serving the shim
+`sdk/components/cdn/components.js` builds, which pins one exact jsDelivr
 version (`@frak-labs/components@<version>/cdn/loader.js`). It is an S3
 object behind a CloudFront `sst.aws.Router`, with `Cache-Control: public,
 max-age=300, stale-if-error=604800` — a release reaches merchants within
@@ -100,6 +100,22 @@ same variable if you want the readiness check first. The bucket also keeps
 object versions (`versioning: true`) as a last resort. Independently, every
 integration's `onerror` fallback covers the pointer being unreachable at all
 (CloudFront/S3 outage, DNS) by loading jsDelivr's floating tag instead.
+
+The pin moves only `sdk.frak.id`. A page that loads jsDelivr's floating tag
+itself follows npm's `latest` dist-tag instead, and so does the `onerror`
+fallback. At least one live merchant loads the bare
+`cdn.jsdelivr.net/npm/@frak-labs/components` (checked 2026-12-16). To roll
+those pages back as well, move the tag (needs publish rights on the
+package) and purge the two paths `release.yml` purges for it:
+
+```bash
+npm dist-tag add @frak-labs/components@1.7.1 latest
+curl https://purge.jsdelivr.net/npm/@frak-labs/components
+curl https://purge.jsdelivr.net/npm/@frak-labs/components@latest/cdn/components.js
+```
+
+jsDelivr serves the floating tag with `max-age=604800`, so a browser that
+already holds the file can keep it for up to 7 days after the purge.
 
 ## Residual risks
 
