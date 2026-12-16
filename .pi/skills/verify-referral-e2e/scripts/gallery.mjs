@@ -12,7 +12,11 @@ const caption = (result) => {
     const created = Object.entries(result.created)
         .filter(([, values]) => values.length)
         .map(([kind, values]) => `${kind}: ${values.join(", ")}`);
-    return [`${result.status.toUpperCase()} · ${result.flow} · ${result.store} · ${result.persona}`, ...created, result.failure?.split("\n")[0]].filter(Boolean);
+    return [
+        `${result.status.toUpperCase()} · ${result.flow} · ${result.store} · ${result.persona}`,
+        ...created,
+        result.failure?.split("\n")[0],
+    ].filter(Boolean);
 };
 
 let html = `<!doctype html><meta charset="utf-8"><title>referral e2e</title>
@@ -24,16 +28,26 @@ pre{white-space:pre-wrap;background:#fff;padding:8px;border-radius:8px;max-heigh
 <h1>Referral e2e</h1>`;
 for (const run of runs) {
     const dir = join(root, run);
-    const pngs = readdirSync(dir).filter((f) => f.endsWith(".png")).sort();
+    const pngs = readdirSync(dir)
+        .filter((f) => f.endsWith(".png"))
+        .sort();
     const resultFile = join(dir, "result.json");
-    const result = existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, "utf8")) : null;
+    const result = existsSync(resultFile)
+        ? JSON.parse(readFileSync(resultFile, "utf8"))
+        : null;
     if (!pngs.length || !result) continue;
-    html += `<h2 class="${result.status === "pass" ? "" : "fail"}">${esc(run)}</h2>${caption(result).map((line) => `<div>${esc(line)}</div>`).join("")}`;
+    html += `<h2 class="${result.status === "pass" ? "" : "fail"}">${esc(run)}</h2>${caption(
+        result
+    )
+        .map((line) => `<div>${esc(line)}</div>`)
+        .join("")}`;
     html += `<details><summary>observed</summary><pre>${esc(JSON.stringify(result.observed, null, 2))}</pre></details><div class="grid">`;
     for (const png of pngs) {
         const aria = join(dir, png.replace(/\.png$/, ".aria.yml"));
         html += `<figure><a href="${run}/${png}" target="_blank"><img src="${run}/${png}" loading="lazy"></a><figcaption>${esc(png)}</figcaption>${
-            existsSync(aria) ? `<details><summary>ARIA</summary><pre>${esc(readFileSync(aria, "utf8"))}</pre></details>` : ""
+            existsSync(aria)
+                ? `<details><summary>ARIA</summary><pre>${esc(readFileSync(aria, "utf8"))}</pre></details>`
+                : ""
         }</figure>`;
     }
     html += "</div>";

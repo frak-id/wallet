@@ -1,10 +1,17 @@
 import { bodyText } from "../scripts/lib.mjs";
 
-export const meta = { device: "Pixel 7", persona: "referrer", personaFromRun: true };
+export const meta = {
+    device: "Pixel 7",
+    persona: "referrer",
+    personaFromRun: true,
+};
 
 export default async function walletPlan(ctx) {
     const { page, store, AuthPage, step, observe, passkey } = ctx;
-    if (passkey.isFreshCredential) throw new Error(`persona ${ctx.persona} has no wallet yet; run claim-code first or pass --persona`);
+    if (passkey.isFreshCredential)
+        throw new Error(
+            `persona ${ctx.persona} has no wallet yet; run claim-code first or pass --persona`
+        );
     const auth = new AuthPage(page);
     await auth.navigateToLogin();
     await auth.verifyLoginReady();
@@ -24,7 +31,10 @@ export default async function walletPlan(ctx) {
     observe("totalEarnings", text.match(/Total earnings\s*(\S+)/)?.[1] ?? null);
 
     const plans = page.getByRole("button", { name: /\d+ of \d+ payments/ });
-    if (!(await plans.count())) throw new Error(`${ctx.persona}'s history on ${store.key} has no subscription plan item ("n of m payments")`);
+    if (!(await plans.count()))
+        throw new Error(
+            `${ctx.persona}'s history on ${store.key} has no subscription plan item ("n of m payments")`
+        );
     const label = await plans.first().innerText();
     observe("planItem", label.replace(/\s+/g, " "));
     await plans.first().click();
@@ -32,8 +42,14 @@ export default async function walletPlan(ctx) {
     await page.waitForTimeout(1500);
     await step("plan-detail");
     const detail = await bodyText(page);
-    const money = (name) => detail.match(new RegExp(`${name} \\+?(€\\S+)`))?.[1] ?? null;
-    observe("plan", { total: money("Subscription total"), paid: money("Paid"), stillToCome: money("Still to come"), payments: detail.match(/\d+ of \d+ payments/g)?.at(-1) });
+    const money = (name) =>
+        detail.match(new RegExp(`${name} \\+?(€\\S+)`))?.[1] ?? null;
+    observe("plan", {
+        total: money("Subscription total"),
+        paid: money("Paid"),
+        stillToCome: money("Still to come"),
+        payments: detail.match(/\d+ of \d+ payments/g)?.at(-1),
+    });
     await page.mouse.move(200, 600);
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 800);
     await page.waitForTimeout(800);
