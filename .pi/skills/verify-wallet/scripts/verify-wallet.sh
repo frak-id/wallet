@@ -190,12 +190,8 @@ cmd_flow() {
 bundle_real_auth() { # the e2e suite's passkey mock + auth page, bundled where node can resolve @playwright/test
     mkdir -p "$WALLET/node_modules/.cache/verify-wallet"
     SCRATCH=$(mktemp -d "$WALLET/node_modules/.cache/verify-wallet/run.XXXXXX")
-    cat >"$SCRATCH/entry.ts" <<EOF
-export { MockedWebAuthNHelper } from "$WALLET/tests/helpers/mockedWebauthn.helper.ts";
-export { AuthPage } from "$WALLET/tests/pages/auth.page.ts";
-EOF
-    (cd "$WALLET" && bun build "$SCRATCH/entry.ts" --target node --format esm --external @playwright/test \
-        --outfile "$SCRATCH/real-auth.mjs") >>"$EVIDENCE/server.log" 2>&1 || die "bundling the e2e auth helpers failed, see $EVIDENCE/server.log"
+    "$SCRIPT_DIR/bundle-auth.sh" "$SCRATCH/real-auth.mjs" >>"$EVIDENCE/server.log" 2>&1 \
+        || die "bundling the e2e auth helpers failed, see $EVIDENCE/server.log"
     REAL_AUTH="$SCRATCH/real-auth.mjs"
 }
 
