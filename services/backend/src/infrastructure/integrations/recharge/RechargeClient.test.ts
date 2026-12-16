@@ -1,3 +1,4 @@
+import { log } from "@backend-infrastructure/external/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RechargeClient } from "./RechargeClient";
 
@@ -51,8 +52,19 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+/** As the live API answers a merchant-created token, captured 2026-12-16. */
 const tokenInformation = (scopes: string[]) =>
-    json({ token_information: { name: "frak", scopes } });
+    json({
+        created_by_user_id: null,
+        client: {
+            contact_email: "ops@example.com",
+            name: "[Private App] Frak",
+        },
+        contact_email: "ops@example.com",
+        created_by_email: null,
+        name: "Frak",
+        scopes,
+    });
 
 describe("RechargeClient: token check", () => {
     it("pins the API version and sends the merchant token", async () => {
@@ -86,6 +98,32 @@ describe("RechargeClient: token check", () => {
             settled(new RechargeClient().checkToken("tok"))
         ).resolves.toBe("valid");
         expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("also reads the scopes wrapped in token_information, as the docs show them", async () => {
+        stubFetch(
+            json({
+                token_information: {
+                    name: "frak",
+                    scopes: ["read_orders", "read_subscriptions"],
+                },
+            })
+        );
+
+        await expect(
+            settled(new RechargeClient().checkToken("tok"))
+        ).resolves.toBe("valid");
+    });
+
+    it("logs the key names of a body it cannot read, not its values", async () => {
+        stubFetch(json({ name: "Frak", contact_email: "ops@example.com" }));
+
+        await settled(new RechargeClient().checkToken("tok"));
+
+        expect(log.warn).toHaveBeenCalledWith(
+            { path: "/token_information", keys: ["name", "contact_email"] },
+            "Recharge answered with an unexpected shape"
+        );
     });
 
     it.each([

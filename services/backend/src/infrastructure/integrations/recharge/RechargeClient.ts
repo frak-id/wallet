@@ -56,7 +56,6 @@ const RechargeOrderSchema = t.Object(
                 )
             )
         ),
-        // TODO(spike): confirm `include=subscriptions` nests the charge's subscriptions in `include.subscriptions` of each order
         include: t.Optional(
             t.Nullable(
                 t.Object(
@@ -81,15 +80,19 @@ const OrderPageSchema = t.Object(
     { additionalProperties: true }
 );
 
-const TokenInformationSchema = t.Object(
-    {
-        token_information: t.Object(
-            { scopes: t.Array(t.String()) },
-            { additionalProperties: true }
-        ),
-    },
+const TokenScopesSchema = t.Object(
+    { scopes: t.Array(t.String()) },
     { additionalProperties: true }
 );
+
+/** The live API sends the fields bare; the docs' example wraps them in `token_information`. */
+const TokenInformationSchema = t.Union([
+    TokenScopesSchema,
+    t.Object(
+        { token_information: TokenScopesSchema },
+        { additionalProperties: true }
+    ),
+]);
 
 export type RechargeOrder = Static<typeof RechargeOrderSchema>;
 export type RechargeSubscription = Static<typeof RechargeSubscriptionSchema>;
@@ -142,6 +145,13 @@ function retryAfterMs(response: Response): number {
         : Math.max(asked, DEFAULT_RETRY_AFTER_MS);
 }
 
+/** Top-level key names of a body we could not read: never its values, which carry customer data. */
+function bodyKeys(body: unknown): string[] | string {
+    if (body === null) return "null";
+    if (typeof body !== "object") return typeof body;
+    return Array.isArray(body) ? "array" : Object.keys(body);
+}
+
 const wait = (ms: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -152,7 +162,6 @@ export class RechargeClient {
 
     /** Whether the token holds both scopes the resolver reads: `read_orders` and `read_subscriptions`. */
     async checkToken(token: string): Promise<RechargeTokenCheck> {
-        // TODO(spike): confirm GET /token_information wraps its `scopes` array in a `token_information` object
         const info = await this.read(
             "/token_information",
             token,
@@ -163,7 +172,10 @@ export class RechargeClient {
                 ? info.kind
                 : "unavailable";
         }
-        const scopes = info.value.token_information.scopes;
+        const { scopes } =
+            "token_information" in info.value
+                ? info.value.token_information
+                : info.value;
         if (REQUIRED_SCOPES.every((scope) => scopes.includes(scope))) {
             return "valid";
         }
@@ -284,9 +296,13 @@ export class RechargeClient {
             log.warn({ status: response.status, path }, "Recharge call failed");
             return { kind: "unavailable" };
         }
-        const value = parse(await response.json().catch(() => null));
+        const body: unknown = await response.json().catch(() => null);
+        const value = parse(body);
         if (!value) {
-            log.warn({ path }, "Recharge answered with an unexpected shape");
+            log.warn(
+                { path, keys: bodyKeys(body) },
+                "Recharge answered with an unexpected shape"
+            );
             return { kind: "unavailable" };
         }
         return { kind: "found", value };

@@ -212,7 +212,6 @@ export class RechargeSubscriptionResolver implements SubscriptionResolver {
         token: string,
         scope: SubscriptionLookupScope
     ): Promise<Map<string, SubscriptionAnswer>> {
-        // TODO(spike): confirm GET /orders?external_order_ids= finds the Shopify order, and how long after the webhook
         const lookup = await this.client.findOrdersByExternalIds(
             orders.map((order) => order.externalId),
             token,
