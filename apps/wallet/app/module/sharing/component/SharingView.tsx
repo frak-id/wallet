@@ -80,6 +80,7 @@ export function SharingView({
         logoUrl,
         products,
         rewardKind,
+        currency,
         checkoutToken,
         redirectUrl,
         embed,
@@ -179,7 +180,11 @@ export function SharingView({
         wallet: walletAddress,
         link,
         products,
-        rewardQuery: { rewardKind },
+        // Same precedence as the SDK: the dashboard currency, then the host's.
+        rewardQuery: {
+            rewardKind,
+            currency: config?.sdkConfig?.currency ?? currency,
+        },
         merchant: {
             name: appName ?? config?.sdkConfig?.name ?? config?.name,
             logoUrl: logoUrl ?? config?.sdkConfig?.logoUrl ?? undefined,

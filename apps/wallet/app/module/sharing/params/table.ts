@@ -1,4 +1,4 @@
-import type { SharingPageProduct } from "@frak-labs/core-sdk";
+import type { Currency, SharingPageProduct } from "@frak-labs/core-sdk";
 import {
     decodeProductsParam,
     sanitizeSharingProducts,
@@ -45,6 +45,10 @@ const oneOf =
             : undefined;
     };
 
+/** A host's store currency; anything the reward formatter cannot show is dropped. */
+const currency = (raw: unknown): Currency | undefined =>
+    oneOf<Currency>("eur", "usd", "gbp")(str(raw)?.toLowerCase());
+
 /** `products` as raw JSON or as a `compressJsonToB64` string; always sanitized. */
 const productList = (raw: unknown): SharingPageProduct[] | undefined => {
     if (typeof raw === "string") {
@@ -67,8 +71,8 @@ const cappedStr =
 /**
  * The `/sharing` param contract, read by both the query string and the
  * activation fragment. `merchantId`, `clientId`, `link`, `appName`, `logoUrl`,
- * `products`, `checkoutToken`, `redirectUrl`, `returnScheme` and `sid` are live
- * host/Shopify params: renaming or tightening one is a behaviour change.
+ * `products`, `currency`, `checkoutToken`, `redirectUrl`, `returnScheme` and `sid`
+ * are live host/Shopify params: renaming or tightening one is a behaviour change.
  */
 export const SHARING_PARAMS = {
     merchantId: { decode: str, transport: "query" },
@@ -79,6 +83,8 @@ export const SHARING_PARAMS = {
     products: { decode: productList, transport: "both" },
     /** Kind of order behind the opening surface; it keeps the advertised reward to what that order earns. */
     rewardKind: { decode: parseRewardKind, transport: "both" },
+    /** Store currency, used only when the merchant set none in the dashboard. */
+    currency: { decode: currency, transport: "query" },
     checkoutToken: { decode: str, transport: "query" },
     redirectUrl: { decode: sanitizeRedirectUrl, transport: "query" },
 

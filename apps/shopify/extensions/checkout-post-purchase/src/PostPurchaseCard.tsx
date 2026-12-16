@@ -46,6 +46,7 @@ function constructSharingUrl({
     shopName,
     logoUrl,
     products,
+    currency,
     checkoutToken,
     redirectUrl,
 }: {
@@ -56,6 +57,7 @@ function constructSharingUrl({
     shopName?: string;
     logoUrl?: string;
     products?: ProductInfo[];
+    currency?: string;
     checkoutToken?: string;
     redirectUrl?: string;
 }) {
@@ -73,6 +75,10 @@ function constructSharingUrl({
     }
     if (products && products.length > 0) {
         url.searchParams.set("products", JSON.stringify(products));
+    }
+    // The wallet drops a code it cannot format; a dashboard currency still wins there.
+    if (currency) {
+        url.searchParams.set("currency", currency.toLowerCase());
     }
     if (checkoutToken) {
         url.searchParams.set("checkoutToken", checkoutToken);
@@ -110,6 +116,7 @@ export function PostPurchaseCard({
     shopName,
     storefrontUrl,
     products,
+    currency,
     merchantId,
     logoUrl,
     checkoutToken,
@@ -130,6 +137,8 @@ export function PostPurchaseCard({
     /** Shop storefront URL — fallback when sharing_url setting is empty */
     storefrontUrl?: string;
     products?: ProductInfo[];
+    /** ISO 4217 code of the order, e.g. `USD` */
+    currency?: string;
     /** From frak.merchant_id shop metafield */
     merchantId?: string;
     /** From frak.appearance shop metafield */
@@ -165,6 +174,7 @@ export function PostPurchaseCard({
             shopName,
             logoUrl,
             products,
+            currency,
             checkoutToken,
             redirectUrl,
         });
@@ -175,6 +185,7 @@ export function PostPurchaseCard({
         shopName,
         logoUrl,
         products,
+        currency,
         checkoutToken,
         redirectUrl,
     ]);
