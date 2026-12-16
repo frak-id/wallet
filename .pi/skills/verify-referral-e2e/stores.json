@@ -1,0 +1,14 @@
+{
+    "frak-dev-05": {
+        "domain": "frak-dev-05.myshopify.com",
+        "wallet": "https://wallet-dev.frak.id",
+        "backend": "https://backend.gcp-dev.frak.id",
+        "merchantId": "ad6c9409-a6ba-4bd7-a3c7-419d6c936741",
+        "productHandle": "selling-plans-ski-wax",
+        "sellingPlan": {
+            "label": "3 day subscription with 15% discount",
+            "id": 3805610043
+        },
+        "currency": "usd"
+    }
+}
