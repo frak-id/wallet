@@ -72,6 +72,7 @@ export function ListenerSharingPage() {
             merchantId,
             rewardKind: currentRequest.rewardKind,
             targetInteraction: currentRequest.targetInteraction,
+            currency: currentRequest.configMetadata?.currency,
             ...(sdkClientId && installProof
                 ? { clientId: sdkClientId, installProof }
                 : { checkoutToken }),
@@ -83,6 +84,7 @@ export function ListenerSharingPage() {
         checkoutToken,
         currentRequest.rewardKind,
         currentRequest.targetInteraction,
+        currentRequest.configMetadata?.currency,
     ]);
 
     const hasResolvedRef = useRef(false);

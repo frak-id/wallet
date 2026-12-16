@@ -90,6 +90,20 @@ describe("parseInstallSearch — interaction", () => {
     });
 });
 
+describe("parseInstallSearch — currency", () => {
+    test("keeps a currency the reward formatter supports, in any case", () => {
+        expect(parseInstallSearch({ currency: "usd" }).currency).toBe("usd");
+        expect(parseInstallSearch({ currency: "GBP" }).currency).toBe("gbp");
+        expect(
+            parseInstallSearch({ currency: "cad" }).currency
+        ).toBeUndefined();
+        expect(
+            parseInstallSearch({ currency: "toString" }).currency
+        ).toBeUndefined();
+        expect(parseInstallSearch({}).currency).toBeUndefined();
+    });
+});
+
 describe("resolveInstallAnonymousId", () => {
     test.each(
         goldenProofs.fixtures.map((fixture) => [

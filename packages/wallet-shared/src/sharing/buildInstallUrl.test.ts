@@ -103,6 +103,16 @@ describe("buildInstallUrl rewardKind", () => {
         );
     });
 
+    test("carries the opening surface's store currency", () => {
+        expect(
+            buildInstallUrl({
+                merchantId: "merchant-1",
+                checkoutToken: "tok",
+                currency: "usd",
+            })
+        ).toBe("/install?m=merchant-1&checkoutToken=tok&currency=usd");
+    });
+
     test("drops an interaction that is not a known key", () => {
         expect(
             buildInstallUrl({

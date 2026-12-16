@@ -1,4 +1,8 @@
-import type { InteractionTypeKey, RewardKind } from "@frak-labs/core-sdk";
+import type {
+    Currency,
+    InteractionTypeKey,
+    RewardKind,
+} from "@frak-labs/core-sdk";
 import {
     parseInteractionTypeKey,
     parseRewardKind,
@@ -20,6 +24,7 @@ export function buildInstallUrl({
     installProof,
     rewardKind,
     targetInteraction,
+    currency,
     allowCredentialless = false,
 }: {
     /** Omit for a same-origin link. */
@@ -33,6 +38,8 @@ export function buildInstallUrl({
     rewardKind?: RewardKind;
     /** Interaction the opening surface picked its reward for, for the same reason. */
     targetInteraction?: InteractionTypeKey;
+    /** Store currency of the opening surface; `/install` uses it only without a dashboard currency. */
+    currency?: Currency;
     /**
      * Build a merchant-only link instead of returning `null`. The destination
      * then renders the store CTA with no code, which is the whole surface for
@@ -54,6 +61,7 @@ export function buildInstallUrl({
     if (interaction) {
         params.push(`interaction=${encodeURIComponent(interaction)}`);
     }
+    if (currency) params.push(`currency=${encodeURIComponent(currency)}`);
 
     const url = `${baseUrl}/install?${params.join("&")}`;
     return installProof ? `${url}#p=${encodeURIComponent(installProof)}` : url;
