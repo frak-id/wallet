@@ -70,6 +70,10 @@
   // Read merchantId from metafield
   {% assign merchant_id_metafield = shop.metafields.frak.merchant_id %}
 
+  // Currency the visitor sees prices in; sent only when the SDK can format it
+  {% assign frak_currencies = 'eur,usd,gbp' | split: ',' %}
+  {% assign frak_currency = cart.currency.iso_code | default: shop.currency | downcase %}
+
   // Top level Frak SDK config
   const frakConfig = {
     env: {
@@ -82,6 +86,10 @@
       // You can also setup custom styles here
       lang,
       logoUrl,
+      {% if frak_currencies contains frak_currency %}
+      // The dashboard's display currency, when set, takes priority
+      currency: {{ frak_currency | json }},
+      {% endif %}
       {% if merchant_id_metafield.value %}
       // Merchant ID from Frak dashboard (avoids domain-based lookup)
       merchantId: {{ merchant_id_metafield.value | json }},
