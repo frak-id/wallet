@@ -9,8 +9,8 @@ export type ShopifyOrderUpdateWebhookDto = Readonly<{
     source_name?: string | null;
     // Comma-separated, e.g. "Subscription, Subscription Recurring Order".
     tags?: string | null;
-    // Null on a guest or point-of-sale order.
-    customer?: {
+    // Null for POS sales, orders created through the API, or a removed customer.
+    customer: {
         id: number;
     } | null;
     token: string;

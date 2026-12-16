@@ -109,6 +109,25 @@ export const shopifyWebhook = new Elysia()
             const frakClientId =
                 typeof clientIdNote === "string" ? clientIdNote : undefined;
 
+            const customerId: unknown = webhookData.customer?.id;
+            const externalCustomerId =
+                typeof customerId === "number" || typeof customerId === "string"
+                    ? String(customerId)
+                    : undefined;
+            // The order still goes through for linking and refunds, with an empty customer id.
+            if (!externalCustomerId) {
+                log.warn(
+                    {
+                        merchantId: resolved.merchantId,
+                        purchaseExternalId: webhookData.id,
+                        topic: headers["x-shopify-topic"],
+                        sourceName: webhookData.source_name,
+                        hasFrakClientId: frakClientId !== undefined,
+                    },
+                    "Shopify order without a customer"
+                );
+            }
+
             log.debug(
                 {
                     merchantId: resolved.merchantId,
@@ -120,22 +139,6 @@ export const shopifyWebhook = new Elysia()
                 "Handling new shopify webhook event"
             );
 
-            const customerId: unknown = webhookData.customer?.id;
-            const externalCustomerId =
-                typeof customerId === "number" || typeof customerId === "string"
-                    ? String(customerId)
-                    : undefined;
-            if (!externalCustomerId) {
-                log.warn(
-                    {
-                        merchantId: resolved.merchantId,
-                        orderId: webhookData.id,
-                    },
-                    "Shopify order without a customer, ignored"
-                );
-                return "ok";
-            }
-
             const renewalSignal = hasRenewalSignal(webhookData);
             const pending = await pendingSubscription({
                 provider:
@@ -145,13 +148,16 @@ export const shopifyWebhook = new Elysia()
                     ),
                 order: webhookData,
                 renewalSignal,
-                hasKnownSubscriber: () =>
-                    PurchasesContext.repositories.purchase.hasSubscriptionOrder(
-                        {
-                            webhookId: resolved.webhook.id,
-                            externalCustomerId,
-                        }
-                    ),
+                // An empty customer id would match every other order without a customer.
+                hasKnownSubscriber: async () =>
+                    externalCustomerId
+                        ? PurchasesContext.repositories.purchase.hasSubscriptionOrder(
+                              {
+                                  webhookId: resolved.webhook.id,
+                                  externalCustomerId,
+                              }
+                          )
+                        : false,
             });
 
             await OrchestrationContext.orchestrators.purchaseWebhook.upsertPurchase(
@@ -159,7 +165,7 @@ export const shopifyWebhook = new Elysia()
                     purchase: {
                         webhookId: resolved.webhook.id,
                         externalId: webhookData.id.toString(),
-                        externalCustomerId,
+                        externalCustomerId: externalCustomerId ?? "",
                         purchaseToken:
                             webhookData.checkout_token ?? webhookData.token,
                         status: purchaseStatus,

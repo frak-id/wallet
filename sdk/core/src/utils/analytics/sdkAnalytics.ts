@@ -21,13 +21,20 @@ let pageAnonymousId: string | undefined;
 
 /**
  * The page's SDK analytics client, built on first use, or `undefined` when the
- * build carries no PostHog project. Personless: merchant-page events are never
- * identified, the listener joins them to a person.
+ * build carries no PostHog project or the page sits on a reserved `.invalid`
+ * host (npm scanners run each release under one). Personless: merchant-page
+ * events are never identified, the listener joins them to a person.
  * @ignore
  */
 export function getSdkAnalytics(): PostHogClient | undefined {
     if (shared) return shared.client;
     if (!process.env.POSTHOG_HOST || !process.env.POSTHOG_TOKEN) {
+        return undefined;
+    }
+    if (
+        typeof window !== "undefined" &&
+        window.location.hostname.endsWith(".invalid")
+    ) {
         return undefined;
     }
     const client = createPostHogClient({

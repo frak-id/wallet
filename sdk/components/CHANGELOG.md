@@ -1,5 +1,32 @@
 # @frak-labs/components
 
+## 1.7.1
+
+### Patch Changes
+
+- Updated dependencies [[`5729264`](https://github.com/frak-id/wallet/commit/572926448ca192ac88b458fdc0a29b8b8ac4cc9c)]:
+  - @frak-labs/core-sdk@1.9.1
+
+## 1.7.0
+
+### Minor Changes
+
+- [#643](https://github.com/frak-id/wallet/pull/643) [`c104514`](https://github.com/frak-id/wallet/commit/c1045146e39d99dbe127dc826c988584a21584c1) Thanks [@srod](https://github.com/srod)! - `<frak-banner>` explains a referral reward boosted by a Frak promotion, with the referred visitor's own regular amount and the last day ("Offre spéciale Noël Frak double vos gains : jusqu'à 10 € au lieu de 5 €, jusqu'au 31 décembre."). When the banner uses the SDK's own description, the notice takes its place. When a description is passed as `referral-description` or set in the dashboard, it is kept and the notice goes on a line under it; this is always the case on Shopify, whose theme block passes the storefront's translated text. Without a promotion, the banner is unchanged.
+
+- [#641](https://github.com/frak-id/wallet/pull/641) [`082d5bc`](https://github.com/frak-id/wallet/commit/082d5bc2e4a7c092c266376e565ce0503a94bd7e) Thanks [@srod](https://github.com/srod)! - `<frak-ambassador>` and `<frak-post-purchase>` explain a reward boosted by a Frak promotion. When a promotion is live, a short notice gives the brand's own amount and the last day ("Frak double vos gains : jusqu'à 36 € au lieu de 18 €, jusqu'au 31 décembre."), under the reward heading on the ambassador page and under the message on the post-purchase card. Without a promotion, the ambassador page is unchanged.
+  
+  The post-purchase card's buttons no longer wrap onto two lines on narrow screens, promotion or not: they stay beside the gift while they fit there on one line, and otherwise move to their own row under it. The Frak logo always sits at the bottom right.
+
+- [#644](https://github.com/frak-id/wallet/pull/644) [`a208a4e`](https://github.com/frak-id/wallet/commit/a208a4e2a7cf540a3b757f5b815e2d9d4ce6f024) Thanks [@srod](https://github.com/srod)! - `<frak-button-share>` strikes through the brand's regular amount when a Frak promotion boosts the reward: "Partagez et gagnez ~~18 €~~ 36 € !". Screen readers hear "36 € au lieu de 18 €" instead. Only a label that shows the amount (`{REWARD}`) changes; any other label, and every label without a promotion, is unchanged.
+
+### Patch Changes
+
+- [#642](https://github.com/frak-id/wallet/pull/642) [`cf4de0b`](https://github.com/frak-id/wallet/commit/cf4de0b15b0446f436ad801b94b8d1126bcce363) Thanks [@srod](https://github.com/srod)! - `<frak-post-purchase>`: the share button's coin icon no longer carries the `button` class, so a merchant's `.button` styles reach the post-purchase buttons only. A theme with full-width buttons stretched the icon to half the button and pushed the label onto two lines.
+
+- [#644](https://github.com/frak-id/wallet/pull/644) [`6476a36`](https://github.com/frak-id/wallet/commit/6476a361343b85c45496d4ebb7a69ef868d8cda9) Thanks [@srod](https://github.com/srod)! - When a component's `target-interaction` or `products` changes after it is on the page, the reward it shows now follows the new campaign. If the new best reward is a percentage, or no reward matches any more, the old amount and its promotion are cleared instead of staying on screen, and a response for the previous attributes that arrives late is ignored.
+- Updated dependencies [[`082d5bc`](https://github.com/frak-id/wallet/commit/082d5bc2e4a7c092c266376e565ce0503a94bd7e), [`9b0730f`](https://github.com/frak-id/wallet/commit/9b0730fb6f54f45073d927903ac495b29c268b45), [`a48c7ea`](https://github.com/frak-id/wallet/commit/a48c7eaf4acd8f63f701a601bae64fd5e4be7c46)]:
+  - @frak-labs/core-sdk@1.9.0
+
 ## 1.6.4
 
 ### Patch Changes

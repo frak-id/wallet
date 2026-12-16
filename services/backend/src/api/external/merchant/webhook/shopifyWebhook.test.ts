@@ -187,7 +187,52 @@ describe("POST /shopify", () => {
         expect(upsertPurchase).toHaveBeenCalledTimes(1);
     });
 
-    it("ignores an order whose customer id is not a number or text", async () => {
+    it("records an order that has a customer", async () => {
+        trackedProvider.mockReturnValue(null);
+
+        const response = await deliver(order());
+
+        expect(response.status).toBe(200);
+        expect(upserted().purchase).toMatchObject({
+            externalId: String(ORDER_ID),
+            externalCustomerId: "99",
+        });
+    });
+
+    it("records an order that has no customer, keeping its client id", async () => {
+        trackedProvider.mockReturnValue(null);
+
+        const response = await deliver(
+            order({
+                customer: null,
+                note_attributes: [
+                    { name: "_frak-client-id", value: "client-1" },
+                ],
+            })
+        );
+
+        expect(response.status).toBe(200);
+        expect(upserted()).toMatchObject({
+            purchase: {
+                externalId: String(ORDER_ID),
+                externalCustomerId: "",
+            },
+            clientId: "client-1",
+        });
+    });
+
+    it("passes on the refund of an order that has no customer", async () => {
+        trackedProvider.mockReturnValue(null);
+
+        await deliver(order({ customer: null, financial_status: "refunded" }));
+
+        expect(upserted().purchase).toMatchObject({
+            externalId: String(ORDER_ID),
+            status: "refunded",
+        });
+    });
+
+    it("records an order whose customer id is not a number or text, with no customer id", async () => {
         trackedProvider.mockReturnValue(null);
 
         const response = await deliver(
@@ -195,7 +240,17 @@ describe("POST /shopify", () => {
         );
 
         expect(await response.text()).toBe("ok");
-        expect(upsertPurchase).not.toHaveBeenCalled();
+        expect(upserted().purchase.externalCustomerId).toBe("");
+    });
+
+    it("never treats an order without a customer as a known subscriber's", async () => {
+        trackedProvider.mockReturnValue("recharge");
+        hasSubscriptionOrder.mockResolvedValue(true);
+
+        await deliver(order({ customer: null }));
+
+        expect(hasSubscriptionOrder).not.toHaveBeenCalled();
+        expect(upserted().purchase.subscription).toBeUndefined();
     });
 
     it.each([

@@ -1,5 +1,19 @@
 # @frak-labs/react-sdk
 
+## 1.9.1
+
+### Patch Changes
+
+- Updated dependencies [[`5729264`](https://github.com/frak-id/wallet/commit/572926448ca192ac88b458fdc0a29b8b8ac4cc9c)]:
+  - @frak-labs/core-sdk@1.9.1
+
+## 1.9.0
+
+### Patch Changes
+
+- Updated dependencies [[`082d5bc`](https://github.com/frak-id/wallet/commit/082d5bc2e4a7c092c266376e565ce0503a94bd7e), [`9b0730f`](https://github.com/frak-id/wallet/commit/9b0730fb6f54f45073d927903ac495b29c268b45), [`a48c7ea`](https://github.com/frak-id/wallet/commit/a48c7eaf4acd8f63f701a601bae64fd5e4be7c46)]:
+  - @frak-labs/core-sdk@1.9.0
+
 ## 1.8.1
 
 ### Patch Changes
