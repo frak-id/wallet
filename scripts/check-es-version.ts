@@ -14,7 +14,7 @@ import {
 } from "../packages/dev-tooling/src/es-version";
 
 // Anchored to the script, not the caller: every path below is repo-relative,
-// and a run from anywhere else would report five configs as deleted.
+// and a run from anywhere else would report every config as deleted.
 // `import.meta.url` rather than Bun's `dir`, so the module also imports under
 // a plain node runtime.
 const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,11 +56,27 @@ const CONFIG_SITES: ConfigSite[] = [
         outDirs: ["sdk/components/dist", "sdk/components/cdn"],
         why: "the NPM build and the CDN bundle merchants load by script tag",
     },
+    {
+        file: "sdk/components/tsdown.config.shim.ts",
+        outDirs: ["sdk/components/cdn"],
+        why: "the components.js shim, the classic script merchants load first",
+    },
 ];
 
-const OUTPUT_DIRS = CONFIG_SITES.flatMap((site) =>
-    site.outDirs.map((dir) => ({ dir, why: site.why }))
-);
+/** Each directory once; one that several configs write to names all of them in `why`. */
+export function outputDirs(
+    sites: ConfigSite[] = CONFIG_SITES
+): { dir: string; why: string }[] {
+    const reasons = new Map<string, string[]>();
+    for (const site of sites) {
+        for (const dir of site.outDirs) {
+            reasons.set(dir, [...(reasons.get(dir) ?? []), site.why]);
+        }
+    }
+    return [...reasons].map(([dir, why]) => ({ dir, why: why.join("; ") }));
+}
+
+const OUTPUT_DIRS = outputDirs();
 
 function die(message: string): never {
     console.error(`❌ ${message}`);

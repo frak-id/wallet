@@ -21,8 +21,9 @@ export type MerchantSignals = { uuid: RegExp; storageKey: string };
 
 // Links only when the page already names its merchant (Shopify's theme block, or the SDK on a
 // previous page): otherwise the rewards wait on /resolve, and an earlier button shows an empty amount.
-// Files are recorded either way, so no link is added for a file an earlier import already fetched.
+// Files are recorded either way, and a file the page already links (the shim's) gets no second link.
 // `ep` is es-module-shims' "already processed" flag: where Shopify's polyfill runs, it refetches unflagged links.
+// `src/components.ts` links the same way.
 function preloadHelper({ uuid, storageKey }: MerchantSignals): string {
     return (
         "var __frakRequested=new Set;" +
@@ -31,7 +32,8 @@ function preloadHelper({ uuid, storageKey }: MerchantSignals): string {
         `||!!sessionStorage.getItem(${JSON.stringify(storageKey)})}catch{return false}}` +
         "function __frakPreload(files){const known=__frakKnowsMerchant();for(const file of files){" +
         "const href=new URL(file,import.meta.url).href;" +
-        "if(__frakRequested.has(href))continue;__frakRequested.add(href);if(!known)continue;" +
+        "if(__frakRequested.has(href))continue;__frakRequested.add(href);" +
+        'if(!known||document.querySelector("link[rel=modulepreload][href=\'"+href+"\']"))continue;' +
         "const link=document.createElement(`link`);link.rel=`modulepreload`;link.ep=true;" +
         "link.href=href;document.head.append(link)}}\n"
     );
@@ -66,6 +68,52 @@ export function preloadFilesFor(
     return [...staticClosure(graph, target)].filter(
         (file) => file !== target && !loaded.has(file)
     );
+}
+
+/** What a build chunk carries: its graph edges and the name its file was derived from. */
+export type NamedChunkGraph = Readonly<
+    Record<string, ChunkGraph[string] & { readonly name: string }>
+>;
+
+/** Component tag → the files the `components.js` shim links for it. */
+export type ShimPreloads = Readonly<Record<string, readonly string[]>>;
+
+/** Written next to the loader by its build, read by the shim's build. */
+export const SHIM_PRELOADS_FILE = "shim-preloads.json";
+
+/** Component tag → name of the CDN chunk the loader imports for it. One entry per component the shim preloads. */
+export const SHIM_PRELOAD_CHUNKS: Readonly<Record<string, string>> = {
+    "frak-button-share": "ButtonShare",
+};
+
+/**
+ * For each tag, the files the shim links so its component chunk starts downloading
+ * before the loader does: the chunk, then its static dependencies, never the loader.
+ * Throws when a chunk is missing, ambiguous, or not imported by the loader.
+ */
+export function shimPreloadsFor(
+    chunks: NamedChunkGraph,
+    loader: string,
+    chunkNames: Readonly<Record<string, string>>
+): ShimPreloads {
+    const loaderImports = chunks[loader]?.dynamicImports ?? [];
+    const table: Record<string, readonly string[]> = {};
+    for (const [tag, name] of Object.entries(chunkNames)) {
+        const files = Object.keys(chunks).filter(
+            (file) => chunks[file].name === name
+        );
+        if (files.length !== 1) {
+            throw new Error(
+                `${tag}: expected one chunk named "${name}", found ${files.length}.`
+            );
+        }
+        const [target] = files;
+        if (!loaderImports.includes(target)) {
+            throw new Error(`${tag}: ${loader} does not import ${target}.`);
+        }
+        table[tag] = [target, ...preloadFilesFor(chunks, loader, target)];
+    }
+    return table;
 }
 
 /**

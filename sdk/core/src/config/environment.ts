@@ -76,32 +76,50 @@ function withoutTrailingSlash(origin: string): string {
  * must not take their page down.
  */
 function resolveEnvironment(env: FrakEnvironment): ResolvedEnvironment {
+    const resolved = parseEnvironment(env);
+    if (resolved) return resolved;
+
     if (typeof env === "string") {
-        // `Object.hasOwn`, not a truthiness probe: a bare index would resolve
-        // inherited keys ("constructor", "toString") to a non-environment.
-        if (Object.hasOwn(PRESETS, env)) {
-            return PRESETS[env as keyof typeof PRESETS];
-        }
         console.error(
             `[Frak SDK] Unknown env "${env}", falling back to production. Expected "prod", "dev", or { wallet, backend }.`
         );
-        return PRESETS.prod;
-    }
-
-    // A half-filled object would serialise into `fetch("undefined/user/…")`
-    // at request time, far from the cause.
-    if (!env?.wallet || !env?.backend) {
+    } else {
         console.error(
             "[Frak SDK] env must state both `wallet` and `backend` origins, falling back to production. Received:",
             env
         );
-        return PRESETS.prod;
     }
+    return PRESETS.prod;
+}
+
+function parseEnvironment(
+    env: FrakEnvironment
+): ResolvedEnvironment | undefined {
+    if (typeof env === "string") {
+        // `Object.hasOwn`, not a truthiness probe: a bare index would resolve
+        // inherited keys ("constructor", "toString") to a non-environment.
+        return Object.hasOwn(PRESETS, env)
+            ? PRESETS[env as keyof typeof PRESETS]
+            : undefined;
+    }
+
+    // A half-filled object would serialise into `fetch("undefined/user/…")`
+    // at request time, far from the cause.
+    if (!env?.wallet || !env?.backend) return undefined;
 
     return {
         wallet: withoutTrailingSlash(env.wallet),
         backend: withoutTrailingSlash(env.backend),
     };
+}
+
+/**
+ * Resolves a given `env` as {@link setEnvironment} does, without publishing or logging. With no `env`
+ * this is production, while `setEnvironment` keeps an environment an earlier SDK copy published:
+ * the two differ only when two SDK copies share a page.
+ */
+export function peekEnvironment(env?: FrakEnvironment): ResolvedEnvironment {
+    return (env && parseEnvironment(env)) || PRESETS.prod;
 }
 
 /**

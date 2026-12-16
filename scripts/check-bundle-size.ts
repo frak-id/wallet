@@ -47,6 +47,14 @@ export const BUDGETS: Budget[] = [
         buildCommand: BUILD_SDK,
     },
     {
+        label: "SDK components CDN shim",
+        dir: "sdk/components/cdn",
+        entry: { kind: "file", name: "components.js" },
+        maxGzipBytes: 2 * 1024,
+        why: "components.js runs before the loader arrives and ships in a classic script, so a dependency pulled into it costs every merchant page",
+        buildCommand: BUILD_SDK,
+    },
+    {
         label: "SDK components CDN loader",
         dir: "sdk/components/cdn",
         entry: { kind: "file", name: "loader.js" },

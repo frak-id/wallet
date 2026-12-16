@@ -54,9 +54,9 @@ class Frak_Sdk_Urls {
 	}
 
 	/**
-	 * `onerror` body for the pointer `<script>`: the pointer file is a single
-	 * `import()` statement, so a failed load executed nothing and the jsDelivr
-	 * shim can be loaded in its place without double-evaluating anything.
+	 * `onerror` body for the pointer `<script>`: a script that fails to load
+	 * never executes, so the jsDelivr shim can be loaded in its place without
+	 * double-evaluating anything.
 	 *
 	 * @return string
 	 */

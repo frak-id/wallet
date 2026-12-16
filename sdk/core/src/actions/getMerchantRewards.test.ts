@@ -141,4 +141,96 @@ describe("getMerchantRewards", () => {
         sdkConfigStore.clearCache();
         sdkConfigStore.reset();
     });
+
+    describe("a request the components.js shim already started", () => {
+        const URL =
+            "https://backend.frak.id/user/merchant/estimated-rewards?merchantId=merchant-1";
+
+        afterEach(() => {
+            delete window.__frakEarlyRequests;
+        });
+
+        function plant(response: Promise<Response>, startedAt = Date.now()) {
+            window.__frakEarlyRequests = new Map([
+                [URL, { response, startedAt }],
+            ]);
+        }
+
+        it("uses its response and sends no request of its own", async () => {
+            plant(
+                Promise.resolve(
+                    new Response(JSON.stringify({ rewards: REWARDS }))
+                )
+            );
+
+            const rewards = await getMerchantRewards(MERCHANT_ID);
+
+            expect(rewards).toEqual(REWARDS);
+            expect(fetchSpy).not.toHaveBeenCalled();
+            expect(
+                JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}").rewards
+            ).toEqual(REWARDS);
+        });
+
+        it("hands the response over once, then fetches normally", async () => {
+            plant(
+                Promise.resolve(
+                    new Response(JSON.stringify({ rewards: REWARDS }))
+                )
+            );
+            await getMerchantRewards(MERCHANT_ID);
+            clearAllCache();
+            localStorage.clear();
+
+            await getMerchantRewards(MERCHANT_ID);
+
+            expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(URL);
+        });
+
+        it("fails like an own request when the early one rejects", async () => {
+            plant(Promise.reject(new TypeError("Failed to fetch")));
+
+            await expect(getMerchantRewards(MERCHANT_ID)).rejects.toThrow(
+                "Failed to fetch"
+            );
+            expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        it("fails like an own request when the early one answers an error", async () => {
+            plant(Promise.resolve(new Response("{}", { status: 500 })));
+
+            await expect(getMerchantRewards(MERCHANT_ID)).rejects.toThrow(
+                "500"
+            );
+            expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+        });
+
+        it("ignores one older than 30 s and fetches itself", async () => {
+            plant(
+                Promise.resolve(new Response(JSON.stringify({ rewards: [] }))),
+                Date.now() - 30_000
+            );
+
+            await getMerchantRewards(MERCHANT_ID);
+
+            expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(URL);
+        });
+
+        it("ignores a request planted for another URL", async () => {
+            window.__frakEarlyRequests = new Map([
+                [
+                    URL.replace("merchant-1", "merchant-2"),
+                    {
+                        response: Promise.resolve(new Response("{}")),
+                        startedAt: Date.now(),
+                    },
+                ],
+            ]);
+
+            await getMerchantRewards(MERCHANT_ID);
+
+            expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(URL);
+        });
+    });
 });

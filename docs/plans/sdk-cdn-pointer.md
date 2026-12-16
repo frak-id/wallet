@@ -3,8 +3,8 @@
 ## What ships in this PR
 
 A stable, first-party URL — `https://sdk.frak.id/components.js` (prod) /
-`https://sdk-dev.frak.id/components.js` (dev) — serving the same one-line
-shim `sdk/components/cdn/components.js` builds, which pins one exact jsDelivr
+`https://sdk-dev.frak.id/components.js` (dev) — serving the shim
+`sdk/components/cdn/components.js` builds, which pins one exact jsDelivr
 version (`@frak-labs/components@<version>/cdn/loader.js`). It is an S3
 object behind a CloudFront `sst.aws.Router`, with `Cache-Control: public,
 max-age=300, stale-if-error=604800` — a release reaches merchants within
@@ -51,10 +51,9 @@ with an `onerror` fallback and asymmetric preconnects:
 ></script>
 ```
 
-The pointer file is a single `import()` statement, so a failed load executed
-nothing — the fallback replaces it wholesale without double-evaluating
-anything. The `crossorigin` asymmetry is deliberate: the pointer's own fetch
-is no-cors, so its preconnect must not carry `crossorigin`, while the
+A script that fails to load never executes, so the fallback replaces the
+pointer wholesale without double-evaluating anything. The `crossorigin`
+asymmetry is deliberate: the pointer's own fetch is no-cors, so its preconnect must not carry `crossorigin`, while the
 fallback's `import()` is a CORS-mode module fetch, so jsDelivr's must — the
 browser only reuses a preconnected socket when the credentials mode matches.
 
@@ -102,6 +101,22 @@ object versions (`versioning: true`) as a last resort. Independently, every
 integration's `onerror` fallback covers the pointer being unreachable at all
 (CloudFront/S3 outage, DNS) by loading jsDelivr's floating tag instead.
 
+The pin moves only `sdk.frak.id`. A page that loads jsDelivr's floating tag
+itself follows npm's `latest` dist-tag instead, and so does the `onerror`
+fallback. At least one live merchant loads the bare
+`cdn.jsdelivr.net/npm/@frak-labs/components` (checked 2026-12-16). To roll
+those pages back as well, move the tag (needs publish rights on the
+package) and purge the two paths `release.yml` purges for it:
+
+```bash
+npm dist-tag add @frak-labs/components@1.7.1 latest
+curl https://purge.jsdelivr.net/npm/@frak-labs/components
+curl https://purge.jsdelivr.net/npm/@frak-labs/components@latest/cdn/components.js
+```
+
+jsDelivr serves the floating tag with `max-age=604800`, so a browser that
+already holds the file can keep it for up to 7 days after the purge.
+
 ## Residual risks
 
 - Verified before merge (2026-09-18): the `frak.id` hosted zone lives in
@@ -147,9 +162,9 @@ metafield, so nothing per shop lives on the CDN.
   up the current file. On every other run on `main`, the `ambassador-page`
   job runs after the release job and deploys `sdk-pointer` with
   `SDK_POINTER_VERSION` set to the version `sdk.frak.id/components.js`
-  serves at that moment (parsed from the shim; the job fails if it cannot
-  be parsed), so the SDK pointer never moves. It keys on the repo state,
-  not on a per-push diff, so a run cancelled by a newer push cannot lose a
+  serves at that moment (parsed from `sdk.frak.id/loader.js`, the re-export
+  of that version's loader; the job fails if it cannot be parsed), so the
+  SDK pointer never moves. It keys on the repo state, not on a per-push diff, so a run cancelled by a newer push cannot lose a
   page change; an unchanged file is a no-op deploy and its purge is keyed
   on the file hash.
 - **Deploy order**: the stack first (`curl -I

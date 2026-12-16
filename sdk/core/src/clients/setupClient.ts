@@ -1,11 +1,11 @@
 import { fetchRewardsEntry } from "../actions/getMerchantRewards";
 import { createIFrameFrakClient } from "../clients";
+import { knownMerchantId } from "../config/earlyRequests";
 import { setEnvironment } from "../config/environment";
 import { loadCachedConfig } from "../config/loadCachedConfig";
 import { sdkConfigStore } from "../config/sdkConfigStore";
 import type { FrakClient, FrakWalletSdkConfig, Language } from "../types";
 import { createIframe, getSupportedCurrency } from "../utils";
-import { isUuid } from "../utils/uuid";
 
 /**
  * Directly setup the Frak client with an iframe
@@ -79,9 +79,7 @@ function prefetchRewards(
     lang?: Language,
     pageMerchantId?: string
 ): void {
-    const known =
-        sdkConfigStore.getMerchantId() ??
-        (isUuid(pageMerchantId) ? pageMerchantId : undefined);
+    const known = knownMerchantId(sdkConfigStore.getConfig(), pageMerchantId);
     const merchantId = known
         ? Promise.resolve(known)
         : sdkConfigStore.resolve(domain, lang).then((c) => c?.merchantId);

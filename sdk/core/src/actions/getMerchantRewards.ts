@@ -1,38 +1,23 @@
+import {
+    REWARDS_TTL_MS,
+    type RewardsEntry,
+    readFreshRewards,
+    rewardsUrl,
+    storeRewards,
+    takeEarlyRequest,
+} from "../config/earlyRequests";
 import { getBackendUrl } from "../config/environment";
 import { sdkConfigStore } from "../config/sdkConfigStore";
 import type { MerchantReward } from "../types";
 import { withCache } from "../utils/cache";
 
-/** @ignore */
-export type RewardsEntry = { rewards: MerchantReward[]; fetchedAt: number };
-
-/** The listener's `staleTime` for the same query. */
-const REWARDS_TTL_MS = 5 * 60 * 1000;
-const STORAGE_PREFIX = "frak-rewards:";
-
-function readStored(merchantId: string): RewardsEntry | undefined {
-    try {
-        const raw = localStorage.getItem(STORAGE_PREFIX + merchantId);
-        const entry: RewardsEntry | null = raw ? JSON.parse(raw) : null;
-        if (
-            entry &&
-            Array.isArray(entry.rewards) &&
-            Date.now() - entry.fetchedAt < REWARDS_TTL_MS
-        ) {
-            return entry;
-        }
-    } catch {}
-    return undefined;
-}
-
 async function fetchEntry(merchantId: string): Promise<RewardsEntry> {
-    const stored = readStored(merchantId);
+    const stored = readFreshRewards(merchantId);
     if (stored) return stored;
 
     // No credentials and no custom header: a simple CORS GET, so no preflight.
-    const response = await fetch(
-        `${getBackendUrl()}/user/merchant/estimated-rewards?merchantId=${encodeURIComponent(merchantId)}`
-    );
+    const url = rewardsUrl(getBackendUrl(), merchantId);
+    const response = await (takeEarlyRequest(url) ?? fetch(url));
     if (!response.ok) {
         throw new Error(`Estimated rewards failed: ${response.status}`);
     }
@@ -42,12 +27,7 @@ async function fetchEntry(merchantId: string): Promise<RewardsEntry> {
     }
 
     const entry = { rewards: data.rewards, fetchedAt: Date.now() };
-    try {
-        localStorage.setItem(
-            STORAGE_PREFIX + merchantId,
-            JSON.stringify(entry)
-        );
-    } catch {}
+    storeRewards(merchantId, entry);
     return entry;
 }
 

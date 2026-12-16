@@ -1,4 +1,5 @@
 export { getClientId, getClientIdAsync } from "./clientId";
+export { startEarlyRequests } from "./earlyRequests";
 export {
     getBackendUrl,
     getEnvironment,
