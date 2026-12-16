@@ -70,8 +70,12 @@ import { PromotionOrchestrator } from "./promotion";
 import { RewardHistoryOrchestrator } from "./RewardHistoryOrchestrator";
 import { RewardLifecycleOrchestrator } from "./RewardLifecycleOrchestrator";
 import { ReferralCodeRedemptionOrchestrator } from "./referral-code";
-import { InteractionContextBuilder } from "./reward";
+import {
+    InteractionContextBuilder,
+    SubscriptionPlanOrchestrator,
+} from "./reward";
 import { SettlementOrchestrator } from "./SettlementOrchestrator";
+import { SubscriptionResolutionOrchestrator } from "./SubscriptionResolutionOrchestrator";
 import { TakeAdsIngestionOrchestrator } from "./TakeAdsIngestionOrchestrator";
 import { WebhookResolverOrchestrator } from "./WebhookResolverOrchestrator";
 
@@ -108,7 +112,8 @@ const identityMergeService = new IdentityMergeService(
     AttributionContext.repositories.referralLink,
     IdentityContext.repositories.identity,
     MerchantContext.repositories.merchant,
-    new PostHogPersonLinker(getPostHog())
+    new PostHogPersonLinker(getPostHog()),
+    RewardsContext.repositories.interactionLog
 );
 
 const identityOrchestrator = new IdentityOrchestrator(
@@ -138,6 +143,16 @@ const promotionOrchestrator = new PromotionOrchestrator(
     CampaignContext.services.estimatedReward
 );
 
+const subscriptionPlanOrchestrator = new SubscriptionPlanOrchestrator(
+    RewardsContext.repositories.assetLog,
+    RewardsContext.repositories.interactionLog,
+    CampaignContext.repositories.campaignRule,
+    MerchantContext.repositories.merchant,
+    CampaignContext.services.rewardCalculator,
+    identityOrchestrator,
+    pricingRepository
+);
+
 const batchRewardOrchestrator = new BatchRewardOrchestrator(
     RewardsContext.repositories.interactionLog,
     RewardsContext.repositories.assetLog,
@@ -147,11 +162,14 @@ const batchRewardOrchestrator = new BatchRewardOrchestrator(
     interactionContextBuilder,
     MerchantContext.repositories.merchant,
     CampaignContext.repositories.campaignRule,
-    promotionOrchestrator
+    promotionOrchestrator,
+    subscriptionPlanOrchestrator,
+    PurchasesContext.repositories.purchase
 );
 
 const purchaseInteractionCreator = new PurchaseInteractionCreator(
-    RewardsContext.repositories.interactionLog
+    RewardsContext.repositories.interactionLog,
+    PurchasesContext.repositories.purchase
 );
 
 const purchaseLinkingOrchestrator = new PurchaseLinkingOrchestrator(
@@ -165,7 +183,8 @@ const rewardLifecycleOrchestrator = new RewardLifecycleOrchestrator(
     RewardsContext.repositories.assetLog,
     RewardsContext.repositories.interactionLog,
     CampaignContext.repositories.campaignRule,
-    PromotionContext.repositories.promotion
+    PromotionContext.repositories.promotion,
+    subscriptionPlanOrchestrator
 );
 
 const purchaseWebhookOrchestrator = new PurchaseWebhookOrchestrator(
@@ -175,6 +194,15 @@ const purchaseWebhookOrchestrator = new PurchaseWebhookOrchestrator(
     identityOrchestrator,
     rewardLifecycleOrchestrator
 );
+
+const subscriptionResolutionOrchestrator =
+    new SubscriptionResolutionOrchestrator(
+        PurchasesContext.repositories.purchase,
+        PurchasesContext.services.subscriptionConnection,
+        RewardsContext.repositories.interactionLog,
+        purchaseInteractionCreator,
+        RewardsContext.repositories.assetLog
+    );
 
 const takeAdsIngestionOrchestrator = new TakeAdsIngestionOrchestrator(
     AffiliateContext.repositories.affiliateAttribution,
@@ -208,7 +236,8 @@ const rewardHistoryOrchestrator = new RewardHistoryOrchestrator(
     pricingRepository,
     RewardsContext.services.rewardHistory,
     AttributionContext.repositories.referralLink,
-    RewardsContext.repositories.interactionLog
+    RewardsContext.repositories.interactionLog,
+    CampaignContext.repositories.campaignRule
 );
 
 const campaignStatsOrchestrator = new CampaignStatsOrchestrator(
@@ -403,6 +432,8 @@ export namespace OrchestrationContext {
         purchaseLinking: purchaseLinkingOrchestrator,
         purchaseWebhook: purchaseWebhookOrchestrator,
         rewardLifecycle: rewardLifecycleOrchestrator,
+        subscriptionPlan: subscriptionPlanOrchestrator,
+        subscriptionResolution: subscriptionResolutionOrchestrator,
         rewardHistory: rewardHistoryOrchestrator,
         settlement: settlementOrchestrator,
         webhookResolver: webhookResolverOrchestrator,

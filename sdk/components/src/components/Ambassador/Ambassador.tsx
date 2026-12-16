@@ -1,6 +1,6 @@
 import { trackEvent } from "@frak-labs/core-sdk";
 import { getInstallUrl } from "@frak-labs/core-sdk/actions";
-import { applyRewardPlaceholder } from "@frak-labs/core-sdk/rewards";
+import { parseRewardKind } from "@frak-labs/core-sdk/rewards";
 import {
     useCallback,
     useEffect,
@@ -16,6 +16,7 @@ import { useLang } from "@/hooks/useLang";
 import { useLightDomStyles } from "@/hooks/useLightDomStyles";
 import { useReward } from "@/hooks/useReward";
 import { type AmbassadorCopy, ambassadorCopy } from "@/i18n/ambassador";
+import { fillRewardPlaceholder } from "@/rewards/placeholder";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import {
     cssSource,
@@ -135,6 +136,22 @@ function usableOverride(
     return amount || !prop.includes("{REWARD}") ? prop : undefined;
 }
 
+/** The caption and lede under the reward heading: a plan is not paid per sale, so it promises no "no cap". */
+function rewardNotesDefaults(
+    defaults: AmbassadorCopy,
+    isPlan: boolean
+): { estimateCaption: string; lede: string } {
+    return isPlan
+        ? {
+              estimateCaption: defaults.rewardEstimateCaptionPlan,
+              lede: defaults.rewardLedePlan,
+          }
+        : {
+              estimateCaption: defaults.rewardEstimateCaption,
+              lede: defaults.rewardLede,
+          };
+}
+
 /**
  * Splits the reward heading around its amount slot so the `h2` always renders
  * as one self-contained sentence: amount token in a span when a reward
@@ -145,11 +162,13 @@ function resolveRewardHeading(
     prop: string | undefined,
     fallbackLabel: string,
     reward: string | undefined,
-    brand: string
+    brand: string,
+    isPlan: boolean
 ): RewardHeading {
     const brandize = (text: string) => text.replaceAll("{BRAND}", () => brand);
-    const [rewardBefore = "", rewardAfter = ""] =
-        defaults.rewardHeadingReward.split("{REWARD}");
+    const [rewardBefore = "", rewardAfter = ""] = (
+        isPlan ? defaults.rewardHeadingRewardPlan : defaults.rewardHeadingReward
+    ).split("{REWARD}");
     const fallbackStart = defaults.rewardHeadingNoReward.indexOf(
         defaults.rewardFallbackLabel
     );
@@ -157,7 +176,7 @@ function resolveRewardHeading(
     if (override) {
         return {
             kind: "override",
-            text: brandize(applyRewardPlaceholder(override, reward)),
+            text: brandize(fillRewardPlaceholder(override, reward)),
         };
     }
     if (reward) {
@@ -197,7 +216,7 @@ function resolveFaq5Answer(
     const answer = usableOverride(dashboardAnswer, reward);
     return answer === undefined
         ? undefined
-        : brandize(applyRewardPlaceholder(answer, reward));
+        : brandize(fillRewardPlaceholder(answer, reward));
 }
 
 /** Closed gate means no pill; a `{REWARD}` override without a figure falls back to the words. */
@@ -212,10 +231,10 @@ function resolveHeroPill(
     const brandize = (text: string) => text.replaceAll("{BRAND}", () => brand);
     const override = usableOverride(prop, refereeReward);
     if (override) {
-        return brandize(applyRewardPlaceholder(override, refereeReward));
+        return brandize(fillRewardPlaceholder(override, refereeReward));
     }
     return refereeReward
-        ? applyRewardPlaceholder(defaults.heroRewardRefereePill, refereeReward)
+        ? fillRewardPlaceholder(defaults.heroRewardRefereePill, refereeReward)
         : defaults.heroRewardRefereePillNoReward;
 }
 
@@ -270,6 +289,7 @@ export function Ambassador(props: AmbassadorProps) {
 function AmbassadorPage({
     merchantId: propMerchantId,
     classname = "",
+    rewardKind,
     heroTitle: propHeroTitle,
     heroEyebrow: propHeroEyebrow,
     heroLede: propHeroLede,
@@ -356,16 +376,29 @@ function AmbassadorPage({
     );
 
     // The page recruits every visitor, so the headline amount is always the referrer side.
-    const { reward, promotion } = useReward(
+    const resolvedRewardKind = parseRewardKind(rewardKind);
+    const {
+        reward,
+        plan: isPlan,
+        promotion,
+    } = useReward(
         shouldRender,
         undefined,
-        "referrer"
+        "referrer",
+        undefined,
+        resolvedRewardKind
     );
     // One referee gate for every friend-benefit surface; closed while pending or on failure.
-    const { reward: refereeReward, hasReward: hasRefereeReward } = useReward(
+    const {
+        reward: refereeReward,
+        plan: isRefereePlan,
+        hasReward: hasRefereeReward,
+    } = useReward(
         shouldRender,
         undefined,
-        "referee"
+        "referee",
+        undefined,
+        resolvedRewardKind
     );
 
     const { summary, claimReward } = useMyRewards(isClientReady);
@@ -382,9 +415,17 @@ function AmbassadorPage({
     // A merchant image URL can go stale; a collapsed frame beats a broken icon.
     const [failedHeroUrl, setFailedHeroUrl] = useState<string>();
 
+    // A link built for another merchant or reward kind advertises their reward.
+    useEffect(() => {
+        setInstallUrl(undefined);
+    }, [propMerchantId, resolvedRewardKind]);
+
     useEffect(() => {
         let cancelled = false;
-        getInstallUrl({ merchantId: propMerchantId })
+        getInstallUrl({
+            merchantId: propMerchantId,
+            rewardKind: resolvedRewardKind,
+        })
             .then((url) => {
                 if (!cancelled) setInstallUrl(url);
             })
@@ -392,7 +433,7 @@ function AmbassadorPage({
         return () => {
             cancelled = true;
         };
-    }, [propMerchantId, isClientReady]);
+    }, [propMerchantId, isClientReady, resolvedRewardKind]);
 
     const trackedImpressionRef = useRef(false);
 
@@ -407,18 +448,21 @@ function AmbassadorPage({
 
     const handleShare = useCallback(() => {
         if (!isClientReady) return;
-        openSharingPage("ambassador");
-    }, [isClientReady]);
+        openSharingPage("ambassador", undefined, undefined, {
+            rewardKind: resolvedRewardKind,
+        });
+    }, [isClientReady, resolvedRewardKind]);
 
     const brand = resolveBrandName();
 
     const texts = useMemo(() => {
         const defaults = ambassadorCopy[lang];
+        const rewardNotes = rewardNotesDefaults(defaults, isPlan);
         const brandize = (text: string) =>
             text.replaceAll("{BRAND}", () => brand);
         const resolve = (prop: string | undefined, fallback: string) =>
             brandize(
-                applyRewardPlaceholder(
+                fillRewardPlaceholder(
                     usableOverride(prop, reward) ?? fallback,
                     reward
                 )
@@ -435,7 +479,8 @@ function AmbassadorPage({
             propRewardHeading,
             fallbackLabel,
             reward,
-            brand
+            brand,
+            isPlan
         );
 
         const heroPillText = resolveHeroPill(
@@ -448,7 +493,7 @@ function AmbassadorPage({
         // Friend slots fill {REWARD} with the referee amount instead.
         const resolveFriend = (prop: string | undefined, fallback: string) =>
             brandize(
-                applyRewardPlaceholder(
+                fillRewardPlaceholder(
                     usableOverride(prop, refereeReward) ?? fallback,
                     refereeReward
                 )
@@ -499,7 +544,9 @@ function AmbassadorPage({
                 amount: heroAmountText,
                 description: resolve(
                     propWinWinCard1Description,
-                    defaults.winWinCard1Description
+                    isPlan
+                        ? defaults.winWinCard1DescriptionPlan
+                        : defaults.winWinCard1Description
                 ),
             },
             {
@@ -507,7 +554,9 @@ function AmbassadorPage({
                 amount: refereeReward ?? fallbackLabel,
                 description: resolveFriend(
                     propWinWinCard2Description,
-                    defaults.winWinCard2Description
+                    isRefereePlan
+                        ? defaults.winWinCard2DescriptionPlan
+                        : defaults.winWinCard2Description
                 ),
             },
         ];
@@ -540,7 +589,11 @@ function AmbassadorPage({
             heroTitle: resolve(propHeroTitle, defaults.heroHeadline),
             heroLede: resolve(
                 propHeroLede,
-                reward ? defaults.heroLedeReward : defaults.heroLede
+                reward
+                    ? isPlan
+                        ? defaults.heroLedeRewardPlan
+                        : defaults.heroLedeReward
+                    : defaults.heroLede
             ),
             heroCtaLabel: resolve(propHeroCtaLabel, defaults.heroCtaLabel),
             heroFacesCaption: resolve(
@@ -550,7 +603,9 @@ function AmbassadorPage({
             heroImageAlt: resolve(propHeroImageAlt, defaults.heroImageAlt),
             heroRewardCaption: resolve(
                 propHeroRewardCaption,
-                defaults.heroRewardCaption
+                isPlan
+                    ? defaults.heroRewardCaptionPlan
+                    : defaults.heroRewardCaption
             ),
             heroAmount: heroAmountText,
             heroPill: heroPillText,
@@ -558,9 +613,9 @@ function AmbassadorPage({
             rewardHeading: rewardHeadingResolved,
             rewardEstimateCaption: resolve(
                 propRewardEstimateCaption,
-                defaults.rewardEstimateCaption
+                rewardNotes.estimateCaption
             ),
-            rewardLede: resolve(propRewardLede, defaults.rewardLede),
+            rewardLede: resolve(propRewardLede, rewardNotes.lede),
             rewardCtaLabel: resolve(
                 propRewardCtaLabel,
                 defaults.rewardCtaLabel
@@ -648,7 +703,9 @@ function AmbassadorPage({
     }, [
         lang,
         reward,
+        isPlan,
         refereeReward,
+        isRefereePlan,
         hasRefereeReward,
         brand,
         claimReward,

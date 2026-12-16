@@ -35,6 +35,22 @@ export const SCENARIOS = [
     ["ambassador-draft", "/app/ambassador", { status: "draft" }],
     ["settings", "/app/settings", {}],
     ["settings-incomplete", "/app/settings", { onboarding: "2" }],
+    ["settings-subscription-none", "/app/settings", { subscription: "none" }],
+    [
+        "settings-subscription-connected",
+        "/app/settings",
+        { subscription: "connected" },
+    ],
+    [
+        "settings-subscription-rejected",
+        "/app/settings",
+        { subscription: "rejected" },
+    ],
+    [
+        "settings-subscription-unavailable",
+        "/app/settings",
+        { subscription: "unavailable" },
+    ],
     ["app-error", "/app/error", {}],
     ["purchase-confirmed", "/purchase", { state: "confirmed" }],
     ["purchase-pending", "/purchase", { state: "pending" }],

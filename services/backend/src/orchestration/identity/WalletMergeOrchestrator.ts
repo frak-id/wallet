@@ -1,4 +1,4 @@
-import { db, log } from "@backend-infrastructure";
+import { db, eventEmitter, log } from "@backend-infrastructure";
 import { HttpError } from "@backend-utils";
 import { buildMergeConsentChallengeSlots } from "@frak-labs/app-essentials";
 import { currentChainId } from "@frak-labs/app-essentials/blockchain";
@@ -323,6 +323,10 @@ export class WalletMergeOrchestrator {
         this.identityMergeService.invalidateMerchantCaches(
             mergeResult.affectedMerchantIds
         );
+        if (mergeResult.reopenedPlanCheckouts > 0) {
+            eventEmitter.emit("newInteraction");
+        }
+
         log.info(
             {
                 chainId: currentChainId,

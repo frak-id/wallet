@@ -41,7 +41,64 @@ describe("getStep2Context", () => {
     });
 });
 
+describe("getStep2Context for a plan", () => {
+    it.each([
+        [false, undefined, "plan"],
+        [false, "10 €", "plan_min"],
+        [true, undefined, "plan_product"],
+        [true, "10 €", "plan_min_product"],
+    ] as const)(
+        "keeps the plan next to scope %s and minimum %s",
+        (scoped, min, expected) => {
+            expect(getStep2Context(scoped, min, true)).toBe(expected);
+        }
+    );
+});
+
 describe("Steps", () => {
+    const plan = { steps: [{ from: 1, to: 3 }] };
+
+    it("keeps the minimum purchase on a plan's description", () => {
+        render(
+            <Steps
+                reward={ready({
+                    breakdown: { plan },
+                    minPurchaseAmount: "25 €",
+                })}
+                t={t}
+            />
+        );
+
+        expect(
+            screen.getByText("Earn as the subscription continues.")
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                "Your reward is spread over the subscription: the first one comes with the first payment of at least 25 €, the next ones as it continues."
+            )
+        ).toBeInTheDocument();
+    });
+
+    it("keeps the product scope on a plan's title and description", () => {
+        render(
+            <Steps
+                reward={ready({ breakdown: { plan }, isProductScoped: true })}
+                t={t}
+            />
+        );
+
+        expect(
+            screen.getByText(
+                "Earn as a subscription to selected products continues."
+            )
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                "Your reward is spread over a qualifying subscription: the first one comes with the first payment, the next ones as it continues."
+            )
+        ).toBeInTheDocument();
+    });
+
     it("renders a title and a description per step, from separate keys", () => {
         render(<Steps reward={{ status: "loading" }} t={t} />);
 

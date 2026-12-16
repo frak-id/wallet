@@ -1,10 +1,12 @@
 import { Badge } from "@frak-labs/design-system/components/Badge";
 import { Inline } from "@frak-labs/design-system/components/Inline";
 import { ClockIcon } from "@frak-labs/design-system/icons";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { InstructionList } from "@/module/common/component/InstructionList";
 import type { CampaignView } from "../../campaignView";
-import type { RewardOffer } from "../../rewardOffer";
+import { planAmount } from "../../planAmount";
+import type { RewardOffer, ShareOffer } from "../../rewardOffer";
 import * as styles from "./index.css";
 import { PromotionNotice } from "./PromotionNotice";
 import { RewardList } from "./RewardList";
@@ -51,12 +53,13 @@ export function CampaignInfoSection({
                         description: t("explorer.detail.step1Description"),
                     },
                     {
-                        title: t("explorer.detail.step2Title", {
-                            amount: offer.share?.amount ?? "",
-                        }),
-                        description: t("explorer.detail.step2Description", {
-                            name: merchantName,
-                        }),
+                        title: step2Title(t, offer.share),
+                        description: t(
+                            view?.isPlan
+                                ? "explorer.detail.step2DescriptionPlan"
+                                : "explorer.detail.step2Description",
+                            { name: merchantName }
+                        ),
                     },
                     {
                         title: t("explorer.detail.step3Title"),
@@ -66,4 +69,13 @@ export function CampaignInfoSection({
             />
         </>
     );
+}
+
+function step2Title(t: TFunction, share: ShareOffer | undefined): string {
+    const amount = share?.amount ?? "";
+    if (!share?.isPlan) return t("explorer.detail.step2Title", { amount });
+    const figure = { amount: planAmount(t, amount, share, true) };
+    return share.percent
+        ? t("explorer.detail.step2TitlePlanPercent", figure)
+        : t("explorer.detail.step2TitlePlan", figure);
 }

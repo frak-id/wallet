@@ -63,6 +63,57 @@ describe("buildInstallUrl same-origin", () => {
     });
 });
 
+describe("buildInstallUrl rewardKind", () => {
+    test("carries the reward kind as a search param", () => {
+        expect(
+            buildInstallUrl({
+                merchantId: "merchant-1",
+                clientId: "client-1",
+                rewardKind: "subscription",
+            })
+        ).toBe("/install?m=merchant-1&a=client-1&rewardKind=subscription");
+    });
+
+    test("drops a reward kind that is not subscription or purchase", () => {
+        expect(
+            buildInstallUrl({
+                merchantId: "merchant-1",
+                clientId: "client-1",
+                rewardKind: "all&x=1" as never,
+            })
+        ).toBe("/install?m=merchant-1&a=client-1");
+    });
+
+    test("leaves it out when unset", () => {
+        expect(
+            buildInstallUrl({ merchantId: "merchant-1", clientId: "client-1" })
+        ).not.toContain("rewardKind");
+    });
+
+    test("carries the interaction the surface picked its reward for", () => {
+        expect(
+            buildInstallUrl({
+                merchantId: "merchant-1",
+                clientId: "client-1",
+                rewardKind: "subscription",
+                targetInteraction: "purchase",
+            })
+        ).toBe(
+            "/install?m=merchant-1&a=client-1&rewardKind=subscription&interaction=purchase"
+        );
+    });
+
+    test("drops an interaction that is not a known key", () => {
+        expect(
+            buildInstallUrl({
+                merchantId: "merchant-1",
+                clientId: "client-1",
+                targetInteraction: "anything&x=1" as never,
+            })
+        ).toBe("/install?m=merchant-1&a=client-1");
+    });
+});
+
 describe("buildInstallUrl checkoutToken", () => {
     test("builds a token-only URL when there is no clientId", () => {
         expect(

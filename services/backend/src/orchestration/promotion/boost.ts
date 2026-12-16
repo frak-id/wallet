@@ -74,10 +74,15 @@ export function boostEstimatedReward(
 /**
  * Boosts the sides `promotion` covers and keeps their unboosted rewards under
  * `promotion.regular`; an item with no boosted side is returned untouched.
+ * A plan is returned untouched too: its steps are held when created, so no boost pays them.
  */
 export function applyPromotionToItem<
-    T extends Pick<EstimatedRewardItem, "referrer" | "referee" | "promotion">,
+    T extends Pick<
+        EstimatedRewardItem,
+        "referrer" | "referee" | "promotion" | "subscription"
+    >,
 >(item: T, promotion: PromotionSelect): T {
+    if (item.subscription) return item;
     const covered = (recipient: "referrer" | "referee") =>
         boostsRecipient(promotion, recipient) ? item[recipient] : undefined;
     const regular = {

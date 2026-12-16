@@ -4,6 +4,7 @@ import { useReferralStatus } from "@frak-labs/wallet-shared";
 import { useMemo } from "react";
 import { addRewards } from "./addRewards";
 import type { CampaignPromotion, CampaignView } from "./campaignView";
+import type { PlanWording } from "./planAmount";
 
 type ReferralStatusSlice = {
     merchantReferrer: object | null;
@@ -11,23 +12,25 @@ type ReferralStatusSlice = {
     frakReferral: { claimedMerchantIds: readonly string[] } | null;
 };
 
-export type PurchaseOffer =
-    | {
-          /** One-time Frak welcome bonus, paid on top of the referee cashback when there is one. */
-          source: "welcome";
-          welcomeBonus: EstimatedReward;
-          cashback?: EstimatedReward;
-          /** The sum when cashback + bonus add up exactly; otherwise both, spelled out. */
-          amount: string;
-      }
-    | {
-          /** `friend`: a person referred this user, through a merchant or a cross-merchant link. */
-          source: "friend" | "standard";
-          cashback: EstimatedReward;
-          amount: string;
-      };
+export type PurchaseOffer = PlanWording &
+    (
+        | {
+              /** One-time Frak welcome bonus, paid on top of the referee cashback when there is one. */
+              source: "welcome";
+              welcomeBonus: EstimatedReward;
+              cashback?: EstimatedReward;
+              /** The sum when cashback + bonus add up exactly; otherwise both, spelled out. */
+              amount: string;
+          }
+        | {
+              /** `friend`: a person referred this user, through a merchant or a cross-merchant link. */
+              source: "friend" | "standard";
+              cashback: EstimatedReward;
+              amount: string;
+          }
+    );
 
-export type ShareOffer = {
+export type ShareOffer = PlanWording & {
     amount: string;
 };
 
@@ -93,9 +96,14 @@ export function buildRewardOffer(
         regular: buildRewardOffer(view.promotion.regular, status, merchantId),
     };
     return {
-        purchase: buildPurchase(cashback, welcomeBonus, status),
+        purchase: view.isPlan
+            ? planPurchase(cashback, view, status)
+            : buildPurchase(cashback, welcomeBonus, status),
         share: view.headlineReferrerReward
-            ? { amount: view.headlineReferrerReward }
+            ? {
+                  amount: view.headlineReferrerReward,
+                  ...headlinePlanWording(view),
+              }
             : undefined,
         promotion,
     };
@@ -113,6 +121,42 @@ function buildPurchase(
         source: hasFriendReferrer(status) ? "friend" : "standard",
         cashback,
         amount,
+    };
+}
+
+/** A plan pays no welcome bonus; its figure is the plan's, not the first step's. */
+function planPurchase(
+    cashback: EstimatedReward | undefined,
+    view: CampaignView,
+    status: ReferralStatusSlice | undefined
+): PurchaseOffer | undefined {
+    const amount = view.refereePlanReward;
+    if (!cashback || !amount) return undefined;
+    return {
+        source: hasFriendReferrer(status) ? "friend" : "standard",
+        cashback,
+        amount,
+        ...refereePlanWording(view),
+    };
+}
+
+function refereePlanWording(view: CampaignView): PlanWording {
+    if (!view.isPlan) return {};
+    return {
+        isPlan: true,
+        upTo: view.refereePlanUpTo || undefined,
+        from: view.refereePlanFrom || undefined,
+        percent: view.refereePlanPercent || undefined,
+    };
+}
+
+function headlinePlanWording(view: CampaignView): PlanWording {
+    if (!view.isPlan) return {};
+    return {
+        isPlan: true,
+        upTo: view.headlineUpTo || undefined,
+        from: view.headlineFrom || undefined,
+        percent: view.headlinePercent || undefined,
     };
 }
 

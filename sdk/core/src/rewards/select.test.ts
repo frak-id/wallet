@@ -60,6 +60,8 @@ type BestRewardFixture = {
         lockupDurationDays: number | null;
         isProductScoped: boolean;
         matchedProductIds: (string | undefined)[] | null;
+        upTo: boolean;
+        from: boolean;
     } | null;
 };
 
@@ -173,6 +175,8 @@ describe("reward selection golden fixtures", () => {
                 fixture.best.lockupDurationDays
             );
             expect(best?.isProductScoped).toBe(fixture.best.isProductScoped);
+            expect(best?.upTo === true).toBe(fixture.best.upTo);
+            expect(best?.from === true).toBe(fixture.best.from);
             expect(
                 best?.matchedProducts?.map((product) => product.productId) ??
                     null

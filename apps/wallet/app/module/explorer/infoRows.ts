@@ -8,10 +8,20 @@ export type InfoRowModel = {
 };
 
 export function infoRows(view: CampaignView, t: TFunction): InfoRowModel[] {
+    const isPlan = view.subscription !== undefined;
     const availability =
         view.isImmediate || view.pendingDays == null
-            ? t("explorer.detail.immediate")
-            : t("explorer.detail.pendingDays", { count: view.pendingDays });
+            ? t(
+                  isPlan
+                      ? "explorer.detail.plan.availabilityImmediate"
+                      : "explorer.detail.immediate"
+              )
+            : t(
+                  isPlan
+                      ? "explorer.detail.plan.availabilityPendingDays"
+                      : "explorer.detail.pendingDays",
+                  { count: view.pendingDays }
+              );
     const rows: (InfoRowModel | undefined)[] = [
         view.daysRemaining != null && view.formattedEndDate
             ? {
@@ -30,7 +40,11 @@ export function infoRows(view: CampaignView, t: TFunction): InfoRowModel[] {
         view.minPurchaseDisplay
             ? {
                   kind: "minPurchase",
-                  label: t("explorer.detail.minPurchase"),
+                  label: t(
+                      isPlan
+                          ? "explorer.detail.plan.minPurchase"
+                          : "explorer.detail.minPurchase"
+                  ),
                   value: view.minPurchaseDisplay,
               }
             : undefined,

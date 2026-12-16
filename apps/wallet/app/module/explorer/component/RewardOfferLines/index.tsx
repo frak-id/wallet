@@ -1,7 +1,8 @@
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { useTranslation } from "react-i18next";
-import type { RewardOffer } from "../../rewardOffer";
+import { planAmount } from "../../planAmount";
+import type { PurchaseOffer, RewardOffer, ShareOffer } from "../../rewardOffer";
 import * as styles from "./index.css";
 
 type RewardOfferLinesProps = {
@@ -44,7 +45,9 @@ export function RewardOfferLines({
         <Stack space="xxs">
             {purchase && (
                 <Text variant={size} weight="medium" color="success">
-                    {t("explorer.offer.purchase", { amount: purchase.amount })}
+                    {t(purchaseKey(purchase), {
+                        amount: planAmount(t, purchase.amount, purchase),
+                    })}
                     <Regular
                         amount={regular?.purchase?.amount}
                         boosted={purchase.amount}
@@ -54,8 +57,8 @@ export function RewardOfferLines({
             )}
             {share && (
                 <Text variant={size} weight="medium">
-                    {t("explorer.detail.rewardPerReferral", {
-                        amount: share.amount,
+                    {t(shareKey(share), {
+                        amount: planAmount(t, share.amount, share),
                     })}
                     <Regular
                         amount={regular?.share?.amount}
@@ -66,4 +69,18 @@ export function RewardOfferLines({
             )}
         </Stack>
     );
+}
+
+function shareKey({ isPlan, percent }: ShareOffer) {
+    if (!isPlan) return "explorer.detail.rewardPerReferral";
+    return percent
+        ? "explorer.detail.rewardPerReferralPlanPercent"
+        : "explorer.detail.rewardPerReferralPlan";
+}
+
+function purchaseKey({ isPlan, percent }: PurchaseOffer) {
+    if (!isPlan) return "explorer.offer.purchase";
+    return percent
+        ? "explorer.offer.purchasePlanPercent"
+        : "explorer.offer.purchasePlan";
 }

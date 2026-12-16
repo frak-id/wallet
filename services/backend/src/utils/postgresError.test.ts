@@ -1,6 +1,6 @@
 import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { isUniqueViolation } from "./postgresError";
+import { isDeadlock, isUniqueViolation } from "./postgresError";
 
 const driverError = (code: string) =>
     Object.assign(new Error("duplicate key value"), { code });
@@ -48,5 +48,21 @@ describe("isUniqueViolation", () => {
 
     it("returns false for an error object without a code", () => {
         expect(isUniqueViolation({ message: "x" })).toBe(false);
+    });
+});
+
+describe("isDeadlock", () => {
+    it("returns true for a deadlock_detected (40P01) wrapped by drizzle", () => {
+        const wrapped = new DrizzleQueryError(
+            "update t set a = $1",
+            ["x"],
+            driverError("40P01")
+        );
+
+        expect(isDeadlock(wrapped)).toBe(true);
+    });
+
+    it("returns false for a unique_violation", () => {
+        expect(isDeadlock({ code: "23505" })).toBe(false);
     });
 });

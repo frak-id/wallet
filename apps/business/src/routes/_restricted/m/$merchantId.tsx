@@ -5,6 +5,7 @@ import { isDemoMode } from "@/config/auth";
 import { useIsBareShell } from "@/module/common/hook/useIsBareShell";
 import { queryClient } from "@/module/common/provider/RootProvider";
 import { BankStatusBanner } from "@/module/merchant/component/BankStatusBanner";
+import { SubscriptionStatusBanner } from "@/module/merchant/component/SubscriptionStatusBanner";
 import { useReadOnlyMerchant } from "@/module/merchant/hook/useReadOnlyMerchant";
 import { myMerchantsQueryOptions } from "@/module/merchant/queries/queryOptions";
 import { activeMerchantStore } from "@/stores/activeMerchantStore";
@@ -92,13 +93,18 @@ function MerchantLayout() {
         activeMerchantStore.getState().setLastMerchantId(merchantId);
     }, [merchantId]);
     // Bare-shell pages (campaign wizard, merchant edit) are immersive
-    // full-viewport layouts — the global bank banner would collide with
-    // their own toolbars. Hide it there.
+    // full-viewport layouts — the global banners would collide with
+    // their own toolbars. Hide them there.
     const isBareShell = useIsBareShell();
     return (
         <>
             <PlatformAdminBanner merchantId={merchantId} />
-            {!isBareShell && <BankStatusBanner merchantId={merchantId} />}
+            {!isBareShell && (
+                <>
+                    <BankStatusBanner merchantId={merchantId} />
+                    <SubscriptionStatusBanner merchantId={merchantId} />
+                </>
+            )}
             <Outlet />
         </>
     );

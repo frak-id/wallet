@@ -230,3 +230,131 @@ describe("buildRewardOffer during a promotion", () => {
         expect(buildRewardOffer(view(), frak, "m1").promotion).toBeUndefined();
     });
 });
+
+describe("buildRewardOffer on a subscription campaign", () => {
+    const subscription = {
+        stepBy: "cycle" as const,
+        steps: [
+            { from: 1, to: 1, referrer: fixed(10), referee: fixed(4) },
+            { from: 2, to: 24, referrer: fixed(5), referee: fixed(2) },
+        ],
+    };
+    const offer = buildRewardOffer(
+        view({ referrer: fixed(10), referee: fixed(4), subscription }),
+        frak,
+        "m1"
+    );
+
+    test("words the share and the cashback as plan ceilings", () => {
+        expect(offer.share).toEqual({
+            amount: formatAmount(125),
+            isPlan: true,
+            upTo: true,
+        });
+        expect(offer.purchase).toMatchObject({
+            amount: formatAmount(50),
+            isPlan: true,
+            upTo: true,
+        });
+    });
+
+    test("adds no welcome bonus to the cashback", () => {
+        expect(offer.purchase?.source).toBe("standard");
+    });
+
+    test("words a plan with an uncapped share as a floor, never a ceiling", () => {
+        const floorPlan = buildRewardOffer(
+            view({
+                subscription: {
+                    stepBy: "cycle",
+                    steps: [
+                        {
+                            from: 1,
+                            to: 1,
+                            referrer: fixed(10),
+                            referee: fixed(4),
+                        },
+                        {
+                            from: 2,
+                            to: 24,
+                            referrer: tenPercent,
+                            referee: tenPercent,
+                        },
+                    ],
+                },
+            }),
+            frak,
+            "m1"
+        );
+
+        expect(floorPlan.share).toEqual({
+            amount: formatAmount(10),
+            isPlan: true,
+            from: true,
+        });
+        expect(floorPlan.purchase).toMatchObject({
+            amount: formatAmount(4),
+            isPlan: true,
+            from: true,
+        });
+        expect(floorPlan.purchase?.upTo).toBeUndefined();
+    });
+
+    test("words a percentage-only plan as a share of each payment", () => {
+        const percentPlan = buildRewardOffer(
+            view({
+                subscription: {
+                    stepBy: "cycle",
+                    steps: [
+                        {
+                            from: 1,
+                            to: 12,
+                            referrer: tenPercent,
+                            referee: tenPercent,
+                        },
+                    ],
+                },
+            }),
+            frak,
+            "m1"
+        );
+
+        expect(percentPlan.share).toEqual({
+            amount: "10 %",
+            isPlan: true,
+            upTo: true,
+            percent: true,
+        });
+        expect(percentPlan.purchase).toMatchObject({
+            amount: "10 %",
+            isPlan: true,
+            upTo: true,
+            percent: true,
+        });
+    });
+
+    test("never says up to on a first-payment figure that is no ceiling", () => {
+        const noFigure = buildRewardOffer(
+            view({
+                subscription: {
+                    stepBy: "amount",
+                    steps: [
+                        {
+                            from: 1,
+                            to: 3,
+                            referrer: tenPercent,
+                            referee: tenPercent,
+                        },
+                    ],
+                },
+            }),
+            frak,
+            "m1"
+        );
+
+        expect(noFigure.share?.isPlan).toBe(true);
+        expect(noFigure.share?.upTo).toBeUndefined();
+        expect(noFigure.purchase?.isPlan).toBe(true);
+        expect(noFigure.purchase?.upTo).toBeUndefined();
+    });
+});

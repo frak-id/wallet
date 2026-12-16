@@ -1,8 +1,13 @@
+import type { InteractionTypeKey, RewardKind } from "@frak-labs/core-sdk";
 import {
     decodeProof,
     deriveClientIdFromHash,
     expandCompactUuid,
 } from "@frak-labs/core-sdk/identity";
+import {
+    parseInteractionTypeKey,
+    parseRewardKind,
+} from "@frak-labs/core-sdk/rewards";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
     decodeHostEmbed,
@@ -18,6 +23,10 @@ export type InstallSearch = {
     ref?: string;
     /** Shopify credential forwarded from `/sharing`, when there is no `a`. */
     checkoutToken?: string;
+    /** Kind of order behind the sharing surface, so the page advertises the same reward. */
+    rewardKind?: RewardKind;
+    /** Interaction that surface picked its reward for, for the same reason. */
+    interaction?: InteractionTypeKey;
     /** `frak-install-v1` proof, when a fragment could not carry it. See `resolveInstallProof`. */
     p?: string;
     /** `native` means a host embedded this page, so it draws no chrome of its own. */
@@ -51,6 +60,8 @@ export function parseInstallSearch(
             typeof search.checkoutToken === "string"
                 ? search.checkoutToken
                 : undefined,
+        rewardKind: parseRewardKind(search.rewardKind),
+        interaction: parseInteractionTypeKey(search.interaction),
         p: typeof search.p === "string" ? search.p : undefined,
         embed: decodeHostEmbed(search.embed),
         // Sanitised: the page navigates to whatever scheme this carries; an

@@ -76,6 +76,14 @@ export function formatEstimatedRewardParts(
 }
 
 /**
+ * Whether money parts print as a bare zero ("0 €", "$0"): the cents round away
+ * and no whole unit is left, so the figure promises nothing.
+ */
+export function printsAsZeroMoney(parts: RewardAmountParts): boolean {
+    return parts.whole === true && parts.integer === "0";
+}
+
+/**
  * Format a reward for display, or `undefined` when it carries no displayable
  * value (a `fixed`/`tiered` reward worth `0`) so callers can hide the badge.
  */

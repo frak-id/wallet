@@ -76,6 +76,12 @@ describe("toPurchaseItem", () => {
 });
 
 describe("sumLineAmounts", () => {
+    it("adds nothing for a value of another shape", () => {
+        expect(sumLineAmounts({} as never)).toBe(0);
+        expect(sumLineAmounts("3.00" as never)).toBe(0);
+        expect(sumLineAmounts([null, { amount: "3.00" }] as never)).toBe(3);
+    });
+
     it("sums a discount_allocations-shaped array", () => {
         expect(sumLineAmounts([{ amount: "3.00" }, { amount: "1.50" }])).toBe(
             4.5

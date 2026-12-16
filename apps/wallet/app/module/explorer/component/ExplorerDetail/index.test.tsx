@@ -16,6 +16,13 @@ const mocks = vi.hoisted(() => ({
 
 const liveView: CampaignView = {
     status: "live",
+    isPlan: false,
+    headlineUpTo: false,
+    headlineFrom: false,
+    headlinePercent: false,
+    refereePlanUpTo: false,
+    refereePlanFrom: false,
+    refereePlanPercent: false,
     isImmediate: true,
     hasProductScope: false,
 };

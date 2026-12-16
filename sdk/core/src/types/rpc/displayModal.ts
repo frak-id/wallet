@@ -1,5 +1,6 @@
 import type { InteractionTypeKey } from "../../constants/interactionTypes";
 import type { I18nConfig } from "../config";
+import type { RewardKind } from "./merchantInformation";
 import type {
     FinalModalStepType,
     LoginModalStepType,
@@ -53,6 +54,8 @@ export type ModalRpcMetadata = {
         icon?: string;
     };
     targetInteraction?: InteractionTypeKey;
+    /** The kind of order behind this modal, to advertise the matching reward */
+    rewardKind?: RewardKind;
     /**
      * Some i18n override for the displayed modal (i.e. update the displayed text only for this modal)
      */

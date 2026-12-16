@@ -1,4 +1,4 @@
-import type { SharingPageProduct } from "@frak-labs/core-sdk";
+import type { RewardKind, SharingPageProduct } from "@frak-labs/core-sdk";
 
 /**
  * Props for the {@link PostPurchase} component.
@@ -83,6 +83,12 @@ export type PostPurchaseProps = {
      * JSON-stringified array (HTML attribute, used by server-rendered plugins).
      */
     products?: SharingPageProduct[] | string;
+    /**
+     * Kind of order behind this surface: `"purchase"` never advertises a
+     * subscription campaign, `"subscription"` prefers one. Unset when unknown
+     * or when the product offers both; a placement's `rewardKind` wins.
+     */
+    rewardKind?: RewardKind;
     /**
      * When set, renders the card in preview mode (e.g. Shopify/WP editor).
      * Bypasses the client-ready / RPC gates that normally hide the card

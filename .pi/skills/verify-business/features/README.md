@@ -7,7 +7,8 @@ This directory is the maintained source for verifying the user-facing behavior o
 - `H doctor` exits 0 with every line `ok`.
 - Every run starts its own instance; never point a flow at a server you started by hand or at `bun run dev`.
 - Demo mode: the flow starts on `/m/11111111-1111-1111-1111-111111111111/dashboard` ("E-Commerce Store", `shop.example.com`), Desktop Chrome 1280×900, `en-US`, all off-origin requests blocked.
-- Demo campaigns for that merchant: `camp_001` "Summer Referral Campaign" (Ended, budget €5,000) and `camp_003` "Draft Campaign - Registration Focus" (Draft, weekly, budget cap 750 €). Other merchants: `22222222-…` Digital Media Platform, `55555555-…` Boutique (Empty Bank), Partner Marketplace.
+- Demo store: Recharge-connected (`subscriptionProvider: "recharge"` in `mock/merchants.json`), so the Subscriptions goal is enabled.
+- Demo campaigns for that merchant: `camp_001` "Summer Referral Campaign" (Ended, budget €5,000) `camp_003` "Draft Campaign - Registration Focus" (Draft, weekly, budget cap 750 €) and `camp_009` "Coffee Club Subscriptions" (Active, Subscriptions goal, a 12-payment plan, monthly cap 2000 €). Other merchants: `22222222-…` Digital Media Platform, `55555555-…` Boutique (Empty Bank), Partner Marketplace.
 
 ## Driving conventions
 
@@ -39,7 +40,8 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Campaign wizard](./campaign-wizard.md) — create a campaign, resume a draft, walk the steps.
 - [Settings](./settings.md) — currency, language, demo mode, from the header's demo badge.
 - [Merchant Explorer images](./merchant-explorer.md) — hero/slider/logo uploads, the crop dialog, in-field previews and the slider grid.
+- [Subscription plan](./subscription-plan.md) — the Subscriptions goal, its progression, periods, reward expiry and budget plan card, with their Help tours, the review and the live campaign's Configuration tab.
 - [Page tours](./tours.md) — the Help button's page tours, the full tour, every wizard step's tour and the steps added by a choice.
 - Layout across all of the above: the audit in [SKILL.md](../SKILL.md#layout-audit).
 
-Not mapped yet (add a file when you first verify one): merchants dashboard and merchant edit tabs other than App listing images (`/m/$id/merchant`: Identity & SDK, Integration, Manage your team), funding (`Manage budget`), members and push notifications, campaign data overview (`/m/$id/campaigns`), billing, login (`--logged-out` reaches `/login`: `heading "Access and discover Frak Ad Manager"`, `button "Continue with Frak"`, `button "Email"`, `button "Shopify"`, none of which can complete offline).
+Not mapped yet (add a file when you first verify one): merchants dashboard and merchant edit tabs other than App listing images (`/m/$id/merchant`, tabs in order: Appearance, App listing, Connections, Team; a partner-affiliate store shows Affiliation in place of Appearance), funding (`Manage budget`), members and push notifications, campaign data overview (`/m/$id/campaigns`), billing, login (`--logged-out` reaches `/login`: `heading "Access and discover Frak Ad Manager"`, `button "Continue with Frak"`, `button "Email"`, `button "Shopify"`, none of which can complete offline).

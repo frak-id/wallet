@@ -3,6 +3,7 @@ import type {
     InteractionTypeKey,
     MerchantReward,
     ProductDetails,
+    RewardKind,
 } from "@frak-labs/core-sdk";
 import {
     type BestReward,
@@ -16,18 +17,21 @@ import { estimatedRewardsQueryOptions } from "./useEstimatedReward";
  * Select-function factory: the best reward for the context, formatted, with its
  * `payoutType`, or `undefined` when nothing is worth advertising. The
  * `"referred"` context shows the referee's side. `products` is advisory: a
- * campaign scoped to none of them ranks below any that matches.
+ * campaign scoped to none of them ranks below any that matches. `rewardKind`
+ * keeps the advertised campaign to what that kind of order can earn.
  */
 export function selectFormattedReward({
     currency,
     targetInteraction,
     context,
     products,
+    rewardKind,
 }: {
     currency?: Currency;
     targetInteraction?: InteractionTypeKey;
     context?: string;
     products?: ProductDetails[];
+    rewardKind?: RewardKind;
 }) {
     const audience: RewardAudience =
         context === "referred" ? "referee" : "referrer";
@@ -37,6 +41,7 @@ export function selectFormattedReward({
             targetInteraction,
             audience,
             products,
+            rewardKind,
         });
 }
 
@@ -53,6 +58,7 @@ export function useFormattedEstimatedReward({
     targetInteraction,
     context,
     products,
+    rewardKind,
 }: {
     merchantId?: string;
     currency?: Currency;
@@ -64,6 +70,7 @@ export function useFormattedEstimatedReward({
      * `select`.
      */
     products?: ProductDetails[];
+    rewardKind?: RewardKind;
 }) {
     return useQuery({
         ...estimatedRewardsQueryOptions(merchantId),
@@ -72,6 +79,7 @@ export function useFormattedEstimatedReward({
             targetInteraction,
             context,
             products,
+            rewardKind,
         }),
     });
 }

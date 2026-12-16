@@ -1,9 +1,9 @@
 import type {
     Currency,
-    EstimatedReward,
     GetMerchantInformationReturnType,
     Language,
     ProductDetails,
+    RewardKind,
     RewardPromotion,
     SharingPageProduct,
     UserReferralStatusType,
@@ -15,9 +15,11 @@ import {
     trackPurchaseStatus,
 } from "@frak-labs/core-sdk/actions";
 import {
-    applyRewardPlaceholder,
+    type BestReward,
     formatRewardOrHide,
+    isPlanReward,
     type RewardAudience,
+    selectBestReward,
     selectDisplayCampaign,
 } from "@frak-labs/core-sdk/rewards";
 import { LogoFrakWithName } from "@frak-labs/design-system/icons";
@@ -35,12 +37,16 @@ import { useGlobalComponents } from "@/hooks/useGlobalComponents";
 import { useLang } from "@/hooks/useLang";
 import { useLightDomStyles } from "@/hooks/useLightDomStyles";
 import { usePlacement } from "@/hooks/usePlacement";
-import { postPurchaseCopy } from "@/i18n/postPurchase";
+import { isPercentFigure } from "@/hooks/useReward";
+import { type PostPurchaseCopy, postPurchaseCopy } from "@/i18n/postPurchase";
+import { rewardWordingCopy, wordReward } from "@/i18n/rewardWording";
 import { PromotionText } from "@/rewards/PromotionText";
+import { fillRewardPlaceholder } from "@/rewards/placeholder";
 import { type PromotionOffer, promotionOffer } from "@/rewards/promotionOffer";
+import { resolveRewardKind } from "@/rewards/rewardKind";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import { GiftIcon } from "../icons/GiftIcon";
-import { ClaimButton, useRefereeClaim } from "./ClaimButton";
+import { CARD_INTERACTION, ClaimButton, useRefereeClaim } from "./ClaimButton";
 import {
     actions,
     badge,
@@ -80,12 +86,20 @@ export function resolveShareBaseUrl(
     }
 }
 
+function refereeDefaultText(defaults: PostPurchaseCopy, isPlan: boolean) {
+    return isPlan ? defaults.refereeTextPlan : defaults.refereeText;
+}
+
+function referrerDefaultText(defaults: PostPurchaseCopy, isPlan: boolean) {
+    return isPlan ? defaults.referrerTextPlan : defaults.referrerText;
+}
+
 /**
  * Resolved context computed locally from referral status + merchant info.
  */
 type ResolvedPostPurchaseContext = {
     variant: "referrer" | "referee";
-    reward: EstimatedReward | undefined;
+    reward: BestReward | undefined;
     merchantDomain: string | undefined;
     promotion: RewardPromotion | undefined;
 };
@@ -98,16 +112,18 @@ function resolvePostPurchaseContext(
     referralStatus: UserReferralStatusType | null,
     merchantInfo: GetMerchantInformationReturnType,
     currency: Currency | undefined,
-    products: ProductDetails[] | undefined
+    products: ProductDetails[] | undefined,
+    rewardKind: RewardKind | undefined
 ): ResolvedPostPurchaseContext | null {
     const audience: RewardAudience = referralStatus?.isReferred
         ? "referee"
         : "referrer";
     const selected = selectDisplayCampaign(merchantInfo.rewards, {
-        targetInteraction: "purchase",
+        targetInteraction: CARD_INTERACTION,
         currency,
         audience,
         products,
+        rewardKind,
     });
     if (!selected) return null;
 
@@ -116,13 +132,31 @@ function resolvePostPurchaseContext(
     // otherwise fall back to the referrer reward (and the sharer prompt).
     const variant =
         referralStatus?.isReferred && campaign.referee ? "referee" : "referrer";
-    const reward = variant === "referee" ? campaign.referee : campaign.referrer;
+    const reward = selectBestReward([campaign], {
+        currency,
+        audience: variant,
+        products,
+        rewardKind,
+    });
 
     return {
         variant,
         reward,
         merchantDomain: merchantInfo.onChainMetadata.domain,
         promotion: campaign.promotion,
+    };
+}
+
+/** A percentage figure has no amount to advertise; a plan's claim names none either. */
+function wordedRewardTexts(
+    reward: BestReward | undefined,
+    lang: Language
+): { rewardText?: string; claimRewardText?: string } {
+    if (!reward || isPercentFigure(reward)) return {};
+    const rewardText = wordReward(reward, rewardWordingCopy[lang]);
+    return {
+        rewardText,
+        claimRewardText: isPlanReward(reward) ? undefined : rewardText,
     };
 }
 
@@ -201,6 +235,7 @@ export function PostPurchase({
     preview,
     previewVariant,
     products,
+    rewardKind,
     imageUrl: propImageUrl,
 }: PostPurchaseProps) {
     const isPreview = !!preview;
@@ -213,6 +248,11 @@ export function PostPurchase({
     const parsedProducts = useMemo<SharingPageProduct[] | undefined>(
         () => sanitizeSharingProducts(products),
         [products]
+    );
+
+    const resolvedRewardKind = resolveRewardKind(
+        placement?.rewardKind,
+        rewardKind
     );
 
     useLightDomStyles(
@@ -282,9 +322,10 @@ export function PostPurchase({
             fetched.referralStatus,
             fetched.merchantInfo,
             window.FrakSetup?.client?.config?.metadata?.currency,
-            parsedProducts
+            parsedProducts,
+            resolvedRewardKind
         );
-    }, [fetched, parsedProducts]);
+    }, [fetched, parsedProducts, resolvedRewardKind]);
 
     // Impression tracking fires once per (mount, variant) pair after the
     // variant is resolved — so preview-mode views, referrer, and referee
@@ -304,11 +345,11 @@ export function PostPurchase({
         sharingUrl ?? context?.merchantDomain
     );
 
-    const rewardText = useMemo(() => {
-        if (!context?.reward) return undefined;
-        const currency = window.FrakSetup?.client?.config?.metadata?.currency;
-        return formatRewardOrHide(context.reward, currency);
-    }, [context?.reward]);
+    const { rewardText, claimRewardText } = useMemo(
+        () => wordedRewardTexts(context?.reward, lang),
+        [context?.reward, lang]
+    );
+    const isPlan = isPlanReward(context?.reward);
 
     const promotion = useMemo(
         () => shownPromotion(context, rewardText),
@@ -331,20 +372,20 @@ export function PostPurchase({
         const message =
             resolvedVariant === "referee"
                 ? rewardText
-                    ? applyRewardPlaceholder(
+                    ? fillRewardPlaceholder(
                           propRefereeText ??
                               postPurchaseConfig?.refereeText ??
-                              defaults.refereeText,
+                              refereeDefaultText(defaults, isPlan),
                           rewardText
                       )
                     : (propRefereeText ??
                       postPurchaseConfig?.refereeNoRewardText ??
                       defaults.refereeNoRewardText)
                 : rewardText
-                  ? applyRewardPlaceholder(
+                  ? fillRewardPlaceholder(
                         propReferrerText ??
                             postPurchaseConfig?.referrerText ??
-                            defaults.referrerText,
+                            referrerDefaultText(defaults, isPlan),
                         rewardText
                     )
                   : (propReferrerText ??
@@ -352,7 +393,7 @@ export function PostPurchase({
                     defaults.referrerNoRewardText);
 
         const cta = rewardText
-            ? applyRewardPlaceholder(
+            ? fillRewardPlaceholder(
                   propCtaText ??
                       postPurchaseConfig?.ctaText ??
                       defaults.ctaText,
@@ -367,6 +408,7 @@ export function PostPurchase({
         lang,
         resolvedVariant,
         rewardText,
+        isPlan,
         postPurchaseConfig,
         propReferrerText,
         propRefereeText,
@@ -377,7 +419,7 @@ export function PostPurchase({
         isPreview,
         isClientReady,
         isReferee: resolvedVariant === "referee",
-        rewardText,
+        rewardText: claimRewardText,
         lang,
         propText: propClaimCtaText,
         configText: postPurchaseConfig?.claimCtaText,
@@ -425,10 +467,11 @@ export function PostPurchase({
             variant: resolvedVariant,
             action: "share",
         });
-        openSharingPage("post_purchase", undefined, placementId, {
+        openSharingPage("post_purchase", CARD_INTERACTION, placementId, {
             link: resolvedSharingUrl,
             products: parsedProducts,
             checkoutToken: token,
+            rewardKind: resolvedRewardKind,
         });
     }, [
         resolvedVariant,
@@ -436,6 +479,7 @@ export function PostPurchase({
         resolvedSharingUrl,
         parsedProducts,
         token,
+        resolvedRewardKind,
     ]);
 
     // Bail conditions: hide when the resolved variant is missing, or when we're
@@ -475,6 +519,7 @@ export function PostPurchase({
                     token={token}
                     merchantId={merchantId}
                     placement={placementId}
+                    rewardKind={resolvedRewardKind}
                     isPreview={isPreview}
                     isClientReady={isClientReady}
                 />

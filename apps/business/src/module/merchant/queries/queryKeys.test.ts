@@ -13,6 +13,7 @@ import {
     merchantQueryKey,
     merchantSdkConfigQueryKey,
     merchantSetupStatusQueryKey,
+    merchantSubscriptionStatusQueryKey,
     merchantTeamListQueryKey,
     merchantTeamQueryKey,
     myMerchantsQueryKey,
@@ -44,6 +45,12 @@ describe("merchant query keys", () => {
             "m1",
             "purchase-webhook-status",
             "demo",
+        ]);
+        expect(merchantSubscriptionStatusQueryKey("m1", false)).toEqual([
+            "merchant",
+            "m1",
+            "subscription-status",
+            "live",
         ]);
         expect(merchantSetupStatusQueryKey("m1", false)).toEqual([
             "merchant",

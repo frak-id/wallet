@@ -52,6 +52,44 @@ describe("parseInstallSearch — compact ids", () => {
     });
 });
 
+describe("parseInstallSearch — rewardKind", () => {
+    test("keeps the two known kinds and drops the rest", () => {
+        expect(parseInstallSearch({ rewardKind: "purchase" }).rewardKind).toBe(
+            "purchase"
+        );
+        expect(
+            parseInstallSearch({ rewardKind: "subscription" }).rewardKind
+        ).toBe("subscription");
+        expect(
+            parseInstallSearch({ rewardKind: "everything" }).rewardKind
+        ).toBeUndefined();
+        expect(parseInstallSearch({}).rewardKind).toBeUndefined();
+    });
+});
+
+describe("parseInstallSearch — interaction", () => {
+    test("keeps a known interaction key and drops the rest", () => {
+        expect(
+            parseInstallSearch({ interaction: "purchase" }).interaction
+        ).toBe("purchase");
+        expect(
+            parseInstallSearch({ interaction: "custom.signup" }).interaction
+        ).toBe("custom.signup");
+        for (const key of ["referral_signup", "game_join", "custom"]) {
+            expect(parseInstallSearch({ interaction: key }).interaction).toBe(
+                key
+            );
+        }
+        expect(
+            parseInstallSearch({ interaction: "everything" }).interaction
+        ).toBeUndefined();
+        expect(
+            parseInstallSearch({ interaction: "custom." }).interaction
+        ).toBeUndefined();
+        expect(parseInstallSearch({}).interaction).toBeUndefined();
+    });
+});
+
 describe("resolveInstallAnonymousId", () => {
     test.each(
         goldenProofs.fixtures.map((fixture) => [

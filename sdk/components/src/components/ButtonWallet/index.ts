@@ -20,7 +20,7 @@ declare global {
 registerWebComponent(
     ButtonWallet,
     "frak-button-wallet",
-    ["placement", "classname", "useReward", "targetInteraction"],
+    ["placement", "classname", "useReward", "targetInteraction", "rewardKind"],
     {
         shadow: true,
     }

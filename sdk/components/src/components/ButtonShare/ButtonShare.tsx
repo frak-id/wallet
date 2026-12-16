@@ -15,7 +15,9 @@ import { useLightDomStyles } from "@/hooks/useLightDomStyles";
 import { usePlacement } from "@/hooks/usePlacement";
 import { useReward } from "@/hooks/useReward";
 import { buttonShareCopy } from "@/i18n/buttonShare";
+import { fillRewardPlaceholder } from "@/rewards/placeholder";
 import type { PromotionOffer } from "@/rewards/promotionOffer";
+import { resolveRewardKind } from "@/rewards/rewardKind";
 import type { ButtonShareProps } from "./types";
 
 function PromotedLabel({
@@ -71,17 +73,26 @@ function PromotedLabel({
  *
  * @example
  * Embedding the live reward amount. Include `{REWARD}` in `text` and the
- * SDK fetches + substitutes the estimated reward at render time. Provide
+ * SDK fetches + substitutes the estimated reward at render time, adding
+ * "up to" or "from" itself for a subscription plan. Provide
  * `no-reward-text` as a fallback when no reward is available:
  * ```html
- * <frak-button-share text="Share and earn up to {REWARD}!" no-reward-text="Share and earn!"></frak-button-share>
+ * <frak-button-share text="Share and earn {REWARD}!" no-reward-text="Share and earn!"></frak-button-share>
  * ```
  *
  * @example
  * Same as above, scoped to a specific interaction type so the reward
  * estimate matches that flow:
  * ```html
- * <frak-button-share text="Share and earn up to {REWARD}!" no-reward-text="Share and earn!" target-interaction="custom.customerMeeting"></frak-button-share>
+ * <frak-button-share text="Share and earn {REWARD}!" no-reward-text="Share and earn!" target-interaction="custom.customerMeeting"></frak-button-share>
+ * ```
+ *
+ * @example
+ * On a subscription-only product, set the reward kind so a subscription
+ * campaign is advertised ("purchase" for a one-time-only product, never a
+ * subscription campaign). Leave it out when the product offers both:
+ * ```html
+ * <frak-button-share text="Share and earn {REWARD}!" reward-kind="subscription"></frak-button-share>
  * ```
  *
  * @example
@@ -89,7 +100,7 @@ function PromotedLabel({
  * `productScope`d campaign is preferred and the sharing page can render product
  * cards:
  * ```html
- * <frak-button-share text="Share and earn up to {REWARD}!" products='[{"title":"Shoes","sku":"SHOE-42","unitPrice":79.90}]'></frak-button-share>
+ * <frak-button-share text="Share and earn {REWARD}!" products='[{"title":"Shoes","sku":"SHOE-42","unitPrice":79.90}]'></frak-button-share>
  * ```
  *
  * @see {@link @frak-labs/core-sdk!actions.displaySharingPage | `displaySharingPage()`} for more info about the sharing-page flow
@@ -101,6 +112,7 @@ export function ButtonShare({
     classname = "",
     noRewardText,
     targetInteraction,
+    rewardKind,
     products,
     clickAction: rawClickAction,
     preview,
@@ -119,6 +131,11 @@ export function ButtonShare({
             ? (placement.targetInteraction as InteractionTypeKey)
             : targetInteraction;
 
+    const resolvedRewardKind = resolveRewardKind(
+        placement?.rewardKind,
+        rewardKind
+    );
+
     const resolvedText =
         componentConfig?.text ?? text ?? buttonShareCopy[lang].text;
     const resolvedNoRewardText = componentConfig?.noRewardText ?? noRewardText;
@@ -133,23 +150,25 @@ export function ButtonShare({
         () => sanitizeSharingProducts(products),
         [products]
     );
-    const { reward, promotion } = useReward(
+    const { reward, promotion, plan } = useReward(
         wantsReward && shouldRender,
         resolvedTargetInteraction,
         undefined,
-        parsedProducts
+        parsedProducts,
+        resolvedRewardKind
     );
 
     const btnText = useMemo(() => {
         if (!wantsReward) return resolvedText;
-        if (reward) return applyRewardPlaceholder(resolvedText, reward);
+        if (reward) return fillRewardPlaceholder(resolvedText, reward);
         return (
             resolvedNoRewardText ??
-            applyRewardPlaceholder(resolvedText, undefined)
+            fillRewardPlaceholder(resolvedText, undefined)
         );
     }, [wantsReward, resolvedText, resolvedNoRewardText, reward]);
 
-    const promoted = wantsReward && reward ? promotion : undefined;
+    // A plan reads "up to 30 €": two bare amounts would drop that wording.
+    const promoted = wantsReward && reward && !plan ? promotion : undefined;
     const promotedName =
         promoted &&
         applyRewardPlaceholder(
@@ -197,6 +216,7 @@ export function ButtonShare({
             placementId,
             {
                 products: parsedProducts,
+                rewardKind: resolvedRewardKind,
             }
         );
     }, [
@@ -206,6 +226,7 @@ export function ButtonShare({
         placementId,
         reward,
         parsedProducts,
+        resolvedRewardKind,
     ]);
 
     if (!isPreview && (!shouldRender || isHidden)) {

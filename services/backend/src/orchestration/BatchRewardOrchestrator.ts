@@ -1,4 +1,5 @@
-import { eventEmitter, log } from "@backend-infrastructure";
+import { isDeepStrictEqual } from "node:util";
+import { eventEmitter, log, productEvents } from "@backend-infrastructure";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Address } from "viem";
 import type { ReferralService } from "../domain/attribution";
@@ -11,6 +12,7 @@ import {
 import type { CampaignRuleRepository } from "../domain/campaign/repositories/CampaignRuleRepository";
 import type { RuleEngineService } from "../domain/campaign/services/RuleEngineService";
 import type { MerchantRepository } from "../domain/merchant/repositories/MerchantRepository";
+import type { PurchaseRepository } from "../domain/purchases";
 import { FRAK_REFERRAL_IDENTITY_GROUP_ID } from "../domain/referral-code/constants";
 import {
     type AssetLogSelect,
@@ -20,8 +22,15 @@ import {
 } from "../domain/rewards/db/schema";
 import type { AssetLogRepository } from "../domain/rewards/repositories/AssetLogRepository";
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
-import type { CreateAssetLogParams } from "../domain/rewards/types";
-import { db } from "../infrastructure/persistence/postgres";
+import type {
+    CreateAssetLogParams,
+    PurchasePayload,
+} from "../domain/rewards/types";
+import {
+    db,
+    type PgTx,
+    withAdvisoryLock,
+} from "../infrastructure/persistence/postgres";
 import type { IdentityOrchestrator } from "./identity";
 import type { PromotionOrchestrator } from "./promotion";
 import {
@@ -29,7 +38,13 @@ import {
     type InteractionContextBuilder,
     type PolicyReward,
     payFrakShareAsWelcomeBonus,
+    type SubscriptionPlanOrchestrator,
 } from "./reward";
+import {
+    isWithheld,
+    toInteractionSubscription,
+} from "./subscriptionInteraction";
+import { writeInteractionSubscription } from "./writeInteractionSubscription";
 
 type BatchProcessResult = {
     processedCount: number;
@@ -73,6 +88,23 @@ type MerchantGroupResult = Pick<
 // are independent and run concurrently.
 const MERCHANT_CONCURRENCY = 5;
 
+function isCountedSubscriptionCheckout(
+    interaction: InteractionLogSelect
+): boolean {
+    if (interaction.type !== "purchase") return false;
+    const { subscription } = interaction.payload as PurchasePayload;
+    return (
+        subscription?.state === "resolved" &&
+        subscription.kind === "checkout" &&
+        subscription.counted
+    );
+}
+
+/** Whether the rows open a subscription plan, whose first step is still to release. */
+function opensPlan(created: Pick<AssetLogSelect, "planStep">[]): boolean {
+    return created.some((asset) => asset.planStep !== null);
+}
+
 export class BatchRewardOrchestrator {
     constructor(
         private readonly interactionLogRepository: InteractionLogRepository,
@@ -83,7 +115,9 @@ export class BatchRewardOrchestrator {
         private readonly contextBuilder: InteractionContextBuilder,
         private readonly merchantRepository: MerchantRepository,
         private readonly campaignRuleRepository: CampaignRuleRepository,
-        private readonly promotionOrchestrator: PromotionOrchestrator
+        private readonly promotionOrchestrator: PromotionOrchestrator,
+        private readonly subscriptionPlanOrchestrator: SubscriptionPlanOrchestrator,
+        private readonly purchaseRepository: PurchaseRepository
     ) {}
 
     async processPendingInteractions(options: {
@@ -213,6 +247,21 @@ export class BatchRewardOrchestrator {
         interaction: InteractionLogSelect,
         merchantId: string
     ): Promise<ProcessSingleResult> {
+        const { identityGroupId } = interaction;
+        if (identityGroupId && isCountedSubscriptionCheckout(interaction)) {
+            // Two checkouts of one subscriber must not both open a plan.
+            return withAdvisoryLock(
+                `subscription-plan:${merchantId}:${identityGroupId}`,
+                () => this.evaluateInteraction(interaction, merchantId)
+            );
+        }
+        return this.evaluateInteraction(interaction, merchantId);
+    }
+
+    private async evaluateInteraction(
+        interaction: InteractionLogSelect,
+        merchantId: string
+    ): Promise<ProcessSingleResult> {
         // Budget consumed during rule evaluation must be released on any path
         // that does not persist the matching rewards; declared out here so the
         // catch can compensate too. Success and catch paths are mutually
@@ -226,6 +275,13 @@ export class BatchRewardOrchestrator {
                     error: "No identityGroupId on interaction",
                 };
             }
+
+            const subscriptionResult = await this.handleSubscriptionInteraction(
+                interaction,
+                merchantId,
+                interaction.identityGroupId
+            );
+            if (subscriptionResult) return subscriptionResult;
 
             const walletAddress =
                 await this.identityOrchestrator.getWalletForGroup(
@@ -332,6 +388,7 @@ export class BatchRewardOrchestrator {
                     .select({
                         id: interactionLogsTable.id,
                         cancelledAt: interactionLogsTable.cancelledAt,
+                        payload: interactionLogsTable.payload,
                     })
                     .from(interactionLogsTable)
                     .where(
@@ -364,6 +421,14 @@ export class BatchRewardOrchestrator {
                     };
                 }
 
+                if (await this.hasSubscriptionMoved(interaction, fresh, tx)) {
+                    return {
+                        cancelled: false,
+                        stale: true,
+                        createdAssets: [] as AssetLogSelect[],
+                    };
+                }
+
                 let createdAssets: AssetLogSelect[] = [];
                 if (assetParams.length > 0) {
                     // Reserved in this tx: a rollback hands the promotion budget back too.
@@ -382,10 +447,13 @@ export class BatchRewardOrchestrator {
                         .returning();
                 }
 
-                await tx
-                    .update(interactionLogsTable)
-                    .set({ processedAt: new Date() })
-                    .where(eq(interactionLogsTable.id, interaction.id));
+                // A plan's checkout closes once its first step is released: until then any run syncs it again.
+                if (!opensPlan(createdAssets)) {
+                    await tx
+                        .update(interactionLogsTable)
+                        .set({ processedAt: new Date() })
+                        .where(eq(interactionLogsTable.id, interaction.id));
+                }
 
                 return { cancelled: false, createdAssets };
             });
@@ -394,6 +462,19 @@ export class BatchRewardOrchestrator {
                 consumedByCampaign,
                 txOutcome.createdAssets
             );
+            if ("stale" in txOutcome) {
+                log.info(
+                    { interactionLogId: interaction.id },
+                    "Deferred interaction: its order's subscription state moved during the evaluation"
+                );
+                return { success: true, rewardsCreated: 0, deferred: true };
+            }
+            await this.startPlans(
+                txOutcome.createdAssets,
+                merchantId,
+                interaction.identityGroupId,
+                interaction.id
+            );
 
             const brandAssets = txOutcome.createdAssets.filter(
                 (asset) => asset.promotionId === null
@@ -401,19 +482,17 @@ export class BatchRewardOrchestrator {
             const boostsCreated =
                 txOutcome.createdAssets.length - brandAssets.length;
 
-            if (brandAssets.length > 0) {
-                try {
-                    // A boost is part of the reward it doubles: one notification each.
-                    await this.sendRewardPendingNotifications(
-                        brandAssets,
-                        merchantId
-                    );
-                } catch (error) {
-                    log.warn(
-                        { error },
-                        "Failed to send reward pending notifications"
-                    );
-                }
+            try {
+                // A boost is part of the reward it doubles: one notification each.
+                await this.sendRewardPendingNotifications(
+                    brandAssets,
+                    merchantId
+                );
+            } catch (error) {
+                log.warn(
+                    { error },
+                    "Failed to send reward pending notifications"
+                );
             }
 
             log.debug(
@@ -465,6 +544,91 @@ export class BatchRewardOrchestrator {
                 error: errorMessage,
             };
         }
+    }
+
+    /**
+     * A pending order waits for its provider. A renewal, or a checkout of a
+     * subscriber who already holds a plan, is a billing cycle: it is never
+     * evaluated, it moves the plan forward.
+     */
+    private async handleSubscriptionInteraction(
+        interaction: InteractionLogSelect,
+        merchantId: string,
+        identityGroupId: string
+    ): Promise<ProcessSingleResult | null> {
+        if (interaction.type !== "purchase") return null;
+        const { subscription } = interaction.payload as PurchasePayload;
+        if (!subscription) return null;
+
+        if (subscription.state === "pending") {
+            log.info(
+                { interactionLogId: interaction.id },
+                "Deferred interaction: subscription order not resolved yet"
+            );
+            return { success: true, rewardsCreated: 0, deferred: true };
+        }
+
+        const isCycle =
+            subscription.kind === "renewal" ||
+            (await this.subscriptionPlanOrchestrator.hasPlan(
+                merchantId,
+                identityGroupId
+            ));
+        if (!isCycle) return null;
+
+        const sync = await this.subscriptionPlanOrchestrator.syncPlan(
+            merchantId,
+            identityGroupId
+        );
+        if (sync.deferred) {
+            return { success: true, rewardsCreated: 0, deferred: true };
+        }
+
+        // Left open when a merge moved the cycle to another group since the read.
+        await this.interactionLogRepository.markProcessedForGroup(
+            interaction.id,
+            identityGroupId
+        );
+        return { success: true, rewardsCreated: 0 };
+    }
+
+    /**
+     * Called under the interaction's row lock, right before it is paid. The
+     * purchase owns the subscription state: a state the evaluation did not see
+     * is written onto the interaction, which is then left for a later run.
+     */
+    private async hasSubscriptionMoved(
+        interaction: InteractionLogSelect,
+        locked: Pick<InteractionLogSelect, "payload">,
+        tx: PgTx
+    ): Promise<boolean> {
+        if (interaction.type !== "purchase" || !interaction.merchantId) {
+            return false;
+        }
+        const evaluated = interaction.payload as PurchasePayload;
+        const current = (locked.payload as PurchasePayload).subscription;
+        if (!isDeepStrictEqual(current, evaluated.subscription)) return true;
+
+        const order = await this.purchaseRepository.findSubscriptionState(
+            {
+                merchantId: interaction.merchantId,
+                externalId: evaluated.orderId,
+            },
+            tx
+        );
+        if (!order?.subscription) return false;
+        const { subscription } = order;
+        const expected = toInteractionSubscription(subscription);
+        if (!isWithheld(subscription) && isDeepStrictEqual(expected, current)) {
+            return false;
+        }
+        await writeInteractionSubscription(
+            this.interactionLogRepository,
+            interaction.id,
+            { ...order, subscription },
+            { runner: tx }
+        );
+        return true;
     }
 
     /** An implicit Frak referrer (no link) is the whole chain when the user has none. */
@@ -546,7 +710,7 @@ export class BatchRewardOrchestrator {
             try {
                 await this.campaignRuleRepository.restoreBudget(
                     campaignRuleId,
-                    toRestore
+                    [{ amount: toRestore }]
                 );
             } catch (error) {
                 log.warn(
@@ -618,14 +782,68 @@ export class BatchRewardOrchestrator {
                 expirationDays: reward.expirationDays,
                 lockupSeconds: reward.lockupSeconds,
                 held: reward.held,
+                planStep: reward.planStep,
             });
         }
 
         return params;
     }
 
+    /**
+     * The plan's first cycle is already paid: release what it earned, without a
+     * second announcement, then close the checkout. A deferred or failed release
+     * leaves it open, so the cron's plan-holder path syncs it again.
+     */
+    private async startPlans(
+        created: AssetLogSelect[],
+        merchantId: string,
+        refereeGroupId: string,
+        interactionId: string
+    ): Promise<void> {
+        if (!opensPlan(created)) return;
+
+        const stepsByCampaign = new Map<string, Set<number>>();
+        for (const asset of created) {
+            if (asset.planStep === null || !asset.campaignRuleId) continue;
+            const steps =
+                stepsByCampaign.get(asset.campaignRuleId) ?? new Set();
+            steps.add(asset.planStep);
+            stepsByCampaign.set(asset.campaignRuleId, steps);
+        }
+        for (const [campaignId, steps] of stepsByCampaign) {
+            productEvents.track("subscription_plan_created", refereeGroupId, {
+                campaign_id: campaignId,
+                steps: steps.size,
+            });
+        }
+        try {
+            const sync = await this.subscriptionPlanOrchestrator.syncPlan(
+                merchantId,
+                refereeGroupId,
+                { notifyUnlocks: false }
+            );
+            if (sync.deferred) return;
+            await this.interactionLogRepository.markProcessedForGroup(
+                interactionId,
+                refereeGroupId
+            );
+        } catch (error) {
+            log.warn(
+                { error, interactionLogId: interactionId },
+                "Failed to release the first plan step"
+            );
+        }
+    }
+
     private async sendRewardPendingNotifications(
-        assets: { identityGroupId: string }[],
+        assets: Pick<
+            AssetLogSelect,
+            | "identityGroupId"
+            | "planStep"
+            | "campaignRuleId"
+            | "interactionLogId"
+            | "recipientType"
+        >[],
         merchantId: string
     ) {
         if (assets.length === 0) return;
@@ -642,10 +860,17 @@ export class BatchRewardOrchestrator {
             })
         );
 
+        // The steps of one plan are one reward, not five.
+        const countedPlans = new Set<string>();
         const walletCounts = new Map<Address, number>();
         for (const asset of assets) {
             const wallet = walletByGroupId.get(asset.identityGroupId);
             if (!wallet) continue;
+            if (asset.planStep !== null) {
+                const planKey = `${wallet}:${asset.campaignRuleId}:${asset.interactionLogId}:${asset.recipientType}`;
+                if (countedPlans.has(planKey)) continue;
+                countedPlans.add(planKey);
+            }
             walletCounts.set(wallet, (walletCounts.get(wallet) ?? 0) + 1);
         }
 

@@ -92,9 +92,10 @@ export function formatLineAmount(amount: number): string | undefined {
 export function sumLineAmounts(
     entries: { price?: string; amount?: string }[] | undefined
 ): number {
-    if (!entries) return 0;
+    // Untrusted webhook JSON: another shape adds nothing instead of throwing.
+    if (!Array.isArray(entries)) return 0;
     return entries.reduce((sum, entry) => {
-        const value = optionalNumber(entry.price ?? entry.amount);
+        const value = optionalNumber(entry?.price ?? entry?.amount);
         return value === undefined ? sum : sum + value;
     }, 0);
 }

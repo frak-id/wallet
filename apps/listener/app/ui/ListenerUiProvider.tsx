@@ -7,13 +7,19 @@ import {
     type Language,
     type ModalRpcMetadata,
     type ModalRpcStepsInput,
+    type RewardKind,
 } from "@frak-labs/core-sdk";
+import { isPlanReward } from "@frak-labs/core-sdk/rewards";
 import type {
     ExtractReturnType,
     RpcResponse,
 } from "@frak-labs/frame-connector";
 import { useFormattedEstimatedReward } from "@frak-labs/wallet-shared/common/hook/useFormattedEstimatedReward";
 import { emitLifecycleEvent } from "@frak-labs/wallet-shared/common/utils/lifecycleEvents";
+import {
+    swapRewardPrefix,
+    wordEstimatedReward,
+} from "@frak-labs/wallet-shared/common/utils/rewardPhrase";
 import type { TranslationKey } from "@frak-labs/wallet-shared/types";
 import type { i18n, TOptions } from "i18next";
 import {
@@ -35,6 +41,7 @@ import {
     addCustomizedResources,
     mapI18nConfig,
 } from "@/module/utils/i18nMapper";
+import { rewardI18nContext } from "@/module/utils/rewardI18nContext";
 import { uiBus } from "@/uiBus";
 
 /**
@@ -52,6 +59,7 @@ export type GenericWalletUiType = {
     homepageLink?: string;
     placement?: string;
     targetInteraction?: InteractionTypeKey;
+    rewardKind?: RewardKind;
     i18n?: {
         lang?: "en" | "fr";
         context?: string;
@@ -100,6 +108,8 @@ type UIContext = {
         // deliberately absent from its bundle and would render as raw text.
         t: (key: ListenerKey, options?: TranslationOptions) => string;
         i18n: i18n;
+        /** The request's i18n context, `rewardPlan` instead of `reward` when the reward is a subscription plan. */
+        context: string | undefined;
     };
 };
 
@@ -139,6 +149,7 @@ export function ListenerUiProvider({ children }: PropsWithChildren) {
         merchantId: resolvingContext?.merchantId,
         currency: rewardCurrency,
         targetInteraction: currentRequest?.targetInteraction,
+        rewardKind: currentRequest?.rewardKind,
         context: currentRequest?.i18n?.context,
     });
 
@@ -148,6 +159,13 @@ export function ListenerUiProvider({ children }: PropsWithChildren) {
     const estimatedRewardValue = useMemo(
         () => reward?.formatted ?? formatAmount(0, rewardCurrency),
         [reward?.formatted, rewardCurrency]
+    );
+    const isRewardCeiling = reward?.upTo === true;
+    const isRewardFloor = reward?.from === true;
+    const rewardParts = reward?.parts;
+    const rewardContext = rewardI18nContext(
+        currentRequest?.i18n?.context,
+        isPlanReward(reward)
     );
 
     // Track pending clear timeout to prevent flashing on rapid close/open
@@ -262,6 +280,13 @@ export function ListenerUiProvider({ children }: PropsWithChildren) {
             productOrigin: resolvingContext?.origin,
             context: currentRequest?.i18n?.context,
         };
+        // The figure worded as its plan wants it ("up to …", "from …"), bare for anything else.
+        const customizedT = initialI18n.getFixedT(lang, "customized");
+        const rewardWording = wordEstimatedReward(
+            (key, options) => customizedT(key, options),
+            { upTo: isRewardCeiling, from: isRewardFloor, parts: rewardParts },
+            estimatedRewardValue
+        );
 
         // Create the new i18n instance with the right context
         const i18n = initialI18n.cloneInstance({
@@ -270,6 +295,7 @@ export function ListenerUiProvider({ children }: PropsWithChildren) {
                 defaultVariables: {
                     ...context,
                     estimatedReward: estimatedRewardValue,
+                    estimatedRewardPhrase: rewardWording.phrase,
                 },
             },
             // Load both the default and the potentially customized i18n
@@ -304,14 +330,22 @@ export function ListenerUiProvider({ children }: PropsWithChildren) {
         // provided via defaultVariables in the cloneInstance call above
         const rawT = i18n.getFixedT(lang, null);
         const t = (key: ListenerKey, options?: TranslationOptions): string =>
-            rawT(key, options);
-        return { lang, i18n, t };
+            swapRewardPrefix(
+                rawT(key, options),
+                estimatedRewardValue,
+                rewardWording.prefix
+            );
+        return { lang, i18n, t, context: rewardContext };
     }, [
         backendSdkConfig?.lang,
         currentRequest,
         resolvingContext?.origin,
         initialI18n,
         estimatedRewardValue,
+        isRewardCeiling,
+        isRewardFloor,
+        rewardParts,
+        rewardContext,
         populateI18nResources,
     ]);
 

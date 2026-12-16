@@ -1,4 +1,5 @@
 import type { Currency, Language } from "./config";
+import type { RewardKind } from "./rpc/merchantInformation";
 import type { AttributionDefaults } from "./tracking";
 
 /**
@@ -112,6 +113,7 @@ export type ResolvedPlacement = {
         };
     };
     targetInteraction?: string;
+    rewardKind?: RewardKind;
     /** Already flattened: default + lang-specific merged into one record */
     translations?: Record<string, string>;
     /** Global placement CSS (applied to modals/listener) */

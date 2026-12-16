@@ -29,6 +29,12 @@ const REQUIRED_KEYS = [
     "sdk.sharingPage.faq.a6_noReward",
 ] as const satisfies readonly DefaultTranslationKey[];
 
+/** Wallet-only trees: no standalone page renders a passkey error or a balance. */
+const UNRENDERED_KEYS = [
+    "error.webauthn.generic.title",
+    "common.copied",
+] as const satisfies readonly DefaultTranslationKey[];
+
 async function standaloneInstance(lng: "en" | "fr") {
     const { translation, customized, common } =
         lng === "en"
@@ -65,5 +71,15 @@ describe.each(["en", "fr"] as const)("standalone locale bundle (%s)", (lng) => {
         const instance = await standaloneInstance(lng);
 
         expect(instance.exists("sdk.sharingPage.confirmation.cta")).toBe(true);
+    });
+
+    it("carries no tree the standalone pages never render", async () => {
+        const instance = await standaloneInstance(lng);
+
+        for (const key of UNRENDERED_KEYS) {
+            expect(instance.exists(key), `${key} is bundled for nothing`).toBe(
+                false
+            );
+        }
     });
 });

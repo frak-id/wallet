@@ -120,6 +120,10 @@ export const assetLogsTable = pgTable(
         /** Set on a held reward: not claimable until `released_at` is set. */
         heldAt: timestamp("held_at"),
         releasedAt: timestamp("released_at"),
+        /** 1-based step of a subscription plan; null on any other reward. */
+        planStep: integer("plan_step"),
+        /** Interaction of the paid cycle a released plan step was released for; null while held. */
+        planCycleId: uuid("plan_cycle_id"),
     },
     (table) => [
         index("asset_logs_identity_group_idx").on(table.identityGroupId),
@@ -155,6 +159,17 @@ export const assetLogsTable = pgTable(
             .where(
                 sql`"held_at" IS NOT NULL AND "status" IN ('pending', 'bank_depleted')`
             ),
+        // One live row per step of a subscription plan: a re-arm cannot duplicate one.
+        uniqueIndex("asset_logs_plan_step_live_idx")
+            .on(
+                table.interactionLogId,
+                table.campaignRuleId,
+                table.recipientType,
+                table.planStep
+            )
+            .where(
+                sql`"plan_step" IS NOT NULL AND "status" IN ('pending', 'processing', 'settled', 'bank_depleted')`
+            ),
         // One live welcome bonus per (user, merchant): the claim guard across
         // concurrent reward workers. Boosts sit on the Frak merchant, one per brand.
         uniqueIndex("asset_logs_welcome_bonus_live_idx")
@@ -164,6 +179,9 @@ export const assetLogsTable = pgTable(
             ),
     ]
 );
+
+/** A reserved plan step not earned yet: money nobody can count on, so it is no spend nor pending. */
+export const unearnedPlanStep = sql`(${assetLogsTable.planStep} IS NOT NULL AND ${assetLogsTable.heldAt} IS NOT NULL AND ${assetLogsTable.releasedAt} IS NULL)`;
 
 export type AssetLogInsert = typeof assetLogsTable.$inferInsert;
 export type AssetLogSelect = typeof assetLogsTable.$inferSelect;

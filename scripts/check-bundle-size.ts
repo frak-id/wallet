@@ -58,7 +58,7 @@ export const BUDGETS: Budget[] = [
         label: "SDK ButtonShare CDN chunk",
         dir: "sdk/components/cdn",
         entry: { kind: "chunk", name: "ButtonShare" },
-        maxGzipBytes: 36 * 1024,
+        maxGzipBytes: 37 * 1024,
         why: "the lightest component's eager closure; loader.js is ~22 KB of it and has less headroom here than on its own row, so check whether loader.js grew before looking for default strings drifting back into the shared chunk",
         buildCommand: BUILD_SDK,
     },

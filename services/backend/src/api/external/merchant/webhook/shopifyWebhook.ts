@@ -8,12 +8,15 @@ import {
     sumLineAmounts,
     toPurchaseItem,
 } from "../../../../domain/purchases";
-import type {
-    OrderFinancialStatus,
-    ShopifyOrderUpdateWebhookDto,
+import { PurchasesContext } from "../../../../domain/purchases/context";
+import {
+    type OrderFinancialStatus,
+    type ShopifyOrderUpdateWebhookDto,
+    shopifyNoteAttributes,
 } from "../../../../domain/purchases/dto/ShopifyWebhook";
 import { OrchestrationContext } from "../../../../orchestration/context";
 import { resolveAndVerifyWebhook } from "./resolveAndVerifyWebhook";
+import { hasRenewalSignal, pendingSubscription } from "./subscriptionSignals";
 
 // Oldest payload verified against; later versions keep every order field read here.
 const MIN_SHOPIFY_API_VERSION = "2024-10";
@@ -100,12 +103,19 @@ export const shopifyWebhook = new Elysia()
             );
 
             // Extract frak-client-id from cart note_attributes for ad-blocker-resistant identity linking
-            const frakClientId = webhookData.note_attributes?.find(
+            const clientIdNote = shopifyNoteAttributes(webhookData).find(
                 (attr) => attr.name === "_frak-client-id"
             )?.value;
+            const frakClientId =
+                typeof clientIdNote === "string" ? clientIdNote : undefined;
 
-            // Nothing reads the customer id, so the order still goes through for linking and refunds.
-            if (!webhookData.customer) {
+            const customerId: unknown = webhookData.customer?.id;
+            const externalCustomerId =
+                typeof customerId === "number" || typeof customerId === "string"
+                    ? String(customerId)
+                    : undefined;
+            // The order still goes through for linking and refunds, with an empty customer id.
+            if (!externalCustomerId) {
                 log.warn(
                     {
                         merchantId: resolved.merchantId,
@@ -129,18 +139,40 @@ export const shopifyWebhook = new Elysia()
                 "Handling new shopify webhook event"
             );
 
+            const renewalSignal = hasRenewalSignal(webhookData);
+            const pending = await pendingSubscription({
+                provider:
+                    PurchasesContext.services.subscriptionConnection.trackedProvider(
+                        resolved.webhook,
+                        new Date()
+                    ),
+                order: webhookData,
+                renewalSignal,
+                // An empty customer id would match every other order without a customer.
+                hasKnownSubscriber: async () =>
+                    externalCustomerId
+                        ? PurchasesContext.repositories.purchase.hasSubscriptionOrder(
+                              {
+                                  webhookId: resolved.webhook.id,
+                                  externalCustomerId,
+                              }
+                          )
+                        : false,
+            });
+
             await OrchestrationContext.orchestrators.purchaseWebhook.upsertPurchase(
                 {
                     purchase: {
                         webhookId: resolved.webhook.id,
                         externalId: webhookData.id.toString(),
-                        externalCustomerId:
-                            webhookData.customer?.id.toString() ?? "",
+                        externalCustomerId: externalCustomerId ?? "",
                         purchaseToken:
                             webhookData.checkout_token ?? webhookData.token,
                         status: purchaseStatus,
                         totalPrice: webhookData.total_price,
                         currencyCode: webhookData.currency,
+                        orderedAt: parseOrderTime(webhookData.created_at),
+                        subscription: pending?.subscription,
                     },
                     purchaseItems: webhookData.line_items.map((item) =>
                         toPurchaseItem({
@@ -158,6 +190,8 @@ export const shopifyWebhook = new Elysia()
                     ),
                     merchantId: resolved.merchantId,
                     clientId: frakClientId,
+                    skipAttribution: renewalSignal,
+                    subscriptionSignal: pending?.signal,
                 }
             );
 
@@ -190,6 +224,12 @@ function lineTotalPaid(
         price * quantity - sumLineAmounts(item.discount_allocations);
     const tax = taxesIncluded ? 0 : sumLineAmounts(item.tax_lines);
     return formatLineAmount(discounted + tax);
+}
+
+/** An unparseable time is dropped: storing it would fail every redelivery of the order. */
+function parseOrderTime(createdAt: string | undefined): Date | undefined {
+    const time = new Date(createdAt ?? "");
+    return Number.isNaN(time.getTime()) ? undefined : time;
 }
 
 function mapFinancialStatus(

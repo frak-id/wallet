@@ -1,3 +1,4 @@
+import { log } from "@backend-infrastructure";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PurchaseWebhookOrchestrator } from "./PurchaseWebhookOrchestrator";
 
@@ -129,6 +130,162 @@ describe("PurchaseWebhookOrchestrator", () => {
 
         expect(purchaseInteractionCreator.create).toHaveBeenCalledWith(
             expect.objectContaining({ items: mergedVariant })
+        );
+    });
+
+    it("carries the stored subscription state into the interaction", async () => {
+        const { orchestrator, purchaseRepository, purchaseInteractionCreator } =
+            makeOrchestrator();
+        const pending = {
+            state: "pending",
+            attempts: 0,
+            nextAttemptAt: null,
+        };
+        purchaseRepository.upsertWithItems.mockResolvedValue({
+            purchaseId: "purchase-1",
+            items: mergedVariant,
+            subscription: pending,
+        });
+
+        await orchestrator.upsertPurchase({
+            purchase,
+            purchaseItems: [] as never,
+            merchantId: MERCHANT_ID,
+            clientId: "anon-1",
+        });
+
+        expect(purchaseInteractionCreator.create).toHaveBeenCalledWith(
+            expect.objectContaining({ subscription: pending })
+        );
+    });
+
+    it("dates the interaction at the stored order, not at the claim", async () => {
+        const { orchestrator, purchaseRepository, purchaseInteractionCreator } =
+            makeOrchestrator();
+        const createdAt = new Date("2026-11-20T10:00:00Z");
+        purchaseRepository.upsertWithItems.mockResolvedValue({
+            purchaseId: "purchase-1",
+            items: mergedVariant,
+            subscription: {
+                state: "pending",
+                attempts: 0,
+                nextAttemptAt: null,
+            },
+            createdAt,
+        });
+
+        await orchestrator.upsertPurchase({
+            purchase,
+            purchaseItems: [] as never,
+            merchantId: MERCHANT_ID,
+            clientId: "anon-1",
+        });
+
+        expect(purchaseInteractionCreator.create).toHaveBeenCalledWith(
+            expect.objectContaining({ createdAt })
+        );
+    });
+
+    it.each([
+        ["claim", undefined],
+        ["cart-attribute", "anon-1"],
+    ])(
+        "hands the stored order time to the interaction on the %s path",
+        async (_, clientId) => {
+            const {
+                orchestrator,
+                purchaseRepository,
+                purchaseClaimRepository,
+                purchaseInteractionCreator,
+            } = makeOrchestrator();
+            const orderedAt = new Date("2026-11-19T08:00:00Z");
+            purchaseClaimRepository.findByPurchaseKey.mockResolvedValue(
+                clientId
+                    ? null
+                    : { id: "claim-1", claimingIdentityGroupId: CLAIMING_GROUP }
+            );
+            purchaseRepository.upsertWithItems.mockResolvedValue({
+                purchaseId: "purchase-1",
+                items: mergedVariant,
+                subscription: null,
+                createdAt: new Date("2026-11-20T10:00:00Z"),
+                orderedAt,
+            });
+
+            await orchestrator.upsertPurchase({
+                purchase,
+                purchaseItems: [] as never,
+                merchantId: MERCHANT_ID,
+                clientId,
+            });
+
+            expect(purchaseInteractionCreator.create).toHaveBeenCalledWith(
+                expect.objectContaining({ orderedAt })
+            );
+        }
+    );
+
+    it("stores a renewal without claiming or attributing it", async () => {
+        const {
+            orchestrator,
+            purchaseRepository,
+            purchaseClaimRepository,
+            purchaseInteractionCreator,
+        } = makeOrchestrator();
+
+        const result = await orchestrator.upsertPurchase({
+            purchase,
+            purchaseItems: [] as never,
+            merchantId: MERCHANT_ID,
+            clientId: "anon-1",
+            skipAttribution: true,
+        });
+
+        expect(purchaseRepository.upsertWithItems).toHaveBeenCalledWith({
+            purchase,
+            items: [],
+        });
+        expect(
+            purchaseClaimRepository.findByPurchaseKey
+        ).not.toHaveBeenCalled();
+        expect(purchaseInteractionCreator.create).not.toHaveBeenCalled();
+        expect(result).toMatchObject({
+            interactionLogId: null,
+            identityGroupId: null,
+        });
+    });
+
+    it("stores a redelivered subscription signal on the order, whatever its interaction did", async () => {
+        const { orchestrator, purchaseRepository } = makeOrchestrator();
+        const signalled = {
+            ...purchase,
+            subscription: {
+                state: "pending" as const,
+                attempts: 0,
+                nextAttemptAt: null,
+                candidate: "possible_renewal" as const,
+            },
+        };
+
+        await orchestrator.upsertPurchase({
+            purchase: signalled,
+            purchaseItems: [] as never,
+            merchantId: MERCHANT_ID,
+            clientId: "anon-1",
+            subscriptionSignal: "recurring_order_tag",
+        });
+
+        expect(purchaseRepository.upsertWithItems).toHaveBeenCalledWith(
+            expect.objectContaining({ purchase: signalled })
+        );
+        expect(log.info).toHaveBeenCalledWith(
+            {
+                merchantId: MERCHANT_ID,
+                orderId: "order-1",
+                signal: "recurring_order_tag",
+                candidate: "possible_renewal",
+            },
+            "Order delivered with a subscription signal"
         );
     });
 });

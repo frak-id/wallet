@@ -1,6 +1,7 @@
 import { toNumber } from "@backend-utils";
 import {
     and,
+    count,
     countDistinct,
     eq,
     inArray,
@@ -10,6 +11,7 @@ import {
     sql,
     sum,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { type Address, bytesToHex, getAddress } from "viem";
 import { referralLinksTable } from "../../domain/attribution/db/schema";
 import { campaignRulesTable } from "../../domain/campaign";
@@ -17,6 +19,7 @@ import { identityNodesTable } from "../../domain/identity/db/schema";
 import {
     assetLogsTable,
     interactionLogsTable,
+    unearnedPlanStep,
 } from "../../domain/rewards/db/schema";
 import { interactionTypes } from "../../domain/rewards/schemas";
 import { db } from "../../infrastructure/persistence/postgres";
@@ -29,6 +32,7 @@ import {
     normaliseWallet,
 } from "./assembly";
 import {
+    distinctAmbassadorPurchases,
     distinctCampaignPurchases,
     distinctPurchases,
     walletIdentityJoinOn,
@@ -181,8 +185,8 @@ export class CampaignStatsOrchestrator {
      * Per-campaign asset-log roll-up: total reward amount, the campaign's
      * reward token, and the ambassador count. `ambassadors` is the number
      * of distinct identity groups that earned a `referrer` reward — read
-     * straight off `asset_logs` with no identity join (the canonical
-     * wallet resolution is only needed by the details leaderboard).
+     * straight off `asset_logs` with no identity join. Cancelled rows and
+     * reserved plan steps are out, as in the details `spend`.
      */
     private async getAssetAggregatesByCampaign(
         campaignIds: string[]
@@ -195,7 +199,13 @@ export class CampaignStatsOrchestrator {
                 ambassadors: sql<string>`COUNT(DISTINCT ${assetLogsTable.identityGroupId}) FILTER (WHERE ${assetLogsTable.recipientType} = 'referrer')`,
             })
             .from(assetLogsTable)
-            .where(inArray(assetLogsTable.campaignRuleId, campaignIds))
+            .where(
+                and(
+                    inArray(assetLogsTable.campaignRuleId, campaignIds),
+                    isNull(assetLogsTable.cancelledAt),
+                    sql`NOT ${unearnedPlanStep}`
+                )
+            )
             .groupBy(assetLogsTable.campaignRuleId);
 
         const result = new Map<string, AssetAggregates>();
@@ -234,21 +244,141 @@ export class CampaignStatsOrchestrator {
             )
         );
 
-        const [rollup, leaderboard, interactingUsers] = await Promise.all([
-            this.getCampaignRollup(campaignId, fiatRewardsExpr),
-            this.getLeaderboard(merchantId, campaignId, fiatRewardsExpr),
-            this.getInteractingUsersCount(merchantId),
-        ]);
+        const isPlan = await this.isSubscriptionCampaign(campaignId);
+        const [rollup, leaderboard, interactingUsers, renewalRevenue] =
+            await Promise.all([
+                this.getCampaignRollup(campaignId, fiatRewardsExpr),
+                this.getLeaderboard(merchantId, campaignId, fiatRewardsExpr),
+                this.getInteractingUsersCount(merchantId),
+                isPlan ? this.getRenewalRevenue(campaignId) : 0,
+            ]);
 
-        return buildDetailsResponse({
+        const details = buildDetailsResponse({
             currency,
             ...rollup,
+            renewalRevenue,
             leaderboard: leaderboard.rows,
             leaderboardTotalRevenue: leaderboard.totalRevenue,
             totalReferees,
             convertedReferees,
             interactingUsers,
         });
+        if (!isPlan) return details;
+        const subscription = await this.getSubscriptionStats(
+            campaignId,
+            currency,
+            fiatRewardsExpr
+        );
+        return { ...details, subscription };
+    }
+
+    private async isSubscriptionCampaign(campaignId: string): Promise<boolean> {
+        const [campaign] = await db
+            .select({ rule: campaignRulesTable.rule })
+            .from(campaignRulesTable)
+            .where(eq(campaignRulesTable.id, campaignId))
+            .limit(1);
+        return campaign?.rule.subscription !== undefined;
+    }
+
+    /**
+     * Revenue of the counted, unrefunded renewals the same referee paid at the same merchant
+     * while one of the campaign's plans was live (after its checkout, up to the last expiry of
+     * its rows): the plan's spend is earned on them, so ROI sets them against it. A plan whose
+     * rows were all released carries the release grace as its expiry, so that window is approximate.
+     */
+    private async getRenewalRevenue(campaignId: string): Promise<number> {
+        const checkout = alias(interactionLogsTable, "plan_checkout");
+        const plans = db
+            .select({
+                merchantId: checkout.merchantId,
+                identityGroupId: checkout.identityGroupId,
+                paidAt: checkout.createdAt,
+                liveUntil:
+                    sql<Date>`COALESCE(MAX(${assetLogsTable.expiresAt}), 'infinity'::timestamp)`.as(
+                        "live_until"
+                    ),
+            })
+            .from(assetLogsTable)
+            .innerJoin(
+                checkout,
+                eq(assetLogsTable.interactionLogId, checkout.id)
+            )
+            .where(
+                and(
+                    eq(assetLogsTable.campaignRuleId, campaignId),
+                    isNotNull(assetLogsTable.planStep),
+                    isNull(checkout.cancelledAt)
+                )
+            )
+            .groupBy(
+                checkout.id,
+                checkout.merchantId,
+                checkout.identityGroupId,
+                checkout.createdAt
+            )
+            .as("plans");
+        const renewals = db
+            .selectDistinct({
+                id: interactionLogsTable.id,
+                amount: sql<string>`(${interactionLogsTable.payload}->>'amount')::NUMERIC`.as(
+                    "amount"
+                ),
+            })
+            .from(plans)
+            .innerJoin(
+                interactionLogsTable,
+                and(
+                    eq(interactionLogsTable.merchantId, plans.merchantId),
+                    eq(
+                        interactionLogsTable.identityGroupId,
+                        plans.identityGroupId
+                    ),
+                    eq(interactionLogsTable.type, interactionTypes.purchase),
+                    isNull(interactionLogsTable.cancelledAt),
+                    sql`${interactionLogsTable.createdAt} > ${plans.paidAt}`,
+                    sql`${interactionLogsTable.createdAt} <= ${plans.liveUntil}`,
+                    sql`${interactionLogsTable.payload}->'subscription'->>'kind' = 'renewal'`,
+                    sql`${interactionLogsTable.payload}->'subscription'->>'counted' = 'true'`
+                )
+            )
+            .as("plan_renewals");
+        const [row] = await db
+            .select({
+                revenue: sql<string>`COALESCE(SUM(${renewals.amount}), 0)`,
+            })
+            .from(renewals);
+        return toNumber(row?.revenue);
+    }
+
+    /** Plans of a subscription campaign: how many are live, what is earned, what is still held back. */
+    private async getSubscriptionStats(
+        campaignId: string,
+        currency: string,
+        fiatRewardsExpr: SQL
+    ): Promise<NonNullable<CampaignDetailsResponse["subscription"]>> {
+        const [row] = await db
+            .select({
+                livePlans: sql<string>`COUNT(DISTINCT ${assetLogsTable.interactionLogId}) FILTER (WHERE ${assetLogsTable.status} IN ('pending', 'processing', 'bank_depleted'))`,
+                stepsPaid: sql<string>`COUNT(DISTINCT (${assetLogsTable.interactionLogId}, ${assetLogsTable.planStep})) FILTER (WHERE ${assetLogsTable.status} = 'settled')`,
+                reserved: sql<string>`COALESCE(SUM(${fiatRewardsExpr}) FILTER (WHERE ${assetLogsTable.status} IN ('pending', 'bank_depleted') AND ${unearnedPlanStep}), 0)`,
+                paid: sql<string>`COALESCE(SUM(${fiatRewardsExpr}) FILTER (WHERE ${assetLogsTable.status} IN ('pending', 'processing', 'bank_depleted', 'settled') AND NOT ${unearnedPlanStep}), 0)`,
+            })
+            .from(assetLogsTable)
+            .where(
+                and(
+                    eq(assetLogsTable.campaignRuleId, campaignId),
+                    isNotNull(assetLogsTable.planStep)
+                )
+            );
+
+        return {
+            currency,
+            livePlans: toNumber(row?.livePlans),
+            stepsPaid: toNumber(row?.stepsPaid),
+            reserved: toNumber(row?.reserved),
+            paid: toNumber(row?.paid),
+        };
     }
 
     /**
@@ -358,7 +488,8 @@ export class CampaignStatsOrchestrator {
     /**
      * Campaign-scoped roll-up: spend/conversions/ambassadors split by
      * `recipient_type`, plus attributed GMV via the deduped purchases
-     * CTE.
+     * CTE. Spend is what was earned: reserved plan steps wait in the
+     * subscription stats until their cycle is paid.
      */
     private async getCampaignRollup(
         campaignId: string,
@@ -389,7 +520,8 @@ export class CampaignStatsOrchestrator {
                 .where(
                     and(
                         eq(assetLogsTable.campaignRuleId, campaignId),
-                        isNull(assetLogsTable.cancelledAt)
+                        isNull(assetLogsTable.cancelledAt),
+                        sql`NOT ${unearnedPlanStep}`
                     )
                 )
                 .then((rows) => rows[0]),
@@ -452,7 +584,8 @@ export class CampaignStatsOrchestrator {
                 and(
                     eq(assetLogsTable.campaignRuleId, campaignId),
                     eq(assetLogsTable.recipientType, "referrer"),
-                    isNull(assetLogsTable.cancelledAt)
+                    isNull(assetLogsTable.cancelledAt),
+                    sql`NOT ${unearnedPlanStep}`
                 )
             )
             .groupBy(assetLogsTable.identityGroupId);
@@ -519,32 +652,22 @@ export class CampaignStatsOrchestrator {
         campaignId: string,
         ambassadorIds: string[]
     ): Promise<Map<string, { revenue: number; sales: number }>> {
+        const purchases = distinctAmbassadorPurchases([
+            eq(assetLogsTable.campaignRuleId, campaignId),
+            eq(assetLogsTable.recipientType, "referrer"),
+            inArray(assetLogsTable.identityGroupId, ambassadorIds),
+        ]);
         const rows = await db
             .select({
-                referrerGroupId: assetLogsTable.identityGroupId,
-                revenue: sql<string>`COALESCE(SUM((${interactionLogsTable.payload}->>'amount')::NUMERIC), 0)`,
-                sales: countDistinct(interactionLogsTable.id),
+                referrerGroupId: purchases.identityGroupId,
+                revenue: sql<string>`COALESCE(SUM(${purchases.amount}), 0)`,
+                sales: count(),
             })
-            .from(assetLogsTable)
-            .innerJoin(
-                interactionLogsTable,
-                eq(assetLogsTable.interactionLogId, interactionLogsTable.id)
-            )
-            .where(
-                and(
-                    eq(assetLogsTable.campaignRuleId, campaignId),
-                    eq(assetLogsTable.recipientType, "referrer"),
-                    isNull(assetLogsTable.cancelledAt),
-                    eq(interactionLogsTable.type, "purchase"),
-                    isNull(interactionLogsTable.cancelledAt),
-                    inArray(assetLogsTable.identityGroupId, ambassadorIds)
-                )
-            )
-            .groupBy(assetLogsTable.identityGroupId);
+            .from(purchases)
+            .groupBy(purchases.identityGroupId);
 
         const result = new Map<string, { revenue: number; sales: number }>();
         for (const row of rows) {
-            if (!row.referrerGroupId) continue;
             result.set(row.referrerGroupId, {
                 revenue: toNumber(row.revenue),
                 sales: toNumber(row.sales),

@@ -35,6 +35,7 @@ registerWebComponent(
         "ctaText",
         "claimCtaText",
         "products",
+        "rewardKind",
         "preview",
         "previewVariant",
         "imageUrl",

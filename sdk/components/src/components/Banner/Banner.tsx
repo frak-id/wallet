@@ -10,7 +10,6 @@ import {
     getMergeToken,
     REFERRAL_SUCCESS_EVENT,
 } from "@frak-labs/core-sdk/actions";
-import { applyRewardPlaceholder } from "@frak-labs/core-sdk/rewards";
 import { InAppBanner } from "@frak-labs/design-system/components/InAppBanner";
 import { LogoFrakWithName } from "@frak-labs/design-system/icons";
 import {
@@ -26,9 +25,11 @@ import { useLang } from "@/hooks/useLang";
 import { useLightDomStyles } from "@/hooks/useLightDomStyles";
 import { usePlacement } from "@/hooks/usePlacement";
 import { useReward } from "@/hooks/useReward";
-import { bannerCopy } from "@/i18n/banner";
+import { type BannerCopy, bannerCopy } from "@/i18n/banner";
 import { PromotionText } from "@/rewards/PromotionText";
+import { fillRewardPlaceholder } from "@/rewards/placeholder";
 import type { PromotionOffer } from "@/rewards/promotionOffer";
+import { resolveRewardKind } from "@/rewards/rewardKind";
 import { cssSource as sharedBaseCss } from "@/styles/sharedBaseCss.css";
 import { GiftIcon } from "../icons/GiftIcon";
 import {
@@ -79,6 +80,24 @@ function ReferralDescription({
     );
 }
 
+/** The built-in referral title and description for the reward the visitor can earn. */
+function referralDefaults(
+    defaults: BannerCopy,
+    hasReward: boolean,
+    isPlan: boolean
+): { title: string; description: string } {
+    return {
+        title: hasReward
+            ? isPlan
+                ? defaults.referralTitleRewardPlan
+                : defaults.referralTitleReward
+            : defaults.referralTitle,
+        description: isPlan
+            ? defaults.referralDescriptionPlan
+            : defaults.referralDescription,
+    };
+}
+
 /**
  * Auto-detecting notification banner component.
  *
@@ -115,6 +134,7 @@ export function Banner({
     placement: placementId,
     classname = "",
     interaction,
+    rewardKind,
     products,
     referralTitle: propReferralTitle,
     referralDescription: propReferralDescription,
@@ -181,11 +201,16 @@ export function Banner({
         () => sanitizeProductDetailsList(products),
         [products]
     );
-    const { reward, promotion } = useReward(
+    const {
+        reward,
+        plan: isPlan,
+        promotion,
+    } = useReward(
         mode === "referral" && shouldRender,
         interaction,
         "referee",
-        parsedProducts
+        parsedProducts,
+        resolveRewardKind(placement?.rewardKind, rewardKind)
     );
 
     // Pre-fetch merge token when in inapp mode so the click is instant
@@ -281,21 +306,20 @@ export function Banner({
     const texts = useMemo(() => {
         const defaults = bannerCopy[lang];
         if (mode === "referral") {
-            const defaultTitle = reward
-                ? defaults.referralTitleReward
-                : defaults.referralTitle;
+            const { title: defaultTitle, description: defaultDescription } =
+                referralDefaults(defaults, Boolean(reward), isPlan);
             const customDescription =
                 propReferralDescription ?? bannerConfig?.referralDescription;
 
             return {
-                title: applyRewardPlaceholder(
+                title: fillRewardPlaceholder(
                     propReferralTitle ??
                         bannerConfig?.referralTitle ??
                         defaultTitle,
                     reward
                 ),
-                description: applyRewardPlaceholder(
-                    customDescription ?? defaults.referralDescription,
+                description: fillRewardPlaceholder(
+                    customDescription ?? defaultDescription,
                     reward
                 ),
                 isCustomDescription: customDescription !== undefined,
@@ -310,13 +334,13 @@ export function Banner({
         // so strip any `{REWARD}` token from the copy rather than rendering it
         // literally.
         return {
-            title: applyRewardPlaceholder(
+            title: fillRewardPlaceholder(
                 propInappTitle ??
                     bannerConfig?.inappTitle ??
                     defaults.inappTitle,
                 undefined
             ),
-            description: applyRewardPlaceholder(
+            description: fillRewardPlaceholder(
                 propInappDescription ??
                     bannerConfig?.inappDescription ??
                     defaults.inappDescription,
@@ -329,6 +353,7 @@ export function Banner({
         lang,
         mode,
         reward,
+        isPlan,
         bannerConfig,
         propReferralTitle,
         propReferralDescription,

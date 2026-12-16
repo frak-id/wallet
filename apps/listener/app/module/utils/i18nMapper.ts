@@ -1,4 +1,5 @@
 import type { I18nConfig, LocalizedI18nConfig } from "@frak-labs/core-sdk";
+import { wordRewardPlaceholders } from "@frak-labs/wallet-shared/common/utils/rewardPhrase";
 import { translationKeyPathToObject } from "@frak-labs/wallet-shared/common/utils/translationKeyPathToObject";
 import type { i18n as I18nType } from "i18next";
 
@@ -36,7 +37,9 @@ export function addCustomizedResources(
     lang: string,
     translations: Record<string, unknown>
 ) {
-    const overrides = translationKeyPathToObject(translations);
+    const overrides = wordRewardInTexts(
+        translationKeyPathToObject(translations)
+    );
     const defaults = i18n.getResourceBundle(lang, "customized");
     i18n.addResourceBundle(
         lang,
@@ -72,8 +75,21 @@ function dropSubtreeOverrides(
     return kept;
 }
 
+function wordRewardInTexts(texts: NestedStringRecord): NestedStringRecord {
+    return Object.fromEntries(
+        Object.entries(texts).map(([key, value]) => [
+            key,
+            typeof value === "string"
+                ? wordRewardPlaceholders(value)
+                : isRecord(value)
+                  ? wordRewardInTexts(value)
+                  : value,
+        ])
+    );
+}
+
 function isRecord(value: unknown): value is NestedStringRecord {
-    return typeof value === "object" && value !== null;
+    return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 type NestedStringRecord = { [key: string]: NestedStringRecord | string };

@@ -1,4 +1,8 @@
-import type { InteractionTypeKey, ProductDetails } from "@frak-labs/core-sdk";
+import type {
+    InteractionTypeKey,
+    ProductDetails,
+    RewardKind,
+} from "@frak-labs/core-sdk";
 
 /**
  * The props type for {@link Banner}.
@@ -18,6 +22,12 @@ export type BannerProps = {
      * When omitted, the best reward across all interaction types is shown.
      */
     interaction?: InteractionTypeKey;
+    /**
+     * Kind of order behind this surface: `"purchase"` never advertises a
+     * subscription campaign, `"subscription"` prefers one. Unset when unknown
+     * or when the product offers both; a placement's `rewardKind` wins.
+     */
+    rewardKind?: RewardKind;
     /**
      * Products currently in view, used to prefer a campaign whose
      * `productScope` matches one of them when picking the reward to advertise.

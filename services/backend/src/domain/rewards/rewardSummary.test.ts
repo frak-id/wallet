@@ -23,6 +23,7 @@ function row(overrides: Partial<MerchantRewardRow> = {}): MerchantRewardRow {
         availableAt: null,
         held: false,
         expiresAt: inDays(30),
+        planKey: null,
         ...overrides,
     };
 }
@@ -59,6 +60,18 @@ describe("summarizeMerchantRewards", () => {
 
         expect(summary.pending?.count).toBe(3);
         expect(summary.pending?.total.eurAmount).toBe(3);
+    });
+
+    it("counts the earned steps of a subscription plan as one reward", () => {
+        const summary = summarize([
+            row({ planKey: "checkout-1:campaign-1:referee", amount: "5" }),
+            row({ planKey: "checkout-1:campaign-1:referee", amount: "5" }),
+            row({ planKey: "checkout-2:campaign-1:referee", amount: "5" }),
+            row({ amount: "1" }),
+        ]);
+
+        expect(summary.pending?.count).toBe(3);
+        expect(summary.pending?.total.eurAmount).toBe(16);
     });
 
     it("splits friend rewards from cashback", () => {

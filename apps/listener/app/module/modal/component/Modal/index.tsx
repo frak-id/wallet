@@ -370,7 +370,7 @@ function CurrentModalTitle({ metadataTitle }: { metadataTitle?: ReactNode }) {
  * Get the current modal metadata info component
  */
 function CurrentModalMetadataInfo() {
-    const { t, i18n } = useListenerTranslation();
+    const { t, i18n, context } = useListenerTranslation();
     // Consolidate subscriptions using useShallow for better performance
     const { currentStep, isDismissed } = modalStore(
         useShallow((state) => ({
@@ -399,7 +399,7 @@ function CurrentModalMetadataInfo() {
     return useMemo(() => {
         const description =
             descriptionKey && i18n.exists(descriptionKey)
-                ? t(descriptionKey)
+                ? t(descriptionKey, { context })
                 : undefined;
 
         return (
@@ -411,7 +411,7 @@ function CurrentModalMetadataInfo() {
                 </div>
             </AlertDialogPrimitive.Description>
         );
-    }, [descriptionKey, i18n, t]);
+    }, [descriptionKey, i18n, t, context]);
 }
 
 /**

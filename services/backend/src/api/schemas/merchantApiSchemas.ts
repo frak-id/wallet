@@ -4,6 +4,7 @@ import {
     ExplorerConfigSchema,
     PlatformSchema,
 } from "../../domain/merchant/schemas";
+import { SubscriptionProviderSchema } from "../../domain/purchases/schemas";
 
 export {
     type MerchantResolveResponse,
@@ -57,6 +58,14 @@ export const MerchantDetailResponseSchema = t.Object({
         t.Literal("none"),
     ]),
     affiliate: t.Union([AffiliateBrandInfoSchema, t.Null()]),
+    // Absent on older backends; the dashboard shows the Subscriptions switch when set.
+    subscriptionProvider: t.Optional(
+        t.Union([SubscriptionProviderSchema, t.Null()])
+    ),
+    // "rejected": the stored token was refused or cannot be read, so no order resolves until it is reconnected.
+    subscriptionStatus: t.Optional(
+        t.Union([t.Literal("connected"), t.Literal("rejected"), t.Null()])
+    ),
 });
 export type MerchantDetailResponse = Static<
     typeof MerchantDetailResponseSchema

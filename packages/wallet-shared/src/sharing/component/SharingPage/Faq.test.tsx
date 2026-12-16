@@ -1,5 +1,5 @@
 import type { EstimatedReward } from "@frak-labs/core-sdk";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Faq } from "./Faq";
 import { noRewardContext, type SharingReward } from "./types";
@@ -38,20 +38,56 @@ describe("Faq", () => {
         }
     });
 
-    it("attaches the reward breakdown to the slot that declares it", () => {
+    it("attaches the reward breakdown to the slot that declares it", async () => {
         render(<Faq reward={readyWithBreakdown} t={t} />);
         openQuestion("6");
 
-        expect(screen.getByText("Reward as ambassador")).toBeInTheDocument();
+        expect(
+            await screen.findByText("Reward as ambassador")
+        ).toBeInTheDocument();
     });
 
-    it("puts it on no other question", () => {
+    it("loads the breakdown only once its question opens", async () => {
         render(<Faq reward={readyWithBreakdown} t={t} />);
-        openQuestion("5");
 
         expect(
             screen.queryByText("Reward as ambassador")
         ).not.toBeInTheDocument();
+        openQuestion("6");
+        expect(screen.getByText("sdk.sharingPage.faq.a6")).toBeInTheDocument();
+        expect(
+            await screen.findByText("Reward as ambassador")
+        ).toBeInTheDocument();
+    });
+
+    it("puts it on no other question", async () => {
+        render(<Faq reward={readyWithBreakdown} t={t} />);
+        openQuestion("6");
+        await screen.findByText("Reward as ambassador");
+        openQuestion("5");
+
+        expect(screen.getByText("sdk.sharingPage.faq.a5")).toBeInTheDocument();
+        expect(
+            screen.queryByText("Reward as ambassador")
+        ).not.toBeInTheDocument();
+    });
+
+    it("keeps the answer when the breakdown fails to load", async () => {
+        vi.resetModules();
+        vi.doMock("./RewardBreakdown", () => {
+            throw new Error("chunk load failed");
+        });
+        const { Faq: FaqWithoutChunk } = await import("./Faq");
+        render(<FaqWithoutChunk reward={readyWithBreakdown} t={t} />);
+        openQuestion("6");
+        await expect(import("./RewardBreakdown")).rejects.toThrow();
+        await act(async () => {});
+
+        expect(screen.getByText("sdk.sharingPage.faq.a6")).toBeInTheDocument();
+        expect(
+            screen.queryByText("Reward as ambassador")
+        ).not.toBeInTheDocument();
+        vi.doUnmock("./RewardBreakdown");
     });
 
     it("renders no breakdown while the reward is still loading", () => {
@@ -106,6 +142,61 @@ describe("Faq", () => {
             ([key]) => key === "sdk.sharingPage.faq.q6"
         );
         expect(q6?.[1]).toBeUndefined();
+    });
+
+    it.each([
+        ["a ceiling", { upTo: true }],
+        ["a floor", { from: true }],
+        ["no figure claim at all", {}],
+    ])(
+        "asks the plan variant of the answers when the plan has %s",
+        (_, figure) => {
+            const spy = vi.fn(t);
+            render(
+                <Faq
+                    reward={{
+                        status: "ready",
+                        ...figure,
+                        breakdown: { plan: { steps: [] } },
+                    }}
+                    t={spy}
+                />
+            );
+
+            expect(spy).toHaveBeenCalledWith("sdk.sharingPage.faq.a3", {
+                context: "plan",
+            });
+            expect(spy).toHaveBeenCalledWith("sdk.sharingPage.faq.a6", {
+                context: "plan",
+            });
+        }
+    );
+
+    it("hands a plan to the breakdown", async () => {
+        render(
+            <Faq
+                reward={{
+                    status: "ready",
+                    upTo: true,
+                    breakdown: {
+                        plan: {
+                            steps: [
+                                { from: 1, to: 3, referrer: percentage(10) },
+                            ],
+                        },
+                    },
+                }}
+                t={t}
+            />
+        );
+        openQuestion("6");
+
+        expect(
+            await screen.findByText("Reward as ambassador")
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText("sdk.sharingPage.faq.reward.plan.percentOfPayment")
+        ).toBeInTheDocument();
     });
 
     it("asks the base calculation question while the reward is loading", () => {

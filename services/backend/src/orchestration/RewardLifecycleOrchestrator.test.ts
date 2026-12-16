@@ -6,7 +6,11 @@ import type { AssetLogRepository } from "../domain/rewards/repositories/AssetLog
 import type { InteractionLogRepository } from "../domain/rewards/repositories/InteractionLogRepository";
 import { RewardLifecycleOrchestrator } from "./RewardLifecycleOrchestrator";
 
+const { track, emit } = vi.hoisted(() => ({ track: vi.fn(), emit: vi.fn() }));
+
 vi.mock("@backend-infrastructure", () => ({
+    productEvents: { track },
+    eventEmitter: { emit },
     log: {
         debug: vi.fn(),
         info: vi.fn(),
@@ -23,6 +27,8 @@ const buildOrchestrator = () => {
 
     const interactionLog = {
         cancelPurchaseInteractionByExternalId: vi.fn(),
+        findPurchaseByExternalId: vi.fn().mockResolvedValue(null),
+        reopenPlanCheckouts: vi.fn().mockResolvedValue(1),
     } as unknown as InteractionLogRepository;
 
     const campaignRule = {
@@ -32,19 +38,33 @@ const buildOrchestrator = () => {
     const promotion = {
         restore: vi.fn(),
     } as unknown as PromotionRepository;
+    const subscriptionPlan = {
+        syncPlan: vi.fn().mockResolvedValue({ deferred: false }),
+    };
 
     const orchestrator = new RewardLifecycleOrchestrator(
         assetLog,
         interactionLog,
         campaignRule,
-        promotion
+        promotion,
+        subscriptionPlan as never
     );
 
-    return { orchestrator, assetLog, interactionLog, campaignRule, promotion };
+    return {
+        orchestrator,
+        assetLog,
+        interactionLog,
+        campaignRule,
+        promotion,
+        subscriptionPlan,
+    };
 };
 
 const purchaseInteraction = {
     id: "interaction-1",
+    merchantId: "m1",
+    identityGroupId: "group-1",
+    payload: {},
 } as InteractionLogSelect;
 
 describe("RewardLifecycleOrchestrator", () => {
@@ -224,6 +244,42 @@ describe("RewardLifecycleOrchestrator", () => {
             expect(campaignRule.restoreBudgetsBatch).not.toHaveBeenCalled();
         });
 
+        it("re-runs the expiry when a plan sync wins a deadlock", async () => {
+            const { orchestrator, assetLog } = buildOrchestrator();
+            vi.mocked(assetLog.expirePendingPastDeadline)
+                .mockRejectedValueOnce({ code: "40P01" })
+                .mockResolvedValueOnce([]);
+
+            const result = await orchestrator.expireOverdueRewards();
+
+            expect(assetLog.expirePendingPastDeadline).toHaveBeenCalledTimes(2);
+            expect(result.affectedCount).toBe(0);
+        });
+
+        it("gives up after three deadlocks", async () => {
+            const { orchestrator, assetLog } = buildOrchestrator();
+            vi.mocked(assetLog.expirePendingPastDeadline).mockRejectedValue({
+                code: "40P01",
+            });
+
+            await expect(orchestrator.expireOverdueRewards()).rejects.toEqual({
+                code: "40P01",
+            });
+            expect(assetLog.expirePendingPastDeadline).toHaveBeenCalledTimes(3);
+        });
+
+        it("does not retry another failure", async () => {
+            const { orchestrator, assetLog } = buildOrchestrator();
+            vi.mocked(assetLog.expirePendingPastDeadline).mockRejectedValue(
+                new Error("boom")
+            );
+
+            await expect(orchestrator.expireOverdueRewards()).rejects.toThrow(
+                "boom"
+            );
+            expect(assetLog.expirePendingPastDeadline).toHaveBeenCalledTimes(1);
+        });
+
         it("flips expired rewards with reason 'expired' and restores budget", async () => {
             const { orchestrator, assetLog, campaignRule } =
                 buildOrchestrator();
@@ -252,6 +308,212 @@ describe("RewardLifecycleOrchestrator", () => {
             expect(result.budgetRestoredByCampaign).toEqual({
                 "campaign-3": 13,
             });
+        });
+    });
+});
+
+describe("RewardLifecycleOrchestrator subscription cycles", () => {
+    const refundedCycle = {
+        ...purchaseInteraction,
+        payload: {
+            subscription: {
+                state: "resolved",
+                kind: "renewal",
+                cyclesCovered: 1,
+                merchandiseAmount: 20,
+                counted: true,
+                providerSubscriptionIds: ["sub-1"],
+            },
+        },
+    } as InteractionLogSelect;
+
+    it("resyncs the plan when a refunded order was a billing cycle", async () => {
+        const { orchestrator, assetLog, interactionLog, subscriptionPlan } =
+            buildOrchestrator();
+        vi.mocked(
+            interactionLog.cancelPurchaseInteractionByExternalId
+        ).mockResolvedValue(refundedCycle);
+        vi.mocked(assetLog.cancelPendingByInteractionLogs).mockResolvedValue(
+            []
+        );
+
+        await orchestrator.cancelForRefund({
+            merchantId: "m1",
+            externalId: "order-42",
+        });
+
+        expect(subscriptionPlan.syncPlan).toHaveBeenCalledWith(
+            "m1",
+            "group-1",
+            { refundedInteractionId: "interaction-1" }
+        );
+    });
+
+    it("resyncs the group a merge moved the refunded cycle to", async () => {
+        const { orchestrator, assetLog, interactionLog, subscriptionPlan } =
+            buildOrchestrator();
+        vi.mocked(
+            interactionLog.cancelPurchaseInteractionByExternalId
+        ).mockResolvedValue(refundedCycle);
+        vi.mocked(assetLog.cancelPendingByInteractionLogs).mockResolvedValue(
+            []
+        );
+        vi.mocked(interactionLog.findPurchaseByExternalId).mockResolvedValue({
+            ...refundedCycle,
+            identityGroupId: "merged-group",
+            cancelledAt: new Date(),
+        });
+
+        await orchestrator.cancelForRefund({
+            merchantId: "m1",
+            externalId: "order-42",
+        });
+
+        expect(subscriptionPlan.syncPlan).toHaveBeenCalledWith(
+            "m1",
+            "merged-group",
+            { refundedInteractionId: "interaction-1" }
+        );
+    });
+
+    it("resyncs a replayed refund whose first attempt could not", async () => {
+        const { orchestrator, interactionLog, subscriptionPlan } =
+            buildOrchestrator();
+        vi.mocked(
+            interactionLog.cancelPurchaseInteractionByExternalId
+        ).mockResolvedValue(null);
+        vi.mocked(interactionLog.findPurchaseByExternalId).mockResolvedValue({
+            ...refundedCycle,
+            cancelledAt: new Date(),
+        });
+
+        await orchestrator.cancelForRefund({
+            merchantId: "m1",
+            externalId: "order-42",
+        });
+
+        expect(subscriptionPlan.syncPlan).toHaveBeenCalledWith(
+            "m1",
+            "group-1",
+            { refundedInteractionId: "interaction-1" }
+        );
+    });
+
+    it("leaves a plain purchase refund alone", async () => {
+        const { orchestrator, assetLog, interactionLog, subscriptionPlan } =
+            buildOrchestrator();
+        vi.mocked(
+            interactionLog.cancelPurchaseInteractionByExternalId
+        ).mockResolvedValue(purchaseInteraction);
+        vi.mocked(assetLog.cancelPendingByInteractionLogs).mockResolvedValue(
+            []
+        );
+
+        await orchestrator.cancelForRefund({
+            merchantId: "m1",
+            externalId: "order-42",
+        });
+
+        expect(subscriptionPlan.syncPlan).not.toHaveBeenCalled();
+    });
+
+    describe("when the plan cannot be resynced", () => {
+        const refundWith = async (
+            syncPlan: (mock: ReturnType<typeof vi.fn>) => void
+        ) => {
+            const built = buildOrchestrator();
+            vi.mocked(
+                built.interactionLog.cancelPurchaseInteractionByExternalId
+            ).mockResolvedValue(refundedCycle);
+            vi.mocked(
+                built.assetLog.cancelPendingByInteractionLogs
+            ).mockResolvedValue([
+                { id: "a", campaignRuleId: "c1", amount: "5" },
+            ]);
+            syncPlan(built.subscriptionPlan.syncPlan);
+            const refund = built.orchestrator.cancelForRefund({
+                merchantId: "m1",
+                externalId: "order-42",
+            });
+            return { built, refund };
+        };
+
+        it("fails the refund after restoring the budget when the sync throws", async () => {
+            const { built, refund } = await refundWith((sync) =>
+                sync.mockRejectedValue(new Error("boom"))
+            );
+
+            await expect(refund).rejects.toThrow("boom");
+            expect(built.campaignRule.restoreBudgetsBatch).toHaveBeenCalled();
+        });
+
+        it("hands a step the refund sync left held to the reward job, which can price it", async () => {
+            const { built, refund } = await refundWith((sync) =>
+                sync.mockResolvedValue({ deferred: false, unreleased: true })
+            );
+
+            await refund;
+
+            expect(
+                built.interactionLog.reopenPlanCheckouts
+            ).toHaveBeenCalledWith("group-1");
+            expect(emit).toHaveBeenCalledWith("newInteraction");
+        });
+
+        it("reopens no checkout when the refund sync left nothing held", async () => {
+            const { built, refund } = await refundWith((sync) =>
+                sync.mockResolvedValue({ deferred: false, unreleased: false })
+            );
+
+            await refund;
+
+            expect(
+                built.interactionLog.reopenPlanCheckouts
+            ).not.toHaveBeenCalled();
+        });
+
+        it("fails the refund when the sync is deferred", async () => {
+            const { refund } = await refundWith((sync) =>
+                sync.mockResolvedValue({ deferred: true })
+            );
+
+            await expect(refund).rejects.toThrow("deferred");
+        });
+    });
+
+    it("tracks one expiry per plan and recipient, not one per step", async () => {
+        const { orchestrator, assetLog } = buildOrchestrator();
+        const step = (
+            id: string,
+            group: string,
+            planStep: number | null,
+            releasedAt: Date | null = null
+        ) => ({
+            id,
+            campaignRuleId: "c1",
+            amount: "5",
+            identityGroupId: group,
+            planStep,
+            releasedAt,
+        });
+        vi.mocked(assetLog.expirePendingPastDeadline).mockResolvedValue([
+            step("a", "g1", 2),
+            step("b", "g1", 3),
+            step("c", "g2", 2),
+            step("d", "g3", null),
+            step("e", "g4", 1, new Date()),
+        ]);
+
+        await orchestrator.expireOverdueRewards();
+
+        expect(track).toHaveBeenCalledTimes(2);
+        expect(track).toHaveBeenCalledWith("subscription_plan_expired", "g1", {
+            campaign_id: "c1",
+            steps: 2,
+        });
+        expect(track).toHaveBeenCalledWith("subscription_plan_expired", "g2", {
+            campaign_id: "c1",
+            steps: 1,
         });
     });
 });
