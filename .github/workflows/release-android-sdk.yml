@@ -45,6 +45,9 @@ jobs:
     permissions:
       # The GitHub release, and the android-v tag it creates on a workflow_dispatch run.
       contents: write
+    # `check` runs the Robolectric tests; see the `android-sdk` job in apps.yaml.
+    env:
+      JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0

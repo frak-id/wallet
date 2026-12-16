@@ -27,7 +27,8 @@ die() {
 require_jdk_17() {
 	local home="${JAVA_HOME:-}"
 	[ -n "$home" ] || return 0
-	case "$("$home/bin/java" -version 2>&1 | head -1)" in
+	# A JVM prints "Picked up JAVA_TOOL_OPTIONS" before the version line when CI sets it.
+	case "$(grep -m1 ' version "' <<<"$("$home/bin/java" -version 2>&1)")" in
 	*\"17.*) return 0 ;;
 	esac
 	log "warning: JAVA_HOME is not a JDK 17. :frak-sdk-ui pins its test launcher to 17 and this"
