@@ -95,6 +95,7 @@ export function InstallView({
         checkoutToken,
         rewardKind,
         interaction,
+        currency,
         p,
         embed,
         returnScheme,
@@ -147,6 +148,7 @@ export function InstallView({
                 checkoutToken={checkoutToken}
                 rewardKind={rewardKind}
                 interaction={interaction}
+                currency={currency}
                 proof={proof}
                 embed={embed}
                 returnScheme={returnScheme}
@@ -525,6 +527,7 @@ function InstallCodeView({
     checkoutToken,
     rewardKind,
     interaction,
+    currency: hostCurrency,
     proof,
     embed,
     returnScheme,
@@ -537,13 +540,15 @@ function InstallCodeView({
     const { data: merchantInfo, isLoading: isMerchantLoading } = useQuery(
         merchantInfoQueryOptions(merchantId)
     );
+    // Same precedence as the SDK: the dashboard currency, then the host's.
+    const currency = merchantInfo?.currency ?? hostCurrency;
 
     // `isLoading` is pending *and* fetching: no merchant or a failed fetch is
     // settled, so the headline never waits on a request that will not come.
     const { data: reward, isLoading: isRewardLoading } =
         useFormattedEstimatedReward({
             merchantId,
-            currency: merchantInfo?.currency,
+            currency,
             rewardKind,
             targetInteraction: interaction,
         });
@@ -552,7 +557,7 @@ function InstallCodeView({
             merchantId,
             anonymousId,
             proof,
-            currency: merchantInfo?.currency,
+            currency,
             currencyLoading: isMerchantLoading,
         });
     const estimatedReward = pendingReward?.amount ?? reward?.formatted;

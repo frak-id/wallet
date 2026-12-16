@@ -1,4 +1,4 @@
-import type { Currency, SharingPageProduct } from "@frak-labs/core-sdk";
+import type { SharingPageProduct } from "@frak-labs/core-sdk";
 import {
     decodeProductsParam,
     sanitizeSharingProducts,
@@ -10,6 +10,7 @@ import {
     truncateForShare,
 } from "@frak-labs/wallet-shared/sharing";
 import { decodeHostEmbed } from "@/module/common/utils/hostEmbed";
+import { parseCurrency } from "@/module/common/utils/parseCurrency";
 import { sanitizeRedirectUrl } from "@/module/common/utils/sanitizeRedirectUrl";
 import { sanitizeReturnScheme } from "@/module/common/utils/sanitizeReturnScheme";
 import { sanitizeSeededReward } from "@/module/common/utils/sanitizeSeededReward";
@@ -44,10 +45,6 @@ const oneOf =
             ? (value as T)
             : undefined;
     };
-
-/** A host's store currency; anything the reward formatter cannot show is dropped. */
-const currency = (raw: unknown): Currency | undefined =>
-    oneOf<Currency>("eur", "usd", "gbp")(str(raw)?.toLowerCase());
 
 /** `products` as raw JSON or as a `compressJsonToB64` string; always sanitized. */
 const productList = (raw: unknown): SharingPageProduct[] | undefined => {
@@ -84,7 +81,7 @@ export const SHARING_PARAMS = {
     /** Kind of order behind the opening surface; it keeps the advertised reward to what that order earns. */
     rewardKind: { decode: parseRewardKind, transport: "both" },
     /** Store currency, used only when the merchant set none in the dashboard. */
-    currency: { decode: currency, transport: "query" },
+    currency: { decode: parseCurrency, transport: "query" },
     checkoutToken: { decode: str, transport: "query" },
     redirectUrl: { decode: sanitizeRedirectUrl, transport: "query" },
 

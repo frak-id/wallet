@@ -170,9 +170,10 @@ export function SharingView({
             merchantId,
             checkoutToken,
             rewardKind,
+            currency,
             allowCredentialless: true,
         });
-    }, [merchantId, checkoutToken, rewardKind]);
+    }, [merchantId, checkoutToken, rewardKind, currency]);
 
     const controller = useSharingPageController({
         merchantId,

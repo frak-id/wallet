@@ -1,4 +1,8 @@
-import type { InteractionTypeKey, RewardKind } from "@frak-labs/core-sdk";
+import type {
+    Currency,
+    InteractionTypeKey,
+    RewardKind,
+} from "@frak-labs/core-sdk";
 import {
     decodeProof,
     deriveClientIdFromHash,
@@ -13,6 +17,7 @@ import {
     decodeHostEmbed,
     type HostEmbed,
 } from "@/module/common/utils/hostEmbed";
+import { parseCurrency } from "@/module/common/utils/parseCurrency";
 import { parseReferralCode } from "@/module/common/utils/parseReferralCode";
 import { sanitizeReturnScheme } from "@/module/common/utils/sanitizeReturnScheme";
 
@@ -27,6 +32,8 @@ export type InstallSearch = {
     rewardKind?: RewardKind;
     /** Interaction that surface picked its reward for, for the same reason. */
     interaction?: InteractionTypeKey;
+    /** Store currency forwarded from `/sharing`, used only when the merchant set none in the dashboard. */
+    currency?: Currency;
     /** `frak-install-v1` proof, when a fragment could not carry it. See `resolveInstallProof`. */
     p?: string;
     /** `native` means a host embedded this page, so it draws no chrome of its own. */
@@ -62,6 +69,7 @@ export function parseInstallSearch(
                 : undefined,
         rewardKind: parseRewardKind(search.rewardKind),
         interaction: parseInteractionTypeKey(search.interaction),
+        currency: parseCurrency(search.currency),
         p: typeof search.p === "string" ? search.p : undefined,
         embed: decodeHostEmbed(search.embed),
         // Sanitised: the page navigates to whatever scheme this carries; an
