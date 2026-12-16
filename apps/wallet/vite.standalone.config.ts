@@ -202,11 +202,10 @@ export default defineConfig(async (): Promise<UserConfig> => {
                         groups: [
                             // `minShareCount: 2` on purpose: only vendor code
                             // BOTH pages need is hoisted. Vendor code one page
-                            // needs (sonner's toaster and the Radix accordion
-                            // behind the sharing FAQ) falls through to the
-                            // auto-chunker and lands in that page's chunk, so
-                            // `/install` does not download a toast library it
-                            // never renders.
+                            // needs (the Radix accordion behind the sharing
+                            // FAQ) falls through to the auto-chunker and lands
+                            // in that page's chunk, so `/install` does not
+                            // download what it never renders.
                             // The lazily-fetched English locale subset.
                             // Grouped only for its name: the auto-chunker
                             // calls it `standalone-*` after the source file,

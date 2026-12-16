@@ -2,14 +2,14 @@ import { sanitizeSharingProducts } from "@frak-labs/core-sdk";
 import { emitLifecycleEvent } from "@frak-labs/wallet-shared/common";
 import {
     buildInstallUrl,
+    LazyToaster,
     SharingPage,
     useSharingIdentity,
     useSharingPageController,
 } from "@frak-labs/wallet-shared/sharing";
 import { clientIdStore } from "@frak-labs/wallet-shared/stores/clientIdStore";
 import { sessionStore } from "@frak-labs/wallet-shared/stores/sessionStore";
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Toaster } from "sonner";
+import { Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { useTrackSharing } from "@/module/hooks/useTrackSharing";
 import { useSafeResolvingContext } from "@/module/stores/hooks";
@@ -163,7 +163,9 @@ export function ListenerSharingPage() {
     return (
         <>
             {/* Owned by the consumer: a shared presentational component should not decide that a global overlay exists. */}
-            <Toaster position="top-center" />
+            <Suspense fallback={null}>
+                <LazyToaster position="top-center" />
+            </Suspense>
             <SharingPage {...controller} />
         </>
     );

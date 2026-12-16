@@ -4,15 +4,15 @@ import { openExternalUrl } from "@frak-labs/wallet-shared/common/utils/openExter
 import { wordRewardPlaceholders } from "@frak-labs/wallet-shared/common/utils/rewardPhrase";
 import {
     buildInstallUrl,
+    LazyToaster,
     SharingPage,
     type SharingT,
     useSharingIdentity,
     useSharingPageController,
 } from "@frak-labs/wallet-shared/sharing";
 import { sessionStore } from "@frak-labs/wallet-shared/stores/sessionStore";
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Toaster } from "sonner";
 import { useStore } from "zustand";
 import { useMerchantResolvedConfig } from "@/module/common/hook/useMerchantResolvedConfig";
 import { isHostEmbedded } from "@/module/common/utils/hostEmbed";
@@ -245,7 +245,9 @@ export function SharingView({
 
     return (
         <>
-            <Toaster position="top-center" />
+            <Suspense fallback={null}>
+                <LazyToaster position="top-center" />
+            </Suspense>
             <SharingPage {...controller} />
         </>
     );
