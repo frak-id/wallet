@@ -56,7 +56,6 @@ const RechargeOrderSchema = t.Object(
                 )
             )
         ),
-        // TODO(spike): confirm `include=subscriptions` nests the charge's subscriptions in `include.subscriptions` of each order
         include: t.Optional(
             t.Nullable(
                 t.Object(
