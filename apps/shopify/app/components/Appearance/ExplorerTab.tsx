@@ -3,6 +3,7 @@ import type { action } from "app/routes/app.appearance";
 import type {
     ExplorerSettings,
     MediaFile,
+    MerchantExplorerSettings,
 } from "app/services.server/backendMerchant";
 import {
     type AppearanceFormHandle,
@@ -18,14 +19,14 @@ import {
     useRef,
     useState,
 } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import * as styles from "./ExplorerTab.css";
 import { ImageUploadField } from "./ImageUploadField";
 import { MultiHeroImagesField } from "./MultiHeroImagesField";
 
 type ExplorerTabProps = {
-    initialExplorerSettings: ExplorerSettings | null;
+    initialExplorerSettings: MerchantExplorerSettings | null;
     shopName: string;
     mediaFiles?: MediaFile[];
     ref?: React.Ref<AppearanceFormHandle>;
@@ -248,6 +249,20 @@ export function ExplorerTab({
                 <div className={styles.formCol}>
                     <s-section>
                         <s-stack gap="large">
+                            {initialExplorerSettings?.hiddenByFrak && (
+                                <s-banner tone="warning">
+                                    <s-paragraph>
+                                        <Trans
+                                            i18nKey="appearance.explorer.hiddenByFrak"
+                                            components={{
+                                                support: (
+                                                    <s-link href="mailto:hello@frak-labs.com" />
+                                                ),
+                                            }}
+                                        />
+                                    </s-paragraph>
+                                </s-banner>
+                            )}
                             <s-text>
                                 {t("appearance.explorer.description")}
                             </s-text>

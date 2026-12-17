@@ -2478,6 +2478,7 @@ export default interface Resources {
         },
         "heroHint": "The main image at the top of your app listing.",
         "heroImage": "Cover image",
+        "hiddenByFrak": "Frak has hidden your app listing. <support>Contact us</support>.",
         "imageUnavailable": "This image could not be displayed",
         "intro": "Your app listing is your store's page in the Frak app, where customers can discover your store.",
         "invalidUrl": "Enter a valid image URL (https://…)",
@@ -2486,6 +2487,7 @@ export default interface Resources {
         "or": "or",
         "previewDisabledHint": "Turn on \"Show my store in the Frak app\" to go live.",
         "readOnly": {
+          "hidden": "Hidden by Frak",
           "listed": "Shown",
           "notListed": "Not shown"
         },

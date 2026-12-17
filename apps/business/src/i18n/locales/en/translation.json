@@ -2291,8 +2291,10 @@
             "descriptionPlaceholder": "Describe your store in a few lines",
             "readOnly": {
                 "listed": "Shown",
-                "notListed": "Not shown"
+                "notListed": "Not shown",
+                "hidden": "Hidden by Frak"
             },
+            "hiddenByFrak": "Frak has hidden your app listing. <support>Contact us</support>.",
             "intro": "Your app listing is your store's page in the Frak app, where customers can discover your store."
         },
         "subscriptionRejected": "Your Recharge connection is not working, so subscription renewals are not counted and their rewards are not paid. Reconnect your Recharge token in the “Connections” tab: orders from the last 7 days will be counted once it works again.",

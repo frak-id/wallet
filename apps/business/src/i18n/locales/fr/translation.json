@@ -2291,8 +2291,10 @@
             "descriptionPlaceholder": "Décrivez votre boutique en quelques lignes",
             "readOnly": {
                 "listed": "Affichée",
-                "notListed": "Non affichée"
+                "notListed": "Non affichée",
+                "hidden": "Masquée par Frak"
             },
+            "hiddenByFrak": "Frak a masqué votre fiche dans l'app Frak. <support>Contactez-nous</support>.",
             "intro": "Votre fiche est la page de votre boutique dans l'app Frak, où vos clients peuvent la découvrir."
         },
         "subscriptionRejected": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés et leurs récompenses ne sont pas versées. Reconnectez votre jeton Recharge dans l’onglet « Connexions » : les commandes des 7 derniers jours seront comptabilisées dès qu’il fonctionnera de nouveau.",
