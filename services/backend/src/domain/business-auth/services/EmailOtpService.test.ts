@@ -25,9 +25,11 @@ const ACCOUNT_ID = "acc-1";
 const createRepository = () =>
     ({
         find: vi.fn(),
-        upsert: vi.fn(),
-        incrementAttempts: vi.fn(),
-        consume: vi.fn(),
+        claimSendSlot: vi.fn().mockResolvedValue(true),
+        storeCode: vi.fn(),
+        releaseSendSlot: vi.fn(),
+        reserveAttempt: vi.fn(),
+        consume: vi.fn().mockResolvedValue(true),
     }) as unknown as Mocked<BusinessEmailCodeRepository>;
 
 const row = (
@@ -74,7 +76,7 @@ describe("EmailOtpService", () => {
             expect(vi.mocked(buildSecurityCodeEmail)).toHaveBeenCalledWith(
                 expect.objectContaining({ intent: "reset your password" })
             );
-            expect(repository.upsert).toHaveBeenCalledWith(
+            expect(repository.storeCode).toHaveBeenCalledWith(
                 expect.objectContaining({ purpose: "password_reset" })
             );
         });
@@ -129,8 +131,11 @@ describe("EmailOtpService", () => {
             expect(resendClient.send).toHaveBeenCalledWith(
                 expect.objectContaining({ to: "user@test.com" })
             );
-            const stored = repository.upsert.mock.calls[0][0];
+            const stored = repository.storeCode.mock.calls[0][0];
             expect(stored.codeHash).toMatch(/^[0-9a-f]{64}$/);
+            expect(repository.claimSendSlot.mock.calls[0][0].codeHash).toBe(
+                stored.codeHash
+            );
         });
 
         it("throttles within the resend debounce window", async () => {
@@ -146,7 +151,7 @@ describe("EmailOtpService", () => {
 
             expect(result.status).toBe("throttled");
             expect(resendClient.send).not.toHaveBeenCalled();
-            expect(repository.upsert).not.toHaveBeenCalled();
+            expect(repository.claimSendSlot).not.toHaveBeenCalled();
         });
 
         it("throttles after the hourly send cap is reached, independent of the debounce", async () => {
@@ -168,10 +173,10 @@ describe("EmailOtpService", () => {
 
             expect(result.status).toBe("throttled");
             expect(resendClient.send).not.toHaveBeenCalled();
-            expect(repository.upsert).not.toHaveBeenCalled();
+            expect(repository.claimSendSlot).not.toHaveBeenCalled();
         });
 
-        it("resets the send-rate window once an hour has elapsed", async () => {
+        it("lets the send through once the hourly window has elapsed", async () => {
             repository.find.mockResolvedValue(
                 row({
                     lastSentAt: new Date(
@@ -191,20 +196,10 @@ describe("EmailOtpService", () => {
             });
 
             expect(result).toEqual({ status: "sent" });
-            const stored = repository.upsert.mock.calls[0][0];
-            expect(stored.sendCount).toBe(1);
         });
 
-        it("increments the send count within an active window", async () => {
-            repository.find.mockResolvedValue(
-                row({
-                    lastSentAt: new Date(
-                        Date.now() - EMAIL_OTP.RESEND_DEBOUNCE_MS - 1000
-                    ),
-                    sendCount: 2,
-                    sendWindowStartedAt: new Date(Date.now() - 5000),
-                })
-            );
+        it("claims the send slot atomically with the debounce and hourly cap before sending", async () => {
+            repository.find.mockResolvedValue(null);
 
             await service.sendCode({
                 accountId: ACCOUNT_ID,
@@ -212,12 +207,80 @@ describe("EmailOtpService", () => {
                 purpose: "second_factor",
             });
 
-            const stored = repository.upsert.mock.calls[0][0];
-            expect(stored.sendCount).toBe(3);
+            const claim = repository.claimSendSlot.mock.calls[0][0];
+            const sentAt = claim.sentAt.getTime();
+            expect(sentAt - claim.lastSentBefore.getTime()).toBe(
+                EMAIL_OTP.RESEND_DEBOUNCE_MS
+            );
+            expect(sentAt - claim.windowStartedBefore.getTime()).toBe(
+                EMAIL_OTP.SEND_WINDOW_MS
+            );
+            expect(claim.maxSendsPerWindow).toBe(
+                EMAIL_OTP.MAX_SENDS_PER_WINDOW
+            );
+            expect(
+                repository.claimSendSlot.mock.invocationCallOrder[0]
+            ).toBeLessThan(
+                vi.mocked(resendClient.send).mock.invocationCallOrder[0]
+            );
         });
 
-        it("does not persist when the provider send fails", async () => {
+        it("throttles without sending when a concurrent send claimed the slot", async () => {
             repository.find.mockResolvedValue(null);
+            repository.claimSendSlot.mockResolvedValue(false);
+
+            const result = await service.sendCode({
+                accountId: ACCOUNT_ID,
+                email: "user@test.com",
+                purpose: "second_factor",
+            });
+
+            expect(result).toEqual({
+                status: "throttled",
+                retryAfterSec: EMAIL_OTP.RESEND_DEBOUNCE_MS / 1000,
+            });
+            expect(resendClient.send).not.toHaveBeenCalled();
+            expect(repository.storeCode).not.toHaveBeenCalled();
+        });
+
+        it("hints the hourly-cap wait when the send that won the race used the last slot", async () => {
+            const windowStartedAt = new Date(Date.now() - 10 * 60_000);
+            repository.find
+                .mockResolvedValueOnce(
+                    row({
+                        sendCount: EMAIL_OTP.MAX_SENDS_PER_WINDOW - 1,
+                        sendWindowStartedAt: windowStartedAt,
+                    })
+                )
+                .mockResolvedValueOnce(
+                    row({
+                        lastSentAt: new Date(),
+                        sendCount: EMAIL_OTP.MAX_SENDS_PER_WINDOW,
+                        sendWindowStartedAt: windowStartedAt,
+                    })
+                );
+            repository.claimSendSlot.mockResolvedValue(false);
+
+            const result = await service.sendCode({
+                accountId: ACCOUNT_ID,
+                email: "user@test.com",
+                purpose: "second_factor",
+            });
+
+            expect(result.status).toBe("throttled");
+            if (result.status === "throttled") {
+                expect(result.retryAfterSec).toBeGreaterThan(49 * 60);
+                expect(result.retryAfterSec).toBeLessThanOrEqual(50 * 60);
+            }
+        });
+
+        it("releases the claimed slot and stores nothing when the provider send fails", async () => {
+            const previousSentAt = new Date(
+                Date.now() - EMAIL_OTP.RESEND_DEBOUNCE_MS - 1000
+            );
+            repository.find.mockResolvedValue(
+                row({ lastSentAt: previousSentAt })
+            );
             vi.mocked(resendClient.send).mockRejectedValue(new Error("boom"));
 
             await expect(
@@ -226,8 +289,17 @@ describe("EmailOtpService", () => {
                     email: "user@test.com",
                     purpose: "second_factor",
                 })
-            ).rejects.toThrow();
-            expect(repository.upsert).not.toHaveBeenCalled();
+            ).rejects.toMatchObject({ code: "EMAIL_SEND_FAILED" });
+
+            const claim = repository.claimSendSlot.mock.calls[0][0];
+            expect(repository.releaseSendSlot).toHaveBeenCalledWith({
+                accountId: ACCOUNT_ID,
+                purpose: "second_factor",
+                codeHash: claim.codeHash,
+                sentAt: claim.sentAt,
+                previousSentAt,
+            });
+            expect(repository.storeCode).not.toHaveBeenCalled();
         });
     });
 
@@ -235,10 +307,10 @@ describe("EmailOtpService", () => {
         // Same hashing as the service (sha256 of the trimmed code).
         const hashOf = (code: string) => sha256Hex(code.trim());
 
-        it("verifies a matching code and consumes it", async () => {
-            repository.find.mockResolvedValue(
-                row({ codeHash: hashOf("123456") })
-            );
+        it("verifies a matching code and consumes it conditionally", async () => {
+            repository.reserveAttempt.mockResolvedValue({
+                codeHash: hashOf("123456"),
+            });
 
             const result = await service.verifyCode({
                 accountId: ACCOUNT_ID,
@@ -247,16 +319,23 @@ describe("EmailOtpService", () => {
             });
 
             expect(result.status).toBe("verified");
-            expect(repository.consume).toHaveBeenCalledWith(
-                ACCOUNT_ID,
-                "second_factor"
-            );
+            expect(repository.reserveAttempt).toHaveBeenCalledWith({
+                accountId: ACCOUNT_ID,
+                purpose: "second_factor",
+                now: expect.any(Date),
+                maxAttempts: EMAIL_OTP.MAX_VERIFY_ATTEMPTS,
+            });
+            expect(repository.consume).toHaveBeenCalledWith({
+                accountId: ACCOUNT_ID,
+                purpose: "second_factor",
+                codeHash: hashOf("123456"),
+            });
         });
 
         it("normalizes whitespace on the provided code", async () => {
-            repository.find.mockResolvedValue(
-                row({ codeHash: hashOf("123456") })
-            );
+            repository.reserveAttempt.mockResolvedValue({
+                codeHash: hashOf("123456"),
+            });
             const result = await service.verifyCode({
                 accountId: ACCOUNT_ID,
                 purpose: "second_factor",
@@ -265,7 +344,38 @@ describe("EmailOtpService", () => {
             expect(result.status).toBe("verified");
         });
 
-        it("rejects an expired code", async () => {
+        it("returns invalid on a wrong code without any further write", async () => {
+            repository.reserveAttempt.mockResolvedValue({ codeHash: "nope" });
+            const result = await service.verifyCode({
+                accountId: ACCOUNT_ID,
+                purpose: "second_factor",
+                code: "123456",
+            });
+            expect(result.status).toBe("invalid");
+            expect(repository.consume).not.toHaveBeenCalled();
+        });
+
+        it("never compares or consumes when no attempt could be reserved", async () => {
+            repository.reserveAttempt.mockResolvedValue(null);
+            repository.find.mockResolvedValue(
+                row({
+                    codeHash: hashOf("123456"),
+                    attempts: EMAIL_OTP.MAX_VERIFY_ATTEMPTS,
+                })
+            );
+
+            const result = await service.verifyCode({
+                accountId: ACCOUNT_ID,
+                purpose: "second_factor",
+                code: "123456",
+            });
+
+            expect(result.status).toBe("tooManyAttempts");
+            expect(repository.consume).not.toHaveBeenCalled();
+        });
+
+        it("returns expired when no attempt could be reserved on a past-expiry code", async () => {
+            repository.reserveAttempt.mockResolvedValue(null);
             repository.find.mockResolvedValue(
                 row({ expiresAt: new Date(Date.now() - 1000) })
             );
@@ -277,7 +387,8 @@ describe("EmailOtpService", () => {
             expect(result.status).toBe("expired");
         });
 
-        it("rejects a consumed code", async () => {
+        it("returns expired when no attempt could be reserved on a consumed code", async () => {
+            repository.reserveAttempt.mockResolvedValue(null);
             repository.find.mockResolvedValue(row({ consumedAt: new Date() }));
             const result = await service.verifyCode({
                 accountId: ACCOUNT_ID,
@@ -287,30 +398,42 @@ describe("EmailOtpService", () => {
             expect(result.status).toBe("expired");
         });
 
-        it("locks out after max attempts", async () => {
-            repository.find.mockResolvedValue(
-                row({ attempts: EMAIL_OTP.MAX_VERIFY_ATTEMPTS })
-            );
+        it("returns expired when no challenge exists", async () => {
+            repository.reserveAttempt.mockResolvedValue(null);
+            repository.find.mockResolvedValue(null);
             const result = await service.verifyCode({
                 accountId: ACCOUNT_ID,
                 purpose: "second_factor",
                 code: "123456",
             });
-            expect(result.status).toBe("tooManyAttempts");
+            expect(result.status).toBe("expired");
         });
 
-        it("increments attempts on a wrong code", async () => {
-            repository.find.mockResolvedValue(row({ codeHash: "nope" }));
-            const result = await service.verifyCode({
-                accountId: ACCOUNT_ID,
-                purpose: "second_factor",
-                code: "123456",
+        it("verifies two concurrent correct submissions exactly once", async () => {
+            repository.reserveAttempt.mockResolvedValue({
+                codeHash: hashOf("123456"),
             });
-            expect(result.status).toBe("invalid");
-            expect(repository.incrementAttempts).toHaveBeenCalledWith(
-                ACCOUNT_ID,
-                "second_factor"
-            );
+            repository.consume
+                .mockResolvedValueOnce(true)
+                .mockResolvedValueOnce(false);
+
+            const results = await Promise.all([
+                service.verifyCode({
+                    accountId: ACCOUNT_ID,
+                    purpose: "second_factor",
+                    code: "123456",
+                }),
+                service.verifyCode({
+                    accountId: ACCOUNT_ID,
+                    purpose: "second_factor",
+                    code: "123456",
+                }),
+            ]);
+
+            expect(results.map((r) => r.status).sort()).toEqual([
+                "expired",
+                "verified",
+            ]);
         });
     });
 });

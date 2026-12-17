@@ -1,5 +1,5 @@
 import { db } from "@backend-infrastructure";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Address, Hex } from "viem";
 import {
     type BusinessAccountSelect,
@@ -234,20 +234,40 @@ export class BusinessAccountRepository {
         return row !== undefined;
     }
 
-    /** Persist the windowed 2FA failed-attempt counter (plan §1.8). */
-    async recordTwoFactorFailure(params: {
+    /**
+     * Count a 2FA attempt (TOTP or recovery) before it is checked, restarting
+     * an elapsed window. Increment and ceiling check are one UPDATE, so a
+     * parallel burst can't exceed `maxAttempts`. `false` = locked out.
+     */
+    async reserveTwoFactorAttempt(params: {
         accountId: string;
-        attempts: number;
-        windowStartedAt: Date | null;
-    }): Promise<void> {
-        await db
-            .update(businessAccountsTable)
+        now: Date;
+        windowStartedBefore: Date;
+        maxAttempts: number;
+    }): Promise<boolean> {
+        const table = businessAccountsTable;
+        const windowElapsed = or(
+            isNull(table.twoFactorWindowStartedAt),
+            lte(table.twoFactorWindowStartedAt, params.windowStartedBefore)
+        );
+        const rows = await db
+            .update(table)
             .set({
-                twoFactorAttempts: params.attempts,
-                twoFactorWindowStartedAt: params.windowStartedAt,
-                updatedAt: new Date(),
+                twoFactorAttempts: sql`CASE WHEN ${windowElapsed} THEN 1 ELSE ${table.twoFactorAttempts} + 1 END`,
+                twoFactorWindowStartedAt: sql`CASE WHEN ${windowElapsed} THEN ${sql.param(params.now, table.twoFactorWindowStartedAt)} ELSE ${table.twoFactorWindowStartedAt} END`,
+                updatedAt: params.now,
             })
-            .where(eq(businessAccountsTable.id, params.accountId));
+            .where(
+                and(
+                    eq(table.id, params.accountId),
+                    or(
+                        windowElapsed,
+                        lt(table.twoFactorAttempts, params.maxAttempts)
+                    )
+                )
+            )
+            .returning({ id: table.id });
+        return rows.length > 0;
     }
 
     /** Clear the 2FA failed-attempt counter after a success (plan §1.8). */

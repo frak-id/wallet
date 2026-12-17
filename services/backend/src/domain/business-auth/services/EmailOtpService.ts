@@ -4,7 +4,10 @@ import {
     buildSecurityCodeEmail,
     resendClient,
 } from "../../../infrastructure/integrations/email";
-import type { BusinessEmailCodePurpose } from "../db/schema";
+import type {
+    BusinessEmailCodePurpose,
+    BusinessEmailCodeSelect,
+} from "../db/schema";
 import type { BusinessEmailCodeRepository } from "../repositories/BusinessEmailCodeRepository";
 
 export const EMAIL_OTP = {
@@ -91,57 +94,50 @@ export class EmailOtpService {
         email: string;
         purpose: BusinessEmailCodePurpose;
     }): Promise<SendOtpResult> {
-        // Debounce first — before any side effect.
+        const now = Date.now();
         const existing = await this.emailCodeRepository.find(
             params.accountId,
             params.purpose
         );
-        if (existing) {
-            const elapsedMs = Date.now() - existing.lastSentAt.getTime();
-            if (elapsedMs < EMAIL_OTP.RESEND_DEBOUNCE_MS) {
-                return {
-                    status: "throttled",
-                    retryAfterSec: Math.ceil(
-                        (EMAIL_OTP.RESEND_DEBOUNCE_MS - elapsedMs) / 1000
-                    ),
-                };
-            }
-        }
-
-        // Hourly send-rate cap: rolling window carried on the row itself (no
-        // extra table) — reset once the window has elapsed, otherwise reject
-        // once MAX_SENDS_PER_WINDOW is hit.
-        const now = Date.now();
-        const windowStartedAt =
-            existing &&
-            now - existing.sendWindowStartedAt.getTime() <
-                EMAIL_OTP.SEND_WINDOW_MS
-                ? existing.sendWindowStartedAt
-                : new Date(now);
-        const sendCountInWindow =
-            windowStartedAt === existing?.sendWindowStartedAt
-                ? existing.sendCount
-                : 0;
-        if (sendCountInWindow >= EMAIL_OTP.MAX_SENDS_PER_WINDOW) {
-            return {
-                status: "throttled",
-                retryAfterSec: Math.ceil(
-                    (EMAIL_OTP.SEND_WINDOW_MS -
-                        (now - windowStartedAt.getTime())) /
-                        1000
-                ),
-            };
+        const retryAfterSec = sendRetryAfterSec(existing, now);
+        if (retryAfterSec !== null) {
+            return { status: "throttled", retryAfterSec };
         }
 
         const code = this.generateCode();
+        const codeHash = this.hashCode(code);
+        const expiresAt = new Date(now + EMAIL_OTP.CODE_TTL_MS);
+        const sentAt = new Date(now);
+        const claimed = await this.emailCodeRepository.claimSendSlot({
+            accountId: params.accountId,
+            purpose: params.purpose,
+            codeHash,
+            expiresAt,
+            sentAt,
+            lastSentBefore: new Date(now - EMAIL_OTP.RESEND_DEBOUNCE_MS),
+            windowStartedBefore: new Date(now - EMAIL_OTP.SEND_WINDOW_MS),
+            maxSendsPerWindow: EMAIL_OTP.MAX_SENDS_PER_WINDOW,
+        });
+        if (!claimed) {
+            // A concurrent send won the slot: its row carries the real wait.
+            const winner = await this.emailCodeRepository.find(
+                params.accountId,
+                params.purpose
+            );
+            return {
+                status: "throttled",
+                retryAfterSec:
+                    sendRetryAfterSec(winner, Date.now()) ??
+                    Math.ceil(EMAIL_OTP.RESEND_DEBOUNCE_MS / 1000),
+            };
+        }
+
         const { subject, html } = buildSecurityCodeEmail({
             code,
             intent: PURPOSE_INTENT[params.purpose],
             link: buildCodeLink(params.purpose, code),
         });
 
-        // Send BEFORE persisting: a failed send must not stamp `lastSentAt`
-        // (which would wrongly throttle the user's immediate retry).
         try {
             await resendClient.send({
                 to: params.email,
@@ -153,6 +149,14 @@ export class EmailOtpService {
                 { accountId: params.accountId, err },
                 "Failed to send business auth OTP"
             );
+            // A failed send must not throttle the user's immediate retry.
+            await this.emailCodeRepository.releaseSendSlot({
+                accountId: params.accountId,
+                purpose: params.purpose,
+                codeHash,
+                sentAt,
+                previousSentAt: existing?.lastSentAt ?? new Date(0),
+            });
             throw new HttpError({
                 status: 502,
                 code: "EMAIL_SEND_FAILED",
@@ -160,13 +164,11 @@ export class EmailOtpService {
             });
         }
 
-        await this.emailCodeRepository.upsert({
+        await this.emailCodeRepository.storeCode({
             accountId: params.accountId,
             purpose: params.purpose,
-            codeHash: this.hashCode(code),
-            expiresAt: new Date(Date.now() + EMAIL_OTP.CODE_TTL_MS),
-            sendCount: sendCountInWindow + 1,
-            sendWindowStartedAt: windowStartedAt,
+            codeHash,
+            expiresAt,
         });
 
         log.info(
@@ -181,35 +183,61 @@ export class EmailOtpService {
         purpose: BusinessEmailCodePurpose;
         code: string;
     }): Promise<VerifyOtpResult> {
+        const reserved = await this.emailCodeRepository.reserveAttempt({
+            accountId: params.accountId,
+            purpose: params.purpose,
+            now: new Date(),
+            maxAttempts: EMAIL_OTP.MAX_VERIFY_ATTEMPTS,
+        });
+        if (!reserved) {
+            return this.explainUnreservedAttempt(params);
+        }
+
+        const codeHash = this.hashCode(params.code);
+        if (!constantTimeStringEqual(reserved.codeHash, codeHash)) {
+            return { status: "invalid" };
+        }
+
+        const consumed = await this.emailCodeRepository.consume({
+            accountId: params.accountId,
+            purpose: params.purpose,
+            codeHash,
+        });
+        return consumed ? { status: "verified" } : { status: "expired" };
+    }
+
+    private async explainUnreservedAttempt(params: {
+        accountId: string;
+        purpose: BusinessEmailCodePurpose;
+    }): Promise<VerifyOtpResult> {
         const row = await this.emailCodeRepository.find(
             params.accountId,
             params.purpose
         );
-        if (!row || row.consumedAt) {
+        if (!row || row.consumedAt || row.expiresAt.getTime() <= Date.now()) {
             return { status: "expired" };
         }
-        if (row.expiresAt.getTime() < Date.now()) {
-            return { status: "expired" };
-        }
-        if (row.attempts >= EMAIL_OTP.MAX_VERIFY_ATTEMPTS) {
-            return { status: "tooManyAttempts" };
-        }
-        const isMatch = constantTimeStringEqual(
-            row.codeHash,
-            this.hashCode(params.code)
-        );
-        if (!isMatch) {
-            await this.emailCodeRepository.incrementAttempts(
-                params.accountId,
-                params.purpose
-            );
-            return { status: "invalid" };
-        }
-
-        await this.emailCodeRepository.consume(
-            params.accountId,
-            params.purpose
-        );
-        return { status: "verified" };
+        return { status: "tooManyAttempts" };
     }
+}
+
+/**
+ * Seconds until `row` frees a send slot — the longer of the resend debounce
+ * and the hourly cap — or `null` when a send may proceed. `claimSendSlot`
+ * re-checks both atomically; this only shapes the throttled response.
+ */
+function sendRetryAfterSec(
+    row: BusinessEmailCodeSelect | null,
+    now: number
+): number | null {
+    if (!row) return null;
+    const debounceWaitMs =
+        EMAIL_OTP.RESEND_DEBOUNCE_MS - (now - row.lastSentAt.getTime());
+    const windowWaitMs =
+        row.sendCount >= EMAIL_OTP.MAX_SENDS_PER_WINDOW
+            ? EMAIL_OTP.SEND_WINDOW_MS -
+              (now - row.sendWindowStartedAt.getTime())
+            : 0;
+    const waitMs = Math.max(debounceWaitMs, windowWaitMs);
+    return waitMs > 0 ? Math.ceil(waitMs / 1000) : null;
 }
