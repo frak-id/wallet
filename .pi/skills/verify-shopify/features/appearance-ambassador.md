@@ -24,6 +24,7 @@ Preconditions:
 - **Appearance.** `open("/app/appearance")`. `heading "Appearance" [level=1]`, `button "On your site" [pressed]`, `heading "Share Button" [level=2]`, `button "Configure button in your product page"`.
 - **Blocks installed.** `open("/app/appearance", { button: "1", banner: "1" })`. The Share Button and Banner sections show their installed state.
 - **Frak app tab.** After `open("/app/appearance")`, `getByRole("button", { name: "In the Frak app" }).click()`, then `step()`. The tab becomes `[pressed]`.
+- **Hidden by Frak.** `open("/app/appearance", { explorer: "hidden" })`, click `In the Frak app`: a warning banner "Frak has hidden your store from the Frak app. Contact us." with `Contact us` a `mailto:hello@frak-labs.com` link tops the tab. `{ explorer: "listed" }` shows no banner.
 - **Ambassador live / draft.** `open("/app/ambassador", { status: "live" })`: `button "See my page"`, `button "Hide my page"`. `{ status: "draft" }`: `button "Publish my page"`.
 
 ## Gotchas

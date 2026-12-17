@@ -96,6 +96,19 @@ function onboardingData() {
     };
 }
 
+function explorerSettings() {
+    const s = q.get("explorer");
+    if (!s) return null;
+    return {
+        enabled: true,
+        heroImageUrl: "",
+        heroImageUrls: [],
+        logoUrl: "",
+        description: "Des accessoires faits main, expédiés depuis Lyon.",
+        hiddenByFrak: s === "hidden",
+    };
+}
+
 function bankStatus() {
     const s = q.get("bank") ?? "open";
     if (s === "none") return null;
@@ -444,7 +457,7 @@ const routes = [
                                 isThemeHasFrakBanner: q.get("banner") === "1",
                                 firstProduct: { handle: "t-shirt-bio" },
                                 themeId: "1",
-                                explorerSettings: null,
+                                explorerSettings: explorerSettings(),
                                 mediaFiles: [],
                             }) satisfies LoaderData<typeof Appearance.loader>,
                         "appearance"
