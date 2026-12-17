@@ -110,6 +110,16 @@ describe("InMemoryRateLimitStore", () => {
         expect(store.getRemaining("k", config)).toBeGreaterThan(0);
     });
 
+    it("retryAfterSec rounds the wait up to whole seconds, never below 1", () => {
+        const store = new InMemoryRateLimitStore();
+        mockNow(0);
+        store.consume("k", config);
+
+        mockNow(15_500);
+        expect(store.retryAfterSec("k", config)).toBe(45);
+        expect(store.retryAfterSec("unknown", config)).toBe(1);
+    });
+
     it("purgeExpired only evicts entries with zero residual weight (>= 2x windowMs)", () => {
         const store = new InMemoryRateLimitStore();
 

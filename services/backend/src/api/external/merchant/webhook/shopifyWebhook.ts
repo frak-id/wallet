@@ -15,6 +15,7 @@ import {
     shopifyNoteAttributes,
 } from "../../../../domain/purchases/dto/ShopifyWebhook";
 import { OrchestrationContext } from "../../../../orchestration/context";
+import { MerchantWebhookParamSchema } from "../../../schemas";
 import { resolveAndVerifyWebhook } from "./resolveAndVerifyWebhook";
 import { hasRenewalSignal, pendingSubscription } from "./subscriptionSignals";
 
@@ -41,9 +42,7 @@ export const shopifyWebhook = new Elysia()
                 "x-shopify-topic": t.String(),
             })
         ),
-        params: t.Object({
-            merchantId: t.Optional(t.String()),
-        }),
+        params: MerchantWebhookParamSchema,
     })
     .onBeforeHandle(({ headers }) => {
         if (headers["x-shopify-test"] && isRunningInProd) {
@@ -200,9 +199,7 @@ export const shopifyWebhook = new Elysia()
         {
             parse: "text",
             body: t.String(),
-            params: t.Object({
-                merchantId: t.Optional(t.String()),
-            }),
+            params: MerchantWebhookParamSchema,
         }
     );
 

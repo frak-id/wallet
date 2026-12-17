@@ -109,6 +109,8 @@ export {
     MerchantCampaignParamSchema,
     type MerchantIdParam,
     MerchantIdParamSchema,
+    MerchantWebhookParamSchema,
+    UuidSchema,
 } from "./commonApiSchemas";
 export {
     type SendEmailVerificationBody,

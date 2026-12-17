@@ -257,7 +257,7 @@ export const shopifyAuthRoutes = new Elysia({ prefix: "/shopify" })
                     {
                         shopifyUserId: identity.associatedUser.id,
                         shopDomain: identity.shopDomain,
-                        email: identity.associatedUser.email,
+                        email: identity.associatedUser.verifiedEmail,
                     }
                 );
 

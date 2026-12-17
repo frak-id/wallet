@@ -37,7 +37,7 @@ const createRepository = () =>
         setPendingTotp: vi.fn(),
         activateTotp: vi.fn().mockResolvedValue(true),
         consumeTotpRecoveryCode: vi.fn().mockResolvedValue(false),
-        recordTwoFactorFailure: vi.fn(),
+        reserveTwoFactorAttempt: vi.fn().mockResolvedValue(true),
         resetTwoFactorAttempts: vi.fn(),
     }) as unknown as Mocked<BusinessAccountRepository>;
 
@@ -281,51 +281,68 @@ describe("TotpService", () => {
             return repository.setPendingTotp.mock.calls[0][0].encryptedSecret;
         }
 
-        it("throws TWO_FACTOR_LOCKED once the windowed ceiling is hit", async () => {
-            // At the ceiling inside an active window — the guard short-circuits
-            // before any decryption, so a dummy secret is fine.
+        it("throws TWO_FACTOR_LOCKED without checking the code when no attempt could be reserved", async () => {
+            const encryptedSecret = await setupSecret();
             repository.findById.mockResolvedValue(
                 account({
-                    id: ACCOUNT_ID,
-                    totpSecretEnc: "0xdead",
+                    totpSecretEnc: encryptedSecret,
                     totpActivatedAt: new Date(),
-                    totpRecoveryCodesHash: [],
-                    twoFactorAttempts: TWO_FACTOR_LOCKOUT.MAX_ATTEMPTS,
-                    twoFactorWindowStartedAt: new Date(),
+                    totpRecoveryCodesHash: [sha256Hex("aabbccddee")],
                 })
             );
+            repository.reserveTwoFactorAttempt.mockResolvedValue(false);
 
             await expect(
-                service.verify({ accountId: ACCOUNT_ID, code: "000000" })
+                service.verify({ accountId: ACCOUNT_ID, code: "aabbccddee" })
             ).rejects.toMatchObject({
                 status: 429,
                 code: "TWO_FACTOR_LOCKED",
             });
-            expect(repository.recordTwoFactorFailure).not.toHaveBeenCalled();
+            expect(repository.consumeTotpRecoveryCode).not.toHaveBeenCalled();
+            expect(repository.resetTwoFactorAttempts).not.toHaveBeenCalled();
         });
 
-        it("records a windowed failure on a wrong code", async () => {
+        it("reserves the attempt against the windowed ceiling before checking", async () => {
             const encryptedSecret = await setupSecret();
             repository.findById.mockResolvedValue(
                 account({
-                    id: ACCOUNT_ID,
                     totpSecretEnc: encryptedSecret,
                     totpActivatedAt: new Date(),
                     totpRecoveryCodesHash: [],
-                    twoFactorAttempts: 0,
-                    twoFactorWindowStartedAt: null,
                 })
             );
-            repository.consumeTotpRecoveryCode.mockResolvedValue(false);
 
             expect(
                 await service.verify({ accountId: ACCOUNT_ID, code: "000000" })
             ).toBe(false);
-            expect(repository.recordTwoFactorFailure).toHaveBeenCalledWith({
-                accountId: ACCOUNT_ID,
-                attempts: 1,
-                windowStartedAt: expect.any(Date),
-            });
+
+            const reservation =
+                repository.reserveTwoFactorAttempt.mock.calls[0][0];
+            expect(reservation.accountId).toBe(ACCOUNT_ID);
+            expect(reservation.maxAttempts).toBe(
+                TWO_FACTOR_LOCKOUT.MAX_ATTEMPTS
+            );
+            expect(
+                reservation.now.getTime() -
+                    reservation.windowStartedBefore.getTime()
+            ).toBe(TWO_FACTOR_LOCKOUT.WINDOW_MS);
+            expect(
+                repository.reserveTwoFactorAttempt.mock.invocationCallOrder[0]
+            ).toBeLessThan(
+                repository.consumeTotpRecoveryCode.mock.invocationCallOrder[0]
+            );
+            expect(repository.resetTwoFactorAttempts).not.toHaveBeenCalled();
+        });
+
+        it("skips the lockout counter for a non-activated enrollment", async () => {
+            repository.findById.mockResolvedValue(
+                account({ totpSecretEnc: "0xdead", totpActivatedAt: null })
+            );
+
+            expect(
+                await service.verify({ accountId: ACCOUNT_ID, code: "000000" })
+            ).toBe(false);
+            expect(repository.reserveTwoFactorAttempt).not.toHaveBeenCalled();
         });
 
         it("consumes a recovery code exactly once (double-spend safe)", async () => {
@@ -358,8 +375,8 @@ describe("TotpService", () => {
                     code: "aabbccddee",
                 })
             ).toBe(false);
-            // The replay counts as a failed attempt.
-            expect(repository.recordTwoFactorFailure).toHaveBeenCalledTimes(1);
+            expect(repository.reserveTwoFactorAttempt).toHaveBeenCalledTimes(2);
+            expect(repository.resetTwoFactorAttempts).toHaveBeenCalledTimes(1);
         });
     });
 });

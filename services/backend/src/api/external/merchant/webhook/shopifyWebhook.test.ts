@@ -61,18 +61,21 @@ const app = new Elysia().group("/:merchantId/webhook", (group) =>
 
 function deliver(body: Record<string, unknown>) {
     return app.handle(
-        new Request("http://localhost/merchant-1/webhook/shopify", {
-            method: "POST",
-            headers: {
-                "content-type": "text/plain",
-                "x-shopify-hmac-sha256": "signature",
-                "x-shopify-api-version": "2026-10",
-                "x-shopify-order-id": String(ORDER_ID),
-                "x-shopify-shop-domain": "shop.myshopify.com",
-                "x-shopify-topic": "orders/updated",
-            },
-            body: JSON.stringify(body),
-        })
+        new Request(
+            "http://localhost/9c8b3e2a-1d4f-4a6b-8e2d-7f3a1b5c9d0e/webhook/shopify",
+            {
+                method: "POST",
+                headers: {
+                    "content-type": "text/plain",
+                    "x-shopify-hmac-sha256": "signature",
+                    "x-shopify-api-version": "2026-10",
+                    "x-shopify-order-id": String(ORDER_ID),
+                    "x-shopify-shop-domain": "shop.myshopify.com",
+                    "x-shopify-topic": "orders/updated",
+                },
+                body: JSON.stringify(body),
+            }
+        )
     );
 }
 

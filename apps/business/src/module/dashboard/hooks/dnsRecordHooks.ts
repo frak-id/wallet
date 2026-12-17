@@ -64,6 +64,8 @@ export function useCheckDomainName() {
                 // already proved this domain via OAuth — skip the DNS TXT flow
                 // and show the "verified thanks to Shopify" banner instead.
                 verifiedViaShopify: data?.verifiedViaShopify ?? false,
+                setupCodeEmailUnverified:
+                    data?.setupCodeEmailUnverified ?? false,
             };
         },
     });

@@ -89,13 +89,30 @@ export class EmailVerificationService {
 
         const target = await this.resolveTarget({ groupId, email, existing });
         const code = generateCode();
+        const now = Date.now();
+        const sentAt = new Date(now);
+        const expiresAt = new Date(now + EMAIL_VERIFICATION.CODE_TTL_MS);
+        const claimed = await this.emailVerificationRepository.claimSendSlot({
+            groupId,
+            email: target,
+            code,
+            expiresAt,
+            sentAt,
+            lastSentBefore: new Date(
+                now - EMAIL_VERIFICATION.RESEND_DEBOUNCE_MS
+            ),
+        });
+        if (!claimed) {
+            return {
+                status: "throttled",
+                retryAfterSec: Math.ceil(
+                    EMAIL_VERIFICATION.RESEND_DEBOUNCE_MS / 1000
+                ),
+            };
+        }
+
         const link = `${process.env.FRAK_WALLET_URL}/profile/verify-email#code=${code}`;
         const { subject, html } = buildVerificationEmail({ code, link });
-
-        // Send BEFORE persisting: a failed send must not stamp `lastSentAt`
-        // (which would wrongly throttle the user's immediate retry) nor leave
-        // an undelivered code on the row. Only once the provider accepts the
-        // message do we upsert the challenge + reset the debounce window.
         try {
             await resendClient.send({ to: target, subject, html });
         } catch (err) {
@@ -103,6 +120,13 @@ export class EmailVerificationService {
                 { groupId, err },
                 "Failed to send email verification code"
             );
+            // A failed send must not throttle the user's immediate retry.
+            await this.emailVerificationRepository.releaseSendSlot({
+                groupId,
+                code,
+                sentAt,
+                previousSentAt: existing?.lastSentAt ?? new Date(0),
+            });
             throw new HttpError({
                 status: 502,
                 code: "EMAIL_SEND_FAILED",
@@ -110,11 +134,11 @@ export class EmailVerificationService {
             });
         }
 
-        await this.emailVerificationRepository.upsert({
+        await this.emailVerificationRepository.storeCode({
             groupId,
             email: target,
             code,
-            expiresAt: new Date(Date.now() + EMAIL_VERIFICATION.CODE_TTL_MS),
+            expiresAt,
         });
 
         log.info({ groupId }, "Email verification code sent");
@@ -128,6 +152,77 @@ export class EmailVerificationService {
         groupId: string;
         code: string;
     }): Promise<VerifyCodeResult> {
+        const reserved = await this.emailVerificationRepository.reserveAttempt({
+            groupId,
+            now: new Date(),
+            maxAttempts: EMAIL_VERIFICATION.MAX_VERIFY_ATTEMPTS,
+        });
+        if (!reserved) {
+            return this.explainUnverifiable(groupId);
+        }
+        const normalizedCode = code.trim().toUpperCase();
+        if (reserved.code !== normalizedCode) {
+            return { status: "invalid" };
+        }
+
+        // Lock the challenge, attach the email, retire any previous one and
+        // consume — atomically: a partial commit could leave the code
+        // replayable or strand the group with two active emails.
+        const verifiedAt = new Date();
+        const outcome = await db.transaction(async (tx) => {
+            const locked =
+                await this.emailVerificationRepository.lockUnconsumed(
+                    { groupId, code: normalizedCode },
+                    tx
+                );
+            if (!locked) return { kind: "lost" as const };
+            // Address owned by another group (race between send and verify):
+            // `confirmEmail` wrote nothing, so this commits as a no-op and we
+            // surface a conflict rather than a phantom "verified".
+            const attached = await this.identityRepository.confirmEmail(
+                groupId,
+                locked.email,
+                tx
+            );
+            if (!attached) {
+                return { kind: "conflict" as const, email: locked.email };
+            }
+            await this.emailVerificationRepository.consume(groupId, tx);
+            return { kind: "verified" as const, email: locked.email };
+        });
+
+        if (outcome.kind === "lost") {
+            return this.explainLostLock(groupId);
+        }
+        if (outcome.kind === "conflict") {
+            log.warn(
+                { groupId },
+                "Email verification lost the attach race (owned by another group)"
+            );
+            return { status: "conflict", email: outcome.email };
+        }
+
+        log.info({ groupId }, "Email verified");
+        return {
+            status: "verified",
+            email: outcome.email,
+            verifiedAt: verifiedAt.toISOString(),
+        };
+    }
+
+    /** A concurrent verify consumed the code, or a resend replaced it. */
+    private async explainLostLock(groupId: string): Promise<VerifyCodeResult> {
+        const row = await this.emailVerificationRepository.findByGroup(groupId);
+        if (row?.consumedAt) {
+            return { status: "alreadyVerified", email: row.email };
+        }
+        return { status: "invalid" };
+    }
+
+    /** Why a code can't be checked: consumed beats expired beats exhausted. */
+    private async explainUnverifiable(
+        groupId: string
+    ): Promise<VerifyCodeResult> {
         const row = await this.emailVerificationRepository.findByGroup(groupId);
         if (!row) {
             return { status: "expired" };
@@ -135,49 +230,10 @@ export class EmailVerificationService {
         if (row.consumedAt) {
             return { status: "alreadyVerified", email: row.email };
         }
-        if (row.expiresAt.getTime() < Date.now()) {
+        if (row.expiresAt.getTime() <= Date.now()) {
             return { status: "expired" };
         }
-        if (row.attempts >= EMAIL_VERIFICATION.MAX_VERIFY_ATTEMPTS) {
-            return { status: "tooManyAttempts" };
-        }
-        if (row.code !== code.trim().toUpperCase()) {
-            await this.emailVerificationRepository.incrementAttempts(groupId);
-            return { status: "invalid" };
-        }
-
-        // Attach the email + retire any previous one + consume the challenge
-        // atomically: a partial commit could either leave the code replayable
-        // or strand the group with two active emails.
-        const verifiedAt = new Date();
-        let attached = false;
-        await db.transaction(async (tx) => {
-            attached = await this.identityRepository.confirmEmail(
-                groupId,
-                row.email,
-                tx
-            );
-            // Address owned by another group (race between send and verify):
-            // `confirmEmail` wrote nothing, so this commits as a no-op and we
-            // surface a conflict rather than a phantom "verified".
-            if (!attached) return;
-            await this.emailVerificationRepository.consume(groupId, tx);
-        });
-
-        if (!attached) {
-            log.warn(
-                { groupId },
-                "Email verification lost the attach race (owned by another group)"
-            );
-            return { status: "conflict", email: row.email };
-        }
-
-        log.info({ groupId }, "Email verified");
-        return {
-            status: "verified",
-            email: row.email,
-            verifiedAt: verifiedAt.toISOString(),
-        };
+        return { status: "tooManyAttempts" };
     }
 
     private async resolveTarget({

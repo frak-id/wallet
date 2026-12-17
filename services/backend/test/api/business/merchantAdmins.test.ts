@@ -113,13 +113,14 @@ Object.assign(JwtContextMock, {
     businessInvitation: jwtBusinessInvitationMocks,
 });
 
-const MERCHANT_ID = "00000000-0000-0000-0000-0000000000m1";
+const MERCHANT_ID = "00000000-0000-0000-0000-0000000000a1";
 const ACCOUNT_ID_CREDENTIALED = "00000000-0000-0000-0000-0000000000c1";
 const ACCOUNT_ID_INVITED = "00000000-0000-0000-0000-0000000000c2";
 
 const CREDENTIALED_ACCOUNT = {
     id: ACCOUNT_ID_CREDENTIALED,
     email: "existing@acme.com",
+    emailVerifiedAt: new Date("2024-01-15T00:00:00.000Z"),
     passwordHash: "hashed:pw",
     shopifyUserId: null,
     walletAddress: null,
@@ -210,6 +211,27 @@ describe("Merchant admins routes", () => {
             );
             expect(resendClientMocks.send).not.toHaveBeenCalled();
             expect(jwtBusinessInvitationMocks.sign).not.toHaveBeenCalled();
+        });
+
+        it("refuses to bind an email that its credentialed account never verified", async () => {
+            accountRepositoryMocks.findByEmail.mockResolvedValue({
+                ...CREDENTIALED_ACCOUNT,
+                emailVerifiedAt: null,
+                walletAddress: "0x4444444444444444444444444444444444444444",
+            });
+
+            const response = await merchantAdminsRoutes.handle(
+                post(`/${MERCHANT_ID}/admins`, {
+                    email: "existing@acme.com",
+                })
+            );
+
+            expect(response.status).toBe(409);
+            expect(await response.json()).toMatchObject({
+                code: "EMAIL_UNVERIFIED",
+            });
+            expect(merchantAdminRepositoryMocks.add).not.toHaveBeenCalled();
+            expect(resendClientMocks.send).not.toHaveBeenCalled();
         });
 
         it("creates an invited account + sends an invitation email for an unknown email", async () => {

@@ -29,6 +29,13 @@ export const adminWalletsRepositoryMocks = {
     })),
 };
 
+export const rateLimitStoreMocks = {
+    consume: vi.fn(() => true),
+    getRemaining: vi.fn(() => 1),
+    getResetAt: vi.fn(() => Date.now()),
+    retryAfterSec: vi.fn(() => 1),
+};
+
 export const rolesRepositoryMocks = {
     getRoles: vi.fn(() => Promise.resolve([])),
 };
@@ -524,10 +531,12 @@ vi.mock("@backend-infrastructure", () => ({
     rolesRepository: rolesRepositoryMocks,
     sessionContext: sessionContextMock,
     rateLimitMiddleware: () => new Elysia({ name: "Mock.rateLimit" }),
+    createRateLimitStore: () => rateLimitStoreMocks,
     // Real session-mint call sites (login/shopify/invite claim) resolve the
     // client IP off the raw request — a trivial pass-through is enough here,
     // no test asserts on the extracted IP itself.
     getClientIp: () => undefined,
+    ipRateLimitKey: (ip: string) => `ip:${ip}`,
     get JwtContext() {
         return JwtContextMock;
     },

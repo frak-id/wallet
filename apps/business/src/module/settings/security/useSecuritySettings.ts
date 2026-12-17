@@ -119,12 +119,39 @@ export function useTwoFactorActivate() {
     });
 }
 
+/**
+ * `POST /auth/link/password/request` — mail a code proving the address before
+ * it is linked; `codeRequired: false` when the account already verified it.
+ */
+export function useRequestPasswordLinkCode() {
+    return useMutation({
+        mutationKey: ["auth", "link", "password", "request"],
+        mutationFn: async (email: string) => {
+            const { data, error } =
+                await authenticatedBackendApi.auth.link.password.request.post({
+                    email,
+                });
+            if (error) {
+                throw new AuthError(
+                    extractAuthErrorMessage(error, "Could not send the code"),
+                    extractAuthErrorCode(error)
+                );
+            }
+            return data;
+        },
+    });
+}
+
 /** `POST /auth/link/password` — add email+password to an SSO-only account. */
 export function useLinkPassword() {
     const queryClient = useQueryClient();
     return useMutation({
         mutationKey: ["auth", "link", "password"],
-        mutationFn: async (params: { email: string; password: string }) => {
+        mutationFn: async (params: {
+            email: string;
+            password: string;
+            code?: string;
+        }) => {
             const { data, error } =
                 await authenticatedBackendApi.auth.link.password.post(params);
             if (error) {
@@ -138,9 +165,8 @@ export function useLinkPassword() {
             return data;
         },
         onSuccess: () => {
-            // Password added, email now attached-but-pending — refresh the
-            // linked-credentials view so it flips to the pending row + the
-            // (single) verify form.
+            // Password added, email verified — refresh the linked-credentials
+            // view so the row flips to connected.
             queryClient.invalidateQueries({ queryKey: authAccountQueryKey() });
         },
     });

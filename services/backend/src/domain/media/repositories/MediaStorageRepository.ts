@@ -48,16 +48,21 @@ export class MediaStorageRepository {
         downscales: { size: DownscaleVariant; buffer: Buffer | Uint8Array }[];
         contentType: string;
     }): Promise<string> {
-        const extension = contentType === "image/svg+xml" ? "svg" : "webp";
+        const isSvg = contentType === "image/svg+xml";
+        const extension = isSvg ? "svg" : "webp";
         const key = `${merchantId}/${type}.${extension}`;
+        // A browser downloads, rather than renders, an SVG opened directly; <img> ignores this header.
+        const writeOptions = isSvg
+            ? { type: contentType, contentDisposition: "attachment" }
+            : { type: contentType };
 
         await Promise.all([
-            this.client.write(key, canonical, { type: contentType }),
+            this.client.write(key, canonical, writeOptions),
             ...downscales.map(({ size, buffer }) =>
                 this.client.write(
                     `${merchantId}/${type}-${size}.${extension}`,
                     buffer,
-                    { type: contentType }
+                    writeOptions
                 )
             ),
         ]);

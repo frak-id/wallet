@@ -613,7 +613,7 @@ describe("PairingOrchestrator handleJoin — no identity merge", () => {
     function buildOrchestrator() {
         const pairingRepository = {
             getByPairingId: vi.fn(),
-            markResolved: vi.fn(() => Promise.resolve()),
+            markResolved: vi.fn(() => Promise.resolve(true)),
             getByWallet: vi.fn(() => Promise.resolve([])),
             touchLastActiveBatched: vi.fn(),
             touchLastActiveNow: vi.fn(() => Promise.resolve()),
@@ -713,5 +713,40 @@ describe("PairingOrchestrator handleJoin — no identity merge", () => {
         )?.[1] as { payload: { wallet: { address: string } } };
         expect(publishedMessage).toBeDefined();
         expect(publishedMessage.payload.wallet.address).toBe(joinerWallet);
+    });
+
+    it("closes the loser of a concurrent join without minting a token", async () => {
+        const { orchestrator, pairingRepository } = buildOrchestrator();
+        pairingRepository.getByPairingId.mockResolvedValue({
+            pairingId: "pairing-1",
+            pairingCode: "123456",
+            resolvedAt: null,
+            authenticatorHints: null,
+        } as never);
+        pairingRepository.markResolved.mockResolvedValue(false);
+        const ws = {
+            close: vi.fn(),
+            subscribe: vi.fn(),
+            publish: vi.fn(),
+            send: vi.fn(),
+        };
+
+        await orchestrator.handleOpen({
+            query: { action: "join", id: "pairing-1", pairingCode: "123456" },
+            wallet: {
+                type: "webauthn",
+                address: joinerWallet,
+                authenticatorId: "credential-abc",
+                publicKey: { x: "0xaaaa", y: "0xbbbb" },
+            } as never,
+            ws: ws as never,
+        });
+
+        expect(ws.close).toHaveBeenCalledWith(
+            expect.any(Number),
+            "Pairing already resolved"
+        );
+        expect(JwtContextMock.wallet.sign).not.toHaveBeenCalled();
+        expect(ws.publish).not.toHaveBeenCalled();
     });
 });

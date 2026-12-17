@@ -11,6 +11,7 @@ import {
 } from "@backend-infrastructure";
 // Sub-path, NOT the barrel: see the note in macro/authError.ts.
 import { corsPlugin } from "@backend-infrastructure/macro/cors";
+import { internalErrorMask } from "@backend-infrastructure/macro/internalErrorMask";
 import { noContentPatch } from "@backend-utils";
 import { isRunningInProd, isRunningLocally } from "@frak-labs/app-essentials";
 import { Elysia } from "elysia";
@@ -70,6 +71,7 @@ const app = new Elysia({
         })
     )
     .use(corsPlugin)
+    .use(internalErrorMask)
     .get("/health", ({ set }) => {
         if (bootTime > Date.now() - GRACE_PERIOD_MS) {
             return { status: "ok", uptime: "fresh" };

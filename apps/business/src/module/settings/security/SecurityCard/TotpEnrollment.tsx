@@ -16,7 +16,7 @@ import { useTranslation } from "react-i18next";
 import { useEnrolledTwoFactorMethods } from "@/module/auth/hooks/useTwoFactorChallenge";
 import { CopyableValue } from "@/module/common/component/CopyableValue";
 import { useCopyToClipboardWithState } from "@/module/common/hook/useCopyToClipboardWithState";
-import { Input } from "@/module/forms/Input";
+import { OtpCodeInput } from "@/module/forms/OtpCodeInput";
 import {
     useTwoFactorActivate,
     useTwoFactorSetup,
@@ -140,13 +140,7 @@ export function TotpEnrollment() {
                         <TotpManualKey otpauthUri={setupData.otpauthUri} />
                     </div>
                 </Inline>
-                <Input
-                    variant="bare"
-                    tone="muted"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    label={t("auth.twoFactor.codePlaceholder")}
+                <OtpCodeInput
                     error={Boolean(activateError)}
                     hint={
                         activateError ? t("errors.auth.invalidCode") : undefined

@@ -116,6 +116,14 @@ export class InMemoryRateLimitStore {
         return entry.currentStart + config.windowMs;
     }
 
+    /** Whole seconds until `key` frees up, at least 1 (a `Retry-After` value). */
+    retryAfterSec(key: string, config: RateLimitConfig): number {
+        return Math.max(
+            1,
+            Math.ceil((this.getResetAt(key, config) - Date.now()) / 1000)
+        );
+    }
+
     /**
      * Purge entries with no residual effect: only safe once *two* full
      * `windowMs` have elapsed since `currentStart`, since before that the
@@ -213,13 +221,9 @@ export function rateLimitMiddleware(config: RateLimitOptions) {
                 infraMetrics.rateLimitRejected(
                     (ctx as { route?: string }).route ?? "unknown"
                 );
-                const retryAfterSec = Math.max(
-                    1,
-                    Math.ceil(
-                        (store.getResetAt(key, finalConfig) - Date.now()) / 1000
-                    )
+                ctx.set.headers["retry-after"] = String(
+                    store.retryAfterSec(key, finalConfig)
                 );
-                ctx.set.headers["retry-after"] = String(retryAfterSec);
                 return status(429, "Too Many Requests");
             }
         })

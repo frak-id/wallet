@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getClientIp } from "./ipExtraction";
+import { getClientIp, ipRateLimitKey } from "./ipExtraction";
 
 const ENV_KEY = "RATE_LIMIT_TRUSTED_PROXY_HOPS";
 
@@ -130,5 +130,24 @@ describe("getClientIp", () => {
         });
         const ip = getClientIp({ headers });
         expect(ip).toBe("203.0.113.9");
+    });
+});
+
+describe("ipRateLimitKey", () => {
+    it("keys an IPv4 address on the full address", () => {
+        expect(ipRateLimitKey("203.0.113.9")).toBe("ip:203.0.113.9");
+        expect(ipRateLimitKey("::ffff:203.0.113.9")).toBe("ip:203.0.113.9");
+    });
+
+    it("buckets every address of an IPv6 /64 together", () => {
+        const key = ipRateLimitKey("2001:db8:abcd:12::1");
+        expect(key).toBe("ip6:2001:db8:abcd:12::/64");
+        expect(ipRateLimitKey("2001:0DB8:abcd:0012:ffff:1:2:3")).toBe(key);
+        expect(ipRateLimitKey("2001:db8:abcd:13::1")).not.toBe(key);
+    });
+
+    it("expands a compressed prefix before bucketing", () => {
+        expect(ipRateLimitKey("2001:db8::1")).toBe("ip6:2001:db8:0:0::/64");
+        expect(ipRateLimitKey("fe80::1%eth0")).toBe("ip6:fe80:0:0:0::/64");
     });
 });

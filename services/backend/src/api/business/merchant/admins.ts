@@ -1,5 +1,5 @@
 import { JwtContext, log } from "@backend-infrastructure";
-import { t } from "@backend-utils";
+import { HttpError, t } from "@backend-utils";
 import { Elysia, status } from "elysia";
 import type { Address } from "viem";
 import {
@@ -55,6 +55,8 @@ function statusForAccount(
     return isCredentialLessAccount(account) ? "invited" : "active";
 }
 
+type InvitedAccount = BusinessAccountSelect & { email: string };
+
 /**
  * Mint the invitation JWT and send the email off the request path. Failures
  * are logged and swallowed (the admin row is already persisted — the caller
@@ -62,7 +64,7 @@ function statusForAccount(
  * so a degraded Resend can't hold the admin-add response open.
  */
 function sendInvitation(params: {
-    account: BusinessAccountSelect & { email: string };
+    account: InvitedAccount;
     merchantId: string;
     merchantName: string;
     invitedByAccountId: string | null;
@@ -96,6 +98,42 @@ function sendInvitation(params: {
             "Failed to send merchant invitation email"
         );
     });
+}
+
+/**
+ * Resolve (or create, as an invitation placeholder) the account an email
+ * add-admin binds to. `invitedAccount` is set whenever the resolved row is
+ * credential-less — re-checked after the create, since a concurrent
+ * `/register` can win that race and hand back a credentialed row.
+ */
+async function resolveAccountForEmail(email: string): Promise<{
+    account: BusinessAccountSelect;
+    invitedAccount: InvitedAccount | null;
+}> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const account =
+        (await BusinessAuthContext.repositories.account.findByEmail(
+            normalizedEmail
+        )) ??
+        (await BusinessAuthContext.services.account.createInvitedAccount(
+            normalizedEmail
+        ));
+    if (!isCredentialLessAccount(account)) {
+        // Whoever holds a credentialed account never proved its unverified
+        // email: binding to it would hand the merchant to them, not to the
+        // address owner.
+        if (!account.emailVerifiedAt) {
+            throw HttpError.conflict(
+                "EMAIL_UNVERIFIED",
+                "This email belongs to an account that has not verified it yet. Ask its owner to log in and verify their email, then try again."
+            );
+        }
+        return { account, invitedAccount: null };
+    }
+    return {
+        account,
+        invitedAccount: account.email ? (account as InvitedAccount) : null,
+    };
 }
 
 export const merchantAdminsRoutes = new Elysia({
@@ -175,38 +213,14 @@ export const merchantAdminsRoutes = new Elysia({
             // merchant domain.
             let identity: { wallet: Address } | { accountId: string };
             let resolvedAccount: BusinessAccountSelect | null = null;
-            // Set whenever the resolved account is credential-less at the end
-            // of this branch — including the create-race case where a
-            // concurrent `/register` won and left us a now-credentialed row,
-            // which must NOT be (re)treated as an invitation.
-            let invitedAccount:
-                | (BusinessAccountSelect & { email: string })
-                | null = null;
+            let invitedAccount: InvitedAccount | null = null;
             if ("wallet" in body) {
                 identity = { wallet: body.wallet };
             } else {
-                const normalizedEmail = body.email.trim().toLowerCase();
-                const existing =
-                    await BusinessAuthContext.repositories.account.findByEmail(
-                        normalizedEmail
-                    );
-                const resolved =
-                    existing && !isCredentialLessAccount(existing)
-                        ? existing
-                        : (existing ??
-                          (await BusinessAuthContext.services.account.createInvitedAccount(
-                              normalizedEmail
-                          )));
-                // Re-check credential-less-ness on the resolved row: a
-                // concurrent register can win `createInvitedAccount`'s race
-                // and hand back an already-credentialed account.
-                if (isCredentialLessAccount(resolved) && resolved.email) {
-                    invitedAccount = resolved as BusinessAccountSelect & {
-                        email: string;
-                    };
-                }
-                resolvedAccount = resolved;
-                identity = { accountId: resolved.id };
+                const resolved = await resolveAccountForEmail(body.email);
+                resolvedAccount = resolved.account;
+                invitedAccount = resolved.invitedAccount;
+                identity = { accountId: resolved.account.id };
             }
 
             // `addedBy` records whichever identity the actor holds — wallet
@@ -260,6 +274,7 @@ export const merchantAdminsRoutes = new Elysia({
                 401: StepUpRequired401,
                 403: t.String(),
                 404: t.String(),
+                409: t.ErrorResponse,
             },
         }
     )

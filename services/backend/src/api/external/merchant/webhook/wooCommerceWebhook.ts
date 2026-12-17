@@ -5,6 +5,7 @@ import type { PurchaseStatus } from "../../../../domain/purchases";
 import { formatLineAmount, toPurchaseItem } from "../../../../domain/purchases";
 import type { WooCommerceOrderUpdateWebhookDto } from "../../../../domain/purchases/dto/WooCommerceWebhook";
 import { OrchestrationContext } from "../../../../orchestration/context";
+import { MerchantWebhookParamSchema } from "../../../schemas";
 import { resolveAndVerifyWebhook } from "./resolveAndVerifyWebhook";
 
 export const wooCommerceWebhook = new Elysia().post(
@@ -91,9 +92,7 @@ export const wooCommerceWebhook = new Elysia().post(
                 "x-wc-webhook-delivery-id": t.String(),
             })
         ),
-        params: t.Object({
-            merchantId: t.Optional(t.String()),
-        }),
+        params: MerchantWebhookParamSchema,
     }
 );
 

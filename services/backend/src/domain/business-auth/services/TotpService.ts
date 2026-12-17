@@ -4,7 +4,7 @@ import { HttpError, sha256Hex } from "@backend-utils";
 import * as OTPAuth from "otpauth";
 import { bytesToHex, type Hex, hexToBytes } from "viem";
 import type { BusinessAccountRepository } from "../repositories/BusinessAccountRepository";
-import { isAttemptAllowed, nextFailureState } from "./attemptGuard";
+import { TWO_FACTOR_LOCKOUT } from "./attemptGuard";
 
 const TOTP_KEY_DERIVATION_LABEL = "business-totp-encryption";
 
@@ -161,13 +161,15 @@ export class TotpService {
         const row = await this.accountRepository.findById(params.accountId);
         if (!row?.totpSecretEnc || !row.totpActivatedAt) return false;
 
-        // Per-account lockout (§1.8): once the windowed failure counter is
-        // exhausted, stop verifying until the window rolls over.
-        const attemptState = {
-            attempts: row.twoFactorAttempts,
-            windowStartedAt: row.twoFactorWindowStartedAt,
-        };
-        if (!isAttemptAllowed(attemptState)) {
+        // Per-account lockout (§1.8): the attempt is counted before any check.
+        const now = Date.now();
+        const reserved = await this.accountRepository.reserveTwoFactorAttempt({
+            accountId: params.accountId,
+            now: new Date(now),
+            windowStartedBefore: new Date(now - TWO_FACTOR_LOCKOUT.WINDOW_MS),
+            maxAttempts: TWO_FACTOR_LOCKOUT.MAX_ATTEMPTS,
+        });
+        if (!reserved) {
             throw HttpError.tooManyRequests(
                 "TWO_FACTOR_LOCKED",
                 "Too many failed attempts — try again later"
@@ -193,14 +195,6 @@ export class TotpService {
             );
             return true;
         }
-
-        // Record the failure against the windowed counter.
-        const next = nextFailureState(attemptState);
-        await this.accountRepository.recordTwoFactorFailure({
-            accountId: params.accountId,
-            attempts: next.attempts,
-            windowStartedAt: next.windowStartedAt,
-        });
         return false;
     }
 

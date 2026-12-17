@@ -17,13 +17,16 @@ import { authErrorMessage } from "@/module/auth/utils/authError";
 import { DetailRow } from "@/module/common/component/DetailRow";
 import { WalletAddress } from "@/module/common/component/HashDisplay";
 import { Input } from "@/module/forms/Input";
+import { OtpCodeInput } from "@/module/forms/OtpCodeInput";
 import {
+    MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
     PasswordInput,
 } from "@/module/forms/PasswordInput";
 import {
     useAccountCredentials,
     useLinkPassword,
+    useRequestPasswordLinkCode,
 } from "@/module/settings/security/useSecuritySettings";
 
 /**
@@ -48,14 +51,15 @@ export function LinkedCredentials() {
 
     const wallet = account?.wallet ?? null;
     const hasPassword = !!account?.hasPassword;
-    const emailPending = hasPassword && !account?.emailVerified;
+    // Not tied to the password: a Shopify SSO email starts unverified too, and
+    // an unverified email cannot be added to a merchant team.
+    const emailPending = !!account?.email && !account?.emailVerified;
 
     return (
         <Stack space="s">
             {/* Surfaced as an urgent banner rather than the plain hint text it
-                replaces — an unverified email on a password-linked account is
-                the account's only recovery path, so it warrants more weight
-                than the row-level "Pending verification" badge alone. */}
+                replaces — an unverified email is the account's only recovery
+                path, so it warrants more weight than the row-level badge. */}
             {emailPending && (
                 <AlertMessage
                     tone="warning"
@@ -129,9 +133,9 @@ export function LinkedCredentials() {
 
             {!hasPassword && addingPassword && <AddPasswordForm />}
 
-            {/* Email attached but unverified — always surface the verify form
-                (explicit send → enter code), no toggle. Disappears once the
-                account query refetches as verified. */}
+            {/* Email attached but unverified (password or Shopify SSO) — always
+                surface the verify form (explicit send → enter code), no toggle.
+                Disappears once the account query refetches as verified. */}
             {emailPending && <VerifyEmail embedded />}
         </Stack>
     );
@@ -144,27 +148,101 @@ const ADD_PASSWORD_CODE_KEYS = {
     EMAIL_MISMATCH: "settings.security.credentials.emailMismatch",
 } as const;
 
+/**
+ * Email + password, then (unless the account already verified that address)
+ * the code mailed to it: an email is only linked once its owner proved it.
+ */
 function AddPasswordForm() {
     const { t } = useTranslation();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [code, setCode] = useState("");
+    const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+    const {
+        mutate: requestCode,
+        isPending: isRequesting,
+        error: requestError,
+    } = useRequestPasswordLinkCode();
     const {
         mutate: linkPassword,
-        isPending,
-        error,
+        isPending: isLinking,
+        error: linkError,
         isSuccess,
+        reset: resetLink,
     } = useLinkPassword();
 
     // Map the typed conflict codes to translated messages; fall back to the
     // backend message for anything else (§2.1).
+    const error = linkError ?? requestError;
     const errorMessage = error
         ? authErrorMessage(error, t, error.message, ADD_PASSWORD_CODE_KEYS)
         : null;
 
     // On success the account query is invalidated → the row flips to the
-    // pending state and the parent renders the (single) verify form. Nothing
-    // to show here anymore.
+    // connected state. Nothing to show here anymore.
     if (isSuccess) return null;
+
+    const trimmedEmail = email.trim();
+    const submitDetails = () =>
+        requestCode(trimmedEmail, {
+            onSuccess: ({ codeRequired }) => {
+                if (codeRequired) {
+                    setCodeSentTo(trimmedEmail);
+                    return;
+                }
+                linkPassword({ email: trimmedEmail, password });
+            },
+        });
+
+    if (codeSentTo) {
+        return (
+            <Stack space="xs">
+                <Text variant="bodySmall" color="secondary">
+                    {t("settings.security.credentials.codeSent", {
+                        email: codeSentTo,
+                    })}
+                </Text>
+                <OtpCodeInput
+                    autoFocus
+                    hint={errorMessage ?? undefined}
+                    error={Boolean(errorMessage)}
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                />
+                <Inline space="xs" alignY="center">
+                    <Button
+                        size="small"
+                        variant="secondary"
+                        width="auto"
+                        loading={isLinking}
+                        disabled={code.trim().length < 6 || isLinking}
+                        onClick={() =>
+                            linkPassword({
+                                email: codeSentTo,
+                                password,
+                                code: code.trim(),
+                            })
+                        }
+                    >
+                        {t("settings.security.credentials.savePassword")}
+                    </Button>
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        width="auto"
+                        loading={isRequesting}
+                        disabled={isRequesting}
+                        onClick={() => {
+                            resetLink();
+                            requestCode(codeSentTo);
+                        }}
+                    >
+                        {t("auth.verifyEmail.resend")}
+                    </Button>
+                </Inline>
+            </Stack>
+        );
+    }
 
     return (
         <Stack space="xs">
@@ -194,13 +272,17 @@ function AddPasswordForm() {
                 size="small"
                 variant="secondary"
                 width="auto"
-                loading={isPending}
+                loading={isRequesting || isLinking}
                 disabled={
-                    !email || password.length < MIN_PASSWORD_LENGTH || isPending
+                    !trimmedEmail ||
+                    password.length < MIN_PASSWORD_LENGTH ||
+                    password.length > MAX_PASSWORD_LENGTH ||
+                    isRequesting ||
+                    isLinking
                 }
-                onClick={() => linkPassword({ email, password })}
+                onClick={submitDetails}
             >
-                {t("settings.security.credentials.savePassword")}
+                {t("settings.security.credentials.continue")}
             </Button>
         </Stack>
     );
