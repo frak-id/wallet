@@ -6,6 +6,19 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { cell, quantile } from "./report.ts";
 
+/** One Resource Timing entry, ms from the page's navigation start. */
+export type ResourceTiming = {
+    url: string;
+    start: number;
+    connectStart: number;
+    connectEnd: number;
+    requestStart: number;
+    responseStart: number;
+    end: number;
+    bytes: number;
+    initiator: string;
+};
+
 export type CompareVisit = {
     arm: string;
     network: string;
@@ -17,17 +30,11 @@ export type CompareVisit = {
     downBytes: Record<string, [number, number][]>;
     walletHost: string;
     pageErrors: string[];
-    /** The merchant page's Resource Timing entries, ms from navigation start. */
-    resources?: {
-        url: string;
-        start: number;
-        connectStart: number;
-        connectEnd: number;
-        requestStart: number;
-        responseStart: number;
-        end: number;
-        bytes: number;
-    }[];
+    resources?: ResourceTiming[];
+    /** The listener frame's own requests. */
+    listenerResources?: ResourceTiming[];
+    /** One-minute load average when the visit finished. */
+    load1?: number;
 };
 
 type Metric = [label: string, value: (v: CompareVisit) => number | undefined];
@@ -37,12 +44,15 @@ const since = (from: string, to: string) => (v: CompareVisit) =>
         ? undefined
         : v.marks[to] - v.marks[from];
 
-const listenerKbBeforeButton = (v: CompareVisit) => {
-    const at = v.marks.button;
-    if (at === undefined) return undefined;
-    const bytes = v.downBytes[v.walletHost] ?? [];
-    return bytes.filter(([t]) => t <= at).reduce((s, [, n]) => s + n, 0) / 1024;
-};
+const listenerKb =
+    (until: (v: CompareVisit) => number | undefined) => (v: CompareVisit) => {
+        const at = until(v);
+        if (at === undefined) return undefined;
+        const bytes = v.downBytes[v.walletHost] ?? [];
+        return (
+            bytes.filter(([t]) => t <= at).reduce((s, [, n]) => s + n, 0) / 1024
+        );
+    };
 
 const METRICS: Metric[] = [
     [
@@ -53,8 +63,9 @@ const METRICS: Metric[] = [
     ["client ready", (v) => v.marks["client ready"]],
     ["button visible", (v) => v.marks.button],
     ["reward shown", (v) => v.marks.reward],
-    ["listener KB before button", listenerKbBeforeButton],
+    ["listener KB before button", listenerKb((v) => v.marks.button)],
     ["click → sharing dialog", since("click", "sharing dialog")],
+    ["listener KB, whole visit", listenerKb(() => Infinity)],
 ];
 
 const signed = (x: number) =>
@@ -121,9 +132,16 @@ export function compareReport(resultsPath: string): string {
             )
             .join(", ");
         const errors = inGroup.filter((v) => v.pageErrors.length).length;
-        out.push(
-            `\nno reward: ${missing} · visits with page errors: ${errors}`
+        const load = quantile(
+            inGroup.flatMap((v) => (v.load1 === undefined ? [] : [v.load1])),
+            0.5
         );
+        out.push(
+            `\nno reward: ${missing} · visits with page errors: ${errors} · median load average ${Number.isFinite(load) ? load.toFixed(1) : "-"}`
+        );
+        const messages = new Set(inGroup.flatMap((v) => v.pageErrors));
+        if (messages.size)
+            out.push(`page errors: ${[...messages].slice(0, 5).join(" | ")}`);
     }
     return `${out.join("\n")}\n`;
 }
