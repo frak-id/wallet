@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 export type StageHosts = { sdk: string; wallet: string; backend: string };
 
@@ -11,34 +11,47 @@ export const { chromium } = createRequire(
     join(repo, "apps/wallet/package.json")
 )("@playwright/test") as typeof import("@playwright/test");
 
+const runningSkill = basename(resolve(process.argv[1] ?? ".", "../.."));
+
 export function die(msg: string): never {
-    console.error(`measure-sdk-startup: ${msg}`);
+    console.error(`${runningSkill}: ${msg}`);
     process.exit(2);
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// The backend answers 429 past 60 requests a minute per IP on /user/merchant/*.
-const MERCHANT_CALLS_PER_MIN = 34;
+export const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Feed it every request and response; `abortReason` is set on a backend write or a 429. */
-export function readOnlyGuard(backend: string) {
-    const merchantCalls: number[] = [];
-    const guard = {
-        abortReason: null as string | null,
-        async pace() {
+// The backend answers 429 past 60 requests a minute per IP on /user/merchant/*.
+export const MERCHANT_CALLS_PER_MIN = 34;
+
+/** A sliding minute of `/user/merchant/*` calls: `wait` returns once one more fits. */
+export function merchantWindow() {
+    const calls: number[] = [];
+    return {
+        record: () => void calls.push(Date.now()),
+        async wait() {
             while (
-                merchantCalls.filter((t) => t > Date.now() - 60_000).length >=
+                calls.filter((t) => t > Date.now() - 60_000).length >=
                 MERCHANT_CALLS_PER_MIN
             )
                 await sleep(2000);
         },
+    };
+}
+
+/** Feed it every request and response; `abortReason` is set on a backend write or a 429. */
+export function readOnlyGuard(backend: string) {
+    const merchantCalls = merchantWindow();
+    const guard = {
+        abortReason: null as string | null,
+        pace: merchantCalls.wait,
         // Fires once the request is sent: it cannot block a write, only stop the run right after one.
         onRequest(url: URL, method: string) {
             if (url.origin !== backend) return;
             if (url.pathname.startsWith("/user/merchant/"))
-                merchantCalls.push(Date.now());
-            if (!["GET", "HEAD", "OPTIONS"].includes(method))
+                merchantCalls.record();
+            if (!SAFE_METHODS.has(method))
                 guard.abortReason = `backend write ${method} ${url.pathname}, the run must stay read-only`;
         },
         onResponse(url: URL, status: number | undefined) {
@@ -46,7 +59,7 @@ export function readOnlyGuard(backend: string) {
                 guard.abortReason = `HTTP 429 on ${url.pathname}`;
         },
         async assertMerchant(merchant: string, stage: string): Promise<string> {
-            merchantCalls.push(Date.now());
+            merchantCalls.record();
             const res = await fetch(
                 `${backend}/user/merchant/resolve?domain=${merchant}`
             );

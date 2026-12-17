@@ -1,9 +1,7 @@
 /** measure-sdk-startup compare: SDK and listener builds side by side on shaped networks. */
 import {
     appendFileSync,
-    existsSync,
     mkdtempSync,
-    readdirSync,
     readFileSync,
     rmSync,
     writeFileSync,
@@ -16,6 +14,11 @@ import {
     type FrakStage,
     STAGE_ORIGINS,
 } from "../../../../apps/shopify/scripts/stageArtifacts.ts";
+import {
+    type CdnBuild,
+    readCdnBuild,
+    serveCdn,
+} from "../../../../sdk/components/scripts/cdnRoutes.ts";
 import { type CompareVisit, compareReport } from "./compare-report.ts";
 import {
     chromium,
@@ -102,14 +105,11 @@ const conditions = opts.conditions.split(",") as CompareVisit["condition"][];
 if (!conditions.every((c) => c === "desktop" || c === "mobile"))
     die(`bad --conditions: ${opts.conditions}`);
 
-// Each arm is a built cdn dir; its components.js names the version its loader lives under.
-// `real` serves the stage's published SDK from the real SDK origin and jsDelivr.
+// An arm with a `build` serves it Brotli-compressed; without one (`real`) the stage's published SDK is tunnelled.
 // An arm with a `listener` serves it from this machine at the wallet origin; without one the stage's is tunnelled.
 type Arm = {
     name: string;
-    version: string;
-    files: Map<string, Uint8Array>;
-    real?: boolean;
+    build?: CdnBuild;
     listener?: ListenerFiles;
 };
 let mirrored: Promise<ListenerFiles> | undefined;
@@ -130,18 +130,17 @@ async function parseArm(spec: string): Promise<Arm> {
         listenerSpec === undefined
             ? undefined
             : await listenerFor(listenerSpec);
-    if (sdk === "real")
-        return { name, version: "", files: new Map(), real: true, listener };
-    if (!existsSync(join(sdk, "components.js")))
-        die(`bad arm ${spec}: ${sdk} holds no components.js`);
-    const shim = readFileSync(join(sdk, "components.js"), "utf8");
-    const version =
-        shim.match(/components@([^/"'`]+)\/cdn\/loader\.js/)?.[1] ??
-        die(`${sdk}/components.js names no components@<version> loader`);
-    const files = new Map<string, Uint8Array>();
-    for (const file of readdirSync(sdk))
-        files.set(file, brotli(readFileSync(join(sdk, file))));
-    return { name, version, files, listener };
+    if (sdk === "real") return { name, listener };
+    let cdn: CdnBuild;
+    try {
+        cdn = readCdnBuild(sdk);
+    } catch (e) {
+        die(`bad arm ${spec}: ${(e as Error).message}`);
+    }
+    const files = new Map(
+        [...cdn.files].map(([path, bytes]) => [path, brotli(bytes)])
+    );
+    return { name, build: { ...cdn, files }, listener };
 }
 
 const arms: Arm[] = [];
@@ -161,14 +160,6 @@ const cert = selfSignedCert([merchant, sdkHost, CDN, walletHost]);
 const page = merchantPage(stage, "Frak startup compare", merchantId, opts);
 
 let arm = arms[0];
-const cdnBase = (a: Arm) =>
-    `https://${CDN}/npm/@frak-labs/components@${a.version}/cdn`;
-// timing-allow-origin, as jsDelivr sends it, so Resource Timing keeps each phase.
-const js = {
-    "content-type": "text/javascript; charset=utf-8",
-    "access-control-allow-origin": "*",
-    "timing-allow-origin": "*",
-};
 const unserved = new Set<string>();
 function respond(host: string, path: string): Reply {
     if (host === walletHost && arm.listener) {
@@ -176,36 +167,26 @@ function respond(host: string, path: string): Reply {
         if (reply) return reply;
         unserved.add(`${arm.name} ${path}`);
     }
-    if (host === sdkHost) {
-        // What infra/sdk-pointer.ts serves: the published shim, and loader.js as a re-export.
-        if (path === "/components.js")
-            return {
-                status: 200,
-                headers: { ...js, "content-encoding": "br" },
-                body: arm.files.get("components.js") ?? "",
-            };
-        if (path === "/loader.js")
-            return {
-                status: 200,
-                headers: js,
-                body: `export * from "${cdnBase(arm)}/loader.js";`,
-            };
-    }
-    if (host === CDN) {
-        const prefix = `/npm/@frak-labs/components@${arm.version}/cdn/`;
-        const body =
-            path.startsWith(prefix) && arm.files.get(path.slice(prefix.length));
-        if (body)
-            return {
-                status: 200,
-                headers: {
-                    ...js,
+    const cdn =
+        arm.build &&
+        serveCdn(arm.build, new URL(`https://${host}${path}`), sdkHost);
+    if (cdn?.kind === "missing")
+        return { status: 404, headers: {}, body: cdn.reason };
+    if (cdn)
+        return {
+            status: 200,
+            headers: {
+                ...cdn.headers,
+                // The re-export of loader.js is the only uncompressed answer.
+                ...(typeof cdn.body !== "string" && {
                     "content-encoding": "br",
+                }),
+                ...(host === CDN && {
                     "cache-control": "public, max-age=31536000",
-                },
-                body,
-            };
-    }
+                }),
+            },
+            body: cdn.body,
+        };
     if (host === merchant && path === "/produit")
         return {
             status: 200,
@@ -242,7 +223,7 @@ const proxy = startShapingProxy({
         if (
             host === merchant ||
             (host === walletHost && arm.listener) ||
-            (!arm.real && (host === sdkHost || host === CDN))
+            (arm.build && (host === sdkHost || host === CDN))
         )
             return { hostname: "127.0.0.1", port: SERVER_PORT };
         return realHosts.includes(host) || host === sdkHost || host === CDN
