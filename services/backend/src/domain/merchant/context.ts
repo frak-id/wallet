@@ -2,6 +2,7 @@ import { DnsCheckRepository } from "../../infrastructure/dns/DnsCheckRepository"
 import { MerchantAdminRepository } from "./repositories/MerchantAdminRepository";
 import { MerchantOwnershipTransferRepository } from "./repositories/MerchantOwnershipTransferRepository";
 import { MerchantRepository } from "./repositories/MerchantRepository";
+import { SdkActivityRepository } from "./repositories/SdkActivityRepository";
 import { MerchantAuthorizationService } from "./services/MerchantAuthorizationService";
 import { MerchantRegistrationService } from "./services/MerchantRegistrationService";
 import { MerchantResolveService } from "./services/MerchantResolveService";
@@ -12,6 +13,7 @@ const merchantRepository = new MerchantRepository();
 const merchantAdminRepository = new MerchantAdminRepository();
 const merchantOwnershipTransferRepository =
     new MerchantOwnershipTransferRepository();
+const sdkActivityRepository = new SdkActivityRepository();
 
 const merchantAuthorizationService = new MerchantAuthorizationService(
     merchantRepository,
@@ -33,6 +35,7 @@ export namespace MerchantContext {
         merchantAdmin: merchantAdminRepository,
         merchantOwnershipTransfer: merchantOwnershipTransferRepository,
         dnsCheck: dnsCheckRepository,
+        sdkActivity: sdkActivityRepository,
     };
 
     export const services = {
