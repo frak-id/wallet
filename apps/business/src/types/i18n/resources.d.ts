@@ -2176,6 +2176,46 @@ export default interface Resources {
         },
         "unlimited": "no limit"
       },
+      "sdkActivity": {
+        "actions": {
+          "hide": "Hide",
+          "show": "Show"
+        },
+        "description": "Brands that stopped running the Frak SDK come first. Frak is alerted on Slack when a live brand has been silent for {{days}} days.",
+        "empty": "No brand to watch yet",
+        "explorer": {
+          "hidden": "Hidden by Frak",
+          "listed": "Listed",
+          "notListed": "Not listed",
+          "off": "Off"
+        },
+        "hide": {
+          "confirm": "Hide the brand",
+          "description": "Frak hides the brand from the public explorer until it's shown again. Its own listing setting is kept.",
+          "title": "Hide {{name}} from the explorer?"
+        },
+        "never": "Never seen",
+        "noActiveCampaign": "No active campaign",
+        "pageCheck": {
+          "found": "SDK on the homepage",
+          "missing": "SDK not on the homepage",
+          "unreachable": "Homepage unreachable"
+        },
+        "status": {
+          "active": "Active",
+          "pending": "Waiting",
+          "silent": "Silent"
+        },
+        "table": {
+          "alerted": "Alerted",
+          "explorer": "Explorer",
+          "lastSeen": "Last seen",
+          "merchant": "Brand",
+          "pageCheck": "Homepage",
+          "status": "Status"
+        },
+        "watchingSince": "Watched since {{date}}"
+      },
       "setup": {
         "merchant": {
           "bank": "Bank",
@@ -3527,6 +3567,9 @@ export default interface Resources {
         },
         "internalPromotions": {
           "nav": "Promotions"
+        },
+        "internalSdkActivity": {
+          "nav": "SDK activity"
         },
         "internalSetupCode": {
           "nav": "Setup code"

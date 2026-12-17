@@ -3,6 +3,7 @@ import type {
     GamePlayer,
     PayoutState,
     PromotionAdmin,
+    SdkActivityView,
 } from "@frak-labs/backend-elysia/orchestration/schemas";
 import { Badge } from "@frak-labs/design-system/components/Badge";
 import { Inline } from "@frak-labs/design-system/components/Inline";
@@ -46,6 +47,28 @@ export function PromotionStatusBadge({
     return (
         <Badge variant={PROMOTION_VARIANT[status]} size="small">
             {t(`internal.promotions.status.${status}`)}
+        </Badge>
+    );
+}
+
+const SDK_ACTIVITY_VARIANT: Record<
+    SdkActivityView["status"]["kind"],
+    BadgeVariant
+> = {
+    silent: "error",
+    pending: "info",
+    active: "success",
+};
+
+export function SdkActivityBadge({
+    kind,
+}: {
+    kind: SdkActivityView["status"]["kind"];
+}) {
+    const { t } = useTranslation();
+    return (
+        <Badge variant={SDK_ACTIVITY_VARIANT[kind]} size="small">
+            {t(`internal.sdkActivity.status.${kind}`)}
         </Badge>
     );
 }
