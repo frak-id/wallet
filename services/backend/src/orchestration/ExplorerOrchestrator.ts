@@ -1,9 +1,11 @@
+import { log } from "@backend-infrastructure";
+import { HttpError } from "@backend-utils";
 import {
     extractMinPurchaseAmount,
     pickFlatBasket,
     pickTierBasket,
 } from "@frak-labs/core-sdk/rewards";
-import { and, count, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import type { Address } from "viem";
 import { affiliateBrandTable } from "../domain/affiliate/db/schema";
@@ -19,6 +21,13 @@ import {
     merchantExplorerRankingTable,
     merchantsTable,
 } from "../domain/merchant/db/schema";
+import { listedOnExplorerSql } from "../domain/merchant/explorerListing";
+import type {
+    MerchantRepository,
+    MerchantSelect,
+} from "../domain/merchant/repositories/MerchantRepository";
+import type { ExplorerConfig } from "../domain/merchant/schemas";
+import type { MerchantResolveService } from "../domain/merchant/services/MerchantResolveService";
 import {
     boostsRecipient,
     type PromotionSelect,
@@ -56,7 +65,9 @@ const VIEWS_CACHE_KEY = "all";
 export class ExplorerOrchestrator {
     constructor(
         private readonly pricingRepository: PricingRepository,
-        private readonly promotionOrchestrator: PromotionOrchestrator
+        private readonly promotionOrchestrator: PromotionOrchestrator,
+        private readonly merchants: MerchantRepository,
+        private readonly merchantResolve: MerchantResolveService
     ) {}
 
     private readonly cache = new LRUCache<string, ExplorerQueryResult>({
@@ -97,6 +108,39 @@ export class ExplorerOrchestrator {
 
     invalidateCache(): void {
         this.cache.clear();
+    }
+
+    async updateExplorer(
+        merchantId: string,
+        patch: { config?: ExplorerConfig; enabled?: boolean }
+    ): Promise<MerchantSelect | null> {
+        const updated = await this.merchants.updateExplorer(merchantId, patch);
+        this.invalidateCache();
+        if (updated) this.merchantResolve.invalidateForMerchant(updated);
+        return updated;
+    }
+
+    async setHidden(
+        merchantId: string,
+        hidden: boolean,
+        actor: string
+    ): Promise<void> {
+        const updated = await this.merchants.setExplorerHidden(
+            merchantId,
+            hidden
+        );
+        if (!updated) {
+            throw HttpError.notFound(
+                "MERCHANT_NOT_FOUND",
+                "No merchant has this id"
+            );
+        }
+        this.invalidateCache();
+        this.merchantResolve.invalidateForMerchant(updated);
+        log.info(
+            { merchantId, hidden, actor },
+            "merchant explorer visibility changed by admin"
+        );
     }
 
     private async fetchMerchants(
@@ -167,7 +211,7 @@ export class ExplorerOrchestrator {
                 merchantExplorerRankingTable,
                 eq(merchantExplorerRankingTable.merchantId, merchantsTable.id)
             )
-            .where(isNotNull(merchantsTable.explorerEnabledAt))
+            .where(listedOnExplorerSql())
             .groupBy(
                 merchantsTable.id,
                 merchantExplorerRankingTable.manualBoost

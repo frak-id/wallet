@@ -43,6 +43,7 @@ const reward = (over: Partial<PolicyReward> = {}): PolicyReward => ({
 function makeOrchestrator(opts: {
     promotions?: PromotionSelect[];
     explorerListed?: boolean;
+    explorerHidden?: boolean;
     frakToken?: Address | null;
     frakBank?: boolean;
     prices?: Record<string, number>;
@@ -56,6 +57,7 @@ function makeOrchestrator(opts: {
     const merchants = {
         findById: vi.fn().mockResolvedValue({
             explorerEnabledAt: opts.explorerListed === false ? null : DURING,
+            explorerHiddenAt: opts.explorerHidden ? DURING : null,
         }),
         getBankAddresses: vi
             .fn()
@@ -121,6 +123,11 @@ describe("PromotionOrchestrator.forMerchant", () => {
 
     it("skips a brand missing from the explorer", async () => {
         const { orchestrator } = makeOrchestrator({ explorerListed: false });
+        expect(await orchestrator.forMerchant(BRAND, DURING)).toBeNull();
+    });
+
+    it("skips a brand an admin hid from the explorer", async () => {
+        const { orchestrator } = makeOrchestrator({ explorerHidden: true });
         expect(await orchestrator.forMerchant(BRAND, DURING)).toBeNull();
     });
 });

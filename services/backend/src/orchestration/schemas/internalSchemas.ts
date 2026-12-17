@@ -412,5 +412,8 @@ export const SdkActivityViewSchema = t.Object({
 export type SdkActivityView = Static<typeof SdkActivityViewSchema>;
 
 export const SdkActivityListSchema = t.Object({
+    silenceThresholdDays: t.Number(),
     merchants: t.Array(SdkActivityViewSchema),
 });
+
+export const SetExplorerHiddenBodySchema = t.Object({ hidden: t.Boolean() });

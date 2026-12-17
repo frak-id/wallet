@@ -102,6 +102,7 @@ export {
     type SdkActivityView,
     SdkActivityViewSchema,
     SeedFrakMerchantBodySchema,
+    SetExplorerHiddenBodySchema,
     SetGameStatusBodySchema,
     SetupCodeBodySchema,
     SetupCodeResponseSchema,

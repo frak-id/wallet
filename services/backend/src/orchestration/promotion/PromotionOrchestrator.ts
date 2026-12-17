@@ -7,6 +7,7 @@ import { type Address, isAddressEqual } from "viem";
 import type { EstimatedRewardsResult } from "../../domain/campaign/schemas";
 import type { EstimatedRewardService } from "../../domain/campaign/services/EstimatedRewardService";
 import { FRAK_MERCHANT_ID } from "../../domain/merchant/constants";
+import { isExplorerListed } from "../../domain/merchant/explorerListing";
 import type { MerchantRepository } from "../../domain/merchant/repositories/MerchantRepository";
 import {
     boostsRecipient,
@@ -198,6 +199,6 @@ export class PromotionOrchestrator {
 
     private async isExplorerListed(merchantId: string): Promise<boolean> {
         const merchant = await this.merchants.findById(merchantId);
-        return Boolean(merchant?.explorerEnabledAt);
+        return merchant ? isExplorerListed(merchant) : false;
     }
 }

@@ -1,48 +1,57 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { cashbackRecap, frakGameAdmin, gameDraw, identityLookup } = vi.hoisted(
-    () => ({
-        cashbackRecap: {
-            recap: vi.fn(async () => []),
-        },
-        frakGameAdmin: {
-            setup: vi.fn(async () => ({ merchant: null, signupRules: [] })),
-            seedMerchant: vi.fn(async () => ({
-                merchant: { id: "m1", domain: "frak.id" },
-                created: true,
-            })),
-            publishSignupRule: vi.fn(async () => ({ id: "r1" })),
-            listGames: vi.fn(async () => []),
-            createGame: vi.fn(async () => ({
-                game: { id: "g1" },
-                code: "FRAK26",
-            })),
-            setStatus: vi.fn(async () => ({ status: "paused" })),
-            playersOf: vi.fn(async () => ({
-                source: "live",
-                computedAt: new Date(),
-                players: [],
-            })),
-            drawOf: vi.fn(async () => null),
-            verifyDraw: vi.fn(async () => []),
-            freeze: vi.fn(async () => ({ status: "frozen" })),
-        },
-        gameDraw: {
-            runDue: vi.fn(async () => ({ frozen: 0, drawn: 0, advanced: 0 })),
-            reject: vi.fn(async () => ({ status: "drawn" })),
-            confirm: vi.fn(async () => ({ status: "confirmed" })),
-        },
-        identityLookup: { lookup: vi.fn(async () => null) },
-    })
-);
+const {
+    cashbackRecap,
+    explorer,
+    frakGameAdmin,
+    gameDraw,
+    identityLookup,
+    sdkActivity,
+} = vi.hoisted(() => ({
+    explorer: { setHidden: vi.fn(async () => undefined) },
+    sdkActivity: { list: vi.fn(async () => []) },
+    cashbackRecap: {
+        recap: vi.fn(async () => []),
+    },
+    frakGameAdmin: {
+        setup: vi.fn(async () => ({ merchant: null, signupRules: [] })),
+        seedMerchant: vi.fn(async () => ({
+            merchant: { id: "m1", domain: "frak.id" },
+            created: true,
+        })),
+        publishSignupRule: vi.fn(async () => ({ id: "r1" })),
+        listGames: vi.fn(async () => []),
+        createGame: vi.fn(async () => ({
+            game: { id: "g1" },
+            code: "FRAK26",
+        })),
+        setStatus: vi.fn(async () => ({ status: "paused" })),
+        playersOf: vi.fn(async () => ({
+            source: "live",
+            computedAt: new Date(),
+            players: [],
+        })),
+        drawOf: vi.fn(async () => null),
+        verifyDraw: vi.fn(async () => []),
+        freeze: vi.fn(async () => ({ status: "frozen" })),
+    },
+    gameDraw: {
+        runDue: vi.fn(async () => ({ frozen: 0, drawn: 0, advanced: 0 })),
+        reject: vi.fn(async () => ({ status: "drawn" })),
+        confirm: vi.fn(async () => ({ status: "confirmed" })),
+    },
+    identityLookup: { lookup: vi.fn(async () => null) },
+}));
 
 vi.mock("../../../src/orchestration/context", () => ({
     OrchestrationContext: {
         orchestrators: {
             cashbackRecap,
+            explorer,
             frakGameAdmin,
             gameDraw,
             identityLookup,
+            sdkActivity,
         },
     },
 }));
@@ -73,7 +82,11 @@ import {
 const ADMIN_WALLET = "0x1111111111111111111111111111111111111111";
 const GAME = "33333333-3333-4333-8333-333333333333";
 
-type Route = { method: "GET" | "POST"; path: string; body?: object };
+type Route = {
+    method: "GET" | "POST" | "PUT";
+    path: string;
+    body?: object;
+};
 
 const MONEY_ROUTES: Route[] = [
     {
@@ -98,6 +111,12 @@ const MONEY_ROUTES: Route[] = [
 
 const OTHER_ROUTES: Route[] = [
     { method: "GET", path: "/internal/cashback" },
+    { method: "GET", path: "/internal/sdk-activity" },
+    {
+        method: "PUT",
+        path: `/internal/merchants/${GAME}/explorer`,
+        body: { hidden: true },
+    },
     { method: "GET", path: "/internal/game/setup" },
     {
         method: "POST",

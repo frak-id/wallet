@@ -252,7 +252,9 @@ const campaignOverviewOrchestrator = new CampaignOverviewOrchestrator(
 
 const explorerOrchestrator = new ExplorerOrchestrator(
     pricingRepository,
-    promotionOrchestrator
+    promotionOrchestrator,
+    MerchantContext.repositories.merchant,
+    MerchantContext.services.resolve
 );
 
 const interactionSubmissionOrchestrator = new InteractionSubmissionOrchestrator(

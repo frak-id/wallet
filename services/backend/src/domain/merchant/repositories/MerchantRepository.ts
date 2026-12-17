@@ -356,6 +356,18 @@ export class MerchantRepository {
         });
     }
 
+    async setExplorerHidden(
+        id: string,
+        hidden: boolean
+    ): Promise<MerchantSelect | null> {
+        return this.applyUpdate(id, {
+            explorerHiddenAt: hidden
+                ? sql`COALESCE(${merchantsTable.explorerHiddenAt}, now())`
+                : null,
+            updatedAt: new Date(),
+        });
+    }
+
     async updateSdkConfig(
         id: string,
         config: SdkConfig
