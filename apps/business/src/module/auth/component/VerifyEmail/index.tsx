@@ -6,7 +6,7 @@ import { Text } from "@frak-labs/design-system/components/Text";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Input } from "@/module/forms/Input";
+import { OtpCodeInput } from "@/module/forms/OtpCodeInput";
 import {
     useTwoFactorActivate,
     useTwoFactorSetup,
@@ -180,14 +180,8 @@ function CodeStep({
 
     return (
         <Stack space="xs">
-            <Input
-                variant="bare"
-                tone="muted"
+            <OtpCodeInput
                 autoFocus
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                label={t("auth.twoFactor.codePlaceholder")}
                 error={Boolean(verifyError)}
                 hint={verifyError}
                 value={code}

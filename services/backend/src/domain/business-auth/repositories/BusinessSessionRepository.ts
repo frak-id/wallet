@@ -61,6 +61,24 @@ export class BusinessSessionRepository {
             .where(eq(businessSessionsTable.id, id));
     }
 
+    /**
+     * Single-use SIWE challenge: clears the nonce only if it still matches, so
+     * of two concurrent verifies replaying one signature exactly one wins.
+     */
+    async consumeTwoFactorNonce(id: string, nonce: string): Promise<boolean> {
+        const rows = await db
+            .update(businessSessionsTable)
+            .set({ twoFactorNonce: null })
+            .where(
+                and(
+                    eq(businessSessionsTable.id, id),
+                    eq(businessSessionsTable.twoFactorNonce, nonce)
+                )
+            )
+            .returning({ id: businessSessionsTable.id });
+        return rows.length > 0;
+    }
+
     async revoke(id: string): Promise<void> {
         await db
             .delete(businessSessionsTable)

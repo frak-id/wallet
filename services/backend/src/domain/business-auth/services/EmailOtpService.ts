@@ -38,6 +38,7 @@ const PURPOSE_INTENT: Record<
     second_factor: "confirm a sensitive action",
     email_verify: "verify your email",
     password_reset: "reset your password",
+    email_link: "verify your email",
 };
 
 /**
@@ -77,9 +78,14 @@ export class EmailOtpService {
         private readonly emailCodeRepository: BusinessEmailCodeRepository
     ) {}
 
-    private hashCode(code: string): string {
+    /**
+     * `boundEmail` folds the target address into the hash, so a code mailed
+     * to one address can never be redeemed for another.
+     */
+    private hashCode(code: string, boundEmail?: string): string {
         // Codes are always `[0-9]{6}` — no case to fold, so `.trim()` alone.
-        return sha256Hex(code.trim());
+        const trimmed = code.trim();
+        return sha256Hex(boundEmail ? `${boundEmail}:${trimmed}` : trimmed);
     }
 
     private generateCode(): string {
@@ -93,6 +99,7 @@ export class EmailOtpService {
         accountId: string;
         email: string;
         purpose: BusinessEmailCodePurpose;
+        boundEmail?: string;
     }): Promise<SendOtpResult> {
         const now = Date.now();
         const existing = await this.emailCodeRepository.find(
@@ -105,7 +112,7 @@ export class EmailOtpService {
         }
 
         const code = this.generateCode();
-        const codeHash = this.hashCode(code);
+        const codeHash = this.hashCode(code, params.boundEmail);
         const expiresAt = new Date(now + EMAIL_OTP.CODE_TTL_MS);
         const sentAt = new Date(now);
         const claimed = await this.emailCodeRepository.claimSendSlot({
@@ -182,6 +189,7 @@ export class EmailOtpService {
         accountId: string;
         purpose: BusinessEmailCodePurpose;
         code: string;
+        boundEmail?: string;
     }): Promise<VerifyOtpResult> {
         const reserved = await this.emailCodeRepository.reserveAttempt({
             accountId: params.accountId,
@@ -193,7 +201,7 @@ export class EmailOtpService {
             return this.explainUnreservedAttempt(params);
         }
 
-        const codeHash = this.hashCode(params.code);
+        const codeHash = this.hashCode(params.code, params.boundEmail);
         if (!constantTimeStringEqual(reserved.codeHash, codeHash)) {
             return { status: "invalid" };
         }

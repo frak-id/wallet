@@ -22,11 +22,14 @@ export type BusinessAuthMethod = "siwe" | "password" | "shopify";
  *    email 2FA enrollment share this purpose).
  *  - `password_reset` — unauthenticated forgotten-password recovery: the OTP
  *    proves email ownership before a new password is set (§P1).
+ *  - `email_link` — proves ownership of an address before `link/password`
+ *    attaches it; the stored hash is bound to that address.
  */
 export type BusinessEmailCodePurpose =
     | "second_factor"
     | "email_verify"
-    | "password_reset";
+    | "password_reset"
+    | "email_link";
 
 /**
  * First-class business identity, decoupled from the wallet: at most one of

@@ -33,7 +33,11 @@ export function WalletPanel({ redirect }: { redirect?: string }) {
                 });
 
                 if (response.error) {
-                    setError(t("auth.login.walletError"));
+                    setError(
+                        response.error.status === 429
+                            ? t("auth.login.walletRateLimited")
+                            : t("auth.login.walletError")
+                    );
                     return;
                 }
 

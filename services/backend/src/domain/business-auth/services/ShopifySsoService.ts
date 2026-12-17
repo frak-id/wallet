@@ -5,7 +5,8 @@ const SHOP_DOMAIN_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9-]*\.myshopify\.com$/;
 
 export type ShopifyAssociatedUser = {
     id: string;
-    email: string | null;
+    /** Null unless Shopify reports the staff email as verified. */
+    verifiedEmail: string | null;
 };
 
 /**
@@ -122,6 +123,7 @@ export class ShopifySsoService {
             associated_user?: {
                 id: number;
                 email?: string;
+                email_verified?: boolean;
                 account_owner?: boolean;
             };
         };
@@ -131,7 +133,10 @@ export class ShopifySsoService {
             shopDomain: params.shop,
             associatedUser: {
                 id: String(body.associated_user.id),
-                email: body.associated_user.email ?? null,
+                verifiedEmail:
+                    body.associated_user.email_verified === true
+                        ? (body.associated_user.email ?? null)
+                        : null,
             },
         };
     }

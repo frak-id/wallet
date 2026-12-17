@@ -1,4 +1,9 @@
-import { log, rateLimitMiddleware } from "@backend-infrastructure";
+import {
+    createRateLimitStore,
+    ipRateLimitKey,
+    log,
+    rateLimitMiddleware,
+} from "@backend-infrastructure";
 import {
     HttpError,
     isUniqueViolation,
@@ -52,6 +57,10 @@ const GENERIC_RESET_RESPONSE = {
     message: "If an account exists for this email, a reset code has been sent",
 } as const;
 
+// Only wallets never seen before count: returning wallets are never capped.
+const NEW_WALLET_ACCOUNT_LIMIT = { windowMs: 60 * 60_000, maxRequests: 20 };
+const newWalletAccountStore = createRateLimitStore();
+
 export const loginRoutes = new Elysia()
     .use(
         rateLimitMiddleware({
@@ -73,12 +82,30 @@ export const loginRoutes = new Elysia()
                 return status(400, proof.error);
             }
 
+            const ip = resolveClientIp({ request, headers, server });
+            const existing =
+                await BusinessAuthContext.repositories.account.findByWallet(
+                    proof.address
+                );
+            if (
+                !existing &&
+                ip &&
+                !newWalletAccountStore.consume(
+                    ipRateLimitKey(ip),
+                    NEW_WALLET_ACCOUNT_LIMIT
+                )
+            ) {
+                log.warn({ ip }, "Business wallet account creation capped");
+                return status(429, "Too many new accounts, try again later");
+            }
+
             // Idempotent account upsert: the wallet becomes (or already is) a
             // credential of a business account.
             const account =
-                await BusinessAuthContext.services.account.upsertWalletAccount(
+                existing ??
+                (await BusinessAuthContext.services.account.upsertWalletAccount(
                     proof.address
-                );
+                ));
 
             // Passkey ceremony counts as inherent MFA — the session starts
             // 2FA-verified (opens the 5-minute step-up window).
@@ -87,7 +114,7 @@ export const loginRoutes = new Elysia()
                     accountId: account.id,
                     authMethod: "siwe",
                     twoFactorVerified: true,
-                    ip: resolveClientIp({ request, headers, server }),
+                    ip,
                     userAgent: request.headers.get("user-agent") ?? undefined,
                 });
 
@@ -105,6 +132,7 @@ export const loginRoutes = new Elysia()
             response: {
                 200: BusinessAuthResponseDto,
                 400: t.String(),
+                429: t.String(),
             },
         }
     )
@@ -239,6 +267,16 @@ export const loginRoutes = new Elysia()
                 accountId: account.id,
                 passwordHash,
             });
+            const detached =
+                await BusinessAuthContext.repositories.account.detachCredentialsIfEmailUnverified(
+                    account.id
+                );
+            if (detached) {
+                log.warn(
+                    { accountId: account.id },
+                    "Password reset detached credentials added before the email was verified"
+                );
+            }
             await BusinessAuthContext.repositories.account.markEmailVerified(
                 account.id
             );

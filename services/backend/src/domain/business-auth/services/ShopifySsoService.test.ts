@@ -145,6 +145,7 @@ describe("ShopifySsoService.exchangeCodeForIdentity", () => {
                     associated_user: {
                         id: 12345,
                         email: "staff@my-shop.com",
+                        email_verified: true,
                         account_owner: true,
                     },
                 }),
@@ -163,10 +164,37 @@ describe("ShopifySsoService.exchangeCodeForIdentity", () => {
             shopDomain: "my-shop.myshopify.com",
             associatedUser: {
                 id: "12345",
-                email: "staff@my-shop.com",
+                verifiedEmail: "staff@my-shop.com",
             },
         });
         expect(identity).not.toHaveProperty("accessToken");
+    });
+
+    it("drops a staff email Shopify has not verified", async () => {
+        vi.mocked(fetch).mockResolvedValue(
+            new Response(
+                JSON.stringify({
+                    associated_user: {
+                        id: 12345,
+                        email: "victim@gmail.com",
+                        email_verified: false,
+                    },
+                }),
+                { status: 200 }
+            )
+        );
+
+        const identity = await service.exchangeCodeForIdentity({
+            shop: "my-shop.myshopify.com",
+            code: "abc123",
+            callbackUrl:
+                "https://backend.frak.id/business/auth/shopify/callback",
+        });
+
+        expect(identity?.associatedUser).toEqual({
+            id: "12345",
+            verifiedEmail: null,
+        });
     });
 
     it("returns null when the response has no associated_user (offline token)", async () => {

@@ -355,13 +355,12 @@ async function verifyProof({
                 return false;
             }
 
-            // …and echo the nonce issued for this session (anti-replay).
-            const session =
-                await BusinessAuthContext.repositories.session.findById(
-                    auth.sessionId
-                );
-            if (!session?.twoFactorNonce) return false;
-            return proof.nonce === session.twoFactorNonce;
+            // …and echo the nonce issued for this session, consumed atomically.
+            if (!proof.nonce) return false;
+            return BusinessAuthContext.repositories.session.consumeTwoFactorNonce(
+                auth.sessionId,
+                proof.nonce
+            );
         }
     }
 }

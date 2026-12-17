@@ -12,6 +12,39 @@ vi.mock("@backend-infrastructure", async () =>
     )
 );
 
+describe("BusinessAccountRepository.detachCredentialsIfEmailUnverified", () => {
+    const detach = () =>
+        firstQuery(queries, () =>
+            new BusinessAccountRepository().detachCredentialsIfEmailUnverified(
+                "acc-1"
+            )
+        );
+
+    it("clears the wallet, TOTP and Shopify identity in one UPDATE", async () => {
+        const { sql } = await detach();
+
+        expect(sql).toMatch(/^update "business_accounts" set /);
+        for (const column of [
+            "wallet_address",
+            "totp_secret_enc",
+            "totp_activated_at",
+            "totp_recovery_codes_hash",
+            "shopify_user_id",
+            "shopify_shop_domain",
+        ]) {
+            expect(sql).toContain(`"${column}" = $`);
+        }
+    });
+
+    it("only touches an unverified account holding one of those credentials", async () => {
+        const { sql } = await detach();
+
+        expect(sql).toContain(
+            '"business_accounts"."email_verified_at" is null and ("business_accounts"."wallet_address" is not null or "business_accounts"."totp_secret_enc" is not null or "business_accounts"."shopify_user_id" is not null)'
+        );
+    });
+});
+
 describe("BusinessAccountRepository.reserveTwoFactorAttempt", () => {
     const now = new Date("2026-12-17T10:00:00.000Z");
     const windowStartedBefore = new Date("2026-12-17T09:00:00.000Z");

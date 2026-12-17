@@ -73,10 +73,9 @@ export class BusinessAccountService {
     /**
      * Idempotent: resolve the account owning this Shopify staff identity
      * (`shopify_user_id` + `shop_domain`), creating the account on first
-     * login (§4.7 step 6). When the account has no email yet, the token's
-     * `associated_user.email` fills it in (unverified — Shopify vouches for
-     * the login, not for mailbox ownership, so email 2FA still requires its
-     * own OTP round-trip before counting as verified).
+     * login (§4.7 step 6). `email` must be one Shopify reports as verified
+     * (any shop owner can set an arbitrary staff email); it is still stored
+     * unverified, so our own OTP round-trip decides `email_verified_at`.
      *
      * Also the convergence point for the inline embedded mint (§4.12): a
      * merchant registered from the embedded app creates this same identity

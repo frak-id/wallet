@@ -230,6 +230,33 @@ describe("dnsRecordHooks", () => {
             });
         });
 
+        test("should surface a setup code blocked by an unverified email", async ({
+            queryWrapper,
+        }: TestContext) => {
+            vi.mocked(
+                authenticatedBackendApi.merchant.register.verify.get
+            ).mockResolvedValue({
+                data: {
+                    isDomainValid: false,
+                    isAlreadyRegistered: false,
+                    verifiedViaShopify: false,
+                    setupCodeEmailUnverified: true,
+                },
+                error: null,
+            } as never);
+
+            const { result } = renderHook(() => useCheckDomainName(), {
+                wrapper: queryWrapper.wrapper,
+            });
+
+            const response = await result.current.mutateAsync({
+                domain: "example.com",
+                setupCode: "SETUP123",
+            });
+
+            expect(response.setupCodeEmailUnverified).toBe(true);
+        });
+
         test("should throw on API error", async ({
             queryWrapper,
         }: TestContext) => {

@@ -13,6 +13,7 @@
             "ssoError": "La connexion avec Shopify a échoué. Réessayez. Si cela continue, utilisez une autre méthode ou écrivez à hello@frak-labs.com.",
             "sessionError": "Nous n'avons pas pu finaliser votre connexion. Réessayez. Si cela continue, utilisez une autre méthode ou écrivez à hello@frak-labs.com.",
             "walletError": "La connexion avec votre porte-monnaie Frak a échoué. Réessayez. Si cela continue, utilisez une autre méthode ou écrivez à hello@frak-labs.com.",
+            "walletRateLimited": "Trop de tentatives depuis votre réseau. Réessayez plus tard, ou connectez-vous avec un compte que vous avez déjà.",
             "methods": {
                 "email": "Continuer avec un e-mail",
                 "shopify": "Continuer avec Shopify"
@@ -1992,6 +1993,8 @@
                 "linkWallet": "Lier mon porte-monnaie",
                 "addPassword": "Ajoutez un mot de passe pour aussi vous connecter par e-mail.",
                 "savePassword": "Enregistrer le mot de passe",
+                "continue": "Continuer",
+                "codeSent": "Nous avons envoyé un code à {{email}}. Saisissez-le pour confirmer que cet e-mail est bien le vôtre.",
                 "passwordAdded": "Mot de passe ajouté et e-mail vérifié.",
                 "verifyBanner": {
                     "title": "Vérifiez votre adresse e-mail",
@@ -2100,7 +2103,8 @@
                 },
                 "setupCode": {
                     "label": "Code de configuration (seulement si Frak vous en a donné un)",
-                    "placeholder": "Code de configuration"
+                    "placeholder": "Code de configuration",
+                    "emailUnverified": "Votre code de configuration est lié à votre e-mail, qui n'est pas encore confirmé. Confirmez-le dans Paramètres, section « Comment vous vous connectez », puis cliquez à nouveau sur « Continuer »."
                 }
             },
             "currencyInfo": {
@@ -2432,7 +2436,8 @@
                 "emailPlaceholder": "nom@entreprise.com",
                 "emailInvalid": "Saisissez une adresse e-mail valide",
                 "addedSuccess": "{{email}} a été ajouté à l'équipe",
-                "invitedSuccess": "Invitation envoyée à {{email}}"
+                "invitedSuccess": "Invitation envoyée à {{email}}",
+                "emailUnverified": "Cet e-mail appartient à un compte Frak qui ne l'a pas encore confirmé. Demandez à son propriétaire de le confirmer dans Paramètres, section « Comment vous vous connectez », puis réessayez."
             },
             "rolesHint": "Les propriétaires et les administrateurs peuvent tous deux gérer la boutique et son équipe. Un propriétaire ne peut pas être retiré ici.",
             "removalsHint": "Les retraits s'appliquent à l'enregistrement."

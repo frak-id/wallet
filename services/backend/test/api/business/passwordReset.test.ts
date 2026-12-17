@@ -20,6 +20,7 @@ const { accountRepositoryMocks, sessionRepositoryMocks, emailOtpServiceMocks } =
             create: vi.fn(),
             setPasswordHash: vi.fn(),
             markEmailVerified: vi.fn(),
+            detachCredentialsIfEmailUnverified: vi.fn(),
         },
         sessionRepositoryMocks: {
             revokeAllForAccount: vi.fn(),
@@ -99,6 +100,9 @@ describe("Password reset routes", () => {
         });
         accountRepositoryMocks.setPasswordHash.mockResolvedValue(undefined);
         accountRepositoryMocks.markEmailVerified.mockResolvedValue(undefined);
+        accountRepositoryMocks.detachCredentialsIfEmailUnverified.mockResolvedValue(
+            false
+        );
         sessionRepositoryMocks.revokeAllForAccount.mockResolvedValue(undefined);
     });
 
@@ -215,6 +219,33 @@ describe("Password reset routes", () => {
             ).toHaveBeenCalledWith(ACCOUNT.id);
         });
 
+        it("detaches credentials added while the email was unverified, before verifying it", async () => {
+            accountRepositoryMocks.findByEmail.mockResolvedValue({
+                ...ACCOUNT,
+                emailVerifiedAt: null,
+                walletAddress: "0x4444444444444444444444444444444444444444",
+            });
+            accountRepositoryMocks.detachCredentialsIfEmailUnverified.mockResolvedValue(
+                true
+            );
+
+            const response = await loginRoutes.handle(
+                post("/password/reset/confirm", validBody)
+            );
+
+            expect(response.status).toBe(200);
+            const detach =
+                accountRepositoryMocks.detachCredentialsIfEmailUnverified;
+            expect(detach).toHaveBeenCalledWith(ACCOUNT.id);
+            expect(detach.mock.invocationCallOrder[0]).toBeLessThan(
+                accountRepositoryMocks.markEmailVerified.mock
+                    .invocationCallOrder[0]
+            );
+            expect(
+                sessionRepositoryMocks.revokeAllForAccount
+            ).toHaveBeenCalledWith(ACCOUNT.id);
+        });
+
         it("rejects a weak password with the canonical ErrorResponse shape", async () => {
             const response = await loginRoutes.handle(
                 post("/password/reset/confirm", {
@@ -305,6 +336,9 @@ describe("Password reset routes", () => {
             });
             expect(
                 accountRepositoryMocks.setPasswordHash
+            ).not.toHaveBeenCalled();
+            expect(
+                accountRepositoryMocks.detachCredentialsIfEmailUnverified
             ).not.toHaveBeenCalled();
             expect(
                 sessionRepositoryMocks.revokeAllForAccount

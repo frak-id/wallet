@@ -104,6 +104,33 @@ describe("EmailOtpService", () => {
             process.env.BUSINESS_URL = previous;
         });
 
+        it("binds the stored email_link hash to the target address", async () => {
+            repository.find.mockResolvedValue(null);
+
+            await service.sendCode({
+                accountId: ACCOUNT_ID,
+                email: "new@test.com",
+                purpose: "email_link",
+                boundEmail: "new@test.com",
+            });
+
+            expect(vi.mocked(buildSecurityCodeEmail)).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    intent: "verify your email",
+                    link: undefined,
+                })
+            );
+            const emailParams = vi.mocked(buildSecurityCodeEmail).mock
+                .lastCall?.[0];
+            const boundHash = sha256Hex(`new@test.com:${emailParams?.code}`);
+            expect(repository.claimSendSlot.mock.calls[0][0].codeHash).toBe(
+                boundHash
+            );
+            expect(repository.storeCode.mock.calls[0][0].codeHash).toBe(
+                boundHash
+            );
+        });
+
         it("sends no link for password_reset (no landing flow yet)", async () => {
             repository.find.mockResolvedValue(null);
 
@@ -407,6 +434,35 @@ describe("EmailOtpService", () => {
                 code: "123456",
             });
             expect(result.status).toBe("expired");
+        });
+
+        it("verifies an email-bound code only for the address it was sent to", async () => {
+            repository.reserveAttempt.mockResolvedValue({
+                codeHash: hashOf("victim@test.com:123456"),
+            });
+            repository.consume.mockResolvedValue(true);
+
+            const replayed = await service.verifyCode({
+                accountId: ACCOUNT_ID,
+                purpose: "email_link",
+                code: "123456",
+                boundEmail: "other@test.com",
+            });
+            const bound = await service.verifyCode({
+                accountId: ACCOUNT_ID,
+                purpose: "email_link",
+                code: "123456",
+                boundEmail: "victim@test.com",
+            });
+
+            expect(replayed.status).toBe("invalid");
+            expect(bound.status).toBe("verified");
+            expect(repository.consume).toHaveBeenCalledTimes(1);
+            expect(repository.consume).toHaveBeenCalledWith({
+                accountId: ACCOUNT_ID,
+                purpose: "email_link",
+                codeHash: hashOf("victim@test.com:123456"),
+            });
         });
 
         it("verifies two concurrent correct submissions exactly once", async () => {

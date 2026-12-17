@@ -92,3 +92,39 @@ export function getClientIp({
 
     return null;
 }
+
+/**
+ * Rate-limit key for a client IP: an IPv4 address as is, an IPv6 address by
+ * its /64 (one client typically owns a whole /64).
+ */
+export function ipRateLimitKey(ip: string): string {
+    const host = ip.split("%")[0].toLowerCase();
+    const mappedIpv4 = host.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+    if (mappedIpv4) return `ip:${mappedIpv4[1]}`;
+    if (!host.includes(":")) return `ip:${host}`;
+
+    const toGroups = (part: string) =>
+        part
+            ? part
+                  .split(":")
+                  .flatMap((g) => (g.includes(".") ? ["0", "0"] : [g]))
+            : [];
+    const [head = "", tail] = host.split("::");
+    const headGroups = toGroups(head);
+    const tailGroups = toGroups(tail ?? "");
+    const groups =
+        tail === undefined
+            ? headGroups
+            : [
+                  ...headGroups,
+                  ...Array<string>(
+                      Math.max(0, 8 - headGroups.length - tailGroups.length)
+                  ).fill("0"),
+                  ...tailGroups,
+              ];
+    const prefix = groups
+        .slice(0, 4)
+        .map((g) => Number.parseInt(g, 16).toString(16))
+        .join(":");
+    return `ip6:${prefix}::/64`;
+}

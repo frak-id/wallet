@@ -13,6 +13,7 @@
             "ssoError": "We could not log you in with Shopify. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
             "sessionError": "We could not finish logging you in. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
             "walletError": "We could not log you in with your Frak wallet. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
+            "walletRateLimited": "Too many attempts from your network. Try again later, or log in with an account you already have.",
             "methods": {
                 "email": "Continue with email",
                 "shopify": "Continue with Shopify"
@@ -1992,6 +1993,8 @@
                 "linkWallet": "Link wallet",
                 "addPassword": "Add a password to also log in with your email.",
                 "savePassword": "Save password",
+                "continue": "Continue",
+                "codeSent": "We sent a code to {{email}}. Enter it to confirm this email is yours.",
                 "passwordAdded": "Password added and email verified.",
                 "verifyBanner": {
                     "title": "Verify your email address",
@@ -2100,7 +2103,8 @@
                 },
                 "setupCode": {
                     "label": "Setup code (only if Frak gave you one)",
-                    "placeholder": "Setup code"
+                    "placeholder": "Setup code",
+                    "emailUnverified": "Your setup code is tied to your e-mail, which is not confirmed yet. Confirm it in Settings, under “How you log in”, then click “Continue” again."
                 }
             },
             "currencyInfo": {
@@ -2432,7 +2436,8 @@
                 "emailPlaceholder": "name@company.com",
                 "emailInvalid": "Enter a valid e-mail address",
                 "addedSuccess": "{{email}} was added to the team",
-                "invitedSuccess": "Invitation sent to {{email}}"
+                "invitedSuccess": "Invitation sent to {{email}}",
+                "emailUnverified": "The Frak account using this e-mail hasn't confirmed it yet. Ask its owner to confirm it in Settings, under “How you log in”, then try again."
             },
             "rolesHint": "Owners and admins can both manage the store and its team. An owner cannot be removed here.",
             "removalsHint": "Removals apply when you save."

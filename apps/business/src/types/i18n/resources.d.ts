@@ -62,7 +62,8 @@ export default interface Resources {
           "submit": "Continue with Shopify"
         },
         "ssoError": "We could not log you in with Shopify. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
-        "walletError": "We could not log you in with your Frak wallet. Try again. If it keeps failing, use another method or email hello@frak-labs.com."
+        "walletError": "We could not log you in with your Frak wallet. Try again. If it keeps failing, use another method or email hello@frak-labs.com.",
+        "walletRateLimited": "Too many attempts from your network. Try again later, or log in with an account you already have."
       },
       "twoFactor": {
         "codePlaceholder": "6-digit code",
@@ -2314,6 +2315,7 @@ export default interface Resources {
             "required": "Enter your store name"
           },
           "setupCode": {
+            "emailUnverified": "Your setup code is tied to your e-mail, which is not confirmed yet. Confirm it in Settings, under “How you log in”, then click “Continue” again.",
             "label": "Setup code (only if Frak gave you one)",
             "placeholder": "Setup code"
           }
@@ -2639,6 +2641,7 @@ export default interface Resources {
           "emailInvalid": "Enter a valid e-mail address",
           "emailLabel": "E-mail address",
           "emailPlaceholder": "name@company.com",
+          "emailUnverified": "The Frak account using this e-mail hasn't confirmed it yet. Ask its owner to confirm it in Settings, under “How you log in”, then try again.",
           "error": "We could not add the admin. Try again.",
           "invalid": "This is not a wallet address. It starts with 0x.",
           "invitedSuccess": "Invitation sent to {{email}}",
@@ -3399,7 +3402,9 @@ export default interface Resources {
         "credentials": {
           "addPassword": "Add a password to also log in with your email.",
           "addPasswordCta": "Add password",
+          "codeSent": "We sent a code to {{email}}. Enter it to confirm this email is yours.",
           "connected": "Email verified",
+          "continue": "Continue",
           "description": "The ways you can log in to this account.",
           "emailMismatch": "Use the email of your account.",
           "emailTaken": "This email is already used by another account. Use another email, or log in with that account.",
