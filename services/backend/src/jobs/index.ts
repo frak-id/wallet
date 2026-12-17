@@ -13,5 +13,6 @@ import "./notifications";
 import "./affiliateIngestion";
 import "./monthlyBillGeneration";
 import "./moneriumSync";
+import "./sdkActivity";
 
 export { CronRegistry } from "./registry";
