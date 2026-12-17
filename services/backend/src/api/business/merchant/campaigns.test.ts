@@ -88,6 +88,23 @@ describe("campaign mutation without a session", () => {
     });
 });
 
+describe("campaign id validation", () => {
+    const app = new Elysia().use(merchantCampaignsRoutes);
+
+    it.each([
+        ["GET", `/${MERCHANT_ID}/campaigns/not-a-uuid`],
+        ["POST", `/${MERCHANT_ID}/campaigns/not-a-uuid/publish`],
+        ["DELETE", `/${MERCHANT_ID}/campaigns/not-a-uuid`],
+        ["GET", `/not-a-uuid/campaigns/${CAMPAIGN_ID}`],
+    ])("rejects %s %s with a 422 before auth", async (method, path) => {
+        const response = await app.handle(
+            new Request(`http://localhost${path}`, { method })
+        );
+
+        expect(response.status).toBe(422);
+    });
+});
+
 describe("POST /:campaignId/publish", () => {
     const app = new Elysia().use(merchantCampaignsRoutes);
     const fixedReward = {

@@ -6,7 +6,7 @@ import {
     type AirtableRequestBody,
     type TableType,
 } from "./config";
-import { mapToAirtableFields } from "./utils";
+import { emailMatchFormula, mapToAirtableFields } from "./utils";
 
 type AirtableRecord = {
     id: string;
@@ -22,6 +22,10 @@ type AirtableListResponse = {
 type AirtableCreateResponse = {
     records: AirtableRecord[];
 };
+
+type AirtableProcessOutcome =
+    | { outcome: "duplicate" }
+    | { outcome: "created"; recordId: string };
 
 export class AirtableRepository {
     private readonly airtableApi: KyInstance;
@@ -56,7 +60,7 @@ export class AirtableRepository {
             const response = await this.airtableApi
                 .get(`${config.baseId}/${config.tableId}`, {
                     searchParams: {
-                        filterByFormula: `{Email} = '${email.replace(/'/g, "\\'")}'`,
+                        filterByFormula: emailMatchFormula(email),
                         maxRecords: 1,
                     },
                 })
@@ -124,13 +128,13 @@ export class AirtableRepository {
     async processRequest(
         tableType: TableType,
         data: AirtableRequestBody
-    ): Promise<{ recordId: string; message: string }> {
+    ): Promise<AirtableProcessOutcome> {
         const isDuplicate = await this.checkDuplicateEmail(
             tableType,
             data.email
         );
         if (isDuplicate) {
-            throw new Error("Record with this email already exists");
+            return { outcome: "duplicate" };
         }
 
         const recordId = await this.createRecord(tableType, data);
@@ -141,9 +145,6 @@ export class AirtableRepository {
             log.error(error, "Slack notification failed");
         }
 
-        return {
-            recordId,
-            message: `Record created successfully in ${tableType} table`,
-        };
+        return { outcome: "created", recordId };
     }
 }

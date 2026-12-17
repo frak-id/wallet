@@ -5,6 +5,7 @@ import { Elysia } from "elysia";
 import { toPurchaseItem } from "../../../../domain/purchases";
 import type { CustomWebhookDto } from "../../../../domain/purchases/dto/CustomWebhook";
 import { OrchestrationContext } from "../../../../orchestration/context";
+import { MerchantWebhookParamSchema } from "../../../schemas";
 import { resolveAndVerifyWebhook } from "./resolveAndVerifyWebhook";
 
 export const customWebhook = new Elysia()
@@ -15,9 +16,7 @@ export const customWebhook = new Elysia()
                 "x-test": t.Optional(t.Boolean()),
             })
         ),
-        params: t.Object({
-            merchantId: t.Optional(t.String()),
-        }),
+        params: MerchantWebhookParamSchema,
     })
     .onBeforeHandle(({ headers }) => {
         if (headers["x-test"] && isRunningInProd) {
@@ -83,8 +82,6 @@ export const customWebhook = new Elysia()
         {
             parse: "text",
             body: t.String(),
-            params: t.Object({
-                merchantId: t.Optional(t.String()),
-            }),
+            params: MerchantWebhookParamSchema,
         }
     );

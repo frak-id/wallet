@@ -1,6 +1,20 @@
 import { Elysia } from "elysia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// The shared setup stubs the limiter out, and it is a no-op when running locally.
+vi.mock("@frak-labs/app-essentials", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@frak-labs/app-essentials")>()),
+    isRunningLocally: false,
+}));
+vi.mock("@backend-infrastructure", async () => ({
+    log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    rateLimitMiddleware: (
+        await vi.importActual<
+            typeof import("../../../src/infrastructure/rateLimit/rateLimiter")
+        >("../../../src/infrastructure/rateLimit/rateLimiter")
+    ).rateLimitMiddleware,
+}));
+
 // Import the route AFTER setting up the mock (mocked in vitest-setup.ts)
 import {
     airtableRoutes,
@@ -34,10 +48,7 @@ describe("Airtable Route API", () => {
     describe("POST /airtable", () => {
         it("should process valid demo_request table submission when all fields are provided", async () => {
             const mockRepository = getMockRepository();
-            const mockResult = {
-                recordId: "rec123",
-                message: "Record created successfully in demo_request table",
-            };
+            const mockResult = { outcome: "created", recordId: "rec123" };
             mockRepository.processRequest.mockResolvedValue(mockResult);
 
             const requestBody = {
@@ -68,10 +79,7 @@ describe("Airtable Route API", () => {
 
         it("should process valid simulation table submission when all fields are provided", async () => {
             const mockRepository = getMockRepository();
-            const mockResult = {
-                recordId: "rec456",
-                message: "Record created successfully in simulation table",
-            };
+            const mockResult = { outcome: "created", recordId: "rec456" };
             mockRepository.processRequest.mockResolvedValue(mockResult);
 
             const requestBody = {
@@ -102,10 +110,7 @@ describe("Airtable Route API", () => {
 
         it("should process demo_request submission without optional url field", async () => {
             const mockRepository = getMockRepository();
-            const mockResult = {
-                recordId: "rec789",
-                message: "Record created successfully in demo_request table",
-            };
+            const mockResult = { outcome: "created", recordId: "rec789" };
             mockRepository.processRequest.mockResolvedValue(mockResult);
 
             const requestBody = {
@@ -135,10 +140,7 @@ describe("Airtable Route API", () => {
 
         it("should process simulation submission without optional url field", async () => {
             const mockRepository = getMockRepository();
-            const mockResult = {
-                recordId: "rec999",
-                message: "Record created successfully in simulation table",
-            };
+            const mockResult = { outcome: "created", recordId: "rec999" };
             mockRepository.processRequest.mockResolvedValue(mockResult);
 
             const requestBody = {
@@ -268,10 +270,7 @@ describe("Airtable Route API", () => {
 
         it("should process valid newsletter submission with only email", async () => {
             const mockRepository = getMockRepository();
-            const mockResult = {
-                recordId: "recNews1",
-                message: "Record created successfully in newsletter table",
-            };
+            const mockResult = { outcome: "created", recordId: "recNews1" };
             mockRepository.processRequest.mockResolvedValue(mockResult);
 
             const requestBody = {
@@ -293,11 +292,11 @@ describe("Airtable Route API", () => {
             );
         });
 
-        it("should return 409 when repository throws 'already exists' error", async () => {
+        it("should return 409 when the repository reports a duplicate email", async () => {
             const mockRepository = getMockRepository();
-            mockRepository.processRequest.mockRejectedValue(
-                new Error("Record with this email already exists")
-            );
+            mockRepository.processRequest.mockResolvedValue({
+                outcome: "duplicate",
+            });
 
             const requestBody = {
                 lastName: "Doe",
@@ -326,96 +325,161 @@ describe("Airtable Route API", () => {
             );
         });
 
-        it("should return 500 when repository throws generic error", async () => {
+        it("should return a generic 500 that never echoes the upstream error", async () => {
             const mockRepository = getMockRepository();
-            const genericError = new Error("Database connection failed");
-            mockRepository.processRequest.mockRejectedValue(genericError);
-
-            const requestBody = {
-                lastName: "Doe",
-                firstName: "John",
-                company: "Acme Corp",
-                phone: "+1234567890",
-                email: "john.doe@example.com",
-                position: "CEO",
-                country: "US",
-            };
+            mockRepository.processRequest.mockRejectedValue(
+                new Error(
+                    "Failed to check for duplicate email: HTTPError: Request failed with status code 422 Unprocessable Entity: GET https://api.airtable.com/v0/appsfnUHGcLzwO4Bv/tblEt670VPBhsVkXC?filterByFormula=x"
+                )
+            );
 
             const response = await app.handle(
-                new Request("http://localhost/airtable?table=demo_request", {
+                new Request("http://localhost/airtable?table=newsletter", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(requestBody),
+                    body: JSON.stringify({ email: "john.doe@example.com" }),
                 })
             );
 
             expect(response.status).toBe(500);
-            const errorMessage = await response.text();
-            expect(errorMessage).toBe(
-                "Failed to process request: Database connection failed"
-            );
-            expect(mockRepository.processRequest).toHaveBeenCalledWith(
-                "demo_request",
-                requestBody
-            );
+            expect(await response.text()).toBe("Failed to process request");
         });
 
-        it("should return 500 when repository throws non-Error object", async () => {
+        it("should return a generic 500 when repository throws non-Error object", async () => {
             const mockRepository = getMockRepository();
             mockRepository.processRequest.mockRejectedValue("String error");
 
-            const requestBody = {
-                lastName: "Doe",
-                firstName: "John",
-                company: "Acme Corp",
-                phone: "+1234567890",
-                email: "john.doe@example.com",
-                position: "CEO",
-                country: "US",
-            };
-
             const response = await app.handle(
-                new Request("http://localhost/airtable?table=demo_request", {
+                new Request("http://localhost/airtable?table=newsletter", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(requestBody),
+                    body: JSON.stringify({ email: "john.doe@example.com" }),
                 })
             );
 
             expect(response.status).toBe(500);
-            const errorMessage = await response.text();
-            expect(errorMessage).toBe(
-                "Failed to process request: String error"
+            expect(await response.text()).toBe("Failed to process request");
+        });
+
+        it("should trim the email before validating it", async () => {
+            const mockRepository = getMockRepository();
+            mockRepository.processRequest.mockResolvedValue({
+                outcome: "created",
+                recordId: "recTrim",
+            });
+
+            const response = await app.handle(
+                new Request("http://localhost/airtable?table=newsletter", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: "  John@Example.com \n" }),
+                })
+            );
+
+            expect(response.status).toBe(204);
+            expect(mockRepository.processRequest).toHaveBeenCalledWith(
+                "newsletter",
+                { email: "john@example.com" }
             );
         });
 
-        it("should detect 'already exists' error with lowercase check", async () => {
+        it("should lowercase the email before handing it to the repository", async () => {
             const mockRepository = getMockRepository();
-            mockRepository.processRequest.mockRejectedValue(
-                new Error("Email already exists in database")
+            mockRepository.processRequest.mockResolvedValue({
+                outcome: "created",
+                recordId: "recLower",
+            });
+
+            const response = await app.handle(
+                new Request("http://localhost/airtable?table=newsletter", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: "John.Doe@Example.COM" }),
+                })
             );
 
-            const requestBody = {
-                lastName: "Doe",
-                firstName: "John",
-                company: "Acme Corp",
-                phone: "+1234567890",
-                email: "duplicate@example.com",
-                position: "CEO",
-                country: "US",
-            };
+            expect(response.status).toBe(204);
+            expect(mockRepository.processRequest).toHaveBeenCalledWith(
+                "newsletter",
+                { email: "john.doe@example.com" }
+            );
+        });
+
+        it.each([
+            "a\\' OR TRUE() OR \\'",
+            'a\\\'+OR+FIND("a",{Email})',
+            "a\\'=\\'a",
+            "not-an-email",
+        ])("should return 422 for the non-email %s", async (email) => {
+            const mockRepository = getMockRepository();
+
+            const response = await app.handle(
+                new Request("http://localhost/airtable?table=newsletter", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email }),
+                })
+            );
+
+            expect(response.status).toBe(422);
+            expect(mockRepository.processRequest).not.toHaveBeenCalled();
+        });
+
+        it("should never forward a field over its length cap", async () => {
+            const mockRepository = getMockRepository();
+            mockRepository.processRequest.mockResolvedValue({
+                outcome: "created",
+                recordId: "recCapped",
+            });
 
             const response = await app.handle(
                 new Request("http://localhost/airtable?table=demo_request", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(requestBody),
+                    body: JSON.stringify({
+                        lastName: "Doe",
+                        firstName: "John",
+                        company: "x".repeat(10_000),
+                        phone: "+1234567890",
+                        email: "john.doe@example.com",
+                        position: "CEO",
+                        country: "US",
+                    }),
                 })
             );
 
-            expect(response.status).toBe(409);
-            const errorMessage = await response.text();
-            expect(errorMessage).toBe("Email already exists in database");
+            // Only the email-only variant still matches, so the field is dropped.
+            expect(response.status).toBe(204);
+            expect(mockRepository.processRequest).toHaveBeenCalledWith(
+                "demo_request",
+                { email: "john.doe@example.com" }
+            );
+        });
+
+        it("should rate limit a single client IP to 5 submissions a minute", async () => {
+            const mockRepository = getMockRepository();
+            mockRepository.processRequest.mockResolvedValue({
+                outcome: "created",
+                recordId: "recLimit",
+            });
+
+            const submit = () =>
+                app.handle(
+                    new Request("http://localhost/airtable?table=newsletter", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "x-forwarded-for": "203.0.113.77",
+                        },
+                        body: JSON.stringify({ email: "spam@example.com" }),
+                    })
+                );
+
+            for (let i = 0; i < 5; i++) {
+                expect((await submit()).status).toBe(204);
+            }
+            expect((await submit()).status).toBe(429);
+            expect(mockRepository.processRequest).toHaveBeenCalledTimes(5);
         });
 
         it("should handle empty table query parameter", async () => {
@@ -447,10 +511,7 @@ describe("Airtable Route API", () => {
 
         it("should validate simulation table with correct schema (visits and channels)", async () => {
             const mockRepository = getMockRepository();
-            const mockResult = {
-                recordId: "recSim123",
-                message: "Record created successfully in simulation table",
-            };
+            const mockResult = { outcome: "created", recordId: "recSim123" };
             mockRepository.processRequest.mockResolvedValue(mockResult);
 
             const requestBody = {
@@ -482,10 +543,7 @@ describe("Airtable Route API", () => {
             const mockRepository = getMockRepository();
             // Union types in Elysia accept either variant, so this test verifies
             // that the validation accepts valid data from either schema
-            const mockResult = {
-                recordId: "recUnion1",
-                message: "Record created successfully",
-            };
+            const mockResult = { outcome: "created", recordId: "recUnion1" };
             mockRepository.processRequest.mockResolvedValue(mockResult);
 
             // Test with demo_request schema

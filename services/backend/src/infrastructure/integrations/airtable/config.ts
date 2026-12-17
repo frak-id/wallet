@@ -2,29 +2,33 @@ import { t } from "@backend-utils";
 
 export type TableType = "demo_request" | "simulation" | "newsletter";
 
+// Every field lands in the shared CRM base, so each one is length-capped.
+const AirtableEmail = t.String({ format: "email", maxLength: 254 });
+const AirtableText = t.String({ maxLength: 256 });
+
 export const AirtableRequestBodyType = t.Union([
     t.Object({
-        lastName: t.String(),
-        firstName: t.String(),
-        company: t.String(),
-        phone: t.String(),
-        email: t.String(),
-        url: t.Optional(t.String()),
-        position: t.String(),
-        country: t.String(),
+        lastName: AirtableText,
+        firstName: AirtableText,
+        company: AirtableText,
+        phone: t.String({ maxLength: 64 }),
+        email: AirtableEmail,
+        url: t.Optional(t.String({ maxLength: 2048 })),
+        position: AirtableText,
+        country: AirtableText,
     }),
     t.Object({
-        lastName: t.String(),
-        firstName: t.String(),
-        company: t.String(),
-        phone: t.String(),
-        email: t.String(),
-        url: t.Optional(t.String()),
+        lastName: AirtableText,
+        firstName: AirtableText,
+        company: AirtableText,
+        phone: t.String({ maxLength: 64 }),
+        email: AirtableEmail,
+        url: t.Optional(t.String({ maxLength: 2048 })),
         visits: t.Number(),
-        channels: t.Array(t.String()),
+        channels: t.Array(AirtableText, { maxItems: 32 }),
     }),
     t.Object({
-        email: t.String(),
+        email: AirtableEmail,
     }),
 ]);
 

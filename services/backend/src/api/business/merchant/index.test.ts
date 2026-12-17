@@ -19,13 +19,14 @@ const merchant = {
     createdAt: null,
 };
 
+const findById = vi.fn(async () => merchant);
 const getWebhookByMerchantId = vi.fn();
 const statusOf = vi.fn();
 
 vi.mock("../../../domain/merchant", () => ({
     MerchantContext: {
         repositories: {
-            merchant: { findById: async () => merchant },
+            merchant: { findById: () => findById() },
         },
     },
 }));
@@ -192,4 +193,18 @@ describe("GET /merchant/:merchantId subscription status", () => {
             subscriptionStatus: null,
         });
     });
+});
+
+describe("GET /merchant/:merchantId id validation", () => {
+    it.each(["not-a-uuid", `urn:uuid:${MERCHANT_ID}`])(
+        "rejects %s with a 422 before any lookup",
+        async (merchantId) => {
+            const response = await merchantRoutes.handle(
+                new Request(`http://localhost/merchant/${merchantId}`)
+            );
+
+            expect(response.status).toBe(422);
+            expect(findById).not.toHaveBeenCalled();
+        }
+    );
 });

@@ -12,7 +12,7 @@ import {
     setMockMerchantAccess,
 } from "../../mock/common";
 
-const MERCHANT_ID = "00000000-0000-0000-0000-0000000000w1";
+const MERCHANT_ID = "00000000-0000-0000-0000-0000000000b1";
 const SIGNING_SECRET = "super-secret-hmac-key";
 
 function stubWebhookRead() {
