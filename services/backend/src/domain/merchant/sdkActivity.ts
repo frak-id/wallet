@@ -1,5 +1,12 @@
-export const SDK_SILENCE_THRESHOLD_MS = 4 * 24 * 60 * 60 * 1000;
-export const SDK_PAGE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+export const SDK_SILENCE_THRESHOLD_DAYS = 4;
+export const SDK_SILENCE_THRESHOLD_MS = SDK_SILENCE_THRESHOLD_DAYS * DAY_MS;
+export const SDK_PAGE_CHECK_INTERVAL_MS = DAY_MS;
+
+export function startOfUtcHour(date: Date): Date {
+    return new Date(Math.floor(date.getTime() / HOUR_MS) * HOUR_MS);
+}
 
 export type SdkPageCheckResult = "found" | "missing" | "unreachable";
 export type SdkPageCheck = { result: SdkPageCheckResult; checkedAt: Date };

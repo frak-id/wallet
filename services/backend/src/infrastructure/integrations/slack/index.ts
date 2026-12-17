@@ -10,3 +10,4 @@ export {
     type SilentMerchant,
 } from "./buildSdkSilenceMessage";
 export { SlackClient, type SlackMessage, slackClient } from "./SlackClient";
+export { slackStageLabel } from "./slackStageLabel";

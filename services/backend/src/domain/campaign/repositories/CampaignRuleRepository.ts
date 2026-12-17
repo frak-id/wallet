@@ -1,6 +1,7 @@
-import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import { db, type PgTx } from "../../../infrastructure/persistence/postgres";
+import { isActiveCampaign } from "../db/activeCampaign";
 import {
     type CampaignRuleInsert,
     type CampaignRuleSelect,
@@ -193,11 +194,7 @@ export class CampaignRuleRepository {
             .where(
                 and(
                     eq(campaignRulesTable.merchantId, merchantId),
-                    eq(campaignRulesTable.status, "active"),
-                    or(
-                        isNull(campaignRulesTable.expiresAt),
-                        gt(campaignRulesTable.expiresAt, now)
-                    )
+                    isActiveCampaign(now)
                 )
             )
             .orderBy(desc(campaignRulesTable.priority));
@@ -210,6 +207,14 @@ export class CampaignRuleRepository {
 
         this.activeRulesCache.set(cacheKey, results);
         return results;
+    }
+
+    async findMerchantIdsWithActiveCampaign(now: Date): Promise<Set<string>> {
+        const rows = await db
+            .selectDistinct({ merchantId: campaignRulesTable.merchantId })
+            .from(campaignRulesTable)
+            .where(isActiveCampaign(now));
+        return new Set(rows.map((row) => row.merchantId));
     }
 
     invalidateMerchantCache(merchantId: string): void {

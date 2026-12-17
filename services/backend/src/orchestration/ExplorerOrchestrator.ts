@@ -3,20 +3,11 @@ import {
     pickFlatBasket,
     pickTierBasket,
 } from "@frak-labs/core-sdk/rewards";
-import {
-    and,
-    count,
-    eq,
-    gt,
-    inArray,
-    isNotNull,
-    isNull,
-    or,
-    sql,
-} from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import type { Address } from "viem";
 import { affiliateBrandTable } from "../domain/affiliate/db/schema";
+import { isActiveCampaign } from "../domain/campaign/db/activeCampaign";
 import { campaignRulesTable } from "../domain/campaign/db/schema";
 import type {
     CampaignRuleDefinition,
@@ -121,14 +112,6 @@ export class ExplorerOrchestrator {
             now.getTime() - POPULARITY_WINDOW_MS
         ).toISOString();
 
-        const activeCampaignFilter = and(
-            eq(campaignRulesTable.status, "active"),
-            or(
-                isNull(campaignRulesTable.expiresAt),
-                gt(campaignRulesTable.expiresAt, now)
-            )
-        );
-
         const rows = await db
             .select({
                 id: merchantsTable.id,
@@ -177,7 +160,7 @@ export class ExplorerOrchestrator {
                 campaignRulesTable,
                 and(
                     eq(campaignRulesTable.merchantId, merchantsTable.id),
-                    activeCampaignFilter
+                    isActiveCampaign(now)
                 )
             )
             .leftJoin(
@@ -281,11 +264,7 @@ export class ExplorerOrchestrator {
             .where(
                 and(
                     inArray(campaignRulesTable.merchantId, merchantIds),
-                    eq(campaignRulesTable.status, "active"),
-                    or(
-                        isNull(campaignRulesTable.expiresAt),
-                        gt(campaignRulesTable.expiresAt, now)
-                    )
+                    isActiveCampaign(now)
                 )
             );
 

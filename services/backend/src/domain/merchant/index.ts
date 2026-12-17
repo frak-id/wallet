@@ -27,6 +27,7 @@ export {
     needsPageCheck,
     needsSilenceAlert,
     SDK_PAGE_CHECK_INTERVAL_MS,
+    SDK_SILENCE_THRESHOLD_DAYS,
     SDK_SILENCE_THRESHOLD_MS,
     type SdkActivityRecord,
     type SdkActivityStatus,

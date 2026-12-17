@@ -6,11 +6,23 @@ import {
     SDK_SILENCE_THRESHOLD_MS,
     type SdkActivityRecord,
     sdkActivityStatus,
+    startOfUtcHour,
 } from "./sdkActivity";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-12-17T12:00:00Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
+
+describe("startOfUtcHour", () => {
+    it.each([
+        ["2026-12-18T08:00:00.200Z", "2026-12-18T08:00:00.000Z"],
+        ["2026-12-18T07:59:59.999Z", "2026-12-18T07:00:00.000Z"],
+        ["2026-12-18T08:00:00.000Z", "2026-12-18T08:00:00.000Z"],
+        ["2026-12-31T23:59:59.999Z", "2026-12-31T23:00:00.000Z"],
+    ])("rounds %s down to %s", (input, expected) => {
+        expect(startOfUtcHour(new Date(input)).toISOString()).toBe(expected);
+    });
+});
 
 function record(overrides: Partial<SdkActivityRecord> = {}): SdkActivityRecord {
     return {

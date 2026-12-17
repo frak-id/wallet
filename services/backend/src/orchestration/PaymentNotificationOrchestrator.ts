@@ -1,6 +1,5 @@
 import { log } from "@backend-infrastructure";
 import { isUuid } from "@backend-utils";
-import { isRunningInProd } from "@frak-labs/app-essentials";
 import { LRUCache } from "lru-cache";
 import type {
     MerchantRepository,
@@ -11,6 +10,7 @@ import {
     buildPaymentMessage,
     type PaymentNotification,
     type SlackClient,
+    slackStageLabel,
 } from "../infrastructure/integrations/slack";
 import {
     type StripeCheckoutSession,
@@ -133,9 +133,7 @@ export class PaymentNotificationOrchestrator {
         const delivered = await this.slack.postMessage(
             buildPaymentMessage(notification, {
                 channel: process.env.SLACK_PAYMENTS_CHANNEL || DEFAULT_CHANNEL,
-                stage: isRunningInProd
-                    ? undefined
-                    : (process.env.STAGE ?? "local"),
+                stage: slackStageLabel(),
                 businessUrl: process.env.BUSINESS_URL,
             })
         );
