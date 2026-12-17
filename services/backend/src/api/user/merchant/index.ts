@@ -16,6 +16,7 @@ import {
 import { Elysia, status } from "elysia";
 import { EstimatedRewardsResultSchema } from "../../../domain/campaign/schemas";
 import { MerchantContext } from "../../../domain/merchant/context";
+import { isMerchantOrigin } from "../../../domain/merchant/isMerchantOrigin";
 import { PlatformSchema } from "../../../domain/merchant/schemas";
 import { OrchestrationContext } from "../../../orchestration";
 import { MerchantResolveResponseSchema } from "../../schemas";
@@ -119,6 +120,7 @@ export const userMerchantApi = new Elysia({ prefix: "/merchant" })
         "/resolve",
         async ({
             query: { domain, merchantId, lang, packageId, platform },
+            request,
         }) => {
             const pairingError = validatePackageIdPlatformPairing({
                 packageId,
@@ -146,6 +148,17 @@ export const userMerchantApi = new Elysia({ prefix: "/merchant" })
 
             if (!result) {
                 return status(404, "Merchant not found");
+            }
+
+            if (
+                isMerchantOrigin(
+                    request.headers.get("origin"),
+                    result.allowedDomains
+                )
+            ) {
+                MerchantContext.services.sdkActivity.recordSeen(
+                    result.merchantId
+                );
             }
 
             return result;

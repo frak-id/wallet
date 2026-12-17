@@ -5,6 +5,7 @@ export {
     merchantSdkActivityTable,
     merchantsTable,
 } from "./db/schema";
+export { isMerchantOrigin } from "./isMerchantOrigin";
 export { MerchantAdminRepository } from "./repositories/MerchantAdminRepository";
 export { MerchantOwnershipTransferRepository } from "./repositories/MerchantOwnershipTransferRepository";
 export { MerchantRepository } from "./repositories/MerchantRepository";
@@ -40,3 +41,4 @@ export {
     normalizePackageId,
 } from "./services/MerchantResolveService";
 export { OwnershipTransferService } from "./services/OwnershipTransferService";
+export { SdkActivityService } from "./services/SdkActivityService";

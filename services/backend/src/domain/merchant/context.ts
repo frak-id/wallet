@@ -7,6 +7,7 @@ import { MerchantAuthorizationService } from "./services/MerchantAuthorizationSe
 import { MerchantRegistrationService } from "./services/MerchantRegistrationService";
 import { MerchantResolveService } from "./services/MerchantResolveService";
 import { OwnershipTransferService } from "./services/OwnershipTransferService";
+import { SdkActivityService } from "./services/SdkActivityService";
 
 const dnsCheckRepository = new DnsCheckRepository();
 const merchantRepository = new MerchantRepository();
@@ -28,6 +29,7 @@ const ownershipTransferService = new OwnershipTransferService(
     merchantOwnershipTransferRepository
 );
 const merchantResolveService = new MerchantResolveService(merchantRepository);
+const sdkActivityService = new SdkActivityService(sdkActivityRepository);
 
 export namespace MerchantContext {
     export const repositories = {
@@ -43,5 +45,6 @@ export namespace MerchantContext {
         registration: merchantRegistrationService,
         ownershipTransfer: ownershipTransferService,
         resolve: merchantResolveService,
+        sdkActivity: sdkActivityService,
     };
 }
