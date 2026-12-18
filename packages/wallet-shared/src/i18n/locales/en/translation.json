@@ -1755,6 +1755,18 @@
         "rewardTable": {
             "yourBasket": "Your basket",
             "friendBasket": "Your friend's basket",
+            "eligibleProducts": "Eligible products",
+            "yourItems": "Items you buy",
+            "friendItems": "Items your friend buys",
+            "items": {
+                "range": "{{min}}–{{max}} items",
+                "exactly_one": "{{count}} item",
+                "exactly_other": "{{count}} items",
+                "upTo_one": "Up to {{count}} item",
+                "upTo_other": "Up to {{count}} items",
+                "orMore_one": "{{count}} item or more",
+                "orMore_other": "{{count}} items or more"
+            },
             "yourSubscription": "Your subscription",
             "friendSubscription": "Your friend's subscription",
             "cashback": "Cashback",

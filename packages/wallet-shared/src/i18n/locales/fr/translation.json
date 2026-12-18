@@ -1755,6 +1755,18 @@
         "rewardTable": {
             "yourBasket": "Ton panier",
             "friendBasket": "Panier de ton ami·e",
+            "eligibleProducts": "Produits éligibles",
+            "yourItems": "Articles que tu achètes",
+            "friendItems": "Articles achetés par ton ami·e",
+            "items": {
+                "range": "{{min}}–{{max}} articles",
+                "exactly_one": "{{count}} article",
+                "exactly_other": "{{count}} articles",
+                "upTo_one": "Jusqu'à {{count}} article",
+                "upTo_other": "Jusqu'à {{count}} articles",
+                "orMore_one": "{{count}} article ou plus",
+                "orMore_other": "{{count}} articles ou plus"
+            },
             "yourSubscription": "Ton abonnement",
             "friendSubscription": "Abonnement de ton ami·e",
             "cashback": "Cashback",

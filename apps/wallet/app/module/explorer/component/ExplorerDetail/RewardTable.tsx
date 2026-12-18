@@ -14,11 +14,12 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
     buildPlanTable,
-    buildRewardTable,
+    buildRewardTables,
     type PlanAudience,
     type PlanTableRow,
     type RewardCell,
     type RewardRange,
+    type TierAxis,
 } from "../../rewardTable";
 
 /** `yours`: what the user earns, set in bold; the friend's share stays grey. */
@@ -36,21 +37,51 @@ export type PlanColumn = {
 
 type GridRow = { label: string; cells: (RewardCell | undefined)[] };
 
+/** Whose purchase the tiers count: the user's own, or the referred friend's. */
+type TableBuyer = "you" | "friend";
+
+const headKeys = {
+    basket: {
+        you: "explorer.rewardTable.yourBasket",
+        friend: "explorer.rewardTable.friendBasket",
+    },
+    eligible: {
+        you: "explorer.rewardTable.eligibleProducts",
+        friend: "explorer.rewardTable.eligibleProducts",
+    },
+    quantity: {
+        you: "explorer.rewardTable.yourItems",
+        friend: "explorer.rewardTable.friendItems",
+    },
+} as const satisfies Record<TierAxis, Record<TableBuyer, string>>;
+
 export function RewardTable({
-    rangeLabel,
+    buyer,
     columns,
     minPurchase,
 }: {
-    rangeLabel: string;
+    buyer: TableBuyer;
     columns: RewardColumn[];
     minPurchase: number | undefined;
 }) {
+    const { t } = useTranslation();
     const rangeText = useRangeText();
-    const rows = buildRewardTable(
+    const sections = buildRewardTables(
         columns.map(({ reward }) => reward),
         minPurchase
-    ).map((row) => ({ label: rangeText(row.range), cells: row.cells }));
-    return <RewardGrid headLabel={rangeLabel} columns={columns} rows={rows} />;
+    );
+    return sections.map(({ axis, columns: shown, rows }) => (
+        <RewardGrid
+            key={axis}
+            headLabel={t(headKeys[axis][buyer])}
+            columns={shown.map((index) => columns[index])}
+            rows={rows.map((row) => ({
+                label: rangeText(row.range),
+                cells: row.cells,
+            }))}
+            plainPercent={axis === "eligible"}
+        />
+    ));
 }
 
 /** One row per step range of a subscription plan, each cell paid on every step of it. */
@@ -97,16 +128,19 @@ function stepRangeText(
     );
 }
 
+/** `plainPercent`: the head already says the products, so a cell reads "10%". */
 function RewardGrid({
     headLabel,
     columns,
     rows,
+    plainPercent = false,
 }: {
     headLabel: string;
     columns: { label: string; yours: boolean }[];
     rows: GridRow[];
+    plainPercent?: boolean;
 }) {
-    const cellText = useCellText();
+    const cellText = useCellText(plainPercent);
     return (
         <Table variant="plain">
             <TableHeader>
@@ -172,17 +206,35 @@ function useRangeText() {
                 return t("explorer.detail.tierAndAbove", {
                     min: formatAmount(range.min),
                 });
+            case "items":
+                return itemsText(t, range);
         }
     };
 }
 
-function useCellText() {
+function itemsText(
+    t: TFunction,
+    { min, last }: Extract<RewardRange, { kind: "items" }>
+): string {
+    if (last === undefined) {
+        return t("explorer.rewardTable.items.orMore", { count: min });
+    }
+    if (min === last) {
+        return t("explorer.rewardTable.items.exactly", { count: min });
+    }
+    if (min === 0) {
+        return t("explorer.rewardTable.items.upTo", { count: last });
+    }
+    return t("explorer.rewardTable.items.range", { min, max: last });
+}
+
+function useCellText(plainPercent: boolean) {
     const { t } = useTranslation();
     return (cell: RewardCell | undefined): string => {
         if (!cell) return "—";
         if (cell.kind === "amount") return formatAmount(cell.eur);
         return t(
-            cell.matchedItems
+            cell.matchedItems && !plainPercent
                 ? "explorer.detail.percentOfEligible"
                 : "explorer.rewardTable.percent",
             { percent: cell.percent }
