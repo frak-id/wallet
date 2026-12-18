@@ -592,6 +592,7 @@
             },
             "failed": "We could not upload the image. Check the size and shape listed under the field, then try again.",
             "failedLarge": "We could not upload the image. It may be too large, or your connection was interrupted. Try again.",
+            "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead.",
             "validation": {
                 "unsupportedType": "{{fileName}} is not a supported image format. Use PNG, JPEG, WebP, SVG or GIF.",
                 "tooLarge": "{{fileName}} is {{size}} MB. The limit is {{max}} MB."

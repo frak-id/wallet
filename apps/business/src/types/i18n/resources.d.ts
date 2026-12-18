@@ -284,7 +284,7 @@ export default interface Resources {
               "title": "Start on a date"
             }
           },
-          "subscriptionReserve": "For each new subscriber, the rewards of the whole plan are set aside from this budget right away: every reward for the ambassador and the referred customer. Frak’s commission is not counted in this budget. Rewards that expire before they are paid go back to the budget.",
+          "subscriptionReserve": "For each new subscriber, the rewards of the whole plan are set aside from this budget right away: every reward for the ambassador and the referred customer. Rewards that expire before they are paid go back to the budget.",
           "uncappedPercent": "Some plan rewards pay a percentage of a subscriber’s payment, with no maximum. Their cost depends on that payment, so it is not part of the plan cost and is not set aside for each subscriber. Leave some margin in your budget."
         },
         "cancel": {
@@ -2474,6 +2474,7 @@ export default interface Resources {
         "editImage": "Edit",
         "errors": {
           "fileRejected": "This file does not meet the requirements above. Choose another image.",
+          "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead.",
           "uploadFailed": "The upload failed. Try again."
         },
         "heroHint": "The main image at the top of your app listing.",
@@ -3402,6 +3403,7 @@ export default interface Resources {
         "credentials": {
           "addPassword": "Add a password to also log in with your email.",
           "addPasswordCta": "Add password",
+          "changeEmail": "Change email",
           "codeSent": "We sent a code to {{email}}. Enter it to confirm this email is yours.",
           "connected": "Email verified",
           "continue": "Continue",
@@ -3417,7 +3419,8 @@ export default interface Resources {
           "savePassword": "Save password",
           "title": "How you log in",
           "verifyBanner": {
-            "description": "Confirm your email so you can always log back in.",
+            "description": "Confirm {{email}} so you can always log back in.",
+            "descriptionTeam": "Confirm {{email}} so other admins can add you to their store's team.",
             "title": "Verify your email address"
           },
           "wallet": "Frak wallet"

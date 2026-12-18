@@ -42,6 +42,40 @@ describe("getUploadErrorMessage", () => {
         );
     });
 
+    it("translates a rejected SVG instead of echoing the English reason", () => {
+        const error = edenError(400, {
+            success: false,
+            code: "UNSAFE_SVG",
+            error: "SVG rejected: the <font> element is not allowed",
+        });
+
+        expect(getUploadErrorMessage(error, t)).toBe(
+            "merchantEdit.explorer.errors.unsafeSvg"
+        );
+    });
+
+    it("keeps the raw reason of a rejected SVG without a translator", () => {
+        const error = edenError(400, {
+            success: false,
+            code: "UNSAFE_SVG",
+            error: "SVG rejected: the <font> element is not allowed",
+        });
+
+        expect(getUploadErrorMessage(error)).toBe(
+            "SVG rejected: the <font> element is not allowed"
+        );
+    });
+
+    it("keeps the message of a code it has no translation for", () => {
+        const error = edenError(400, {
+            success: false,
+            code: "constructor",
+            error: "Something else",
+        });
+
+        expect(getUploadErrorMessage(error, t)).toBe("Something else");
+    });
+
     it("translates a rejected file instead of echoing the schema text", () => {
         const error = edenError(422, fileValidationBody);
 

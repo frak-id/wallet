@@ -1994,11 +1994,13 @@
                 "addPassword": "Add a password to also log in with your email.",
                 "savePassword": "Save password",
                 "continue": "Continue",
+                "changeEmail": "Change email",
                 "codeSent": "We sent a code to {{email}}. Enter it to confirm this email is yours.",
                 "passwordAdded": "Password added and email verified.",
                 "verifyBanner": {
                     "title": "Verify your email address",
-                    "description": "Confirm your email so you can always log back in."
+                    "description": "Confirm {{email}} so you can always log back in.",
+                    "descriptionTeam": "Confirm {{email}} so other admins can add you to their store's team."
                 },
                 "emailTaken": "This email is already used by another account. Use another email, or log in with that account.",
                 "passwordExists": "This account already has a password.",
@@ -2275,7 +2277,8 @@
             },
             "errors": {
                 "fileRejected": "This file does not meet the requirements above. Choose another image.",
-                "uploadFailed": "The upload failed. Try again."
+                "uploadFailed": "The upload failed. Try again.",
+                "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead."
             },
             "crop": {
                 "title": "Crop your image",

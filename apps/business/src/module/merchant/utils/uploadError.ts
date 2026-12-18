@@ -3,6 +3,14 @@ import type { TFunction } from "i18next";
 const FILE_REJECTED = "This file was rejected — check the requirements above.";
 const UPLOAD_FAILED = "Upload failed";
 
+const UPLOAD_CODE_KEYS = {
+    UNSAFE_SVG: "merchantEdit.explorer.errors.unsafeSvg",
+} as const;
+
+function isUploadCode(code: string): code is keyof typeof UPLOAD_CODE_KEYS {
+    return Object.hasOwn(UPLOAD_CODE_KEYS, code);
+}
+
 /**
  * Extract a displayable message from a media upload error.
  *
@@ -11,9 +19,6 @@ const UPLOAD_FAILED = "Upload failed";
  * Elysia's schema validation rejects the request before the route runs — an
  * over-`maxSize` file never reaches the handler — and answers with
  * `{ type: "validation", on, message, summary, … }` instead.
- *
- * Pass `t` to translate the validation cases, whose raw text ("Expected kind
- * 'File'") means nothing to a user.
  */
 export function getUploadErrorMessage(
     error: unknown,
@@ -40,6 +45,9 @@ function isEdenError(error: unknown): error is { value: unknown } {
 function messageFromBody(value: unknown, t?: TFunction): string | null {
     if (typeof value === "string") return value;
     if (typeof value !== "object" || value === null) return null;
+
+    const code = pickString(value, "code");
+    if (t && code && isUploadCode(code)) return t(UPLOAD_CODE_KEYS[code]);
 
     // Our own HttpError responses.
     const message = pickString(value, "error");
