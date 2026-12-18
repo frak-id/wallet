@@ -173,6 +173,38 @@ describe("LinkedCredentials email verification", () => {
         expect(screen.getByText("verify-email-form")).toBeInTheDocument();
     });
 
+    test("names the unverified email with the recovery reason for a password account", () => {
+        state.account = {
+            ...NO_EMAIL_ACCOUNT,
+            email: "owner@shop.com",
+            hasPassword: true,
+        };
+
+        render(<LinkedCredentials />);
+
+        expect(
+            screen.getByText(
+                "settings.security.credentials.verifyBanner.description:owner@shop.com"
+            )
+        ).toBeInTheDocument();
+    });
+
+    test("names the unverified email with the team reason for a Shopify account", () => {
+        state.account = {
+            ...NO_EMAIL_ACCOUNT,
+            email: "staff@shop.com",
+            hasShopify: true,
+        };
+
+        render(<LinkedCredentials />);
+
+        expect(
+            screen.getByText(
+                "settings.security.credentials.verifyBanner.descriptionTeam:staff@shop.com"
+            )
+        ).toBeInTheDocument();
+    });
+
     test("shows no verification form once the email is verified", () => {
         state.account = {
             ...NO_EMAIL_ACCOUNT,

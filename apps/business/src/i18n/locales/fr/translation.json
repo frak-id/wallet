@@ -1998,7 +1998,8 @@
                 "passwordAdded": "Mot de passe ajouté et e-mail vérifié.",
                 "verifyBanner": {
                     "title": "Vérifiez votre adresse e-mail",
-                    "description": "Confirmez votre e-mail pour pouvoir toujours vous reconnecter."
+                    "description": "Confirmez {{email}} pour pouvoir toujours vous reconnecter.",
+                    "descriptionTeam": "Confirmez {{email}} pour que d'autres administrateurs puissent vous ajouter à l'équipe de leur boutique."
                 },
                 "emailTaken": "Cet e-mail est déjà utilisé par un autre compte. Utilisez-en un autre, ou connectez-vous avec ce compte.",
                 "passwordExists": "Ce compte possède déjà un mot de passe.",

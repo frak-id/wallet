@@ -1998,7 +1998,8 @@
                 "passwordAdded": "Password added and email verified.",
                 "verifyBanner": {
                     "title": "Verify your email address",
-                    "description": "Confirm your email so you can always log back in."
+                    "description": "Confirm {{email}} so you can always log back in.",
+                    "descriptionTeam": "Confirm {{email}} so other admins can add you to their store's team."
                 },
                 "emailTaken": "This email is already used by another account. Use another email, or log in with that account.",
                 "passwordExists": "This account already has a password.",

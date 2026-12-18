@@ -53,7 +53,8 @@ export function LinkedCredentials() {
     const hasPassword = !!account?.hasPassword;
     // Not tied to the password: a Shopify SSO email starts unverified too, and
     // an unverified email cannot be added to a merchant team.
-    const emailPending = !!account?.email && !account?.emailVerified;
+    const email = account?.email ?? null;
+    const emailPending = !!email && !account?.emailVerified;
 
     return (
         <Stack space="s">
@@ -68,7 +69,10 @@ export function LinkedCredentials() {
                         "settings.security.credentials.verifyBanner.title"
                     )}
                     description={t(
-                        "settings.security.credentials.verifyBanner.description"
+                        hasPassword
+                            ? "settings.security.credentials.verifyBanner.description"
+                            : "settings.security.credentials.verifyBanner.descriptionTeam",
+                        { email }
                     )}
                 />
             )}
