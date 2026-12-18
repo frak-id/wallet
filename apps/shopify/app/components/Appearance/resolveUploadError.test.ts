@@ -25,6 +25,32 @@ describe("resolveUploadError", () => {
         ).toBe("appearance.upload.unsafeSvg");
     });
 
+    it("tells the merchant an image was already uploaded", () => {
+        expect(
+            resolveUploadError(
+                {
+                    success: false,
+                    code: "DUPLICATE_IMAGE",
+                    error: "This image is already uploaded",
+                },
+                t
+            )
+        ).toBe("appearance.upload.duplicateImage");
+    });
+
+    it("names the accepted formats when the file type is refused", () => {
+        expect(
+            resolveUploadError(
+                {
+                    success: false,
+                    code: "INVALID_MIME_TYPE",
+                    error: "Invalid image type: image/bmp. Accepted: image/png",
+                },
+                t
+            )
+        ).toBe("appearance.upload.invalidMimeType");
+    });
+
     it("keeps the generic message for any other failure", () => {
         expect(
             resolveUploadError(

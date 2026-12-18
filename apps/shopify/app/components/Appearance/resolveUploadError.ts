@@ -1,5 +1,7 @@
 const UPLOAD_CODE_KEYS = {
     UNSAFE_SVG: "appearance.upload.unsafeSvg",
+    DUPLICATE_IMAGE: "appearance.upload.duplicateImage",
+    INVALID_MIME_TYPE: "appearance.upload.invalidMimeType",
 } as const;
 
 function isUploadCode(code: unknown): code is keyof typeof UPLOAD_CODE_KEYS {

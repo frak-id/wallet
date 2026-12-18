@@ -2473,7 +2473,9 @@ export default interface Resources {
         "dropHere": "Drop image here",
         "editImage": "Edit",
         "errors": {
+          "duplicateImage": "You already uploaded this image. Pick it from your existing images, or upload a different one.",
           "fileRejected": "This file does not meet the requirements above. Choose another image.",
+          "invalidMimeType": "This file type is not accepted. Use a PNG, JPEG, WebP, SVG or GIF image.",
           "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead.",
           "uploadFailed": "The upload failed. Try again."
         },
