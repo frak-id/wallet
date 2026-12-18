@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { useImageCrop } from "../ImageCrop";
 import { resolveUploadError } from "../resolveUploadError";
+import { UploadDropZoneContent } from "../UploadDropZoneContent";
 
 type MultiHeroImagesFieldProps = {
     label: string;
@@ -120,9 +121,6 @@ export function MultiHeroImagesField({
                 </s-stack>
             )}
 
-            {/* `s-drop-zone`'s built-in "Accepts .png, ..." caption stays
-                English (no caption/slot prop, Shadow DOM) — the localized
-                `<s-text>` sibling below carries that info instead. */}
             {cropPanel ?? (
                 <s-drop-zone
                     label={label}
@@ -135,7 +133,11 @@ export function MultiHeroImagesField({
                         };
                         handleDropZoneChange(Array.from(target.files ?? []));
                     }}
-                />
+                >
+                    <UploadDropZoneContent
+                        disabled={isPending || reachedLimit}
+                    />
+                </s-drop-zone>
             )}
             <s-text color="subdued">
                 {reachedLimit
