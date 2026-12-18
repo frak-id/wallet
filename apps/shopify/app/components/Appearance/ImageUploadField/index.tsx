@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { useImageCrop } from "../ImageCrop";
 import { resolveUploadError } from "../resolveUploadError";
+import { UploadDropZoneContent } from "../UploadDropZoneContent";
 
 type MediaFile = { type: string; url: string };
 
@@ -182,9 +183,7 @@ export function ImageUploadField({
 
             {/* Cast at the boundary: @shopify/ui-extensions augments this tag
                 without `.files`, but the runtime element is App Home's
-                DropZone, which exposes it. Its built-in "Accepts .png, ..."
-                caption stays English (no caption/slot prop, Shadow DOM) — the
-                localized `<s-text>` sibling below carries that info instead. */}
+                DropZone, which exposes it. */}
             {cropPanel ?? (
                 <s-drop-zone
                     label={t("appearance.upload.dropzoneLabel")}
@@ -197,7 +196,9 @@ export function ImageUploadField({
                         };
                         handleDropZoneChange(Array.from(target.files ?? []));
                     }}
-                />
+                >
+                    <UploadDropZoneContent disabled={isPending} />
+                </s-drop-zone>
             )}
 
             <s-text color="subdued">

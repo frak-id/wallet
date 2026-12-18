@@ -586,6 +586,8 @@
         },
         "upload": {
             "dropzoneLabel": "Téléverser une image",
+            "addFiles": "Ajouter des fichiers",
+            "acceptedFormats": "PNG, JPEG, WebP, SVG ou GIF",
             "restrictions": {
                 "logo": "Au moins 128×128 px. Le côté le plus long fait au plus le double du plus court. 4 Mo max.",
                 "hero": "Au moins 800×450 px. Format paysage : la largeur fait 1,33 à 2 fois la hauteur. 4 Mo max."
