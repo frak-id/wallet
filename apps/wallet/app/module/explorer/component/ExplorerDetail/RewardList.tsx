@@ -155,9 +155,7 @@ export function RewardList({
                             />
                         ) : (
                             <RewardTable
-                                rangeLabel={t(
-                                    "explorer.rewardTable.yourBasket"
-                                )}
+                                buyer="you"
                                 columns={purchaseColumns(purchase, t)}
                                 minPurchase={minPurchase}
                             />
@@ -196,9 +194,7 @@ export function RewardList({
                             />
                         ) : (
                             <RewardTable
-                                rangeLabel={t(
-                                    "explorer.rewardTable.friendBasket"
-                                )}
+                                buyer="friend"
                                 columns={shareColumns}
                                 minPurchase={minPurchase}
                             />

@@ -555,14 +555,26 @@ export default interface Resources {
       "rewardTable": {
         "below": "Under {{max}}",
         "cashback": "Cashback",
+        "eligibleProducts": "Eligible products",
         "everyPurchase": "Every purchase",
         "friend": "Your friend",
         "friendBasket": "Your friend's basket",
+        "friendItems": "Items your friend buys",
         "friendSubscription": "Your friend's subscription",
+        "items": {
+          "exactly_one": "{{count}} item",
+          "exactly_other": "{{count}} items",
+          "orMore_one": "{{count}} item or more",
+          "orMore_other": "{{count}} items or more",
+          "range": "{{min}}–{{max}} items",
+          "upTo_one": "Up to {{count}} item",
+          "upTo_other": "Up to {{count}} items"
+        },
         "percent": "{{percent}}%",
         "welcomeBonus": "Welcome bonus",
         "you": "You",
         "yourBasket": "Your basket",
+        "yourItems": "Items you buy",
         "yourSubscription": "Your subscription"
       },
       "sort": {
