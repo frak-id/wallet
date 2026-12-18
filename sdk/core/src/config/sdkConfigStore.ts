@@ -77,11 +77,11 @@ function writeCache(config: SdkResolvedConfig): void {
     } catch {}
 }
 
-function removeCache(): void {
+function removeCache(key: string = cacheState.key): void {
     if (!isBrowser) return;
-    memoryEntry = null;
+    if (key === cacheState.key) memoryEntry = null;
     try {
-        localStorage.removeItem(cacheState.key);
+        localStorage.removeItem(key);
     } catch {}
 }
 
@@ -119,6 +119,10 @@ async function fetchFromBackend(
         const response = await (takeEarlyRequest(url) ?? fetch(url));
 
         if (!response.ok) {
+            // Only a 404 drops the cache: other failures keep the last known merchant.
+            if (response.status === 404) {
+                removeCache(configCacheKey({ domain: targetDomain, lang }));
+            }
             console.warn(
                 `[Frak SDK] Merchant lookup failed for domain ${targetDomain}: ${response.status}`
             );
@@ -147,7 +151,8 @@ export const sdkConfigStore: {
     get isCacheFresh(): boolean;
     get isScoped(): boolean;
     setCacheScope(domain: string, lang?: Language): void;
-    setConfig(config: SdkResolvedConfig): void;
+    /** Publish `config`; `persist: false` keeps it out of the localStorage cache. */
+    setConfig(config: SdkResolvedConfig, options?: { persist?: boolean }): void;
     reset(): void;
     clearCache(): void;
     resolve(
@@ -183,9 +188,12 @@ export const sdkConfigStore: {
         memoryEntry = null;
     },
 
-    setConfig(config: SdkResolvedConfig): void {
+    setConfig(
+        config: SdkResolvedConfig,
+        options?: { persist?: boolean }
+    ): void {
         if (isBrowser) window[GLOBAL_KEY] = config;
-        writeCache(config);
+        if (options?.persist !== false) writeCache(config);
         dispatch(config);
 
         // Keep sessionStorage merchantId in sync

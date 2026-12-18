@@ -382,6 +382,34 @@ describe("sdkConfigStore", () => {
         });
     });
 
+    describe("sdkConfigStore.setConfig", () => {
+        const config = {
+            isResolved: true,
+            merchantId: "merchant-123",
+            domain: "shop.example.com",
+            allowedDomains: [],
+        };
+
+        it("publishes the config and caches it by default", () => {
+            sdkConfigStore.setCacheScope("shop.example.com", "en");
+
+            sdkConfigStore.setConfig(config);
+
+            expect(window.__frakSdkConfig).toEqual(config);
+            expect(sdkConfigStore.isCacheFresh).toBe(true);
+        });
+
+        it("publishes the config without caching it when persist is false", () => {
+            sdkConfigStore.setCacheScope("shop.example.com", "en");
+
+            sdkConfigStore.setConfig(config, { persist: false });
+
+            expect(window.__frakSdkConfig).toEqual(config);
+            expect(sdkConfigStore.isCacheFresh).toBe(false);
+            expect(window.localStorage.length).toBe(0);
+        });
+    });
+
     describe("sdkConfigStore.setCacheScope", () => {
         const entry = (merchantId: string) =>
             JSON.stringify({
