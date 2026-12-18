@@ -152,6 +152,10 @@ const ADD_PASSWORD_CODE_KEYS = {
     EMAIL_MISMATCH: "settings.security.credentials.emailMismatch",
 } as const;
 
+type AddPasswordStep =
+    | { kind: "details" }
+    | { kind: "code"; sentTo: string; resent: boolean };
+
 /**
  * Email + password, then (unless the account already verified that address)
  * the code mailed to it: an email is only linked once its owner proved it.
@@ -161,11 +165,12 @@ function AddPasswordForm() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [code, setCode] = useState("");
-    const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+    const [step, setStep] = useState<AddPasswordStep>({ kind: "details" });
     const {
         mutate: requestCode,
         isPending: isRequesting,
         error: requestError,
+        reset: resetRequest,
     } = useRequestPasswordLinkCode();
     const {
         mutate: linkPassword,
@@ -191,19 +196,24 @@ function AddPasswordForm() {
         requestCode(trimmedEmail, {
             onSuccess: ({ codeRequired }) => {
                 if (codeRequired) {
-                    setCodeSentTo(trimmedEmail);
+                    setStep({
+                        kind: "code",
+                        sentTo: trimmedEmail,
+                        resent: false,
+                    });
                     return;
                 }
                 linkPassword({ email: trimmedEmail, password });
             },
         });
 
-    if (codeSentTo) {
+    if (step.kind === "code") {
+        const { sentTo, resent } = step;
         return (
             <Stack space="xs">
                 <Text variant="bodySmall" color="secondary">
                     {t("settings.security.credentials.codeSent", {
-                        email: codeSentTo,
+                        email: sentTo,
                     })}
                 </Text>
                 <OtpCodeInput
@@ -222,7 +232,7 @@ function AddPasswordForm() {
                         disabled={code.trim().length < 6 || isLinking}
                         onClick={() =>
                             linkPassword({
-                                email: codeSentTo,
+                                email: sentTo,
                                 password,
                                 code: code.trim(),
                             })
@@ -235,15 +245,44 @@ function AddPasswordForm() {
                         variant="ghost"
                         width="auto"
                         loading={isRequesting}
-                        disabled={isRequesting}
+                        disabled={isRequesting || isLinking}
                         onClick={() => {
                             resetLink();
-                            requestCode(codeSentTo);
+                            setStep({ kind: "code", sentTo, resent: false });
+                            requestCode(sentTo, {
+                                onSuccess: () => {
+                                    setCode("");
+                                    setStep({
+                                        kind: "code",
+                                        sentTo,
+                                        resent: true,
+                                    });
+                                },
+                            });
                         }}
                     >
                         {t("auth.verifyEmail.resend")}
                     </Button>
+                    <Button
+                        size="small"
+                        variant="ghost"
+                        width="auto"
+                        disabled={isLinking}
+                        onClick={() => {
+                            setCode("");
+                            resetLink();
+                            resetRequest();
+                            setStep({ kind: "details" });
+                        }}
+                    >
+                        {t("settings.security.credentials.changeEmail")}
+                    </Button>
                 </Inline>
+                {resent && !errorMessage && (
+                    <Notice tone="success" role="status">
+                        {t("auth.verifyEmail.resent")}
+                    </Notice>
+                )}
             </Stack>
         );
     }

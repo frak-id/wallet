@@ -1994,6 +1994,7 @@
                 "addPassword": "Add a password to also log in with your email.",
                 "savePassword": "Save password",
                 "continue": "Continue",
+                "changeEmail": "Change email",
                 "codeSent": "We sent a code to {{email}}. Enter it to confirm this email is yours.",
                 "passwordAdded": "Password added and email verified.",
                 "verifyBanner": {

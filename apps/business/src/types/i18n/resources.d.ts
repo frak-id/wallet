@@ -3402,6 +3402,7 @@ export default interface Resources {
         "credentials": {
           "addPassword": "Add a password to also log in with your email.",
           "addPasswordCta": "Add password",
+          "changeEmail": "Change email",
           "codeSent": "We sent a code to {{email}}. Enter it to confirm this email is yours.",
           "connected": "Email verified",
           "continue": "Continue",

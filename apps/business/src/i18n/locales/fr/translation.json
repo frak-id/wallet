@@ -1994,6 +1994,7 @@
                 "addPassword": "Ajoutez un mot de passe pour aussi vous connecter par e-mail.",
                 "savePassword": "Enregistrer le mot de passe",
                 "continue": "Continuer",
+                "changeEmail": "Modifier l'e-mail",
                 "codeSent": "Nous avons envoyé un code à {{email}}. Saisissez-le pour confirmer que cet e-mail est bien le vôtre.",
                 "passwordAdded": "Mot de passe ajouté et e-mail vérifié.",
                 "verifyBanner": {
