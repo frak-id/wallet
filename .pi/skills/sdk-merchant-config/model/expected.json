@@ -2,7 +2,8 @@
     "ListenerEndsOnLatest": "holds",
     "ContextAlwaysArrives": "holds",
     "NoRequestBeforeContext": "holds",
-    "NoTrustDowngrade": "breaks",
-    "CacheOnlyBackend": "breaks",
-    "NoWriteAfterDestroy": "breaks"
+    "NoTrustDowngrade": "holds",
+    "CacheOnlyBackend": "holds",
+    "CacheForgetsUnknown": "holds",
+    "NoWriteAfterDestroy": "holds"
 }
