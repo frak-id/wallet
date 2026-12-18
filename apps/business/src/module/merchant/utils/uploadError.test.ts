@@ -30,7 +30,7 @@ describe("getUploadErrorMessage", () => {
         expect(getUploadErrorMessage(undefined)).toBeNull();
     });
 
-    it("surfaces the message from an HttpError body", () => {
+    it("translates a duplicate image instead of echoing the English reason", () => {
         const error = edenError(409, {
             success: false,
             code: "DUPLICATE_IMAGE",
@@ -38,7 +38,19 @@ describe("getUploadErrorMessage", () => {
         });
 
         expect(getUploadErrorMessage(error, t)).toBe(
-            "This image is already uploaded"
+            "merchantEdit.explorer.errors.duplicateImage"
+        );
+    });
+
+    it("translates an unsupported file type instead of echoing the English reason", () => {
+        const error = edenError(400, {
+            success: false,
+            code: "INVALID_MIME_TYPE",
+            error: "Invalid image type: image/bmp. Accepted: image/png, image/jpeg, image/webp, image/svg+xml, image/gif",
+        });
+
+        expect(getUploadErrorMessage(error, t)).toBe(
+            "merchantEdit.explorer.errors.invalidMimeType"
         );
     });
 

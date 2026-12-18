@@ -2278,7 +2278,9 @@
             "errors": {
                 "fileRejected": "This file does not meet the requirements above. Choose another image.",
                 "uploadFailed": "The upload failed. Try again.",
-                "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead."
+                "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead.",
+                "duplicateImage": "You already uploaded this image. Pick it from your existing images, or upload a different one.",
+                "invalidMimeType": "This file type is not accepted. Use a PNG, JPEG, WebP, SVG or GIF image."
             },
             "crop": {
                 "title": "Crop your image",

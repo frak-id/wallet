@@ -593,6 +593,8 @@
             "failed": "Impossible de téléverser l'image. Vérifiez la taille et le format indiqués sous le champ, puis réessayez.",
             "failedLarge": "Impossible de téléverser l'image. Elle est peut-être trop volumineuse ou la connexion a été interrompue. Réessayez.",
             "unsafeSvg": "Nous ne pouvons pas utiliser ce SVG. Exportez-le en SVG simple, sans police intégrée ni lien, ou téléversez plutôt un PNG.",
+            "duplicateImage": "Vous avez déjà téléversé cette image. Téléversez-en une autre.",
+            "invalidMimeType": "Ce format n'est pas accepté. Utilisez une image PNG, JPEG, WebP, SVG ou GIF.",
             "validation": {
                 "unsupportedType": "{{fileName}} n'est pas un format d'image pris en charge. Utilisez PNG, JPEG, WebP, SVG ou GIF.",
                 "tooLarge": "{{fileName}} fait {{size}} Mo. La limite est de {{max}} Mo."

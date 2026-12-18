@@ -5,6 +5,8 @@ const UPLOAD_FAILED = "Upload failed";
 
 const UPLOAD_CODE_KEYS = {
     UNSAFE_SVG: "merchantEdit.explorer.errors.unsafeSvg",
+    DUPLICATE_IMAGE: "merchantEdit.explorer.errors.duplicateImage",
+    INVALID_MIME_TYPE: "merchantEdit.explorer.errors.invalidMimeType",
 } as const;
 
 function isUploadCode(code: string): code is keyof typeof UPLOAD_CODE_KEYS {
