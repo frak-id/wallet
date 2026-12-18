@@ -11,6 +11,7 @@ Three patterns: React Query data fetching, `useMemo` URL builders, utility liste
 | `useWaitForTxAndInvalidateQueries` | useCallback        | viemClient | Waits for tx receipt then invalidates React Query cache                      |
 | `useRefreshData`                   | useCallback        | none       | Dual refresh: React Query `refetchQueries` + React Router `revalidate`       |
 | `useVisibilityChange`              | useEffect          | none       | Fires callback when tab becomes visible                                      |
+| `useDropZoneFiles`                 | ref callback       | Polaris    | One native `change` listener on `<s-drop-zone>`, so a selection is handled once |
 | `useThemeEditorUrl`                | URL builder        | none       | Theme editor URL for the shop's live theme                                   |
 | `useOptionalScopes`                | useCallback        | App Bridge | `ensureScopes`: requests only the missing optional scopes (write ⊇ read)     |
 | `useAmbassadorPage`                | keyed useFetcher   | App Bridge | Ambassador page publish/hide/addToMenu/switch + toasts; mount once per screen |

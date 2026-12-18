@@ -1,3 +1,4 @@
+import { useDropZoneFiles } from "app/hooks/useDropZoneFiles";
 import {
     ACCEPTED_IMAGE_TYPES,
     imageValidationMessage,
@@ -87,6 +88,8 @@ export function MultiHeroImagesField({
         [reachedLimit, uploadFile, prepareImage, t]
     );
 
+    const dropZoneRef = useDropZoneFiles(handleDropZoneChange);
+
     // Removal only drops the pending reference; the storage delete is
     // replayed on Save.
     const handleRemove = useCallback(
@@ -123,16 +126,11 @@ export function MultiHeroImagesField({
 
             {cropPanel ?? (
                 <s-drop-zone
+                    ref={dropZoneRef}
                     label={label}
                     accept={acceptAttr}
                     error={errorMessage ?? undefined}
                     disabled={isPending || reachedLimit || undefined}
-                    onChange={(e) => {
-                        const target = e.currentTarget as unknown as {
-                            files: File[];
-                        };
-                        handleDropZoneChange(Array.from(target.files ?? []));
-                    }}
                 >
                     <UploadDropZoneContent
                         disabled={isPending || reachedLimit}
