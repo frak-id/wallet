@@ -6,7 +6,7 @@ import {
     safeArea,
     shadow,
 } from "@frak-labs/design-system/tokens";
-import { style } from "@vanilla-extract/css";
+import { style, styleVariants } from "@vanilla-extract/css";
 import { NATIVE_BOTTOM_ACTION_HEIGHT_VAR } from "@/module/native-glass/constants";
 
 const heroOverlap = 25;
@@ -223,16 +223,18 @@ export const bodyContent = style({
     flexDirection: "column",
     gap: alias.spacing.m,
     margin: 0,
-    paddingBottom: `calc(${footerClearance} + ${safeArea.bottom})`,
 });
 
-/** Room for the second button the footer stacks above "share and earn". */
-export const bodyContentShopFooter = style([
-    bodyContent,
-    {
-        paddingBottom: `calc(${footerClearance} + ${largeButtonMinHeight} + ${alias.spacing.m} + ${safeArea.bottom})`,
-    },
-]);
+/** Room for the web footer's stack of buttons, keyed by how many it shows. */
+export const bodyContentWebFooter = styleVariants(
+    { 1: 1, 2: 2, 3: 3 },
+    (buttons) => [
+        bodyContent,
+        {
+            paddingBottom: `calc(${footerClearance} + ${buttons - 1} * (${largeButtonMinHeight} + ${alias.spacing.m}) + ${safeArea.bottom})`,
+        },
+    ]
+);
 
 /** Clears the native prominent glass CTA (iOS 26), whose height UIKit reports. */
 export const bodyContentNativeFooter = style([
