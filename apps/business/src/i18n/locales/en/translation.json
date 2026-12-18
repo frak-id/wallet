@@ -271,6 +271,9 @@
             "internalPromotions": {
                 "nav": "Promotions"
             },
+            "internalSdkActivity": {
+                "nav": "SDK activity"
+            },
             "internalLookup": {
                 "nav": "Lookup"
             },
@@ -2291,8 +2294,10 @@
             "descriptionPlaceholder": "Describe your store in a few lines",
             "readOnly": {
                 "listed": "Shown",
-                "notListed": "Not shown"
+                "notListed": "Not shown",
+                "hidden": "Hidden by Frak"
             },
+            "hiddenByFrak": "Frak has hidden your app listing. <support>Contact us</support>.",
             "intro": "Your app listing is your store's page in the Frak app, where customers can discover your store."
         },
         "subscriptionRejected": "Your Recharge connection is not working, so subscription renewals are not counted and their rewards are not paid. Reconnect your Recharge token in the “Connections” tab: orders from the last 7 days will be counted once it works again.",
@@ -3059,6 +3064,46 @@
                 "confirmedAt": "Confirmed",
                 "payout": "Payout",
                 "empty": "No prize confirmed yet"
+            }
+        },
+        "sdkActivity": {
+            "description": "Brands that stopped running the Frak SDK come first. Frak is alerted on Slack when a live brand has been silent for {{days}} days.",
+            "empty": "No brand to watch yet",
+            "never": "Never seen",
+            "noActiveCampaign": "No active campaign",
+            "watchingSince": "Watched since {{date}}",
+            "table": {
+                "merchant": "Brand",
+                "status": "Status",
+                "lastSeen": "Last seen",
+                "pageCheck": "Homepage",
+                "alerted": "Alerted",
+                "explorer": "Explorer"
+            },
+            "status": {
+                "silent": "Silent",
+                "pending": "Waiting",
+                "active": "Active"
+            },
+            "pageCheck": {
+                "found": "SDK on the homepage",
+                "missing": "SDK not on the homepage",
+                "unreachable": "Homepage unreachable"
+            },
+            "explorer": {
+                "listed": "Listed",
+                "notListed": "Not listed",
+                "hidden": "Hidden by Frak",
+                "off": "Off"
+            },
+            "actions": {
+                "hide": "Hide",
+                "show": "Show"
+            },
+            "hide": {
+                "title": "Hide {{name}} from the explorer?",
+                "description": "Frak hides the brand from the public explorer until it's shown again. Its own listing setting is kept.",
+                "confirm": "Hide the brand"
             }
         },
         "promotions": {

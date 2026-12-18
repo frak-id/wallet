@@ -1,5 +1,6 @@
 import { HttpError } from "@backend-utils";
 import { FRAK_MERCHANT_ID } from "../../domain/merchant/constants";
+import { isExplorerListed } from "../../domain/merchant/explorerListing";
 import type { MerchantRepository } from "../../domain/merchant/repositories/MerchantRepository";
 import type { PromotionSelect } from "../../domain/promotion/db/schema";
 import type {
@@ -99,7 +100,7 @@ export class PromotionAdminOrchestrator {
                 id: m.id,
                 name: m.name,
                 domain: m.domain,
-                explorer: m.explorerEnabledAt !== null,
+                explorer: isExplorerListed(m),
             }))
             .sort(
                 (a, b) =>

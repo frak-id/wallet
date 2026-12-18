@@ -20,6 +20,7 @@ export function ExplorerSummary({ merchantId }: { merchantId: string }) {
 
     const config = merchant.explorerConfig;
     const enabled = merchant.explorerEnabledAt !== null;
+    const hidden = merchant.explorerHiddenAt !== null;
 
     return (
         <>
@@ -31,9 +32,13 @@ export function ExplorerSummary({ merchantId }: { merchantId: string }) {
                     <DetailCell
                         label={t("merchantEdit.explorer.listed")}
                         value={
-                            enabled
-                                ? t("merchantEdit.explorer.readOnly.listed")
-                                : t("merchantEdit.explorer.readOnly.notListed")
+                            hidden
+                                ? t("merchantEdit.explorer.readOnly.hidden")
+                                : enabled
+                                  ? t("merchantEdit.explorer.readOnly.listed")
+                                  : t(
+                                        "merchantEdit.explorer.readOnly.notListed"
+                                    )
                         }
                     />
                     <DetailCell

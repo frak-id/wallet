@@ -15,6 +15,7 @@ const merchant = {
     defaultRewardToken: TOKEN,
     explorerConfig: null,
     explorerEnabledAt: null,
+    explorerHiddenAt: null as Date | null,
     verifiedAt: null,
     createdAt: null,
 };
@@ -207,4 +208,22 @@ describe("GET /merchant/:merchantId id validation", () => {
             expect(findById).not.toHaveBeenCalled();
         }
     );
+});
+
+describe("GET /merchant/:merchantId explorerHiddenAt", () => {
+    it("tells the merchant when Frak hid its listing", async () => {
+        merchant.explorerHiddenAt = new Date("2026-12-12T09:00:00.000Z");
+
+        await expect(getMerchant()).resolves.toMatchObject({
+            explorerHiddenAt: "2026-12-12T09:00:00.000Z",
+        });
+    });
+
+    it("reports null for a listing Frak did not hide", async () => {
+        merchant.explorerHiddenAt = null;
+
+        await expect(getMerchant()).resolves.toMatchObject({
+            explorerHiddenAt: null,
+        });
+    });
 });

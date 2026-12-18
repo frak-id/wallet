@@ -31,6 +31,7 @@ export const SCENARIOS = [
     ["appearance", "/app/appearance", {}],
     ["appearance-installed", "/app/appearance", { button: "1", banner: "1" }],
     ["appearance-legacy-theme", "/app/appearance", { theme: "legacy" }],
+    ["appearance-explorer-hidden", "/app/appearance", { explorer: "hidden" }],
     ["ambassador-live", "/app/ambassador", { status: "live" }],
     ["ambassador-draft", "/app/ambassador", { status: "draft" }],
     ["settings", "/app/settings", {}],

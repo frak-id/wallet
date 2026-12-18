@@ -2176,6 +2176,46 @@ export default interface Resources {
         },
         "unlimited": "no limit"
       },
+      "sdkActivity": {
+        "actions": {
+          "hide": "Hide",
+          "show": "Show"
+        },
+        "description": "Brands that stopped running the Frak SDK come first. Frak is alerted on Slack when a live brand has been silent for {{days}} days.",
+        "empty": "No brand to watch yet",
+        "explorer": {
+          "hidden": "Hidden by Frak",
+          "listed": "Listed",
+          "notListed": "Not listed",
+          "off": "Off"
+        },
+        "hide": {
+          "confirm": "Hide the brand",
+          "description": "Frak hides the brand from the public explorer until it's shown again. Its own listing setting is kept.",
+          "title": "Hide {{name}} from the explorer?"
+        },
+        "never": "Never seen",
+        "noActiveCampaign": "No active campaign",
+        "pageCheck": {
+          "found": "SDK on the homepage",
+          "missing": "SDK not on the homepage",
+          "unreachable": "Homepage unreachable"
+        },
+        "status": {
+          "active": "Active",
+          "pending": "Waiting",
+          "silent": "Silent"
+        },
+        "table": {
+          "alerted": "Alerted",
+          "explorer": "Explorer",
+          "lastSeen": "Last seen",
+          "merchant": "Brand",
+          "pageCheck": "Homepage",
+          "status": "Status"
+        },
+        "watchingSince": "Watched since {{date}}"
+      },
       "setup": {
         "merchant": {
           "bank": "Bank",
@@ -2478,6 +2518,7 @@ export default interface Resources {
         },
         "heroHint": "The main image at the top of your app listing.",
         "heroImage": "Cover image",
+        "hiddenByFrak": "Frak has hidden your app listing. <support>Contact us</support>.",
         "imageUnavailable": "This image could not be displayed",
         "intro": "Your app listing is your store's page in the Frak app, where customers can discover your store.",
         "invalidUrl": "Enter a valid image URL (https://…)",
@@ -2486,6 +2527,7 @@ export default interface Resources {
         "or": "or",
         "previewDisabledHint": "Turn on \"Show my store in the Frak app\" to go live.",
         "readOnly": {
+          "hidden": "Hidden by Frak",
           "listed": "Shown",
           "notListed": "Not shown"
         },
@@ -3525,6 +3567,9 @@ export default interface Resources {
         },
         "internalPromotions": {
           "nav": "Promotions"
+        },
+        "internalSdkActivity": {
+          "nav": "SDK activity"
         },
         "internalSetupCode": {
           "nav": "Setup code"

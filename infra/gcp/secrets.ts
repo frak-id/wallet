@@ -137,6 +137,8 @@ export const elysiaEnv = {
     SLACK_BOT_TOKEN: new sst.Secret("SLACK_BOT_TOKEN").value,
     // Merchant top-up notifications; the bot must be a member of the channel.
     SLACK_PAYMENTS_CHANNEL: "payments",
+    // Production only, empty = off; the bot must be a member of the channel.
+    SLACK_MERCHANT_ALERTS_CHANNEL: isProd ? "merchant-alerts" : "",
     // Signing secret of the Stripe endpoint `/ext/payments/stripe/webhook`; empty = off.
     STRIPE_WEBHOOK_SECRET: new sst.Secret("STRIPE_WEBHOOK_SECRET", "").value,
 

@@ -28,6 +28,7 @@ import { MultiHeroImagesField } from "@/module/merchant/component/MultiHeroImage
 import { useCustomizeSection } from "@/module/merchant/component/saveRegistry";
 import { useMerchant } from "@/module/merchant/hook/useMerchant";
 import { useMerchantUpdate } from "@/module/merchant/hook/useMerchantUpdate";
+import { ExplorerHiddenNotice } from "./ExplorerHiddenNotice";
 import * as styles from "./explorer.css";
 
 type ExplorerFormValues = {
@@ -134,6 +135,9 @@ export function ExplorerSettings({ merchantId }: { merchantId: string }) {
                     title={t("merchantEdit.explorer.title")}
                     description={t("merchantEdit.explorer.intro")}
                 >
+                    {merchant.explorerHiddenAt !== null && (
+                        <ExplorerHiddenNotice />
+                    )}
                     <FormField
                         control={form.control}
                         name="enabled"

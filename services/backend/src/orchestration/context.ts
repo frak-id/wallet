@@ -22,6 +22,7 @@ import { DrandClient } from "../infrastructure/integrations/drand";
 import { getPostHog } from "../infrastructure/integrations/posthog";
 import { slackClient } from "../infrastructure/integrations/slack";
 import { getTakeAdsClient } from "../infrastructure/integrations/takeads";
+import { checkMerchantHomepage } from "../infrastructure/merchantSite";
 import { pricingRepository } from "../infrastructure/pricing/PricingRepository";
 import { AffiliateReportingOrchestrator } from "./AffiliateReportingOrchestrator";
 import { BatchRewardOrchestrator } from "./BatchRewardOrchestrator";
@@ -74,6 +75,7 @@ import {
     InteractionContextBuilder,
     SubscriptionPlanOrchestrator,
 } from "./reward";
+import { SdkActivityOrchestrator } from "./SdkActivityOrchestrator";
 import { SettlementOrchestrator } from "./SettlementOrchestrator";
 import { SubscriptionResolutionOrchestrator } from "./SubscriptionResolutionOrchestrator";
 import { TakeAdsIngestionOrchestrator } from "./TakeAdsIngestionOrchestrator";
@@ -250,7 +252,9 @@ const campaignOverviewOrchestrator = new CampaignOverviewOrchestrator(
 
 const explorerOrchestrator = new ExplorerOrchestrator(
     pricingRepository,
-    promotionOrchestrator
+    promotionOrchestrator,
+    MerchantContext.repositories.merchant,
+    MerchantContext.services.resolve
 );
 
 const interactionSubmissionOrchestrator = new InteractionSubmissionOrchestrator(
@@ -418,6 +422,13 @@ const paymentNotificationOrchestrator = new PaymentNotificationOrchestrator(
     slackClient
 );
 
+const sdkActivityOrchestrator = new SdkActivityOrchestrator(
+    MerchantContext.repositories.sdkActivity,
+    CampaignContext.repositories.campaignRule,
+    checkMerchantHomepage,
+    slackClient
+);
+
 export namespace OrchestrationContext {
     export const orchestrators = {
         explorer: explorerOrchestrator,
@@ -460,5 +471,6 @@ export namespace OrchestrationContext {
         monthlyBill: monthlyBillOrchestrator,
         moneriumSync: moneriumSyncOrchestrator,
         paymentNotification: paymentNotificationOrchestrator,
+        sdkActivity: sdkActivityOrchestrator,
     };
 }

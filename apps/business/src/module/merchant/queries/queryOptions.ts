@@ -32,6 +32,7 @@ export type MerchantData = {
         description?: string;
     } | null;
     explorerEnabledAt: string | null;
+    explorerHiddenAt: string | null;
     verifiedAt: string | null;
     createdAt: string | null;
     role: MerchantRole;
@@ -85,6 +86,7 @@ export const merchantQueryOptions = (merchantId: string, isDemoMode: boolean) =>
                 defaultRewardToken: data.defaultRewardToken,
                 explorerConfig: data.explorerConfig,
                 explorerEnabledAt: data.explorerEnabledAt,
+                explorerHiddenAt: data.explorerHiddenAt ?? null,
                 verifiedAt: data.verifiedAt,
                 createdAt: data.createdAt,
                 role: data.role,

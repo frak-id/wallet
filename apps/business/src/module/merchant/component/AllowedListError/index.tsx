@@ -1,9 +1,7 @@
 import { Text } from "@frak-labs/design-system/components/Text";
 import { Trans, useTranslation } from "react-i18next";
+import { SupportLink } from "@/module/common/component/SupportLink";
 import type { AllowedListError as AllowedListErrorType } from "@/module/merchant/hook/allowedListError";
-import * as styles from "./allowed-list-error.css";
-
-const SUPPORT_EMAIL = "hello@frak-labs.com";
 
 type ClaimedKey =
     | "merchantEdit.domains.claimed"
@@ -37,18 +35,7 @@ export function AllowedListErrorMessage({
             {error.code === claimedCode ? (
                 <Trans
                     i18nKey={claimedKey}
-                    components={{
-                        support: (
-                            // Content is replaced by the translated address;
-                            // spelled out here so the anchor is never empty.
-                            <a
-                                href={`mailto:${SUPPORT_EMAIL}`}
-                                className={styles.supportLink}
-                            >
-                                {SUPPORT_EMAIL}
-                            </a>
-                        ),
-                    }}
+                    components={{ support: <SupportLink /> }}
                 />
             ) : (
                 t(fallbackKey)
