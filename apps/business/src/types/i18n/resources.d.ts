@@ -2474,6 +2474,7 @@ export default interface Resources {
         "editImage": "Edit",
         "errors": {
           "fileRejected": "This file does not meet the requirements above. Choose another image.",
+          "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead.",
           "uploadFailed": "The upload failed. Try again."
         },
         "heroHint": "The main image at the top of your app listing.",

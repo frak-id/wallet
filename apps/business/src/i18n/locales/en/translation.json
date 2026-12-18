@@ -2277,7 +2277,8 @@
             },
             "errors": {
                 "fileRejected": "This file does not meet the requirements above. Choose another image.",
-                "uploadFailed": "The upload failed. Try again."
+                "uploadFailed": "The upload failed. Try again.",
+                "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead."
             },
             "crop": {
                 "title": "Crop your image",

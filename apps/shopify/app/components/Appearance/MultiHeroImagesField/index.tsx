@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { useImageCrop } from "../ImageCrop";
+import { resolveUploadError } from "../resolveUploadError";
 
 type MultiHeroImagesFieldProps = {
     label: string;
@@ -146,21 +147,4 @@ export function MultiHeroImagesField({
             </s-text>
         </s-stack>
     );
-}
-
-function resolveUploadError(
-    data: unknown,
-    t: (key: string) => string
-): string | null {
-    if (data === undefined || data === null) return null;
-    if (typeof data === "object") {
-        const d = data as { success?: boolean };
-        if (d.success === false) {
-            return t("appearance.upload.failed");
-        }
-        return null;
-    }
-    // Non-object payload — typically a 413/502 from the SSR Lambda or an
-    // upstream proxy returning HTML before the action could respond.
-    return t("appearance.upload.failedLarge");
 }

@@ -2277,7 +2277,8 @@
             },
             "errors": {
                 "fileRejected": "Ce fichier ne respecte pas les conditions ci-dessus. Choisissez une autre image.",
-                "uploadFailed": "Le téléversement a échoué. Réessayez."
+                "uploadFailed": "Le téléversement a échoué. Réessayez.",
+                "unsafeSvg": "Nous ne pouvons pas utiliser ce SVG. Exportez-le en SVG simple, sans police intégrée ni lien, ou téléversez plutôt un PNG."
             },
             "crop": {
                 "title": "Recadrez votre image",
