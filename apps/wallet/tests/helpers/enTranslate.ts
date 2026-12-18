@@ -16,11 +16,11 @@ function lookup(key: string): string | undefined {
     return typeof found === "string" ? found : undefined;
 }
 
-/** English `t` over the real locale file, with `{{x}}` interpolation and `_other` plurals. */
+/** English `t` over the real locale file, with `{{x}}` interpolation and `_one` / `_other` plurals. */
 export const enTranslate = ((key: string, options: Options = {}) => {
     const plural =
-        typeof options.count === "number" && options.count !== 1
-            ? lookup(`${key}_other`)
+        typeof options.count === "number"
+            ? lookup(`${key}_${options.count === 1 ? "one" : "other"}`)
             : undefined;
     const template = plural ?? lookup(key) ?? key;
     return template.replace(/{{(\w+)}}/g, (_, name: string) =>
