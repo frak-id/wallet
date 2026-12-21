@@ -26,8 +26,6 @@
     "build:docker": "docker build --tag \"elysia-dev\" .",
     "build": "bun build:package",
     "build:package": "bun run build.ts",
-    "build:binary-linux-arm64": "bun build --compile --minify --target=bun-linux-arm64 --outfile ./server src/index.ts",
-    "build:binary": "bun build --compile --minify --target=bun --outfile ./server src/index.ts",
     "start": "NODE_ENV=production bun dist/index.js"
   },
   "dependencies": {
