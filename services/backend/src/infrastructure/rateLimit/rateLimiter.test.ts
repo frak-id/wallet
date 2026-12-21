@@ -204,6 +204,16 @@ describe("rateLimitMiddleware client IP", () => {
         expect((await post(app, "5.6.7.8")).status).toBe(200);
         expect((await post(app, "1.2.3.4")).status).toBe(429);
     });
+
+    it("shares one bucket across an IPv6 /64 and its IPv4-mapped form", async () => {
+        const app = await appWithHeaderSchema();
+
+        expect((await post(app, "2001:db8:1:2::1")).status).toBe(200);
+        expect((await post(app, "2001:db8:1:2:ffff::9")).status).toBe(429);
+        expect((await post(app, "2001:db8:1:3::1")).status).toBe(200);
+        expect((await post(app, "203.0.113.9")).status).toBe(200);
+        expect((await post(app, "::ffff:203.0.113.9")).status).toBe(429);
+    });
 });
 
 describe("rateLimitMiddleware bucket isolation", () => {

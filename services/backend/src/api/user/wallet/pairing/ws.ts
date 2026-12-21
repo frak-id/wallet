@@ -1,6 +1,7 @@
 import {
     createRateLimitStore,
     getClientIp,
+    ipRateLimitKey,
     JwtContext,
     log,
 } from "@backend-infrastructure";
@@ -51,11 +52,11 @@ export const wsRoute = new Elysia()
             const action = ws.data.query?.action;
 
             if (action === "initiate" || action === "resume") {
-                const ip =
-                    getClientIp({
-                        headers: ws.data.headers,
-                        remoteAddress: ws.remoteAddress,
-                    }) ?? "unknown";
+                const clientIp = getClientIp({
+                    headers: ws.data.headers,
+                    remoteAddress: ws.remoteAddress,
+                });
+                const ip = clientIp ? ipRateLimitKey(clientIp) : "unknown";
                 const store =
                     action === "initiate" ? initiateStore : resumeStore;
                 const limit =
