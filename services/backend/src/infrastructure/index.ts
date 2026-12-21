@@ -45,7 +45,11 @@ export {
     type TokenPrice,
 } from "./pricing/PricingRepository";
 // Rate limiting
-export { getClientIp, ipRateLimitKey } from "./rateLimit/ipExtraction";
+export {
+    clientIpRateLimitKey,
+    getClientIp,
+    ipRateLimitKey,
+} from "./rateLimit/ipExtraction";
 export {
     createRateLimitStore,
     rateLimitMiddleware,

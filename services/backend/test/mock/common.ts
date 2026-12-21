@@ -537,6 +537,7 @@ vi.mock("@backend-infrastructure", () => ({
     // no test asserts on the extracted IP itself.
     getClientIp: () => undefined,
     ipRateLimitKey: (ip: string) => `ip:${ip}`,
+    clientIpRateLimitKey: () => null,
     get JwtContext() {
         return JwtContextMock;
     },

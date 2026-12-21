@@ -1,6 +1,6 @@
 # services/backend — Compass
 
-Elysia.js API with DDD (one folder per domain under `src/domain/` + an orchestration layer). Bun runtime. PostgreSQL (Drizzle) for most domains + libSQL/Turso for WebAuthn credentials. Packaged via `Dockerfile` (binary built with `bun build:binary` for Linux/ARM64). Bootstrapping (Drizzle migrations + RustFS bucket provisioning) lives in `services/bootstrap/` as a one-shot K8s Job.
+Elysia.js API with DDD (one folder per domain under `src/domain/` + an orchestration layer). Bun runtime. PostgreSQL (Drizzle) for most domains + libSQL/Turso for WebAuthn credentials. Packaged via `Dockerfile` as a bundle, not a compiled binary: `build.ts` (Bun.build + SWC) emits `dist/index.js`, run by `bun --smol` on a linux/amd64 image, with `lightningcss` installed beside it for its native glibc addon. `bun compile` (AOT) was benchmarked on Bun 1.5 and rejected: 1.5–1.8× CPU per request for memory and startup gains prod doesn't need. Bootstrapping (Drizzle migrations + RustFS bucket provisioning) lives in `services/bootstrap/` as a one-shot K8s Job.
 
 ## Quick Commands
 ```bash

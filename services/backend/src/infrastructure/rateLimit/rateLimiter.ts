@@ -2,7 +2,7 @@ import { isRunningLocally } from "@frak-labs/app-essentials";
 import { Elysia, status } from "elysia";
 import { log } from "../external/logger";
 import { infraMetrics } from "../telemetry/infraMetrics";
-import { getClientIp } from "./ipExtraction";
+import { clientIpRateLimitKey } from "./ipExtraction";
 
 type RateLimitWindow = {
     currentCount: number;
@@ -182,18 +182,17 @@ type RateLimitOptions = Partial<RateLimitConfig> & {
 };
 
 const ipKeyExtractor: KeyExtractor = ({ request, headers, server }) => {
-    const ip = getClientIp({
+    const key = clientIpRateLimitKey({
         request,
         headers: headers as Record<string, string | undefined>,
         server: server as {
             requestIP?: (req: Request) => { address: string } | null;
         } | null,
     });
-    if (!ip) {
+    if (!key) {
         log.warn("Rate limit: could not resolve client IP, allowing");
-        return null;
     }
-    return `ip:${ip}`;
+    return key;
 };
 
 export function rateLimitMiddleware(config: RateLimitOptions) {
