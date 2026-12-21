@@ -11,21 +11,11 @@ import { useTranslation } from "react-i18next";
 import { useNativeBottomAction } from "@/module/native-glass/hook/useNativeBottomAction";
 import { useNativeDetailChrome } from "@/module/native-glass/hook/useNativeDetailChrome";
 import { useDetailSheetChromeVisible } from "@/module/native-glass/hook/useOverlayOpen";
-import { AffiliateLinkCreateError } from "./AffiliateLinkCreateError";
 import * as styles from "./index.css";
 
-type ShareActionProps = {
-    /** Step 1: the per-user tracking link still has to be minted. */
-    needsLink: boolean;
-    creating: boolean;
-    createDisabled: boolean;
-    createError: boolean;
-    onCreate: () => void;
-    /** Step 2: share (or copy where sharing is unavailable) the ready link. */
+export type ExplorerDetailFooterProps = {
+    /** Share, or copy where sharing is unavailable. */
     onShare: () => void;
-};
-
-export type ExplorerDetailFooterProps = ShareActionProps & {
     copied: boolean;
     onCopy: () => void;
     /** The merchant's site, where the user's cashback is waiting. */
@@ -34,14 +24,11 @@ export type ExplorerDetailFooterProps = ShareActionProps & {
 
 type ShopAction = { href: string; label: string; onOpen: () => void };
 
-const hasCopyButton = (needsLink: boolean) => !ua.isMobile && !needsLink;
+const hasCopyButton = () => !ua.isMobile;
 
 /** How many buttons {@link WebFooter} stacks, so the body can clear them. */
-export function webFooterButtonCount(
-    hasShop: boolean,
-    needsLink: boolean
-): 1 | 2 | 3 {
-    const copy = hasCopyButton(needsLink);
+export function webFooterButtonCount(hasShop: boolean): 1 | 2 | 3 {
+    const copy = hasCopyButton();
     if (hasShop && copy) return 3;
     return hasShop || copy ? 2 : 1;
 }
@@ -60,14 +47,17 @@ function WebFooter({
     copied,
     onCopy,
     shop,
-    ...share
+    onShare,
 }: ExplorerDetailFooterProps) {
     const { t } = useTranslation();
     return (
         <DetailSheetFooter className={styles.floatingFooter}>
             {shop && <ShopLink {...shop} />}
-            <ShareButton {...share} variant={shop ? "secondary" : "primary"} />
-            {hasCopyButton(share.needsLink) && (
+            <ShareButton
+                onShare={onShare}
+                variant={shop ? "secondary" : "primary"}
+            />
+            {hasCopyButton() && (
                 <Button
                     variant="ghost"
                     width="full"
@@ -106,53 +96,34 @@ function ShopLink({ href, label, onOpen }: ShopAction) {
 }
 
 function ShareButton({
-    needsLink,
-    creating,
-    createDisabled,
-    createError,
-    onCreate,
     onShare,
     variant,
-}: ShareActionProps & { variant: "primary" | "secondary" }) {
+}: {
+    onShare: () => void;
+    variant: "primary" | "secondary";
+}) {
     const { t } = useTranslation();
     return (
-        <>
-            <Button
-                variant={variant}
-                width="full"
-                onClick={needsLink ? onCreate : onShare}
-                disabled={needsLink && createDisabled}
-                size="large"
-                fontSize="s"
-            >
-                {t(primaryLabelKey(needsLink, creating))}
-                <CoinsIcon width={16} height={16} />
-            </Button>
-            <AffiliateLinkCreateError
-                show={createError}
-                message={t("explorer.detail.createShareLinkError")}
-            />
-        </>
+        <Button
+            variant={variant}
+            width="full"
+            onClick={onShare}
+            size="large"
+            fontSize="s"
+        >
+            {t("explorer.detail.shareAndEarn")}
+            <CoinsIcon width={16} height={16} />
+        </Button>
     );
 }
 
-function NativeFooter({
-    needsLink,
-    creating,
-    createDisabled,
-    createError,
-    onCreate,
-    onShare,
-    shop,
-}: ExplorerDetailFooterProps) {
+function NativeFooter({ onShare, shop }: ExplorerDetailFooterProps) {
     const { t } = useTranslation();
     const visible = useDetailSheetChromeVisible("bottom");
 
     useNativeBottomAction({
-        title: shop?.label ?? t(primaryLabelKey(needsLink, creating)),
+        title: shop?.label ?? t("explorer.detail.shareAndEarn"),
         icon: shop ? "arrow.up.right" : "glass-coins",
-        enabled: shop ? true : !(needsLink && createDisabled),
-        loading: !shop && needsLink && creating,
         visible,
         // UIKit only learns of a disable one round trip later: a fast double tap
         // or a tap during the slide-out still arrives here.
@@ -161,26 +132,11 @@ function NativeFooter({
             if (shop) {
                 shop.onOpen();
                 void openExternalUrl(shop.href);
-            } else if (!needsLink) onShare();
-            else if (!createDisabled) onCreate();
+            } else {
+                onShare();
+            }
         },
     });
 
-    // The native button floats above the webview; only the error stays web.
-    if (!createError) return null;
-    return (
-        <div className={styles.nativeFooterError}>
-            <AffiliateLinkCreateError
-                show={true}
-                message={t("explorer.detail.createShareLinkError")}
-            />
-        </div>
-    );
-}
-
-function primaryLabelKey(needsLink: boolean, creating: boolean) {
-    if (!needsLink) return "explorer.detail.shareAndEarn" as const;
-    return creating
-        ? ("explorer.detail.creatingShareLink" as const)
-        : ("explorer.detail.createShareLink" as const);
+    return null;
 }
