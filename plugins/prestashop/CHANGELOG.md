@@ -11,6 +11,8 @@ version on dispatch.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
 ### Added
 
 - **`reward_kind` on the banner, share button and post-purchase.** `reward_kind="subscription"` or `"purchase"` keeps the advertised reward to that kind of order. Leave it out unless the store sells subscriptions. This takes effect once the SDK release that reads it is live.
@@ -304,7 +306,9 @@ Release as 1.1.0 or later: `upgrade/install-1.1.0.php` only runs when the new ve
 - New `views/templates/hook/post-purchase.tpl` Smarty partial: theme-overridable wrapper for the post-purchase markup. Override path: `themes/<theme>/modules/frakintegration/views/templates/hook/post-purchase.tpl`.
 - New `FrakOrderResolver` class: single-pass extraction of customer/order/token context plus product line items from a resolved `Order`, fail-soft on missing images / deleted products. Sibling of the WordPress `Frak_WooCommerce::get_post_purchase_data()` helper.
 
-[Unreleased]: https://github.com/frak-id/wallet/compare/prestashop-1.1.4...HEAD
+[Unreleased]: https://github.com/frak-id/wallet/compare/prestashop-1.2.0...HEAD
+
+[1.2.0]: https://github.com/frak-id/wallet/compare/prestashop-1.1.4...prestashop-1.2.0
 
 [1.1.4]: https://github.com/frak-id/wallet/compare/prestashop-1.1.3...prestashop-1.1.4
 

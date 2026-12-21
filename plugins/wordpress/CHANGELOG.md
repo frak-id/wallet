@@ -11,6 +11,8 @@ version on dispatch.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
 ### Added
 
 - **`reward_kind` on the banner, share button and post-purchase.** `reward_kind="subscription"` or `"purchase"` keeps the advertised reward to that kind of order. Leave it out unless the store sells subscriptions. This takes effect once the SDK release that reads it is live.
@@ -255,7 +257,9 @@ version on dispatch.
 
 - Initial release of the Frak WordPress plugin.
 
-[Unreleased]: https://github.com/frak-id/wallet/compare/wordpress-1.2.3...HEAD
+[Unreleased]: https://github.com/frak-id/wallet/compare/wordpress-1.3.0...HEAD
+
+[1.3.0]: https://github.com/frak-id/wallet/compare/wordpress-1.2.3...wordpress-1.3.0
 
 [1.2.3]: https://github.com/frak-id/wallet/compare/wordpress-1.2.2...wordpress-1.2.3
 
