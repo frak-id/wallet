@@ -24,8 +24,8 @@ const options = {
 
 type Section = { type: string; fields: { text: string }[] };
 
-function sections(merchants: SilentMerchant[], stage?: string) {
-    const message = buildSdkSilenceMessage(merchants, { ...options, stage });
+function sections(merchants: SilentMerchant[]) {
+    const message = buildSdkSilenceMessage(merchants, options);
     const blocks = message.blocks as [{ text: { text: string } }, ...Section[]];
     return {
         message,
@@ -71,23 +71,18 @@ describe("buildSdkSilenceMessage", () => {
             message,
             header,
             sections: listed,
-        } = sections(
-            [
-                acme,
-                {
-                    ...acme,
-                    id: "m-2",
-                    name: "<b>Evil</b>",
-                    domain: "evil.test",
-                    pageCheck: "unreachable",
-                },
-            ],
-            "staging"
-        );
+        } = sections([
+            acme,
+            {
+                ...acme,
+                id: "m-2",
+                name: "<b>Evil</b>",
+                domain: "evil.test",
+                pageCheck: "unreachable",
+            },
+        ]);
 
-        expect(header).toBe(
-            "⚠️ [staging] 2 live merchants stopped running the Frak SDK"
-        );
+        expect(header).toBe("⚠️ 2 live merchants stopped running the Frak SDK");
         expect(message.text).toContain("&lt;b&gt;Evil&lt;/b&gt; (evil.test)");
         expect(listed).toHaveLength(2);
         expect(listed[1]?.fields[2]?.text).toBe(

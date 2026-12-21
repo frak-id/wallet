@@ -17,7 +17,6 @@ import {
     buildSdkSilenceMessage,
     listedSilentMerchants,
     type SlackClient,
-    slackStageLabel,
 } from "../infrastructure/integrations/slack";
 import type { SdkActivityView } from "./schemas";
 
@@ -166,7 +165,6 @@ export class SdkActivityOrchestrator {
                 })),
                 {
                     channel: MERCHANT_ALERTS_CHANNEL,
-                    stage: slackStageLabel(),
                     businessUrl: process.env.BUSINESS_URL,
                 }
             )
