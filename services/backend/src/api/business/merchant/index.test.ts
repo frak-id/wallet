@@ -20,14 +20,14 @@ const merchant = {
     createdAt: null,
 };
 
-const findById = vi.fn(async () => merchant);
+const findByIdFresh = vi.fn(async () => merchant);
 const getWebhookByMerchantId = vi.fn();
 const statusOf = vi.fn();
 
 vi.mock("../../../domain/merchant", () => ({
     MerchantContext: {
         repositories: {
-            merchant: { findById: () => findById() },
+            merchant: { findByIdFresh: () => findByIdFresh() },
         },
     },
 }));
@@ -205,7 +205,7 @@ describe("GET /merchant/:merchantId id validation", () => {
             );
 
             expect(response.status).toBe(422);
-            expect(findById).not.toHaveBeenCalled();
+            expect(findByIdFresh).not.toHaveBeenCalled();
         }
     );
 });

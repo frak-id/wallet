@@ -58,8 +58,9 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 return status(401, "Authentication required");
             }
 
+            // Fresh: the dashboard reads right after a save that may have hit another pod.
             const merchant =
-                await MerchantContext.repositories.merchant.findById(
+                await MerchantContext.repositories.merchant.findByIdFresh(
                     merchantId
                 );
             if (!merchant) {

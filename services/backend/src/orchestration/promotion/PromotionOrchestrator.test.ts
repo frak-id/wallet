@@ -55,10 +55,11 @@ function makeOrchestrator(opts: {
         consume: vi.fn(async () => consumed.shift() ?? true),
     };
     const merchants = {
-        findById: vi.fn().mockResolvedValue({
-            explorerEnabledAt: opts.explorerListed === false ? null : DURING,
-            explorerHiddenAt: opts.explorerHidden ? DURING : null,
-        }),
+        isExplorerListed: vi
+            .fn()
+            .mockResolvedValue(
+                opts.explorerListed !== false && !opts.explorerHidden
+            ),
         getBankAddresses: vi
             .fn()
             .mockResolvedValue(
@@ -118,7 +119,7 @@ describe("PromotionOrchestrator.forMerchant", () => {
         expect((await orchestrator.forMerchant(BRAND, DURING))?.id).toBe(
             "promo-1"
         );
-        expect(merchants.findById).not.toHaveBeenCalled();
+        expect(merchants.isExplorerListed).not.toHaveBeenCalled();
     });
 
     it("skips a brand missing from the explorer", async () => {

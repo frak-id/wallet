@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MerchantRepository, type MerchantSelect } from "./MerchantRepository";
 
-const { findFirst, returning, set } = vi.hoisted(() => ({
+const { findFirst, limit, returning, set } = vi.hoisted(() => ({
     findFirst: vi.fn(),
+    limit: vi.fn(),
     returning: vi.fn(),
     set: vi.fn(),
 }));
@@ -10,6 +11,7 @@ const { findFirst, returning, set } = vi.hoisted(() => ({
 vi.mock("@backend-infrastructure", () => ({
     db: {
         query: { merchantsTable: { findFirst } },
+        select: () => ({ from: () => ({ where: () => ({ limit }) }) }),
         insert: () => ({ values: () => ({ returning }) }),
         update: () => ({
             set: (values: unknown) => {
@@ -29,8 +31,67 @@ const merchant = {
 describe("MerchantRepository", () => {
     beforeEach(() => {
         findFirst.mockReset();
+        limit.mockReset();
         returning.mockReset();
         set.mockReset();
+    });
+
+    it("reads a merchant past its cached row and refreshes the cache", async () => {
+        const repository = new MerchantRepository();
+        const hidden = { ...merchant, explorerHiddenAt: new Date() };
+        findFirst.mockResolvedValueOnce(merchant).mockResolvedValueOnce(hidden);
+
+        expect(await repository.findById(merchant.id)).toBe(merchant);
+        expect(await repository.findByIdFresh(merchant.id)).toBe(hidden);
+        expect(await repository.findById(merchant.id)).toBe(hidden);
+        expect(findFirst).toHaveBeenCalledTimes(2);
+    });
+
+    describe("isExplorerListed", () => {
+        let clock = 1_000_000;
+        const flush = () => new Promise((resolve) => setTimeout(resolve, 5));
+        beforeEach(() => {
+            vi.spyOn(performance, "now").mockImplementation(() => clock);
+        });
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it("answers from one cached read for 30 s", async () => {
+            const repository = new MerchantRepository();
+            limit.mockResolvedValue([{ id: merchant.id }]);
+
+            expect(await repository.isExplorerListed(merchant.id)).toBe(true);
+            limit.mockResolvedValue([]);
+            clock += 29 * 1000;
+            await flush();
+            expect(await repository.isExplorerListed(merchant.id)).toBe(true);
+            expect(limit).toHaveBeenCalledTimes(1);
+        });
+
+        it("sees a hide written on another pod once 30 s have passed", async () => {
+            const repository = new MerchantRepository();
+            limit.mockResolvedValue([{ id: merchant.id }]);
+            expect(await repository.isExplorerListed(merchant.id)).toBe(true);
+
+            limit.mockResolvedValue([]);
+            clock += 31 * 1000;
+            await flush();
+
+            expect(await repository.isExplorerListed(merchant.id)).toBe(false);
+        });
+
+        it("sees a hide written on this pod at once", async () => {
+            const repository = new MerchantRepository();
+            limit.mockResolvedValue([{ id: merchant.id }]);
+            expect(await repository.isExplorerListed(merchant.id)).toBe(true);
+
+            returning.mockResolvedValue([merchant]);
+            await repository.setExplorerHidden(merchant.id, true);
+            limit.mockResolvedValue([]);
+
+            expect(await repository.isExplorerListed(merchant.id)).toBe(false);
+        });
     });
 
     describe("explorer_hidden_at", () => {

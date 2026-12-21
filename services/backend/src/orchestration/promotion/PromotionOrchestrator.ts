@@ -7,7 +7,6 @@ import { type Address, isAddressEqual } from "viem";
 import type { EstimatedRewardsResult } from "../../domain/campaign/schemas";
 import type { EstimatedRewardService } from "../../domain/campaign/services/EstimatedRewardService";
 import { FRAK_MERCHANT_ID } from "../../domain/merchant/constants";
-import { isExplorerListed } from "../../domain/merchant/explorerListing";
 import type { MerchantRepository } from "../../domain/merchant/repositories/MerchantRepository";
 import {
     boostsRecipient,
@@ -54,7 +53,7 @@ export class PromotionOrchestrator {
         const live = await this.liveAt(at);
         if (live.length === 0) return null;
         const explorerListed = live.some((p) => p.merchantIds === null)
-            ? await this.isExplorerListed(merchantId)
+            ? await this.merchants.isExplorerListed(merchantId)
             : false;
         return selectPromotion(live, { merchantId, explorerListed }, at);
     }
@@ -195,10 +194,5 @@ export class PromotionOrchestrator {
     private async liveAt(at: Date): Promise<PromotionSelect[]> {
         const promotions = await this.promotions.findLive();
         return promotions.filter((promotion) => isPromotionLive(promotion, at));
-    }
-
-    private async isExplorerListed(merchantId: string): Promise<boolean> {
-        const merchant = await this.merchants.findById(merchantId);
-        return merchant ? isExplorerListed(merchant) : false;
     }
 }
