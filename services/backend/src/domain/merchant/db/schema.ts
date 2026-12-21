@@ -18,6 +18,7 @@ import type {
     MerchantAccountingInfo,
     SdkConfig,
 } from "../schemas";
+import type { SdkPageCheckResult } from "../sdkActivity";
 
 export const merchantsTable = pgTable(
     "merchants",
@@ -47,6 +48,7 @@ export const merchantsTable = pgTable(
         webhookPlatform: text("webhook_platform"),
         explorerConfig: jsonb("explorer_config").$type<ExplorerConfig>(),
         explorerEnabledAt: timestamp("explorer_enabled_at"),
+        explorerHiddenAt: timestamp("explorer_hidden_at"),
         sdkConfig: jsonb("sdk_config").$type<SdkConfig>(),
         accountingInfo:
             jsonb("accounting_info").$type<Partial<MerchantAccountingInfo>>(),
@@ -141,4 +143,22 @@ export const merchantExplorerRankingTable = pgTable(
         manualBoost: integer("manual_boost").default(0).notNull(),
         updatedAt: timestamp("updated_at").defaultNow().notNull(),
     }
+);
+
+export const merchantSdkActivityTable = pgTable(
+    "merchant_sdk_activity",
+    {
+        merchantId: uuid("merchant_id").primaryKey(),
+        watchStartedAt: timestamp("watch_started_at").defaultNow().notNull(),
+        lastSeenAt: timestamp("last_seen_at"),
+        pageCheck: text("page_check").$type<SdkPageCheckResult>(),
+        pageCheckedAt: timestamp("page_checked_at"),
+        silenceAlertedAt: timestamp("silence_alerted_at"),
+    },
+    (table) => [
+        check(
+            "merchant_sdk_activity_page_check_check",
+            sql`(${table.pageCheck} IS NULL) = (${table.pageCheckedAt} IS NULL)`
+        ),
+    ]
 );

@@ -39,6 +39,10 @@ function subscriptionStatusOf(
     return connection.lastError ? "rejected" : "connected";
 }
 
+function toIsoOrNull(date: Date | null): string | null {
+    return date ? date.toISOString() : null;
+}
+
 export const merchantRoutes = new Elysia({ prefix: "/merchant" })
     .use(merchantRegistrationRoutes)
     .use(businessSessionContext)
@@ -54,8 +58,9 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 return status(401, "Authentication required");
             }
 
+            // Fresh: the dashboard reads right after a save that may have hit another pod.
             const merchant =
-                await MerchantContext.repositories.merchant.findById(
+                await MerchantContext.repositories.merchant.findByIdFresh(
                     merchantId
                 );
             if (!merchant) {
@@ -126,6 +131,7 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 explorerConfig: merchant.explorerConfig ?? null,
                 explorerEnabledAt:
                     merchant.explorerEnabledAt?.toISOString() ?? null,
+                explorerHiddenAt: toIsoOrNull(merchant.explorerHiddenAt),
                 verifiedAt: merchant.verifiedAt?.toISOString() ?? null,
                 createdAt: merchant.createdAt?.toISOString() ?? null,
                 role,

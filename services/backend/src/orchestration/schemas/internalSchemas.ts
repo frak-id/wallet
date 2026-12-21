@@ -376,3 +376,44 @@ export type CashbackBrand = Static<typeof CashbackBrandSchema>;
 
 /** Cashback paid to buyers for a purchase, per brand, in EUR; cancelled and expired rewards are left out. */
 export const CashbackRecapSchema = t.Array(CashbackBrandSchema);
+
+const SdkActivityStatusSchema = t.Union([
+    t.Object({ kind: t.Literal("active"), lastSeenAt: t.Date() }),
+    t.Object({ kind: t.Literal("pending"), watchStartedAt: t.Date() }),
+    t.Object({
+        kind: t.Literal("silent"),
+        since: t.Date(),
+        lastSeenAt: Nullable(t.Date()),
+    }),
+]);
+
+export const SdkActivityViewSchema = t.Object({
+    merchantId: t.String(),
+    name: t.String(),
+    domain: t.String(),
+    explorerEnabled: t.Boolean(),
+    explorerHidden: t.Boolean(),
+    hasActiveCampaign: t.Boolean(),
+    status: SdkActivityStatusSchema,
+    lastSeenAt: Nullable(t.Date()),
+    watchStartedAt: t.Date(),
+    pageCheck: Nullable(
+        t.Object({
+            result: t.Union([
+                t.Literal("found"),
+                t.Literal("missing"),
+                t.Literal("unreachable"),
+            ]),
+            checkedAt: t.Date(),
+        })
+    ),
+    silenceAlertedAt: Nullable(t.Date()),
+});
+export type SdkActivityView = Static<typeof SdkActivityViewSchema>;
+
+export const SdkActivityListSchema = t.Object({
+    silenceThresholdDays: t.Number(),
+    merchants: t.Array(SdkActivityViewSchema),
+});
+
+export const SetExplorerHiddenBodySchema = t.Object({ hidden: t.Boolean() });

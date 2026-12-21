@@ -1,0 +1,1 @@
+export { checkMerchantHomepage } from "./checkMerchantHomepage";

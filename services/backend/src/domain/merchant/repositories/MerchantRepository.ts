@@ -1,10 +1,11 @@
 import { db, type PgTx } from "@backend-infrastructure";
 import { HttpError, isUniqueViolation } from "@backend-utils";
-import { arrayContains, eq, inArray, sql } from "drizzle-orm";
+import { and, arrayContains, eq, inArray, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { LRUCache } from "lru-cache";
 import type { Address, Hex } from "viem";
 import { merchantsTable } from "../db/schema";
+import { listedOnExplorerSql } from "../explorerListing";
 import type {
     ExplorerConfig,
     MerchantAccountingInfo,
@@ -54,17 +55,47 @@ export class MerchantRepository {
         max: 512,
         ttl: 5 * 60 * 1000,
     });
+
+    /** As short as the explorer list cache: an admin hide is written on one pod only. */
+    private readonly explorerListedCache = new LRUCache<
+        string,
+        { value: boolean }
+    >({
+        max: 1024,
+        ttl: 30 * 1000,
+    });
+
     async findById(id: string): Promise<MerchantSelect | null> {
         const cached = this.idCache.get(id);
         if (cached) {
             return cached.value;
         }
+        return this.findByIdFresh(id);
+    }
 
+    /** Skips `idCache`, which a write on another pod never clears, and refreshes it. */
+    async findByIdFresh(id: string): Promise<MerchantSelect | null> {
         const result = await db.query.merchantsTable.findFirst({
             where: eq(merchantsTable.id, id),
         });
         const value = result ?? null;
         this.idCache.set(id, { value });
+        return value;
+    }
+
+    async isExplorerListed(id: string): Promise<boolean> {
+        const cached = this.explorerListedCache.get(id);
+        if (cached) {
+            return cached.value;
+        }
+
+        const rows = await db
+            .select({ id: merchantsTable.id })
+            .from(merchantsTable)
+            .where(and(eq(merchantsTable.id, id), listedOnExplorerSql()))
+            .limit(1);
+        const value = rows.length > 0;
+        this.explorerListedCache.set(id, { value });
         return value;
     }
 
@@ -221,6 +252,7 @@ export class MerchantRepository {
         this.domainCache.delete(merchant.domain);
         this.bankAddressCache.delete(merchant.id);
         this.defaultRewardTokenCache.delete(merchant.id);
+        this.explorerListedCache.delete(merchant.id);
         if (merchant.productId) {
             this.productIdCache.delete(merchant.productId);
         }
@@ -245,6 +277,7 @@ export class MerchantRepository {
         this.idCache.delete(id);
         this.bankAddressCache.delete(id);
         this.defaultRewardTokenCache.delete(id);
+        this.explorerListedCache.delete(id);
     }
 
     /**
@@ -352,6 +385,18 @@ export class MerchantRepository {
             ...(enabled !== undefined && {
                 explorerEnabledAt: enabled ? new Date() : null,
             }),
+            updatedAt: new Date(),
+        });
+    }
+
+    async setExplorerHidden(
+        id: string,
+        hidden: boolean
+    ): Promise<MerchantSelect | null> {
+        return this.applyUpdate(id, {
+            explorerHiddenAt: hidden
+                ? sql`COALESCE(${merchantsTable.explorerHiddenAt}, now())`
+                : null,
             updatedAt: new Date(),
         });
     }

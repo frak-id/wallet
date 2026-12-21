@@ -91,6 +91,7 @@ Query parameters read by `harness/main.tsx`. Unset means the first value.
 | `purchases` | (any), `none` | funding page purchase list |
 | `subscription` | `none`, `connected`, `rejected`, `unavailable` | Recharge connection on settings: not connected, connected, token rejected, status could not be loaded |
 | `button`, `banner` | `1` | theme already has the share button / banner |
+| `explorer` | (unset), `listed`, `hidden` | Frak app tab on appearance: no explorer settings, listed, or listed but hidden by Frak (banner) |
 | `status` | `live`, `draft`, `hidden`, `oldPage`, `none` | ambassador page |
 | `state` | `confirmed`, `pending`, `processing`, `declined`, `missing` | `/purchase` page |
 | `error` | `invalid`, `missing` | `/auth/login` error |

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-US">
+    <head>
+        <meta charset="UTF-8">
+        <title>Acme Shop</title>
+        <link
+            rel="preconnect"
+            href="https://sdk.frak.id"
+            crossorigin="anonymous"
+        >
+        <link rel="dns-prefetch" href="//sdk.frak.id">
+        <link rel="dns-prefetch" href="//cdn.jsdelivr.net">
+        <link rel="dns-prefetch" href="//wallet.frak.id">
+        <link rel="dns-prefetch" href="//backend.frak.id">
+    </head>
+    <body class="home page-template-default">
+        <main><h1>Acme Shop</h1></main>
+        <script id="frak-sdk-js-before">
+        window.FrakSetup = Object.assign(window.FrakSetup || {}, {
+            config: {
+                metadata: {
+                    name: "Acme Shop",
+                    merchantId: "0b5a1c39-7a3e-4b8e-9d3c-2f1f6e8a9b10",
+                },
+            },
+        });
+        </script>
+        <link rel="modulepreload" href="https://sdk.frak.id/loader.js">
+        <script
+            onerror="var s=document.createElement(&#039;script&#039;);s.src=&#039;https://cdn.jsdelivr.net/npm/@frak-labs/components@latest/cdn/components.js&#039;;s.defer=true;document.head.appendChild(s)"
+            src="https://sdk.frak.id/components.js"
+            id="frak-sdk-js"
+            defer
+            data-wp-strategy="defer"
+        ></script>
+    </body>
+</html>

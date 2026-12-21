@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Acme Shop</title>
+    </head>
+    <body id="index">
+        <section id="content">
+            <frak-banner></frak-banner>
+            <p>Welcome to the shop.</p>
+        </section>
+    </body>
+</html>

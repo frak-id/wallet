@@ -637,6 +637,7 @@
             "enabledHint": "Rendez votre boutique facile à trouver dans l'app Frak.",
             "previewDisabledLabel": "Non affichée",
             "previewDisabledHint": "Activez l'interrupteur pour afficher votre boutique",
+            "hiddenByFrak": "Frak a masqué votre boutique dans l'app Frak. Vos réglages sont conservés et s'appliqueront dès que Frak la réaffichera. <support>Contactez-nous</support>.",
             "logoLabel": "Logo",
             "heroLabel": "Image de couverture",
             "heroExtrasLabel": "Autres images de couverture",

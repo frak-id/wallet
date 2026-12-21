@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en-US">
+    <head>
+        <meta charset="UTF-8">
+        <title>Acme Shop - Product</title>
+    </head>
+    <body class="single-product">
+        <main>
+            <h1>Product</h1>
+            <div class="wp-block-frak-integration-share-button">
+                <frak-button-share
+                    classname="wp-element-button wp-block-button__link"
+                    text="Share and earn"
+                ></frak-button-share>
+            </div>
+        </main>
+    </body>
+</html>

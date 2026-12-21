@@ -49,6 +49,7 @@ export const MerchantDetailResponseSchema = t.Object({
     defaultRewardToken: t.Hex(),
     explorerConfig: t.Union([ExplorerConfigSchema, t.Null()]),
     explorerEnabledAt: t.Union([t.String(), t.Null()]),
+    explorerHiddenAt: t.Union([t.String(), t.Null()]),
     verifiedAt: t.Union([t.String(), t.Null()]),
     createdAt: t.Union([t.String(), t.Null()]),
     role: t.Union([

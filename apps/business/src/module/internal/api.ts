@@ -14,6 +14,7 @@ import {
     useQueryClient,
 } from "@tanstack/react-query";
 import { authenticatedBackendApi } from "@/api/backendClient";
+import { merchantByIdQueryKey } from "@/module/merchant/queries/queryKeys";
 
 const api = () => authenticatedBackendApi.internal;
 
@@ -39,6 +40,7 @@ export const internalKeys = {
     cashback: ["internal", "cashback"] as const,
     promotions: ["internal", "promotions"] as const,
     promotionMerchants: ["internal", "promotions", "merchants"] as const,
+    sdkActivity: ["internal", "sdk-activity"] as const,
 };
 
 /** How often the live player count refreshes; the backend serves one count for 30 s. */
@@ -231,6 +233,26 @@ export const promotionMerchantsQueryOptions = () =>
         queryFn: async () =>
             unwrap(await api().promotions.merchants.get()).merchants,
     });
+
+export const sdkActivityQueryOptions = () =>
+    queryOptions({
+        queryKey: internalKeys.sdkActivity,
+        queryFn: async () => unwrap(await api()["sdk-activity"].get()),
+    });
+
+export function useSetExplorerHidden(merchantId: string) {
+    return useInvalidating(
+        async (hidden: boolean) =>
+            unwrap(
+                await api().merchants({ merchantId }).explorer.put({ hidden })
+            ),
+        () => [
+            internalKeys.sdkActivity,
+            internalKeys.promotionMerchants,
+            merchantByIdQueryKey(merchantId),
+        ]
+    );
+}
 
 export function useCreatePromotion() {
     return useInvalidating(

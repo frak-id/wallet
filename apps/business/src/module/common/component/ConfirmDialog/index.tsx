@@ -36,6 +36,8 @@ type ConfirmDialogProps = {
     isConfirming?: boolean;
     /** Inline error surfaced under the description when the action fails. */
     error?: ReactNode;
+    /** Runs when the dialog closes and focus is about to return; `preventDefault` takes over the focus. */
+    onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -55,6 +57,7 @@ export function ConfirmDialog({
     onConfirm,
     isConfirming,
     error,
+    onCloseAutoFocus,
 }: ConfirmDialogProps) {
     const isAsync = isConfirming !== undefined;
     const confirmButton = (
@@ -77,7 +80,10 @@ export function ConfirmDialog({
             {trigger && (
                 <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
             )}
-            <AlertDialogContent className={styles.content}>
+            <AlertDialogContent
+                className={styles.content}
+                onCloseAutoFocus={onCloseAutoFocus}
+            >
                 <Stack space="m" align="center">
                     <IconCircle size="md">
                         <ExclamationIcon className={styles.badgeIcon} />

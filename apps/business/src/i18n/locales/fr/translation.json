@@ -271,6 +271,9 @@
             "internalPromotions": {
                 "nav": "Promotions"
             },
+            "internalSdkActivity": {
+                "nav": "Activité du SDK"
+            },
             "internalLookup": {
                 "nav": "Recherche"
             },
@@ -2296,8 +2299,10 @@
             "descriptionPlaceholder": "Décrivez votre boutique en quelques lignes",
             "readOnly": {
                 "listed": "Affichée",
-                "notListed": "Non affichée"
+                "notListed": "Non affichée",
+                "hidden": "Masquée par Frak"
             },
+            "hiddenByFrak": "Frak a masqué votre boutique dans l'app Frak. Vos réglages sont conservés et s'appliqueront dès que Frak la réaffichera. <support>Contactez-nous</support>.",
             "intro": "Votre fiche est la page de votre boutique dans l'app Frak, où vos clients peuvent la découvrir."
         },
         "subscriptionRejected": "Votre connexion Recharge ne fonctionne pas : les renouvellements d’abonnement ne sont pas comptabilisés et leurs récompenses ne sont pas versées. Reconnectez votre jeton Recharge dans l’onglet « Connexions » : les commandes des 7 derniers jours seront comptabilisées dès qu’il fonctionnera de nouveau.",
@@ -3064,6 +3069,46 @@
                 "confirmedAt": "Confirmé",
                 "payout": "Versement",
                 "empty": "Aucun lot confirmé"
+            }
+        },
+        "sdkActivity": {
+            "description": "Les marques dont le SDK ne tourne plus passent en premier. Frak est alerté sur Slack quand une marque active reste silencieuse {{days}} jours.",
+            "empty": "Aucune marque à surveiller pour l'instant",
+            "never": "Jamais vu",
+            "noActiveCampaign": "Aucune campagne active",
+            "watchingSince": "Surveillée depuis le {{date}}",
+            "table": {
+                "merchant": "Marque",
+                "status": "Statut",
+                "lastSeen": "Dernier passage",
+                "pageCheck": "Page d'accueil",
+                "alerted": "Alerte",
+                "explorer": "Explorer"
+            },
+            "status": {
+                "silent": "Silencieuse",
+                "pending": "En attente",
+                "active": "Active"
+            },
+            "pageCheck": {
+                "found": "SDK sur la page d'accueil",
+                "missing": "SDK absent de la page d'accueil",
+                "unreachable": "Page d'accueil injoignable"
+            },
+            "explorer": {
+                "listed": "Affichée",
+                "notListed": "Non affichée",
+                "hidden": "Masquée par Frak",
+                "off": "Désactivée"
+            },
+            "actions": {
+                "hide": "Masquer",
+                "show": "Afficher"
+            },
+            "hide": {
+                "title": "Masquer {{name}} de l'explorer ?",
+                "description": "Frak masque la marque de l'explorer public jusqu'à ce qu'elle soit réaffichée. Son réglage d'affichage est conservé.",
+                "confirm": "Masquer la marque"
             }
         },
         "promotions": {

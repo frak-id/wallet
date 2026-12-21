@@ -453,13 +453,17 @@ export type ExplorerSettings = {
     description: string;
 };
 
+export type MerchantExplorerSettings = ExplorerSettings & {
+    hiddenByFrak: boolean;
+};
+
 /**
  * Fetch explorer settings for the current merchant from the Frak backend.
  */
 export async function getMerchantExplorerSettings(
     context: AuthenticatedContext,
     request: Request
-): Promise<ExplorerSettings | null> {
+): Promise<MerchantExplorerSettings | null> {
     const merchantId = await resolveMerchantId(context);
     if (!merchantId) {
         return null;
@@ -485,6 +489,7 @@ export async function getMerchantExplorerSettings(
             heroImageUrls: data.explorerConfig?.heroImageUrls ?? [],
             logoUrl: data.explorerConfig?.logoUrl ?? "",
             description: data.explorerConfig?.description ?? "",
+            hiddenByFrak: Boolean(data.explorerHiddenAt),
         };
     } catch (error) {
         log.error({ err: error, merchantId }, "merchant detail fetch error");
