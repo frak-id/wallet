@@ -2658,6 +2658,423 @@
                               "null"
                             ]
                           },
+                          "promotion": {
+                            "type": "object",
+                            "required": [
+                              "code",
+                              "name",
+                              "multiplier",
+                              "recipients",
+                              "startsAt",
+                              "endsAt",
+                              "regular"
+                            ],
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "multiplier": {
+                                "type": "number"
+                              },
+                              "recipients": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "referrer",
+                                    "referee",
+                                    "welcome_bonus"
+                                  ]
+                                }
+                              },
+                              "startsAt": {
+                                "type": "string"
+                              },
+                              "endsAt": {
+                                "type": "string"
+                              },
+                              "regular": {
+                                "type": "object",
+                                "properties": {
+                                  "referrer": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "required": [
+                                          "payoutType",
+                                          "amount"
+                                        ],
+                                        "properties": {
+                                          "payoutType": {
+                                            "const": "fixed",
+                                            "type": "string"
+                                          },
+                                          "amount": {
+                                            "type": "object",
+                                            "required": [
+                                              "amount",
+                                              "eurAmount",
+                                              "usdAmount",
+                                              "gbpAmount"
+                                            ],
+                                            "properties": {
+                                              "amount": {
+                                                "type": "number"
+                                              },
+                                              "eurAmount": {
+                                                "type": "number"
+                                              },
+                                              "usdAmount": {
+                                                "type": "number"
+                                              },
+                                              "gbpAmount": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "object",
+                                        "required": [
+                                          "payoutType",
+                                          "percent",
+                                          "percentOf"
+                                        ],
+                                        "properties": {
+                                          "payoutType": {
+                                            "const": "percentage",
+                                            "type": "string"
+                                          },
+                                          "percent": {
+                                            "type": "number"
+                                          },
+                                          "percentOf": {
+                                            "type": "string"
+                                          },
+                                          "maxAmount": {
+                                            "type": "object",
+                                            "required": [
+                                              "amount",
+                                              "eurAmount",
+                                              "usdAmount",
+                                              "gbpAmount"
+                                            ],
+                                            "properties": {
+                                              "amount": {
+                                                "type": "number"
+                                              },
+                                              "eurAmount": {
+                                                "type": "number"
+                                              },
+                                              "usdAmount": {
+                                                "type": "number"
+                                              },
+                                              "gbpAmount": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          "minAmount": {
+                                            "type": "object",
+                                            "required": [
+                                              "amount",
+                                              "eurAmount",
+                                              "usdAmount",
+                                              "gbpAmount"
+                                            ],
+                                            "properties": {
+                                              "amount": {
+                                                "type": "number"
+                                              },
+                                              "eurAmount": {
+                                                "type": "number"
+                                              },
+                                              "usdAmount": {
+                                                "type": "number"
+                                              },
+                                              "gbpAmount": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "object",
+                                        "required": [
+                                          "payoutType",
+                                          "tierField",
+                                          "tiers"
+                                        ],
+                                        "properties": {
+                                          "payoutType": {
+                                            "const": "tiered",
+                                            "type": "string"
+                                          },
+                                          "tierField": {
+                                            "type": "string"
+                                          },
+                                          "tiers": {
+                                            "type": "array",
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "object",
+                                                  "required": [
+                                                    "minValue",
+                                                    "amount"
+                                                  ],
+                                                  "properties": {
+                                                    "minValue": {
+                                                      "type": "number"
+                                                    },
+                                                    "maxValue": {
+                                                      "type": "number"
+                                                    },
+                                                    "amount": {
+                                                      "type": "object",
+                                                      "required": [
+                                                        "amount",
+                                                        "eurAmount",
+                                                        "usdAmount",
+                                                        "gbpAmount"
+                                                      ],
+                                                      "properties": {
+                                                        "amount": {
+                                                          "type": "number"
+                                                        },
+                                                        "eurAmount": {
+                                                          "type": "number"
+                                                        },
+                                                        "usdAmount": {
+                                                          "type": "number"
+                                                        },
+                                                        "gbpAmount": {
+                                                          "type": "number"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "required": [
+                                                    "minValue",
+                                                    "percent"
+                                                  ],
+                                                  "properties": {
+                                                    "minValue": {
+                                                      "type": "number"
+                                                    },
+                                                    "maxValue": {
+                                                      "type": "number"
+                                                    },
+                                                    "percent": {
+                                                      "type": "number"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "referee": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "required": [
+                                          "payoutType",
+                                          "amount"
+                                        ],
+                                        "properties": {
+                                          "payoutType": {
+                                            "const": "fixed",
+                                            "type": "string"
+                                          },
+                                          "amount": {
+                                            "type": "object",
+                                            "required": [
+                                              "amount",
+                                              "eurAmount",
+                                              "usdAmount",
+                                              "gbpAmount"
+                                            ],
+                                            "properties": {
+                                              "amount": {
+                                                "type": "number"
+                                              },
+                                              "eurAmount": {
+                                                "type": "number"
+                                              },
+                                              "usdAmount": {
+                                                "type": "number"
+                                              },
+                                              "gbpAmount": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "object",
+                                        "required": [
+                                          "payoutType",
+                                          "percent",
+                                          "percentOf"
+                                        ],
+                                        "properties": {
+                                          "payoutType": {
+                                            "const": "percentage",
+                                            "type": "string"
+                                          },
+                                          "percent": {
+                                            "type": "number"
+                                          },
+                                          "percentOf": {
+                                            "type": "string"
+                                          },
+                                          "maxAmount": {
+                                            "type": "object",
+                                            "required": [
+                                              "amount",
+                                              "eurAmount",
+                                              "usdAmount",
+                                              "gbpAmount"
+                                            ],
+                                            "properties": {
+                                              "amount": {
+                                                "type": "number"
+                                              },
+                                              "eurAmount": {
+                                                "type": "number"
+                                              },
+                                              "usdAmount": {
+                                                "type": "number"
+                                              },
+                                              "gbpAmount": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          "minAmount": {
+                                            "type": "object",
+                                            "required": [
+                                              "amount",
+                                              "eurAmount",
+                                              "usdAmount",
+                                              "gbpAmount"
+                                            ],
+                                            "properties": {
+                                              "amount": {
+                                                "type": "number"
+                                              },
+                                              "eurAmount": {
+                                                "type": "number"
+                                              },
+                                              "usdAmount": {
+                                                "type": "number"
+                                              },
+                                              "gbpAmount": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "object",
+                                        "required": [
+                                          "payoutType",
+                                          "tierField",
+                                          "tiers"
+                                        ],
+                                        "properties": {
+                                          "payoutType": {
+                                            "const": "tiered",
+                                            "type": "string"
+                                          },
+                                          "tierField": {
+                                            "type": "string"
+                                          },
+                                          "tiers": {
+                                            "type": "array",
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "object",
+                                                  "required": [
+                                                    "minValue",
+                                                    "amount"
+                                                  ],
+                                                  "properties": {
+                                                    "minValue": {
+                                                      "type": "number"
+                                                    },
+                                                    "maxValue": {
+                                                      "type": "number"
+                                                    },
+                                                    "amount": {
+                                                      "type": "object",
+                                                      "required": [
+                                                        "amount",
+                                                        "eurAmount",
+                                                        "usdAmount",
+                                                        "gbpAmount"
+                                                      ],
+                                                      "properties": {
+                                                        "amount": {
+                                                          "type": "number"
+                                                        },
+                                                        "eurAmount": {
+                                                          "type": "number"
+                                                        },
+                                                        "usdAmount": {
+                                                          "type": "number"
+                                                        },
+                                                        "gbpAmount": {
+                                                          "type": "number"
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "type": "object",
+                                                  "required": [
+                                                    "minValue",
+                                                    "percent"
+                                                  ],
+                                                  "properties": {
+                                                    "minValue": {
+                                                      "type": "number"
+                                                    },
+                                                    "maxValue": {
+                                                      "type": "number"
+                                                    },
+                                                    "percent": {
+                                                      "type": "number"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
                           "subscription": {
                             "type": "object",
                             "required": [
@@ -3907,6 +4324,426 @@
                               }
                             }
                           }
+                        },
+                        "promotion": {
+                          "type": "object",
+                          "required": [
+                            "code",
+                            "name",
+                            "multiplier",
+                            "recipients",
+                            "startsAt",
+                            "endsAt",
+                            "regular"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "multiplier": {
+                              "type": "number"
+                            },
+                            "recipients": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "referrer",
+                                  "referee",
+                                  "welcome_bonus"
+                                ]
+                              }
+                            },
+                            "startsAt": {
+                              "type": "string"
+                            },
+                            "endsAt": {
+                              "type": "string"
+                            },
+                            "regular": {
+                              "type": "object",
+                              "properties": {
+                                "referrer": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "payoutType",
+                                        "amount"
+                                      ],
+                                      "properties": {
+                                        "payoutType": {
+                                          "const": "fixed",
+                                          "type": "string"
+                                        },
+                                        "amount": {
+                                          "type": "object",
+                                          "required": [
+                                            "amount",
+                                            "eurAmount",
+                                            "usdAmount",
+                                            "gbpAmount"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "number"
+                                            },
+                                            "eurAmount": {
+                                              "type": "number"
+                                            },
+                                            "usdAmount": {
+                                              "type": "number"
+                                            },
+                                            "gbpAmount": {
+                                              "type": "number"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "payoutType",
+                                        "percent",
+                                        "percentOf"
+                                      ],
+                                      "properties": {
+                                        "payoutType": {
+                                          "const": "percentage",
+                                          "type": "string"
+                                        },
+                                        "percent": {
+                                          "type": "number"
+                                        },
+                                        "percentOf": {
+                                          "type": "string"
+                                        },
+                                        "maxAmount": {
+                                          "type": "object",
+                                          "required": [
+                                            "amount",
+                                            "eurAmount",
+                                            "usdAmount",
+                                            "gbpAmount"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "number"
+                                            },
+                                            "eurAmount": {
+                                              "type": "number"
+                                            },
+                                            "usdAmount": {
+                                              "type": "number"
+                                            },
+                                            "gbpAmount": {
+                                              "type": "number"
+                                            }
+                                          }
+                                        },
+                                        "minAmount": {
+                                          "type": "object",
+                                          "required": [
+                                            "amount",
+                                            "eurAmount",
+                                            "usdAmount",
+                                            "gbpAmount"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "number"
+                                            },
+                                            "eurAmount": {
+                                              "type": "number"
+                                            },
+                                            "usdAmount": {
+                                              "type": "number"
+                                            },
+                                            "gbpAmount": {
+                                              "type": "number"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "payoutType",
+                                        "tierField",
+                                        "tiers"
+                                      ],
+                                      "properties": {
+                                        "payoutType": {
+                                          "const": "tiered",
+                                          "type": "string"
+                                        },
+                                        "tierField": {
+                                          "type": "string"
+                                        },
+                                        "tiers": {
+                                          "type": "array",
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "required": [
+                                                  "minValue",
+                                                  "amount"
+                                                ],
+                                                "properties": {
+                                                  "minValue": {
+                                                    "type": "number"
+                                                  },
+                                                  "maxValue": {
+                                                    "type": "number"
+                                                  },
+                                                  "amount": {
+                                                    "type": "object",
+                                                    "required": [
+                                                      "amount",
+                                                      "eurAmount",
+                                                      "usdAmount",
+                                                      "gbpAmount"
+                                                    ],
+                                                    "properties": {
+                                                      "amount": {
+                                                        "type": "number"
+                                                      },
+                                                      "eurAmount": {
+                                                        "type": "number"
+                                                      },
+                                                      "usdAmount": {
+                                                        "type": "number"
+                                                      },
+                                                      "gbpAmount": {
+                                                        "type": "number"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              {
+                                                "type": "object",
+                                                "required": [
+                                                  "minValue",
+                                                  "percent"
+                                                ],
+                                                "properties": {
+                                                  "minValue": {
+                                                    "type": "number"
+                                                  },
+                                                  "maxValue": {
+                                                    "type": "number"
+                                                  },
+                                                  "percent": {
+                                                    "type": "number"
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                "referee": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "payoutType",
+                                        "amount"
+                                      ],
+                                      "properties": {
+                                        "payoutType": {
+                                          "const": "fixed",
+                                          "type": "string"
+                                        },
+                                        "amount": {
+                                          "type": "object",
+                                          "required": [
+                                            "amount",
+                                            "eurAmount",
+                                            "usdAmount",
+                                            "gbpAmount"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "number"
+                                            },
+                                            "eurAmount": {
+                                              "type": "number"
+                                            },
+                                            "usdAmount": {
+                                              "type": "number"
+                                            },
+                                            "gbpAmount": {
+                                              "type": "number"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "payoutType",
+                                        "percent",
+                                        "percentOf"
+                                      ],
+                                      "properties": {
+                                        "payoutType": {
+                                          "const": "percentage",
+                                          "type": "string"
+                                        },
+                                        "percent": {
+                                          "type": "number"
+                                        },
+                                        "percentOf": {
+                                          "type": "string"
+                                        },
+                                        "maxAmount": {
+                                          "type": "object",
+                                          "required": [
+                                            "amount",
+                                            "eurAmount",
+                                            "usdAmount",
+                                            "gbpAmount"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "number"
+                                            },
+                                            "eurAmount": {
+                                              "type": "number"
+                                            },
+                                            "usdAmount": {
+                                              "type": "number"
+                                            },
+                                            "gbpAmount": {
+                                              "type": "number"
+                                            }
+                                          }
+                                        },
+                                        "minAmount": {
+                                          "type": "object",
+                                          "required": [
+                                            "amount",
+                                            "eurAmount",
+                                            "usdAmount",
+                                            "gbpAmount"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "number"
+                                            },
+                                            "eurAmount": {
+                                              "type": "number"
+                                            },
+                                            "usdAmount": {
+                                              "type": "number"
+                                            },
+                                            "gbpAmount": {
+                                              "type": "number"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "payoutType",
+                                        "tierField",
+                                        "tiers"
+                                      ],
+                                      "properties": {
+                                        "payoutType": {
+                                          "const": "tiered",
+                                          "type": "string"
+                                        },
+                                        "tierField": {
+                                          "type": "string"
+                                        },
+                                        "tiers": {
+                                          "type": "array",
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "required": [
+                                                  "minValue",
+                                                  "amount"
+                                                ],
+                                                "properties": {
+                                                  "minValue": {
+                                                    "type": "number"
+                                                  },
+                                                  "maxValue": {
+                                                    "type": "number"
+                                                  },
+                                                  "amount": {
+                                                    "type": "object",
+                                                    "required": [
+                                                      "amount",
+                                                      "eurAmount",
+                                                      "usdAmount",
+                                                      "gbpAmount"
+                                                    ],
+                                                    "properties": {
+                                                      "amount": {
+                                                        "type": "number"
+                                                      },
+                                                      "eurAmount": {
+                                                        "type": "number"
+                                                      },
+                                                      "usdAmount": {
+                                                        "type": "number"
+                                                      },
+                                                      "gbpAmount": {
+                                                        "type": "number"
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              {
+                                                "type": "object",
+                                                "required": [
+                                                  "minValue",
+                                                  "percent"
+                                                ],
+                                                "properties": {
+                                                  "minValue": {
+                                                    "type": "number"
+                                                  },
+                                                  "maxValue": {
+                                                    "type": "number"
+                                                  },
+                                                  "percent": {
+                                                    "type": "number"
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "regularFormatted": {
+                          "type": "string"
                         }
                       }
                     }
@@ -4050,6 +4887,49 @@
                               "number",
                               "null"
                             ]
+                          },
+                          "promotion": {
+                            "type": "object",
+                            "required": [
+                              "code",
+                              "name",
+                              "multiplier",
+                              "recipients",
+                              "startsAt",
+                              "endsAt",
+                              "regularReward"
+                            ],
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "multiplier": {
+                                "type": "number"
+                              },
+                              "recipients": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "referrer",
+                                    "referee",
+                                    "welcome_bonus"
+                                  ]
+                                }
+                              },
+                              "startsAt": {
+                                "type": "string"
+                              },
+                              "endsAt": {
+                                "type": "string"
+                              },
+                              "regularReward": {
+                                "type": "number"
+                              }
+                            }
                           }
                         }
                       }
@@ -5229,6 +6109,96 @@
           }
         },
         "operationId": "postUserTrackPurchase"
+      }
+    },
+    "/user/wallet/auth/passkeys": {
+      "get": {
+        "parameters": [
+          {
+            "name": "x-wallet-auth",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-wallet-sdk-auth",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-frak-sdk-version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "passkeys"
+                  ],
+                  "properties": {
+                    "passkeys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "authenticatorId",
+                          "publicKey"
+                        ],
+                        "properties": {
+                          "authenticatorId": {
+                            "type": "string"
+                          },
+                          "publicKey": {
+                            "type": "object",
+                            "required": [
+                              "x",
+                              "y"
+                            ],
+                            "properties": {
+                              "x": {
+                                "pattern": "0x[0-9a-fA-F]*",
+                                "type": "string"
+                              },
+                              "y": {
+                                "pattern": "0x[0-9a-fA-F]*",
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Response for status 401",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getUserWalletAuthPasskeys"
       }
     },
     "/user/wallet/auth/sdk/generate": {
