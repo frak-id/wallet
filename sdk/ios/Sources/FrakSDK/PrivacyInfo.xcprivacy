@@ -15,8 +15,7 @@
     <!--
       No tracking as defined by App Tracking Transparency. Decided, not deferred: nothing
       in the SDK path joins data with another company's advertising data and nothing
-      reaches a data broker. The affiliate integration that would have complicated the
-      answer lives in the Frak wallet app, not in this SDK.
+      reaches a data broker.
 
       Cross-merchant linkage does exist — one wallet accumulates rewards from several
       merchants — but only once the user authenticates with that wallet, and it serves

@@ -163,9 +163,9 @@ is wrong.
 - The anonymous id is declared as **User ID, not Device ID**. Apple's Device ID means the
   advertising identifier or another device-level id; this one is installation-scoped,
   unreadable by other apps and gone on uninstall, which puts it under "assigned user ID".
-  `NSPrivacyTracking` stays `false`: no ad network is in the SDK path (the affiliate
-  integration lives in the wallet app), and the cross-merchant linkage is user-initiated
-  and serves reward distribution rather than advertising measurement. Both calls are
+  `NSPrivacyTracking` stays `false`: no ad network is in the SDK path, and the
+  cross-merchant linkage is user-initiated and serves reward distribution rather than
+  advertising measurement. Both calls are
   argued in full in the manifest comments — revisit if an ad network ever enters the SDK
   path.
 ## Open decisions before first publish
