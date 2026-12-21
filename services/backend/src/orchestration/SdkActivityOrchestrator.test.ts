@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FRAK_MERCHANT_ID } from "../domain/merchant/constants";
 import type { SdkActivityMerchant } from "../domain/merchant/repositories/SdkActivityRepository";
 import type {
@@ -29,15 +29,10 @@ type Seed = {
     unstarted?: boolean;
 };
 
-beforeEach(() => {
-    vi.stubEnv("SLACK_MERCHANT_ALERTS_CHANNEL", "merchant-alerts");
-});
-
-afterEach(() => {
-    vi.unstubAllEnvs();
-});
-
-function setup(seeds: Seed[]) {
+function setup(
+    seeds: Seed[],
+    { alertChannel = "merchant-alerts" }: { alertChannel?: string | null } = {}
+) {
     const rows = seeds.map((seed) => ({
         merchant: {
             id: seed.id,
@@ -107,7 +102,8 @@ function setup(seeds: Seed[]) {
         sdkActivity as never,
         campaignRules as never,
         checkHomepage,
-        slack
+        slack,
+        alertChannel
     );
     const posted = () =>
         slack.postMessage.mock.calls.map(([message]) =>
@@ -251,11 +247,11 @@ describe("SdkActivityOrchestrator.runSilenceCheck", () => {
         expect(alertedIds()).toHaveLength(45);
     });
 
-    it("posts nothing and marks nothing alerted when the channel is empty", async () => {
-        vi.stubEnv("SLACK_MERCHANT_ALERTS_CHANNEL", "");
-        const { orchestrator, slack, sdkActivity } = setup([
-            { id: "shop", campaign: true },
-        ]);
+    it("posts nothing and marks nothing alerted outside production", async () => {
+        const { orchestrator, slack, sdkActivity } = setup(
+            [{ id: "shop", campaign: true }],
+            { alertChannel: null }
+        );
 
         const run = await orchestrator.runSilenceCheck(at(5));
 

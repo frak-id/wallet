@@ -23,6 +23,8 @@ import type { SdkActivityView } from "./schemas";
 
 const PAGE_CHECK_CONCURRENCY = 5;
 
+export const MERCHANT_ALERTS_CHANNEL = "merchant-alerts";
+
 export type HomepageChecker = (domain: string) => Promise<SdkPageCheckResult>;
 
 export type SdkSilenceRun = {
@@ -79,7 +81,9 @@ export class SdkActivityOrchestrator {
         private readonly sdkActivity: SdkActivityRepository,
         private readonly campaignRules: CampaignRuleRepository,
         private readonly checkHomepage: HomepageChecker,
-        private readonly slack: Pick<SlackClient, "postMessage">
+        private readonly slack: Pick<SlackClient, "postMessage">,
+        /** `null` outside production: the alert is logged instead of posted. */
+        private readonly alertChannel: string | null
     ) {}
 
     async list(now: Date): Promise<SdkActivityView[]> {
@@ -153,11 +157,11 @@ export class SdkActivityOrchestrator {
         now: Date
     ): Promise<Pick<SdkSilenceRun, "listed" | "delivered">> {
         if (entries.length === 0) return { listed: 0, delivered: false };
-        const channel = process.env.SLACK_MERCHANT_ALERTS_CHANNEL;
+        const channel = this.alertChannel;
         if (!channel) {
             log.info(
                 { merchants: entries.map(({ merchant }) => merchant.id) },
-                "sdk silence alert skipped: no Slack channel"
+                "sdk silence alert not posted outside production"
             );
             return { listed: 0, delivered: false };
         }
