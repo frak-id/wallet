@@ -124,6 +124,18 @@ describe("getClientIp", () => {
         expect(ip).toBe("198.51.100.9");
     });
 
+    it("reads x-forwarded-for from the request, not a schema-filtered headers object", () => {
+        const request = new Request("https://example.com", {
+            headers: { "x-forwarded-for": "203.0.113.9" },
+        });
+        const ip = getClientIp({
+            request,
+            headers: {},
+            server: { requestIP: () => ({ address: "10.0.0.1" }) },
+        });
+        expect(ip).toBe("203.0.113.9");
+    });
+
     it("works with a Headers instance", () => {
         const headers = new Headers({
             "x-forwarded-for": "1.2.3.4, 203.0.113.9",

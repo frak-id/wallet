@@ -166,6 +166,46 @@ describe("InMemoryRateLimitStore", () => {
     });
 });
 
+describe("rateLimitMiddleware client IP", () => {
+    async function appWithHeaderSchema() {
+        const { Elysia, t } = await import("elysia");
+        return new Elysia()
+            .use(
+                rateLimitMiddleware({
+                    bucket: "header-schema",
+                    windowMs: 60_000,
+                    maxRequests: 1,
+                })
+            )
+            .post("/x", () => "ok", {
+                headers: t.Object({ "x-frak-client-id": t.String() }),
+            });
+    }
+
+    function post(
+        app: { handle: (req: Request) => Promise<Response> },
+        ip: string
+    ) {
+        return app.handle(
+            new Request("http://localhost/x", {
+                method: "POST",
+                headers: {
+                    "x-forwarded-for": ip,
+                    "x-frak-client-id": "client",
+                },
+            })
+        );
+    }
+
+    it("keys on x-forwarded-for even when the route's headers schema omits it", async () => {
+        const app = await appWithHeaderSchema();
+
+        expect((await post(app, "1.2.3.4")).status).toBe(200);
+        expect((await post(app, "5.6.7.8")).status).toBe(200);
+        expect((await post(app, "1.2.3.4")).status).toBe(429);
+    });
+});
+
 describe("rateLimitMiddleware bucket isolation", () => {
     async function get(app: { handle: (req: Request) => Promise<Response> }) {
         return app.handle(

@@ -14,11 +14,10 @@ function getHeaderValue(
  * How many entries at the *right* end of `x-forwarded-for` to skip before
  * reaching the real client IP.
  *
- * Topology: internet -> GCP L4 LoadBalancer (passthrough, doesn't touch
- * headers) -> ingress-nginx (appends the peer IP it sees) -> this pod. A
- * single trusted hop, hence the default of `1`. No Cloudflare/vendor edge
- * sits in front, so vendor headers (`cf-connecting-ip`, `true-client-ip`,
- * `fastly-client-ip`, ...) are attacker-controlled here and must not be trusted.
+ * Topology: internet -> GCP L4 passthrough LB (`externalTrafficPolicy: Local`)
+ * -> Envoy Gateway (`numTrustedHops: 0`, appends the peer IP) -> this pod: one
+ * trusted hop. No vendor edge sits in front, so `cf-connecting-ip`,
+ * `true-client-ip`, ... are attacker-controlled here and must not be trusted.
  */
 function getTrustedProxyHops(): number {
     const raw = Number.parseInt(
@@ -73,7 +72,12 @@ export function getClientIp({
     } | null;
     remoteAddress?: string;
 }): string | null {
-    const forwardedFor = getHeaderValue(headers, "x-forwarded-for");
+    // A route's `headers` schema strips undeclared headers from Elysia's
+    // `ctx.headers`, x-forwarded-for included: read the raw request first.
+    const forwardedFor = getHeaderValue(
+        request?.headers ?? headers,
+        "x-forwarded-for"
+    );
     if (forwardedFor) {
         const ip = extractFromForwardedFor(forwardedFor);
         if (ip) return ip;
