@@ -1,5 +1,25 @@
 # @frak-labs/components
 
+## 1.8.0
+
+### Minor Changes
+
+- [#541](https://github.com/frak-id/wallet/pull/541) [`f4a1332`](https://github.com/frak-id/wallet/commit/f4a133201c662cd089d98a0d737fddf1cf9b46e2) Thanks [@frak-atelier](https://github.com/apps/frak-atelier)! - Estimated rewards of a subscription campaign carry an optional `subscription` block: the rewards of each range of plan steps (`steps`, step 1 being the first payment), and what earns the steps after the first payment (`stepBy`: each paid cycle, each amount paid, or each period subscribed; absent means cycle). `selectBestReward` ranks such a campaign by its whole plan. Its `formatted` stays a bare amount or percentage, and the new `upTo` flag lets a surface word it; the plan itself comes back on `BestReward.subscription`. A plan mixing money with an uncapped share of the payment has no ceiling: its `formatted` is the money floor (fixed and capped steps), flagged `from` instead of `upTo`, and `isPlanReward(best)` tells a plan whether or not it has a figure. `rewardPrefixBefore` reads an "up to" / "from" a template already writes before a placeholder.
+  
+  The web components read a plan as "up to 30 €" / "jusqu’à 30 €", or "from 10 €" / "à partir de 10 €" for a floor, in the page language. A `{REWARD}` template already saying "up to", "from", "jusqu'à" or "à partir de" before the placeholder is not doubled, and its wording is swapped when it contradicts the figure. `<frak-post-purchase>` now picks and words its reward like `<frak-button-share>`, and the ambassador page, the wallet badge and the post-purchase card have plan wording of their own.
+  
+  `selectDisplayCampaign` and `selectBestReward` take an optional `rewardKind` (`"subscription"` or `"purchase"`, exported as `RewardKind`) so a page advertises what its order can earn. `"purchase"` never selects a subscription campaign; `"subscription"` prefers one and falls back to the purchase campaigns a subscription checkout also earns (those not excluding subscription orders); unset keeps the best of every campaign. `<frak-button-share>`, `<frak-button-wallet>`, `<frak-banner>`, `<frak-post-purchase>` and `<frak-ambassador>` take it as the `reward-kind` attribute, a placement's `rewardKind` wins over it, and the sharing page opened by the component receives it too. `parseRewardKind` is exported from `@frak-labs/core-sdk/rewards` to narrow an untrusted value to a `RewardKind`, `getInstallUrl` takes a `rewardKind` (an unknown value is dropped), and the `displayModal` and `displaySharingPage` RPC metadata carry an optional `rewardKind`.
+  
+  `getInstallUrl` also takes a `targetInteraction`, carried as `interaction` on the install link, and `parseInteractionTypeKey` is exported from `@frak-labs/core-sdk/rewards` to narrow an untrusted value. `InteractionTypeKey` gains the keys a campaign can already carry and the type did not list: `referral_signup`, `game_join` and a bare `custom`. `<frak-post-purchase>` opens its sharing page and builds its claim link for the `purchase` interaction, so both advertise the reward of the card. The reward text of a component now follows a change of `reward-kind`, placement or products after first render, and the install links of `<frak-post-purchase>` and `<frak-ambassador>` are rebuilt with it.
+
+### Patch Changes
+
+- [#666](https://github.com/frak-id/wallet/pull/666) [`4b15458`](https://github.com/frak-id/wallet/commit/4b15458292d070c042953409f119768f10d00f9a) Thanks [@srod](https://github.com/srod)! - The components now render with Preact 11.3.0. No API or behavior change.
+
+- [#657](https://github.com/frak-id/wallet/pull/657) [`8b99156`](https://github.com/frak-id/wallet/commit/8b9915684a81e3a2f05d74a4f8e2c173f4d15712) Thanks [@srod](https://github.com/srod)! - On a page that names its merchant, the share button shows its reward sooner. The `components.js` shim now starts the reward and config requests, and downloads the share button's files, while `loader.js` is still on its way, instead of after it arrives. A page that does not name its merchant loads exactly as before. The shim is now an IIFE, so none of its names reach the page.
+- Updated dependencies [[`e22bf07`](https://github.com/frak-id/wallet/commit/e22bf07c7d60f32a7b05b002b78ff278d6344412), [`e8337cf`](https://github.com/frak-id/wallet/commit/e8337cf45662494e548b767508417abae862fa22), [`f4a1332`](https://github.com/frak-id/wallet/commit/f4a133201c662cd089d98a0d737fddf1cf9b46e2)]:
+  - @frak-labs/core-sdk@1.10.0
+
 ## 1.7.1
 
 ### Patch Changes
