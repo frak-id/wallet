@@ -97,6 +97,14 @@ export function getClientIp({
     return null;
 }
 
+/** `ipRateLimitKey` of the request's client IP, or `null` when none resolves. */
+export function clientIpRateLimitKey(
+    args: Parameters<typeof getClientIp>[0]
+): string | null {
+    const ip = getClientIp(args);
+    return ip ? ipRateLimitKey(ip) : null;
+}
+
 /**
  * Rate-limit key for a client IP: an IPv4 address as is, an IPv6 address by
  * its /64 (one client typically owns a whole /64).
