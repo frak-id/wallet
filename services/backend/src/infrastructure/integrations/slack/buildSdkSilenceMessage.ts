@@ -13,7 +13,6 @@ export type SilentMerchant = {
 
 type BuildOptions = {
     channel: string;
-    stage?: string;
     businessUrl?: string;
 };
 
@@ -59,11 +58,10 @@ function merchantSection(merchant: SilentMerchant, businessUrl?: string) {
 
 export function buildSdkSilenceMessage(
     merchants: readonly SilentMerchant[],
-    { channel, stage, businessUrl }: BuildOptions
+    { channel, businessUrl }: BuildOptions
 ): SlackMessage {
     const count = merchants.length;
-    const prefix = stage ? `[${stage}] ` : "";
-    const title = `${prefix}${count} live merchant${count === 1 ? "" : "s"} stopped running the Frak SDK`;
+    const title = `${count} live merchant${count === 1 ? "" : "s"} stopped running the Frak SDK`;
     const listed = listedSilentMerchants(merchants);
     const hidden = count - listed.length;
     const summary = listed

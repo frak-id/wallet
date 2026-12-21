@@ -29,10 +29,7 @@ type Seed = {
     unstarted?: boolean;
 };
 
-function setup(
-    seeds: Seed[],
-    { alertChannel = "merchant-alerts" }: { alertChannel?: string | null } = {}
-) {
+function setup(seeds: Seed[]) {
     const rows = seeds.map((seed) => ({
         merchant: {
             id: seed.id,
@@ -102,8 +99,7 @@ function setup(
         sdkActivity as never,
         campaignRules as never,
         checkHomepage,
-        slack,
-        alertChannel
+        slack
     );
     const posted = () =>
         slack.postMessage.mock.calls.map(([message]) =>
@@ -245,19 +241,6 @@ describe("SdkActivityOrchestrator.runSilenceCheck", () => {
         expect(slack.postMessage).toHaveBeenCalledTimes(2);
         expect(posted()[1]).toContain("m44");
         expect(alertedIds()).toHaveLength(45);
-    });
-
-    it("posts nothing and marks nothing alerted outside production", async () => {
-        const { orchestrator, slack, sdkActivity } = setup(
-            [{ id: "shop", campaign: true }],
-            { alertChannel: null }
-        );
-
-        const run = await orchestrator.runSilenceCheck(at(5));
-
-        expect(slack.postMessage).not.toHaveBeenCalled();
-        expect(sdkActivity.markAlerted).not.toHaveBeenCalled();
-        expect(run).toMatchObject({ silent: 1, listed: 0, delivered: false });
     });
 
     it("alerts again when a merchant is seen again and then goes silent", async () => {
