@@ -35,7 +35,7 @@ const DEFAULT_VALUES: MerchantNew = {
  * DNS-lookup query (`useDnsTxtRecordToSet`) never fires; a
  * `QueryClientProvider` is still required for the hook call.
  */
-function Harness({ isPlatformAdmin }: { isPlatformAdmin?: boolean } = {}) {
+function Harness() {
     const form = useForm({ defaultValues: DEFAULT_VALUES, mode: "onSubmit" });
     const queryClient = new QueryClient();
 
@@ -43,7 +43,7 @@ function Harness({ isPlatformAdmin }: { isPlatformAdmin?: boolean } = {}) {
         <QueryClientProvider client={queryClient}>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(() => {})}>
-                    <MerchantDetailsStep isPlatformAdmin={isPlatformAdmin} />
+                    <MerchantDetailsStep />
                     <button type="submit">submit</button>
                 </form>
             </Form>
@@ -127,35 +127,7 @@ describe("MerchantDetailsStep domain fields (inputLabel delegated to DS Input)",
     });
 });
 
-describe("MerchantDetailsStep platform-admin fields (inputLabel delegated to DS Input/InputNumber)", () => {
-    it("associates the takeadsMerchantId field's own label to the control", () => {
-        render(<Harness isPlatformAdmin />);
-
-        const input = screen.getByLabelText(
-            "merchant.create.platformAdmin.takeadsMerchantId.label"
-        );
-        expect(input).toBeInTheDocument();
-        const label = screen.getByText(
-            "merchant.create.platformAdmin.takeadsMerchantId.label"
-        );
-        expect(label.tagName).toBe("LABEL");
-        expect(label).toHaveAttribute("for", input.id);
-    });
-
-    it("associates the takeadsTrackingLink field's own label to the control", () => {
-        render(<Harness isPlatformAdmin />);
-
-        const input = screen.getByLabelText(
-            "merchant.create.platformAdmin.takeadsTrackingLink.label"
-        );
-        expect(input).toBeInTheDocument();
-        const label = screen.getByText(
-            "merchant.create.platformAdmin.takeadsTrackingLink.label"
-        );
-        expect(label.tagName).toBe("LABEL");
-        expect(label).toHaveAttribute("for", input.id);
-    });
-
+describe("MerchantDetailsStep DNS lookup", () => {
     it("only enables the DNS lookup once the typed domain is a valid url", () => {
         render(<Harness />);
         const input = screen.getByLabelText(
@@ -172,24 +144,5 @@ describe("MerchantDetailsStep platform-admin fields (inputLabel delegated to DS 
         expect(enabledFor("https://")?.enabled).toBe(false);
         expect(enabledFor("https://exam")?.enabled).toBe(false);
         expect(enabledFor("https://example.com")?.enabled).toBe(true);
-    });
-
-    it("shows the takeadsTrackingLink FieldError on an invalid url", async () => {
-        render(<Harness isPlatformAdmin />);
-
-        const input = screen.getByLabelText(
-            "merchant.create.platformAdmin.takeadsTrackingLink.label"
-        );
-        fireEvent.change(input, {
-            target: { value: "not a url with spaces" },
-        });
-        fireEvent.blur(input);
-        fireEvent.click(screen.getByRole("button", { name: "submit" }));
-
-        expect(
-            await screen.findByText(
-                "merchant.create.platformAdmin.takeadsTrackingLink.invalidUrl"
-            )
-        ).toBeInTheDocument();
     });
 });

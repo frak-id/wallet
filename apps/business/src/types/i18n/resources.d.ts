@@ -147,34 +147,6 @@ export default interface Resources {
         "resume": "Resume",
         "resumeTitle": "Resume campaign"
       },
-      "affiliateReport": {
-        "actionsOverTime": "Actions per day",
-        "brand": {
-          "title": "TakeAds store #{{id}}"
-        },
-        "clicksOverTime": "Clicks per day",
-        "kpi": {
-          "actions": "Actions",
-          "clicks": "Clicks",
-          "conversion": "Click to action rate",
-          "sales": "Orders"
-        },
-        "noData": "No data for this period. Choose a longer period.",
-        "revenue": {
-          "commission": "Commission",
-          "currency": "Currency",
-          "orders": "Order amount",
-          "title": "Sales by currency"
-        },
-        "status": {
-          "canceled": "Canceled",
-          "confirmed": "Confirmed",
-          "pending": "Pending",
-          "settled": "Paid"
-        },
-        "statusBreakdown": "Actions by status",
-        "truncated": "Some data is missing because the period is too long. Choose a shorter period."
-      },
       "bulk": {
         "archive": "Archive",
         "archiveTitle": "Archive campaigns",
@@ -1181,7 +1153,6 @@ export default interface Resources {
         }
       },
       "resources": {
-        "affiliateReport": "the affiliate report",
         "config": "the campaign settings",
         "details": "the campaign results",
         "list": "your campaigns",
@@ -1591,7 +1562,6 @@ export default interface Resources {
       "dataLoad": {
         "message": "We could not load {{resourceName}}. Check your connection and try again.",
         "resource": {
-          "affiliateReport": "the TakeAds report",
           "campaignConfig": "the campaign settings",
           "campaignOverview": "the campaign overview",
           "campaigns": "campaigns",
@@ -2303,13 +2273,6 @@ export default interface Resources {
       }
     },
     "merchant": {
-      "affiliate": {
-        "brandId": "TakeAds ID",
-        "description": "This store earns through its TakeAds affiliate connection.",
-        "title": "Affiliate configuration",
-        "trackingLink": "Tracking link"
-      },
-      "affiliateTag": "TakeAds",
       "create": {
         "actions": {
           "back": "Back",
@@ -2371,16 +2334,6 @@ export default interface Resources {
           "skipDomain": {
             "description": "Register without the domain ownership check. The confirmation is still required.",
             "title": "Skip domain verification"
-          },
-          "takeadsMerchantId": {
-            "label": "TakeAds ID",
-            "mustBeInteger": "Enter a positive whole number",
-            "placeholder": "e.g. 12345"
-          },
-          "takeadsTrackingLink": {
-            "invalidUrl": "Enter a valid URL",
-            "label": "TakeAds tracking link",
-            "placeholder": "https://tatrck.com/h/..."
           },
           "useFrakBank": {
             "description": "Link this store to the shared Frak reward budget instead of creating a dedicated one.",
@@ -2673,7 +2626,6 @@ export default interface Resources {
         "unsupportedPlatform": "Subscriptions can only be connected on Shopify stores for now."
       },
       "tabs": {
-        "affiliate": "Affiliation",
         "explorer": "App listing",
         "identity": "Appearance",
         "integration": "Connections",
@@ -3537,9 +3489,6 @@ export default interface Resources {
         },
         "campaigns": {
           "nav": "Campaigns"
-        },
-        "campaignsAffiliateReport": {
-          "nav": "TakeAds report"
         },
         "campaignsList": {
           "nav": "List",

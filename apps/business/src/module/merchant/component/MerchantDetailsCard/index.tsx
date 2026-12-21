@@ -14,7 +14,7 @@ import { useReadOnlyMerchant } from "@/module/merchant/hook/useReadOnlyMerchant"
 /**
  * Read-only summary of the merchant's core identity (name, domain, reward
  * currency) with the edit sheet trigger. Sits at the top of the Identity
- * tab, and of the Affiliate tab for merchants without an embedded SDK.
+ * tab.
  */
 export function MerchantDetailsCard({ merchantId }: { merchantId: string }) {
     const { t } = useTranslation();

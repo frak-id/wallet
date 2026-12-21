@@ -52,10 +52,8 @@ import { Route as RestrictedMerchantIdTeamRouteImport } from './routes/_restrict
 import { Route as RestrictedCampaignsDraftCampaignIdIndexRouteImport } from './routes/_restricted/campaigns/draft/$campaignId/index'
 import { Route as RestrictedCampaignsDraftCampaignIdValidationRouteImport } from './routes/_restricted/campaigns/draft/$campaignId/validation'
 import { Route as RestrictedMMerchantIdCampaignsIndexRouteImport } from './routes/_restricted/m/$merchantId/campaigns/index'
-import { Route as RestrictedMMerchantIdCampaignsAffiliateReportRouteImport } from './routes/_restricted/m/$merchantId/campaigns/affiliate-report'
 import { Route as RestrictedMMerchantIdCampaignsListRouteImport } from './routes/_restricted/m/$merchantId/campaigns/list'
 import { Route as RestrictedMMerchantIdMerchantIndexRouteImport } from './routes/_restricted/m/$merchantId/merchant/index'
-import { Route as RestrictedMMerchantIdMerchantAffiliateRouteImport } from './routes/_restricted/m/$merchantId/merchant/affiliate'
 import { Route as RestrictedMMerchantIdMerchantCustomizeRouteImport } from './routes/_restricted/m/$merchantId/merchant/customize'
 import { Route as RestrictedMMerchantIdMerchantExplorerRouteImport } from './routes/_restricted/m/$merchantId/merchant/explorer'
 import { Route as RestrictedMMerchantIdMerchantFundingRouteImport } from './routes/_restricted/m/$merchantId/merchant/funding'
@@ -309,12 +307,6 @@ const RestrictedMMerchantIdCampaignsIndexRoute =
     path: '/campaigns/',
     getParentRoute: () => RestrictedMMerchantIdRoute,
   } as any)
-const RestrictedMMerchantIdCampaignsAffiliateReportRoute =
-  RestrictedMMerchantIdCampaignsAffiliateReportRouteImport.update({
-    id: '/campaigns/affiliate-report',
-    path: '/campaigns/affiliate-report',
-    getParentRoute: () => RestrictedMMerchantIdRoute,
-  } as any)
 const RestrictedMMerchantIdCampaignsListRoute =
   RestrictedMMerchantIdCampaignsListRouteImport.update({
     id: '/campaigns/list',
@@ -325,12 +317,6 @@ const RestrictedMMerchantIdMerchantIndexRoute =
   RestrictedMMerchantIdMerchantIndexRouteImport.update({
     id: '/merchant/',
     path: '/merchant/',
-    getParentRoute: () => RestrictedMMerchantIdRoute,
-  } as any)
-const RestrictedMMerchantIdMerchantAffiliateRoute =
-  RestrictedMMerchantIdMerchantAffiliateRouteImport.update({
-    id: '/merchant/affiliate',
-    path: '/merchant/affiliate',
     getParentRoute: () => RestrictedMMerchantIdRoute,
   } as any)
 const RestrictedMMerchantIdMerchantCustomizeRoute =
@@ -477,9 +463,7 @@ export interface FileRoutesByFullPath {
   '/internal/game/': typeof RestrictedInternalGameIndexRoute
   '/merchant/$id/': typeof RestrictedMerchantIdIndexRoute
   '/campaigns/draft/$campaignId/validation': typeof RestrictedCampaignsDraftCampaignIdValidationRoute
-  '/m/$merchantId/campaigns/affiliate-report': typeof RestrictedMMerchantIdCampaignsAffiliateReportRoute
   '/m/$merchantId/campaigns/list': typeof RestrictedMMerchantIdCampaignsListRoute
-  '/m/$merchantId/merchant/affiliate': typeof RestrictedMMerchantIdMerchantAffiliateRoute
   '/m/$merchantId/merchant/customize': typeof RestrictedMMerchantIdMerchantCustomizeRoute
   '/m/$merchantId/merchant/explorer': typeof RestrictedMMerchantIdMerchantExplorerRoute
   '/m/$merchantId/merchant/funding': typeof RestrictedMMerchantIdMerchantFundingRoute
@@ -539,9 +523,7 @@ export interface FileRoutesByTo {
   '/internal/game': typeof RestrictedInternalGameIndexRoute
   '/merchant/$id': typeof RestrictedMerchantIdIndexRoute
   '/campaigns/draft/$campaignId/validation': typeof RestrictedCampaignsDraftCampaignIdValidationRoute
-  '/m/$merchantId/campaigns/affiliate-report': typeof RestrictedMMerchantIdCampaignsAffiliateReportRoute
   '/m/$merchantId/campaigns/list': typeof RestrictedMMerchantIdCampaignsListRoute
-  '/m/$merchantId/merchant/affiliate': typeof RestrictedMMerchantIdMerchantAffiliateRoute
   '/m/$merchantId/merchant/customize': typeof RestrictedMMerchantIdMerchantCustomizeRoute
   '/m/$merchantId/merchant/explorer': typeof RestrictedMMerchantIdMerchantExplorerRoute
   '/m/$merchantId/merchant/funding': typeof RestrictedMMerchantIdMerchantFundingRoute
@@ -605,9 +587,7 @@ export interface FileRoutesById {
   '/_restricted/internal/game/': typeof RestrictedInternalGameIndexRoute
   '/_restricted/merchant/$id/': typeof RestrictedMerchantIdIndexRoute
   '/_restricted/campaigns/draft/$campaignId/validation': typeof RestrictedCampaignsDraftCampaignIdValidationRoute
-  '/_restricted/m/$merchantId/campaigns/affiliate-report': typeof RestrictedMMerchantIdCampaignsAffiliateReportRoute
   '/_restricted/m/$merchantId/campaigns/list': typeof RestrictedMMerchantIdCampaignsListRoute
-  '/_restricted/m/$merchantId/merchant/affiliate': typeof RestrictedMMerchantIdMerchantAffiliateRoute
   '/_restricted/m/$merchantId/merchant/customize': typeof RestrictedMMerchantIdMerchantCustomizeRoute
   '/_restricted/m/$merchantId/merchant/explorer': typeof RestrictedMMerchantIdMerchantExplorerRoute
   '/_restricted/m/$merchantId/merchant/funding': typeof RestrictedMMerchantIdMerchantFundingRoute
@@ -672,9 +652,7 @@ export interface FileRouteTypes {
     | '/internal/game/'
     | '/merchant/$id/'
     | '/campaigns/draft/$campaignId/validation'
-    | '/m/$merchantId/campaigns/affiliate-report'
     | '/m/$merchantId/campaigns/list'
-    | '/m/$merchantId/merchant/affiliate'
     | '/m/$merchantId/merchant/customize'
     | '/m/$merchantId/merchant/explorer'
     | '/m/$merchantId/merchant/funding'
@@ -734,9 +712,7 @@ export interface FileRouteTypes {
     | '/internal/game'
     | '/merchant/$id'
     | '/campaigns/draft/$campaignId/validation'
-    | '/m/$merchantId/campaigns/affiliate-report'
     | '/m/$merchantId/campaigns/list'
-    | '/m/$merchantId/merchant/affiliate'
     | '/m/$merchantId/merchant/customize'
     | '/m/$merchantId/merchant/explorer'
     | '/m/$merchantId/merchant/funding'
@@ -799,9 +775,7 @@ export interface FileRouteTypes {
     | '/_restricted/internal/game/'
     | '/_restricted/merchant/$id/'
     | '/_restricted/campaigns/draft/$campaignId/validation'
-    | '/_restricted/m/$merchantId/campaigns/affiliate-report'
     | '/_restricted/m/$merchantId/campaigns/list'
-    | '/_restricted/m/$merchantId/merchant/affiliate'
     | '/_restricted/m/$merchantId/merchant/customize'
     | '/_restricted/m/$merchantId/merchant/explorer'
     | '/_restricted/m/$merchantId/merchant/funding'
@@ -1138,13 +1112,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RestrictedMMerchantIdCampaignsIndexRouteImport
       parentRoute: typeof RestrictedMMerchantIdRoute
     }
-    '/_restricted/m/$merchantId/campaigns/affiliate-report': {
-      id: '/_restricted/m/$merchantId/campaigns/affiliate-report'
-      path: '/campaigns/affiliate-report'
-      fullPath: '/m/$merchantId/campaigns/affiliate-report'
-      preLoaderRoute: typeof RestrictedMMerchantIdCampaignsAffiliateReportRouteImport
-      parentRoute: typeof RestrictedMMerchantIdRoute
-    }
     '/_restricted/m/$merchantId/campaigns/list': {
       id: '/_restricted/m/$merchantId/campaigns/list'
       path: '/campaigns/list'
@@ -1157,13 +1124,6 @@ declare module '@tanstack/react-router' {
       path: '/merchant'
       fullPath: '/m/$merchantId/merchant/'
       preLoaderRoute: typeof RestrictedMMerchantIdMerchantIndexRouteImport
-      parentRoute: typeof RestrictedMMerchantIdRoute
-    }
-    '/_restricted/m/$merchantId/merchant/affiliate': {
-      id: '/_restricted/m/$merchantId/merchant/affiliate'
-      path: '/merchant/affiliate'
-      fullPath: '/m/$merchantId/merchant/affiliate'
-      preLoaderRoute: typeof RestrictedMMerchantIdMerchantAffiliateRouteImport
       parentRoute: typeof RestrictedMMerchantIdRoute
     }
     '/_restricted/m/$merchantId/merchant/customize': {
@@ -1367,9 +1327,7 @@ const RestrictedMMerchantIdCampaignsDraftCampaignIdRouteWithChildren =
 interface RestrictedMMerchantIdRouteChildren {
   RestrictedMMerchantIdDashboardRoute: typeof RestrictedMMerchantIdDashboardRoute
   RestrictedMMerchantIdMembersRoute: typeof RestrictedMMerchantIdMembersRoute
-  RestrictedMMerchantIdCampaignsAffiliateReportRoute: typeof RestrictedMMerchantIdCampaignsAffiliateReportRoute
   RestrictedMMerchantIdCampaignsListRoute: typeof RestrictedMMerchantIdCampaignsListRoute
-  RestrictedMMerchantIdMerchantAffiliateRoute: typeof RestrictedMMerchantIdMerchantAffiliateRoute
   RestrictedMMerchantIdMerchantCustomizeRoute: typeof RestrictedMMerchantIdMerchantCustomizeRoute
   RestrictedMMerchantIdMerchantExplorerRoute: typeof RestrictedMMerchantIdMerchantExplorerRoute
   RestrictedMMerchantIdMerchantFundingRoute: typeof RestrictedMMerchantIdMerchantFundingRoute
@@ -1386,12 +1344,8 @@ interface RestrictedMMerchantIdRouteChildren {
 const RestrictedMMerchantIdRouteChildren: RestrictedMMerchantIdRouteChildren = {
   RestrictedMMerchantIdDashboardRoute: RestrictedMMerchantIdDashboardRoute,
   RestrictedMMerchantIdMembersRoute: RestrictedMMerchantIdMembersRoute,
-  RestrictedMMerchantIdCampaignsAffiliateReportRoute:
-    RestrictedMMerchantIdCampaignsAffiliateReportRoute,
   RestrictedMMerchantIdCampaignsListRoute:
     RestrictedMMerchantIdCampaignsListRoute,
-  RestrictedMMerchantIdMerchantAffiliateRoute:
-    RestrictedMMerchantIdMerchantAffiliateRoute,
   RestrictedMMerchantIdMerchantCustomizeRoute:
     RestrictedMMerchantIdMerchantCustomizeRoute,
   RestrictedMMerchantIdMerchantExplorerRoute:
