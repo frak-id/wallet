@@ -566,7 +566,6 @@ vi.mock("@backend-infrastructure", () => ({
         webhookError: vi.fn(),
         notificationsSent: vi.fn(),
         loginChallenge: vi.fn(),
-        affiliateWatermarkLagSeconds: vi.fn(),
     },
     infraMetrics: {
         advisoryLockAcquired: vi.fn(),

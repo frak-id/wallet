@@ -10,7 +10,6 @@ import "./gameDraw";
 import "./instagramToken";
 import "./requeueDepleted";
 import "./notifications";
-import "./affiliateIngestion";
 import "./monthlyBillGeneration";
 import "./moneriumSync";
 import "./sdkActivity";

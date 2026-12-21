@@ -58,8 +58,6 @@ function makeMergeResult(
         migratedInteractionLogs: 0,
         migratedAssetLogs: 0,
         reopenedPlanCheckouts: 0,
-        migratedAffiliateAttributions: 0,
-        deletedConflictingAffiliateAttributions: 0,
         migratedInstagramLinks: 0,
         deletedConflictingInstagramLinks: 0,
         migratedInstagramDeclarations: 0,

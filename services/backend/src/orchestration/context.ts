@@ -1,4 +1,3 @@
-import { AffiliateContext } from "../domain/affiliate/context";
 import { AttributionContext } from "../domain/attribution/context";
 import { AuthContext } from "../domain/auth";
 import { BillingContext } from "../domain/billing/context";
@@ -21,10 +20,8 @@ import { webAuthNValidatorReader } from "../infrastructure/blockchain/WebAuthNVa
 import { DrandClient } from "../infrastructure/integrations/drand";
 import { getPostHog } from "../infrastructure/integrations/posthog";
 import { slackClient } from "../infrastructure/integrations/slack";
-import { getTakeAdsClient } from "../infrastructure/integrations/takeads";
 import { checkMerchantHomepage } from "../infrastructure/merchantSite";
 import { pricingRepository } from "../infrastructure/pricing/PricingRepository";
-import { AffiliateReportingOrchestrator } from "./AffiliateReportingOrchestrator";
 import { BatchRewardOrchestrator } from "./BatchRewardOrchestrator";
 import { BillingOrchestrator } from "./billing/BillingOrchestrator";
 import { MonthlyBillOrchestrator } from "./billing/MonthlyBillOrchestrator";
@@ -78,7 +75,6 @@ import {
 import { SdkActivityOrchestrator } from "./SdkActivityOrchestrator";
 import { SettlementOrchestrator } from "./SettlementOrchestrator";
 import { SubscriptionResolutionOrchestrator } from "./SubscriptionResolutionOrchestrator";
-import { TakeAdsIngestionOrchestrator } from "./TakeAdsIngestionOrchestrator";
 import { WebhookResolverOrchestrator } from "./WebhookResolverOrchestrator";
 
 const webhookResolverOrchestrator = new WebhookResolverOrchestrator(
@@ -205,21 +201,6 @@ const subscriptionResolutionOrchestrator =
         purchaseInteractionCreator,
         RewardsContext.repositories.assetLog
     );
-
-const takeAdsIngestionOrchestrator = new TakeAdsIngestionOrchestrator(
-    AffiliateContext.repositories.affiliateAttribution,
-    AffiliateContext.repositories.affiliateSyncState,
-    RewardsContext.repositories.interactionLog,
-    purchaseInteractionCreator,
-    rewardLifecycleOrchestrator,
-    () => getTakeAdsClient()
-);
-
-const affiliateReportingOrchestrator = new AffiliateReportingOrchestrator(
-    AffiliateContext.repositories.affiliateBrand,
-    AffiliateContext.repositories.affiliateAttribution,
-    () => getTakeAdsClient()
-);
 
 const settlementOrchestrator = new SettlementOrchestrator(
     RewardsContext.services.settlement,
@@ -465,8 +446,6 @@ export namespace OrchestrationContext {
         installCredential: installCredentialOrchestrator,
         pairing: pairingOrchestrator,
         pairingRouter: pairingRouterOrchestrator,
-        takeAdsIngestion: takeAdsIngestionOrchestrator,
-        affiliateReporting: affiliateReportingOrchestrator,
         billing: billingOrchestrator,
         monthlyBill: monthlyBillOrchestrator,
         moneriumSync: moneriumSyncOrchestrator,

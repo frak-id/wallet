@@ -11,12 +11,11 @@ const packageJson = (await Bun.file(
 ).json()) as { version?: string };
 
 // @elysiajs/openapi 1.4.x hardcodes 3.0.3 in its own `toFullSchema`, but what it
-// actually emits is 3.1 JSON Schema: 160 `const` keywords and 6
-// `patternProperties` in this document, neither of which is legal in 3.0. Only a
-// single stray `nullable` (on an affiliate route) is 3.0-only.
+// actually emits is 3.1 JSON Schema: 123 `const` keywords and 6
+// `patternProperties` in this document, neither of which is legal in 3.0.
 //
 // Declaring 3.0.3 is therefore the misdescription, not 3.1. It also has teeth:
-// against a real validator the 3.0 claim produces 155 spurious `Property
+// against a real validator the 3.0 claim produces spurious `Property
 // \`const\` is not expected here` errors, which is exactly the kind of noise that
 // makes a spec get written off as unusable for codegen.
 const OPENAPI_VERSION = "3.1.0";

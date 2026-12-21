@@ -4806,7 +4806,6 @@
                           "domain",
                           "explorerConfig",
                           "activeCampaignCount",
-                          "integration",
                           "popularity",
                           "views",
                           "recent",
@@ -4856,13 +4855,6 @@
                           },
                           "activeCampaignCount": {
                             "type": "number"
-                          },
-                          "integration": {
-                            "type": "string",
-                            "enum": [
-                              "native",
-                              "affiliate"
-                            ]
                           },
                           "popularity": {
                             "type": "number"
@@ -5269,172 +5261,6 @@
           }
         },
         "operationId": "getUserMerchantRewards-summary"
-      }
-    },
-    "/user/affiliate/{merchantId}/link": {
-      "get": {
-        "parameters": [
-          {
-            "name": "merchantId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "nullable": true,
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "required": [
-                    "provider",
-                    "token",
-                    "url"
-                  ],
-                  "properties": {
-                    "provider": {
-                      "const": "takeads",
-                      "type": "string"
-                    },
-                    "token": {
-                      "type": "string"
-                    },
-                    "url": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "error",
-                    "code"
-                  ],
-                  "properties": {
-                    "success": {
-                      "const": false,
-                      "type": "boolean"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "getUserAffiliateByMerchantIdLink"
-      },
-      "post": {
-        "parameters": [
-          {
-            "name": "merchantId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "provider",
-                    "token",
-                    "url"
-                  ],
-                  "properties": {
-                    "provider": {
-                      "const": "takeads",
-                      "type": "string"
-                    },
-                    "token": {
-                      "type": "string"
-                    },
-                    "url": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Response for status 401",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Response for status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "success",
-                    "error",
-                    "code"
-                  ],
-                  "properties": {
-                    "success": {
-                      "const": false,
-                      "type": "boolean"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "postUserAffiliateByMerchantIdLink"
       }
     },
     "/user/track/interaction": {

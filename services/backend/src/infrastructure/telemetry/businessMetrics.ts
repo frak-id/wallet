@@ -1,4 +1,4 @@
-import { Counter, Gauge } from "@prometheus-io/client";
+import { Counter } from "@prometheus-io/client";
 import { register } from "./registry";
 
 /**
@@ -77,13 +77,6 @@ const loginChallengeTotal = register(
     })
 );
 
-const affiliateWatermarkLag = register(
-    new Gauge({
-        name: "affiliate_ingestion_watermark_lag_seconds",
-        help: "Age of the affiliate ingestion watermark (now - watermark)",
-    })
-);
-
 export const businessMetrics = {
     settlementRewards(outcome: "settled" | "failed" | "depleted", n: number) {
         if (n > 0) settlementRewardsTotal.inc({ outcome }, n);
@@ -118,8 +111,5 @@ export const businessMetrics = {
         verdict: "fresh" | "stale" | "legacy"
     ) {
         loginChallengeTotal.inc({ route, verdict });
-    },
-    affiliateWatermarkLagSeconds(seconds: number) {
-        affiliateWatermarkLag.set(seconds);
     },
 };
