@@ -23,7 +23,7 @@ import type { SdkActivityView } from "./schemas";
 
 const PAGE_CHECK_CONCURRENCY = 5;
 
-export const MERCHANT_ALERTS_CHANNEL = "merchant-alerts";
+const MERCHANT_ALERTS_CHANNEL = "merchant-alerts";
 
 export type HomepageChecker = (domain: string) => Promise<SdkPageCheckResult>;
 
@@ -81,9 +81,7 @@ export class SdkActivityOrchestrator {
         private readonly sdkActivity: SdkActivityRepository,
         private readonly campaignRules: CampaignRuleRepository,
         private readonly checkHomepage: HomepageChecker,
-        private readonly slack: Pick<SlackClient, "postMessage">,
-        /** `null` outside production: the alert is logged instead of posted. */
-        private readonly alertChannel: string | null
+        private readonly slack: Pick<SlackClient, "postMessage">
     ) {}
 
     async list(now: Date): Promise<SdkActivityView[]> {
@@ -157,14 +155,6 @@ export class SdkActivityOrchestrator {
         now: Date
     ): Promise<Pick<SdkSilenceRun, "listed" | "delivered">> {
         if (entries.length === 0) return { listed: 0, delivered: false };
-        const channel = this.alertChannel;
-        if (!channel) {
-            log.info(
-                { merchants: entries.map(({ merchant }) => merchant.id) },
-                "sdk silence alert not posted outside production"
-            );
-            return { listed: 0, delivered: false };
-        }
         const listed = listedSilentMerchants(entries);
         const delivered = await this.slack.postMessage(
             buildSdkSilenceMessage(
@@ -175,7 +165,7 @@ export class SdkActivityOrchestrator {
                     pageCheck: record.pageCheck?.result ?? null,
                 })),
                 {
-                    channel,
+                    channel: MERCHANT_ALERTS_CHANNEL,
                     stage: slackStageLabel(),
                     businessUrl: process.env.BUSINESS_URL,
                 }

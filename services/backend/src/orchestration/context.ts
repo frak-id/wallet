@@ -1,4 +1,3 @@
-import { isRunningInProd } from "@frak-labs/app-essentials";
 import { AffiliateContext } from "../domain/affiliate/context";
 import { AttributionContext } from "../domain/attribution/context";
 import { AuthContext } from "../domain/auth";
@@ -76,10 +75,7 @@ import {
     InteractionContextBuilder,
     SubscriptionPlanOrchestrator,
 } from "./reward";
-import {
-    MERCHANT_ALERTS_CHANNEL,
-    SdkActivityOrchestrator,
-} from "./SdkActivityOrchestrator";
+import { SdkActivityOrchestrator } from "./SdkActivityOrchestrator";
 import { SettlementOrchestrator } from "./SettlementOrchestrator";
 import { SubscriptionResolutionOrchestrator } from "./SubscriptionResolutionOrchestrator";
 import { TakeAdsIngestionOrchestrator } from "./TakeAdsIngestionOrchestrator";
@@ -430,8 +426,7 @@ const sdkActivityOrchestrator = new SdkActivityOrchestrator(
     MerchantContext.repositories.sdkActivity,
     CampaignContext.repositories.campaignRule,
     checkMerchantHomepage,
-    slackClient,
-    isRunningInProd ? MERCHANT_ALERTS_CHANNEL : null
+    slackClient
 );
 
 export namespace OrchestrationContext {
