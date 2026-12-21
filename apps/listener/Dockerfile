@@ -3,7 +3,7 @@
 # Listener iframe app — self-contained multi-stage build. See apps/wallet/Dockerfile
 # for the full caching-strategy commentary.
 
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.5.0
 # Image whose assets the new image also serves; the default (the base image) carries none.
 ARG PREVIOUS_IMAGE=nginx:1.31.8-alpine
 

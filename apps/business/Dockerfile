@@ -4,7 +4,7 @@
 # for the full caching-strategy commentary; the tooling/deps/sdk-builder stages are
 # byte-identical to it (`brotli` included) so BuildKit builds them once for both.
 
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.5.0
 
 FROM oven/bun:${BUN_VERSION} AS tooling
 RUN --mount=type=cache,id=apt-cache,target=/var/cache/apt,sharing=locked \

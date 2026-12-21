@@ -20,7 +20,7 @@
 # vanilla-extract's `compile()` relies on `vm.Script` + `Module._load` via the `eval`
 # package, which Bun's Node compat layer cannot satisfy from a VM sandbox.
 
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.5.0
 
 FROM oven/bun:${BUN_VERSION} AS tooling
 RUN --mount=type=cache,id=apt-cache,target=/var/cache/apt,sharing=locked \
