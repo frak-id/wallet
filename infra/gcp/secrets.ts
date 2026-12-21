@@ -23,7 +23,6 @@ import {
     shopifyApiSecret,
     shopifyClientId,
     sqldUrl,
-    takeadsApiKey,
     vapidPublicKey,
     walletUrl,
 } from "../config";
@@ -143,9 +142,6 @@ export const elysiaEnv = {
     // Resend (transactional email)
     RESEND_API_KEY: resendApiKey.value,
     RESEND_FROM_EMAIL: "noreply@frak-labs.com",
-
-    // TakeAds affiliate integration
-    TAKEADS_API_KEY: takeadsApiKey.value,
 
     // Shopify related
     SHOPIFY_API_SECRET: shopifyApiSecret.value,
