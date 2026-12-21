@@ -284,7 +284,7 @@ export default interface Resources {
               "title": "Start on a date"
             }
           },
-          "subscriptionReserve": "For each new subscriber, the rewards of the whole plan are set aside from this budget right away: every reward for the ambassador and the referred customer. Frak’s commission is not counted in this budget. Rewards that expire before they are paid go back to the budget.",
+          "subscriptionReserve": "For each new subscriber, the rewards of the whole plan are set aside from this budget right away: every reward for the ambassador and the referred customer. Rewards that expire before they are paid go back to the budget.",
           "uncappedPercent": "Some plan rewards pay a percentage of a subscriber’s payment, with no maximum. Their cost depends on that payment, so it is not part of the plan cost and is not set aside for each subscriber. Leave some margin in your budget."
         },
         "cancel": {
@@ -2518,7 +2518,7 @@ export default interface Resources {
         },
         "heroHint": "The main image at the top of your app listing.",
         "heroImage": "Cover image",
-        "hiddenByFrak": "Frak has hidden your app listing. <support>Contact us</support>.",
+        "hiddenByFrak": "Frak has hidden your store from the Frak app. Your settings are kept and apply again once Frak shows it. <support>Contact us</support>.",
         "imageUnavailable": "This image could not be displayed",
         "intro": "Your app listing is your store's page in the Frak app, where customers can discover your store.",
         "invalidUrl": "Enter a valid image URL (https://…)",

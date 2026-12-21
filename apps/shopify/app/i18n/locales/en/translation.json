@@ -632,7 +632,7 @@
             "enabledHint": "Make your store easy to find in the Frak app.",
             "previewDisabledLabel": "Not shown",
             "previewDisabledHint": "Turn on the switch to show your store",
-            "hiddenByFrak": "Frak has hidden your store from the Frak app. <support>Contact us</support>.",
+            "hiddenByFrak": "Frak has hidden your store from the Frak app. Your settings are kept and apply again once Frak shows it. <support>Contact us</support>.",
             "logoLabel": "Logo",
             "heroLabel": "Cover image",
             "heroExtrasLabel": "More cover images",
