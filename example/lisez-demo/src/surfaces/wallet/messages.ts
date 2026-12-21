@@ -1,0 +1,263 @@
+import { defineMessages } from "@/i18n";
+
+export const walletMessages = defineMessages({
+    fr: {
+        "common.close": "Fermer",
+        "common.back": "Retour",
+        "common.today": "Aujourd'hui",
+
+        "install.title": "Ne perdez pas vos gains",
+        "install.description":
+            "Jusqu'à {amount} par achat : téléchargez l'app et connectez-vous pour les récupérer.",
+        "install.reward.label": "Votre récompense {merchant}",
+        "install.reward.status": "En attente",
+        "install.reward.detail":
+            "Débloquée dès qu'un ami achète ce livre grâce à votre story.",
+        "install.steps.title": "Comment ça marche",
+        "install.steps.one": "Téléchargez l'app Frak",
+        "install.steps.two":
+            "Activez votre espace sécurisé en 10 secondes avec Face ID",
+        "install.steps.three": "Retrouvez vos gains dans votre porte-monnaie",
+        "install.download": "Télécharger l'app",
+        "install.storeHint": "Gratuit sur l'App Store",
+
+        "appStore.subtitle": "Gagnez en recommandant",
+        "appStore.get": "Obtenir",
+        "appStore.open": "Ouvrir",
+        "appStore.ratings": "1,2 k notes",
+        "appStore.rating": "4,8",
+        "appStore.age": "Âge",
+        "appStore.ageValue": "4+",
+        "appStore.ageUnit": "ans",
+        "appStore.chart": "Classement",
+        "appStore.chartValue": "n° 12",
+        "appStore.chartCategory": "Finance",
+        "appStore.language": "Langue",
+        "appStore.languageValue": "FR",
+        "appStore.languageMore": "+ 1 autre",
+        "appStore.shot.one": "Recommandez vos livres préférés",
+        "appStore.shot.two": "Suivez vos gains en temps réel",
+        "appStore.shot.three": "Sécurisé par Face ID",
+        "appStore.description":
+            "Partagez vos coups de cœur, gagnez de l'argent à chaque achat généré grâce à vous et retrouvez vos gains dans votre porte-monnaie.",
+
+        "onboarding.start": "Commencer",
+        "onboarding.continue": "Continuer",
+        "onboarding.activate": "Activer mon espace sécurisé",
+        "onboarding.alreadyHaveAccount": "Déjà un compte ?",
+        "onboarding.one.title": "Gagnez de l'argent en recommandant",
+        "onboarding.one.description":
+            "Partagez vos coups de cœur et gagnez de l'argent à chaque achat généré grâce à vous.",
+        "onboarding.two.title": "Vos gains en temps réel",
+        "onboarding.two.description":
+            "Suivez vos gains dès qu'un ami achète, et retrouvez-les dans votre porte-monnaie une fois validés.",
+        "onboarding.three.title": "Activez votre espace sécurisé en 10 sec",
+        "onboarding.three.description":
+            "Sans formulaire, sans paperasse. Votre porte-monnaie est prêt à recevoir vos gains, instantanément.",
+
+        "keypass.title": "Sécurisez votre compte",
+        "keypass.description":
+            "Une clé sécurisée est enregistrée dans votre gestionnaire de mots de passe pour vous connecter rapidement via la biométrie.",
+        "keypass.continue": "Continuer",
+
+        "passkey.title": "Enregistrer une clé d'accès pour « {name} » ?",
+        "passkey.body":
+            "Les clés d'accès sont enregistrées dans votre trousseau iCloud et disponibles pour vous connecter sur tous vos appareils.",
+        "passkey.account": "Clé d'accès",
+        "passkey.continue": "Continuer",
+        "passkey.otherOptions": "Autres options",
+        "passkey.faceId": "Face ID",
+        "passkey.ready": "Votre porte-monnaie est prêt",
+        "passkey.connected": "Connecté à {merchant}",
+
+        "claim.title": "Votre récompense vous attend",
+        "claim.description":
+            "Créez votre porte-monnaie pour la récupérer : c'est gratuit et prêt en 10 secondes.",
+        "claim.ticketDetail": "Grâce à la recommandation de {referrer}.",
+        "claim.check.one": "Sans formulaire, sans mot de passe",
+        "claim.check.two": "Suivez votre récompense en temps réel",
+        "claim.check.three": "Gratuit, sans engagement",
+        "claim.cta": "Continuer avec Face ID",
+        "claim.privacy":
+            "Frak ne stocke aucune donnée personnelle ou biométrique.",
+
+        "wallet.pageTitle": "Porte-monnaie",
+        "wallet.tab.wallet": "Porte-monnaie",
+        "wallet.tab.explorer": "Explorer",
+        "wallet.tab.profile": "Profil",
+        "balance.label": "Solde total",
+        "balance.pending": "En attente",
+        "balance.lifetime": "Depuis le début",
+        "history.title": "Historique des gains",
+        "history.referralOf": "Parrainage · {name}",
+        "history.welcomeBonus": "Cadeau de parrainage",
+        "history.status.settled": "À collecter",
+        "nudge.books.title": "Recommandez d'autres livres Lisez!",
+        "nudge.books.description":
+            "Jusqu'à {amount} pour chaque livre recommandé qu'un ami achète.",
+        "nudge.books.cta": "Explorer les livres",
+        "pendingGains.subtitle": "Gains en attente",
+        "pendingGains.heading": "Bonne nouvelle !\nDe l'argent vous attend.",
+        "pendingGains.description":
+            "Vos gains sont arrivés. Collectez-les maintenant dans votre porte-monnaie.",
+        "pendingGains.confirm": "Collecter mes gains",
+        "pendingGains.success": "Gains collectés !",
+
+        "explorer.pageTitle": "Explorer",
+        "explorer.sort": "Trier",
+        "explorer.books.title": "Livres · Lisez!",
+        "explorer.books.subtitle": "{count} best-sellers à recommander",
+        "explorer.books.reward": "Jusqu'à {amount} par livre recommandé",
+        "explorer.books.cta": "Voir les livres",
+        "explorer.offer.purchase": "Cashback de {amount}",
+        "explorer.offer.share": "{amount} par recommandation",
+
+        "books.back": "Explorer",
+        "books.pitch": "Recommandez vos livres préférés, gagnez à chaque achat",
+        "books.filter.all": "Tous",
+        "books.filter.thriller": "Polars & thrillers",
+        "books.filter.novel": "Romans",
+        "books.filter.poche": "Poche",
+        "books.reward": "Vous : {amount}",
+        "books.friend": "Ami : {amount}",
+        "books.shared": "Partagé",
+
+        "book.format.grandFormat": "Grand format",
+        "book.format.poche": "Poche",
+        "book.reward.you": "Vous gagnez {amount} par achat",
+        "book.reward.friend": "Votre ami reçoit {amount} offert",
+        "book.reward.validation": "Validé {days} jours après l'achat",
+        "book.summary": "Résumé",
+        "book.share": "Partager ce livre",
+        "book.shared": "Lien de partage copié",
+    },
+    en: {
+        "common.close": "Close",
+        "common.back": "Back",
+        "common.today": "Today",
+
+        "install.title": "Don't lose your earnings",
+        "install.description":
+            "Up to {amount} per purchase: download the app and log in to claim them.",
+        "install.reward.label": "Your {merchant} reward",
+        "install.reward.status": "Pending",
+        "install.reward.detail":
+            "Unlocked as soon as a friend buys this book through your story.",
+        "install.steps.title": "How it works",
+        "install.steps.one": "Download the Frak app",
+        "install.steps.two":
+            "Activate your secure space in 10 seconds with Face ID",
+        "install.steps.three": "Find your earnings waiting in your wallet",
+        "install.download": "Download the app",
+        "install.storeHint": "Free on the App Store",
+
+        "appStore.subtitle": "Earn by recommending",
+        "appStore.get": "Get",
+        "appStore.open": "Open",
+        "appStore.ratings": "1.2K ratings",
+        "appStore.rating": "4.8",
+        "appStore.age": "Age",
+        "appStore.ageValue": "4+",
+        "appStore.ageUnit": "Years Old",
+        "appStore.chart": "Chart",
+        "appStore.chartValue": "No. 12",
+        "appStore.chartCategory": "Finance",
+        "appStore.language": "Language",
+        "appStore.languageValue": "EN",
+        "appStore.languageMore": "+ 1 More",
+        "appStore.shot.one": "Recommend the books you love",
+        "appStore.shot.two": "Track your earnings in real time",
+        "appStore.shot.three": "Secured with Face ID",
+        "appStore.description":
+            "Share your favorites, earn money for every purchase you help generate and find your earnings in your wallet.",
+
+        "onboarding.start": "Get started",
+        "onboarding.continue": "Continue",
+        "onboarding.activate": "Activate my secure space",
+        "onboarding.alreadyHaveAccount": "Already have an account?",
+        "onboarding.one.title": "Earn money by recommending",
+        "onboarding.one.description":
+            "Share your favorites and earn money for every purchase you help generate.",
+        "onboarding.two.title": "Your earnings in real time",
+        "onboarding.two.description":
+            "Follow your earnings as soon as a friend buys, and find them in your wallet once validated.",
+        "onboarding.three.title": "Activate your secure space in 10 sec",
+        "onboarding.three.description":
+            "No forms, no paperwork. Your wallet is ready to receive your earnings, instantly.",
+
+        "keypass.title": "Secure your account",
+        "keypass.description":
+            "A secure key is saved in your password manager to quickly log in via biometrics.",
+        "keypass.continue": "Continue",
+
+        "passkey.title": "Save a passkey for “{name}”?",
+        "passkey.body":
+            "Passkeys are saved in your iCloud Keychain and available for sign-in on all your devices.",
+        "passkey.account": "Passkey",
+        "passkey.continue": "Continue",
+        "passkey.otherOptions": "Other Options",
+        "passkey.faceId": "Face ID",
+        "passkey.ready": "Your wallet is ready",
+        "passkey.connected": "Connected to {merchant}",
+
+        "claim.title": "Your reward is waiting",
+        "claim.description":
+            "Create your wallet to claim it: it's free and ready in 10 seconds.",
+        "claim.ticketDetail": "Thanks to {referrer}'s recommendation.",
+        "claim.check.one": "No forms, no password",
+        "claim.check.two": "Follow your reward in real time",
+        "claim.check.three": "Free, no commitment",
+        "claim.cta": "Continue with Face ID",
+        "claim.privacy": "Frak does not store any personal or biometric data.",
+
+        "wallet.pageTitle": "Wallet",
+        "wallet.tab.wallet": "Wallet",
+        "wallet.tab.explorer": "Explorer",
+        "wallet.tab.profile": "Profile",
+        "balance.label": "Total balance",
+        "balance.pending": "Pending",
+        "balance.lifetime": "Lifetime",
+        "history.title": "Earnings history",
+        "history.referralOf": "Referral · {name}",
+        "history.welcomeBonus": "Referral gift",
+        "history.status.settled": "To collect",
+        "nudge.books.title": "Recommend more Lisez! books",
+        "nudge.books.description":
+            "Up to {amount} for every recommended book a friend buys.",
+        "nudge.books.cta": "Explore books",
+        "pendingGains.subtitle": "Pending earnings",
+        "pendingGains.heading": "Great news!\nMoney is waiting for you.",
+        "pendingGains.description":
+            "Your earnings have arrived. Collect them now into your wallet.",
+        "pendingGains.confirm": "Collect my earnings",
+        "pendingGains.success": "Earnings collected!",
+
+        "explorer.pageTitle": "Explorer",
+        "explorer.sort": "Sort",
+        "explorer.books.title": "Books · Lisez!",
+        "explorer.books.subtitle": "{count} best-sellers to recommend",
+        "explorer.books.reward": "Up to {amount} per recommended book",
+        "explorer.books.cta": "Browse books",
+        "explorer.offer.purchase": "{amount} cashback",
+        "explorer.offer.share": "{amount} per referral",
+
+        "books.back": "Explorer",
+        "books.pitch": "Recommend your favourite books, earn on every purchase",
+        "books.filter.all": "All",
+        "books.filter.thriller": "Crime & thrillers",
+        "books.filter.novel": "Novels",
+        "books.filter.poche": "Paperback",
+        "books.reward": "You: {amount}",
+        "books.friend": "Friend: {amount}",
+        "books.shared": "Shared",
+
+        "book.format.grandFormat": "Hardcover",
+        "book.format.poche": "Paperback",
+        "book.reward.you": "You earn {amount} per purchase",
+        "book.reward.friend": "Your friend gets {amount} off",
+        "book.reward.validation": "Validated {days} days after purchase",
+        "book.summary": "Summary",
+        "book.share": "Share this book",
+        "book.shared": "Share link copied",
+    },
+});

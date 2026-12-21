@@ -27,6 +27,14 @@ const config: KnipConfig = {
                 "vite-plugins/**/*.ts",
             ],
         },
+        "example/lisez-demo": {
+            entry: ["scripts/*.ts"],
+            project: [
+                "src/**/*.{ts,tsx}",
+                "scripts/**/*.ts",
+                "vite-plugins/**/*.ts",
+            ],
+        },
         "example/wallet-ethcc": {
             // Vite + TanStack Router demo; sources live under app/, the route
             // modules are pulled in through the generated routeTree.
