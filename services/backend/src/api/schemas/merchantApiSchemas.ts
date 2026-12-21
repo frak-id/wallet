@@ -13,14 +13,6 @@ export {
     type ResolvedSdkConfig,
 } from "../../domain/merchant/schemas";
 
-/** Affiliate brand link exposed to the business dashboard (e.g. TakeAds). */
-export const AffiliateBrandInfoSchema = t.Object({
-    provider: t.Literal("takeads"),
-    externalId: t.String(),
-    trackingLink: t.String(),
-});
-export type AffiliateBrandInfo = Static<typeof AffiliateBrandInfoSchema>;
-
 /**
  * A merchant-claimed app, split back out of the stored `platform:packageId`
  * key so clients never have to know the storage encoding.
@@ -58,7 +50,6 @@ export const MerchantDetailResponseSchema = t.Object({
         t.Literal("platform_admin"),
         t.Literal("none"),
     ]),
-    affiliate: t.Union([AffiliateBrandInfoSchema, t.Null()]),
     // Absent on older backends; the dashboard shows the Subscriptions switch when set.
     subscriptionProvider: t.Optional(
         t.Union([SubscriptionProviderSchema, t.Null()])
@@ -76,7 +67,6 @@ const MerchantSummarySchema = t.Object({
     id: t.String(),
     domain: t.String(),
     name: t.String(),
-    isAffiliate: t.Optional(t.Boolean()),
 });
 
 export const MyMerchantsResponseSchema = t.Object({

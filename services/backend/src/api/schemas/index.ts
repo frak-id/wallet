@@ -3,14 +3,6 @@ export {
     RewardHistoryResponseSchema,
 } from "../../domain/rewards/schemas";
 export {
-    type AffiliateActionsReport,
-    type AffiliateClicksReport,
-    type AffiliateReportingQuery,
-    AffiliateReportingQuerySchema,
-    type AffiliateReportingResponse,
-    AffiliateReportingResponseSchema,
-} from "../../orchestration/schemas/affiliateReportingSchemas";
-export {
     type CampaignDetailsResponse,
     CampaignDetailsResponseSchema,
     type CpaSegmentKey,
@@ -128,8 +120,6 @@ export {
     validateArrivalReferrer,
 } from "./interactionSchemas";
 export {
-    type AffiliateBrandInfo,
-    AffiliateBrandInfoSchema,
     type AllowedPackageId,
     AllowedPackageIdSchema,
     type MerchantDetailResponse,

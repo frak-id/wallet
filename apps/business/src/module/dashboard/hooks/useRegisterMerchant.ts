@@ -28,7 +28,6 @@ export function useRegisterMerchant(
             // Platform-admin only (ignored by the backend otherwise).
             skipDomainValidation?: boolean;
             useFrakBank?: boolean;
-            takeads?: { takeadsMerchantId: number; trackingLink: string };
         }
     >
 ) {
@@ -54,7 +53,6 @@ export function useRegisterMerchant(
             allowedDomains,
             skipDomainValidation,
             useFrakBank,
-            takeads,
         }) {
             const defaultRewardToken = getTokenAddressForStablecoin(currency);
 
@@ -84,7 +82,6 @@ export function useRegisterMerchant(
                     allowedDomains,
                     skipDomainValidation,
                     useFrakBank,
-                    takeads,
                 });
             if (error) {
                 throw new Error(

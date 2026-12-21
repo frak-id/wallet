@@ -60,11 +60,6 @@ function props(
     overrides: Partial<ExplorerDetailFooterProps> = {}
 ): ExplorerDetailFooterProps {
     return {
-        needsLink: false,
-        creating: false,
-        createDisabled: false,
-        createError: false,
-        onCreate: vi.fn(),
         onShare: vi.fn(),
         copied: false,
         onCopy: vi.fn(),
@@ -153,53 +148,13 @@ describe("ExplorerDetailFooter", () => {
         ).toBe("90px");
     });
 
-    it("routes a native press to the current step", async () => {
-        const onCreate = vi.fn();
+    it("routes a native press to the share action", async () => {
         const onShare = vi.fn();
-        const { rerender } = render(
-            <ExplorerDetailFooter
-                {...props({ needsLink: true, onCreate, onShare })}
-            />
-        );
+        render(<ExplorerDetailFooter {...props({ onShare })} />);
         await flushBridge();
 
-        act(() => press());
-        expect(onCreate).toHaveBeenCalledOnce();
-
-        rerender(<ExplorerDetailFooter {...props({ onCreate, onShare })} />);
         act(() => press());
         expect(onShare).toHaveBeenCalledOnce();
-    });
-
-    it("spins while the link is being created", async () => {
-        render(
-            <ExplorerDetailFooter
-                {...props({ needsLink: true, creating: true })}
-            />
-        );
-        await flushBridge();
-
-        expect(lastAction()).toMatchObject({ loading: true });
-    });
-
-    it("disables the create step when it cannot run", async () => {
-        render(
-            <ExplorerDetailFooter
-                {...props({ needsLink: true, createDisabled: true })}
-            />
-        );
-        await flushBridge();
-
-        expect(lastAction()).toMatchObject({ enabled: false });
-    });
-
-    it("keeps the creation error on the web side", async () => {
-        render(<ExplorerDetailFooter {...props({ createError: true })} />);
-        await flushBridge();
-
-        expect(
-            screen.getByText("explorer.detail.createShareLinkError")
-        ).toBeVisible();
     });
 
     it("turns the native button into the buy action when there is a shop", async () => {
@@ -251,23 +206,10 @@ describe("ExplorerDetailFooter", () => {
         expect(lastAction()?.visible).toBe(false);
     });
 
-    it("titles the native button after the current step", async () => {
-        const { rerender } = render(
-            <ExplorerDetailFooter {...props({ needsLink: true })} />
-        );
+    it("titles the native button after the share action", async () => {
+        render(<ExplorerDetailFooter {...props()} />);
         await flushBridge();
-        expect(lastAction()?.title).toBe("explorer.detail.createShareLink");
 
-        rerender(
-            <ExplorerDetailFooter
-                {...props({ needsLink: true, creating: true })}
-            />
-        );
-        await flushBridge();
-        expect(lastAction()?.title).toBe("explorer.detail.creatingShareLink");
-
-        rerender(<ExplorerDetailFooter {...props()} />);
-        await flushBridge();
         expect(lastAction()?.title).toBe("explorer.detail.shareAndEarn");
     });
 
@@ -311,34 +253,6 @@ describe("ExplorerDetailFooter", () => {
         expect(lastAction()?.visible).toBe(true);
         act(() => press());
         expect(onShare).toHaveBeenCalledOnce();
-    });
-
-    it("ignores a native press on the create step while creation is disabled", async () => {
-        const onCreate = vi.fn();
-        const onShare = vi.fn();
-        const { rerender } = render(
-            <ExplorerDetailFooter
-                {...props({
-                    needsLink: true,
-                    createDisabled: true,
-                    onCreate,
-                    onShare,
-                })}
-            />
-        );
-        await flushBridge();
-
-        act(() => press());
-        expect(onCreate).not.toHaveBeenCalled();
-        expect(onShare).not.toHaveBeenCalled();
-
-        rerender(
-            <ExplorerDetailFooter
-                {...props({ needsLink: true, onCreate, onShare })}
-            />
-        );
-        act(() => press());
-        expect(onCreate).toHaveBeenCalledOnce();
     });
 });
 
@@ -438,58 +352,7 @@ describe("ExplorerDetailFooter web fallback", () => {
         expect(screen.queryByRole("link")).toBeNull();
     });
 
-    it("labels the create step and disables it when creation cannot run", () => {
-        const { rerender } = render(
-            <ExplorerDetailFooter
-                {...props({ needsLink: true, createDisabled: true })}
-            />
-        );
-        expect(
-            screen.getByRole("button", {
-                name: "explorer.detail.createShareLink",
-            })
-        ).toBeDisabled();
-
-        rerender(
-            <ExplorerDetailFooter
-                {...props({ needsLink: true, creating: true })}
-            />
-        );
-        expect(
-            screen.getByRole("button", {
-                name: "explorer.detail.creatingShareLink",
-            })
-        ).toBeEnabled();
-        expect(lastAction()).toBeUndefined();
-    });
-
-    it("routes the primary button to create on step 1 and to share on step 2", () => {
-        const onCreate = vi.fn();
-        const onShare = vi.fn();
-        const { rerender } = render(
-            <ExplorerDetailFooter
-                {...props({ needsLink: true, onCreate, onShare })}
-            />
-        );
-        fireEvent.click(
-            screen.getByRole("button", {
-                name: "explorer.detail.createShareLink",
-            })
-        );
-        expect(onCreate).toHaveBeenCalledOnce();
-        expect(onShare).not.toHaveBeenCalled();
-
-        rerender(<ExplorerDetailFooter {...props({ onCreate, onShare })} />);
-        fireEvent.click(
-            screen.getByRole("button", {
-                name: "explorer.detail.shareAndEarn",
-            })
-        );
-        expect(onShare).toHaveBeenCalledOnce();
-        expect(onCreate).toHaveBeenCalledOnce();
-    });
-
-    it("offers the copy button on desktop once the link exists", () => {
+    it("offers the copy button on desktop", () => {
         const onCopy = vi.fn();
         render(<ExplorerDetailFooter {...props({ onCopy })} />);
 
@@ -497,14 +360,6 @@ describe("ExplorerDetailFooter web fallback", () => {
             screen.getByRole("button", { name: "sharing.btn.copy" })
         );
         expect(onCopy).toHaveBeenCalledOnce();
-    });
-
-    it("hides the copy button on the create step", () => {
-        render(<ExplorerDetailFooter {...props({ needsLink: true })} />);
-
-        expect(
-            screen.queryByRole("button", { name: "sharing.btn.copy" })
-        ).toBeNull();
     });
 
     it("hides the copy button on mobile", () => {

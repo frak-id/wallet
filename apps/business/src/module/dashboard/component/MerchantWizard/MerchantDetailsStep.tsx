@@ -1,4 +1,4 @@
-import { isValidUrl, validateUrl } from "@frak-labs/app-essentials";
+import { validateUrl } from "@frak-labs/app-essentials";
 import {
     Accordion,
     AccordionContent,
@@ -21,7 +21,6 @@ import { CopyableValue } from "@/module/common/component/CopyableValue";
 import { useDnsTxtRecordToSet } from "@/module/dashboard/hooks/dnsRecordHooks";
 import { FormControl, FormField, FormItem } from "@/module/forms/Form";
 import { Input } from "@/module/forms/Input";
-import { InputNumber } from "@/module/forms/InputNumber";
 import type { MerchantNew } from "@/types/Merchant";
 import { MerchantCurrencyField } from "./MerchantCurrencyField";
 import * as styles from "./merchantWizard.css";
@@ -213,104 +212,6 @@ export function MerchantDetailsStep({
                                     </Inline>
                                 </FormItem>
                             )}
-                        />
-                        <FormField
-                            control={control}
-                            name="takeadsMerchantId"
-                            rules={{
-                                validate: (value) => {
-                                    // `InputNumber` can hand back `""` (untyped
-                                    // at the RHF level as `number`) while the
-                                    // user is clearing/editing the field.
-                                    if (value === undefined || value === null)
-                                        return true;
-                                    const isEmptyString =
-                                        typeof value === "string" &&
-                                        value === "";
-                                    if (isEmptyString) return true;
-                                    return (
-                                        (Number.isInteger(value) &&
-                                            value > 0) ||
-                                        t(
-                                            "merchant.create.platformAdmin.takeadsMerchantId.mustBeInteger"
-                                        )
-                                    );
-                                },
-                            }}
-                            render={({ field, fieldState }) => {
-                                const showError = shouldShowError(fieldState);
-                                return (
-                                    <FormItem>
-                                        <Stack space="xxs">
-                                            <FormControl>
-                                                <InputNumber
-                                                    variant="bare"
-                                                    tone="muted"
-                                                    inputMode="numeric"
-                                                    step="1"
-                                                    error={showError}
-                                                    label={t(
-                                                        "merchant.create.platformAdmin.takeadsMerchantId.label"
-                                                    )}
-                                                    placeholder={t(
-                                                        "merchant.create.platformAdmin.takeadsMerchantId.placeholder"
-                                                    )}
-                                                    {...field}
-                                                    value={field.value ?? ""}
-                                                />
-                                            </FormControl>
-                                            <FieldError>
-                                                {showError
-                                                    ? fieldState.error?.message
-                                                    : null}
-                                            </FieldError>
-                                        </Stack>
-                                    </FormItem>
-                                );
-                            }}
-                        />
-                        <FormField
-                            control={control}
-                            name="takeadsTrackingLink"
-                            rules={{
-                                validate: (value) => {
-                                    if (!value) return true;
-                                    return (
-                                        isValidUrl(value) ||
-                                        t(
-                                            "merchant.create.platformAdmin.takeadsTrackingLink.invalidUrl"
-                                        )
-                                    );
-                                },
-                            }}
-                            render={({ field, fieldState }) => {
-                                const showError = shouldShowError(fieldState);
-                                return (
-                                    <FormItem>
-                                        <Stack space="xxs">
-                                            <FormControl>
-                                                <Input
-                                                    variant="bare"
-                                                    tone="muted"
-                                                    error={showError}
-                                                    label={t(
-                                                        "merchant.create.platformAdmin.takeadsTrackingLink.label"
-                                                    )}
-                                                    placeholder={t(
-                                                        "merchant.create.platformAdmin.takeadsTrackingLink.placeholder"
-                                                    )}
-                                                    {...field}
-                                                />
-                                            </FormControl>
-                                            <FieldError>
-                                                {showError
-                                                    ? fieldState.error?.message
-                                                    : null}
-                                            </FieldError>
-                                        </Stack>
-                                    </FormItem>
-                                );
-                            }}
                         />
                     </Stack>
                 </WizardFieldCard>

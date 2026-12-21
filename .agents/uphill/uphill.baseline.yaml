@@ -454,7 +454,6 @@ hygiene:
     apps/wallet/app/module/explorer/component/ExplorerDetail/index.css.ts: { baseline: fail }
     apps/wallet/app/module/explorer/component/ExplorerList/index.tsx: { baseline: fail }
     apps/wallet/app/module/explorer/component/ExplorerPage/index.css.ts: { baseline: fail }
-    apps/wallet/app/module/explorer/hook/useAffiliateShareLink.ts: { baseline: fail }
     apps/wallet/app/module/explorer/hook/useGetExplorerMerchantById.ts: { baseline: fail }
     apps/wallet/app/module/explorer/hook/useGetExplorerMerchants.ts: { baseline: fail }
     apps/wallet/app/module/explorer/hook/useToolbarTitleReveal.ts: { baseline: fail }
@@ -837,7 +836,6 @@ hygiene:
     services/backend/src/api/middleware/identity.ts: { baseline: fail }
     services/backend/src/api/schemas/authenticationSchemas.ts: { baseline: fail }
     services/backend/src/api/schemas/interactionSchemas.ts: { baseline: fail }
-    services/backend/src/api/user/affiliate/index.ts: { baseline: fail }
     services/backend/src/api/user/identity/ensure.ts: { baseline: fail }
     services/backend/src/api/user/identity/installCode.ts: { baseline: fail }
     services/backend/src/api/user/identity/merge.ts: { baseline: fail }
@@ -857,10 +855,6 @@ hygiene:
     services/backend/src/api/user/wallet/merge/settle.ts: { baseline: fail }
     services/backend/src/api/user/wallet/referral/redemption.ts: { baseline: fail }
     services/backend/src/api/user/wallet/referral/status.ts: { baseline: fail }
-    services/backend/src/domain/affiliate/db/schema.ts: { baseline: fail }
-    services/backend/src/domain/affiliate/repositories/AffiliateAttributionRepository.ts: { baseline: fail }
-    services/backend/src/domain/affiliate/services/AffiliateLinkService.ts: { baseline: fail }
-    services/backend/src/domain/affiliate/token.ts: { baseline: fail }
     services/backend/src/domain/attribution/db/schema.ts: { baseline: fail }
     services/backend/src/domain/attribution/repositories/ReferralLinkRepository.ts: { baseline: fail }
     services/backend/src/domain/attribution/schemas/index.ts: { baseline: fail }
@@ -929,8 +923,6 @@ hygiene:
     services/backend/src/infrastructure/blockchain/WebAuthNValidatorReader.ts: { baseline: fail }
     services/backend/src/infrastructure/dns/DnsCheckRepository.ts: { baseline: fail }
     services/backend/src/infrastructure/external/jwt.ts: { baseline: fail }
-    services/backend/src/infrastructure/integrations/takeads/TakeAdsClient.ts: { baseline: fail }
-    services/backend/src/infrastructure/integrations/takeads/config.ts: { baseline: fail }
     services/backend/src/infrastructure/macro/authError.ts: { baseline: fail }
     services/backend/src/infrastructure/macro/session.ts: { baseline: fail }
     services/backend/src/infrastructure/persistence/postgres.ts: { baseline: fail }
@@ -942,7 +934,6 @@ hygiene:
     services/backend/src/infrastructure/telemetry/httpMetrics.ts: { baseline: fail }
     services/backend/src/infrastructure/telemetry/infraMetrics.ts: { baseline: fail }
     services/backend/src/infrastructure/telemetry/registry.ts: { baseline: fail }
-    services/backend/src/jobs/affiliateIngestion.ts: { baseline: fail }
     services/backend/src/jobs/monthlyBillGeneration.ts: { baseline: fail }
     services/backend/src/jobs/pairing.ts: { baseline: fail }
     services/backend/src/orchestration/BatchRewardOrchestrator.ts: { baseline: fail }
@@ -954,7 +945,6 @@ hygiene:
     services/backend/src/orchestration/RewardLifecycleOrchestrator.test.ts: { baseline: fail }
     services/backend/src/orchestration/RewardLifecycleOrchestrator.ts: { baseline: fail }
     services/backend/src/orchestration/SettlementOrchestrator.ts: { baseline: fail }
-    services/backend/src/orchestration/TakeAdsIngestionOrchestrator.ts: { baseline: fail }
     services/backend/src/orchestration/billing/BillingOrchestrator.test.ts: { baseline: fail }
     services/backend/src/orchestration/billing/BillingOrchestrator.ts: { baseline: fail }
     services/backend/src/orchestration/billing/MonthlyBillOrchestrator.test.ts: { baseline: fail }
@@ -983,7 +973,6 @@ hygiene:
     services/backend/src/orchestration/interaction-submission/handlers/ArrivalHandler.ts: { baseline: fail }
     services/backend/src/orchestration/pairing/PairingOrchestrator.ts: { baseline: fail }
     services/backend/src/orchestration/pairing/PairingRouterOrchestrator.ts: { baseline: fail }
-    services/backend/src/orchestration/schemas/affiliateReportingSchemas.ts: { baseline: fail }
     services/backend/src/orchestration/schemas/campaignDetailsSchemas.ts: { baseline: fail }
     services/backend/src/orchestration/schemas/campaignOverviewSchemas.ts: { baseline: fail }
     services/backend/src/orchestration/schemas/currencySchemas.ts: { baseline: fail }
@@ -1069,7 +1058,6 @@ hygiene:
     services/backend/src/api/schemas/emailVerificationSchemas.ts: { baseline: fail }
     services/backend/src/api/schemas/index.ts: { baseline: fail }
     services/backend/src/api/schemas/merchantApiSchemas.ts: { baseline: fail }
-    services/backend/src/domain/affiliate/index.ts: { baseline: fail }
     services/backend/src/domain/attribution/index.ts: { baseline: fail }
     services/backend/src/domain/attribution/schemas/index.ts: { baseline: fail }
     services/backend/src/domain/auth/index.ts: { baseline: fail }
@@ -1120,8 +1108,6 @@ hygiene:
     services/backend/src/infrastructure/integrations/posthog/endpoints/index.ts: { baseline: fail }
     services/backend/src/infrastructure/integrations/slack/buildPaymentMessage.ts: { baseline: fail }
     services/backend/src/infrastructure/integrations/slack/index.ts: { baseline: fail }
-    services/backend/src/infrastructure/integrations/takeads/config.ts: { baseline: fail }
-    services/backend/src/infrastructure/integrations/takeads/index.ts: { baseline: fail }
     services/backend/src/infrastructure/rateLimit/index.ts: { baseline: fail }
     services/backend/src/infrastructure/telemetry/index.ts: { baseline: fail }
     services/backend/src/infrastructure/telemetry/registry.ts: { baseline: fail }
@@ -1135,7 +1121,6 @@ hygiene:
     services/backend/src/orchestration/interaction-submission/index.ts: { baseline: fail }
     services/backend/src/orchestration/monerium/index.ts: { baseline: fail }
     services/backend/src/orchestration/reward/index.ts: { baseline: fail }
-    services/backend/src/orchestration/schemas/affiliateReportingSchemas.ts: { baseline: fail }
     services/backend/src/orchestration/schemas/campaignOverviewSchemas.ts: { baseline: fail }
     services/backend/src/orchestration/schemas/currencySchemas.ts: { baseline: fail }
     services/backend/src/orchestration/schemas/explorerSchemas.ts: { baseline: fail }

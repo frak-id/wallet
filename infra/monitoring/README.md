@@ -44,7 +44,7 @@ Elysia backend (`services/backend`), built on the Prometheus metrics it exposes.
 | **Runtime / health** | RSS & heap (watch the Bun RSS growth toward the 24h restart), event-loop lag, CPU |
 | **Background jobs** | time since last successful run per cron (dead-job detector), runs by outcome, duration p95 |
 | **Money path** | settlement rewards by outcome (settled/failed/depleted), tx/errors/requeues, reward interactions, advisory locks |
-| **Reliability** | affiliate ingestion watermark lag, hidden webhook `ko:` errors, rate-limit rejections, notifications, domain events |
+| **Reliability** | hidden webhook `ko:` errors, rate-limit rejections, notifications, domain events |
 
 ### Template variables
 
@@ -57,7 +57,6 @@ Elysia backend (`services/backend`), built on the Prometheus metrics it exposes.
 These map to panels above (thresholds already color-coded):
 
 - **Dead job**: `time() - cron_last_success_timestamp_seconds > 3 * interval`.
-- **Affiliate lag**: `affiliate_ingestion_watermark_lag_seconds > 6h`.
 - **Webhook failures**: `rate(webhook_errors_total[15m]) > 0` (invisible via HTTP status).
 - **Error rate**: `sum(rate(http_requests_total{status_code=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.01`.
 - **Settlement stuck**: `rate(settlement_errors_total[1h]) > 0` or rising `settlement_rewards_total{outcome="depleted"}`.

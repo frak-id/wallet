@@ -61,10 +61,7 @@ describe("resolveTourId", () => {
         expect(resolveTourId(pathname)).toBe(tourId);
     });
 
-    it.each([
-        "/m/store-1/campaigns/affiliate-report",
-        "/m/store-1/campaigns/abc",
-    ])("has no tour on %s", (pathname) => {
+    it.each(["/m/store-1/campaigns/abc"])("has no tour on %s", (pathname) => {
         expect(resolveTourId(pathname)).toBeNull();
     });
 

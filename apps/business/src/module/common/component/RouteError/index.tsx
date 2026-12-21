@@ -214,8 +214,7 @@ type DataLoadResource =
     | "members"
     | "campaigns"
     | "campaignOverview"
-    | "campaignConfig"
-    | "affiliateReport";
+    | "campaignConfig";
 
 /** `resource` is a translated noun; `resourceName` is a literal kept for callers not yet migrated. */
 export function DataLoadError({

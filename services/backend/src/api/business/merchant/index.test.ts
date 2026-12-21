@@ -31,15 +31,6 @@ vi.mock("../../../domain/merchant", () => ({
         },
     },
 }));
-vi.mock("../../../domain/affiliate", () => ({
-    AffiliateContext: {
-        repositories: {
-            affiliateBrand: {
-                findByMerchantId: vi.fn().mockResolvedValue(null),
-            },
-        },
-    },
-}));
 vi.mock("../../../domain/business-auth", () => ({
     BusinessAuthContext: {},
 }));
@@ -72,9 +63,6 @@ vi.mock("../middleware/session", () => ({
 
 vi.mock("./admins", async () => ({
     merchantAdminsRoutes: new (await import("elysia")).Elysia(),
-}));
-vi.mock("./affiliateReporting", async () => ({
-    merchantAffiliateReportingRoutes: new (await import("elysia")).Elysia(),
 }));
 vi.mock("./allowedDomains", async () => ({
     merchantAllowedDomainsRoutes: new (await import("elysia")).Elysia(),

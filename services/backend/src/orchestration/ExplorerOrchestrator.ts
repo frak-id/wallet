@@ -8,7 +8,6 @@ import {
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import type { Address } from "viem";
-import { affiliateBrandTable } from "../domain/affiliate/db/schema";
 import { isActiveCampaign } from "../domain/campaign/db/activeCampaign";
 import { campaignRulesTable } from "../domain/campaign/db/schema";
 import type {
@@ -189,12 +188,6 @@ export class ExplorerOrchestrator {
                 )`
                     .mapWith(Number)
                     .as("popularity"),
-                // Correlated EXISTS (not a join) so multiple affiliate brand
-                // links per merchant never fan out the campaign-count grouping.
-                integration: sql<"native" | "affiliate">`CASE WHEN EXISTS (
-                    SELECT 1 FROM ${affiliateBrandTable}
-                    WHERE ${affiliateBrandTable.merchantId} = ${merchantsTable.id}
-                ) THEN 'affiliate' ELSE 'native' END`.as("integration"),
                 totalResult: sql<number>`COUNT(*) OVER()`
                     .mapWith(Number)
                     .as("total_result"),
@@ -252,7 +245,6 @@ export class ExplorerOrchestrator {
             domain: row.domain,
             explorerConfig: row.explorerConfig ?? null,
             activeCampaignCount: Number(row.activeCampaignCount),
-            integration: row.integration,
             popularity: Number(row.popularity),
             views: viewsByMerchant.get(row.id) ?? 0,
             recent: row.recentAt ? new Date(row.recentAt).toISOString() : null,

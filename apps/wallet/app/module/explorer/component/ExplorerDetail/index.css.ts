@@ -4,7 +4,6 @@ import {
     fontSize,
     glass,
     safeArea,
-    shadow,
 } from "@frak-labs/design-system/tokens";
 import { style, styleVariants } from "@vanilla-extract/css";
 import { NATIVE_BOTTOM_ACTION_HEIGHT_VAR } from "@/module/native-glass/constants";
@@ -243,19 +242,6 @@ export const bodyContentNativeFooter = style([
         paddingBottom: `calc(var(${NATIVE_BOTTOM_ACTION_HEIGHT_VAR}, 72px) + ${alias.spacing.m})`,
     },
 ]);
-
-/** The affiliate-link error, floated just above the native CTA. */
-export const nativeFooterError = style({
-    position: "fixed",
-    left: alias.spacing.m,
-    right: alias.spacing.m,
-    bottom: `calc(var(${NATIVE_BOTTOM_ACTION_HEIGHT_VAR}, 72px) + ${alias.spacing.s})`,
-    padding: `${alias.spacing.xs} ${alias.spacing.m}`,
-    borderRadius: alias.cornerRadius.m,
-    backgroundColor: vars.surface.elevated,
-    boxShadow: shadow.elevated,
-    zIndex: 3,
-});
 
 /**
  * Floating footer variant — overrides the sticky DetailSheetFooter so the

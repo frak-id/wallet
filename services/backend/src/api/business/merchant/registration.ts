@@ -9,7 +9,6 @@ import {
     type Stablecoin,
 } from "@frak-labs/app-essentials";
 import { Elysia, status } from "elysia";
-import { AffiliateContext } from "../../../domain/affiliate";
 import type { ShopifySessionToken } from "../../../domain/auth/models/ShopifySessionDto";
 import { BusinessAuthContext } from "../../../domain/business-auth";
 import { CampaignBankContext } from "../../../domain/campaign-bank";
@@ -201,11 +200,11 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
             }
 
             // The registration service honors the platform-admin options
-            // (skipDomainValidation / useFrakBank / takeads link). The admin
-            // decision is the canonical one (wallet allow-list OR verified
-            // @frak-labs.com account email), resolved here at the BFF layer and
-            // injected into the merchant domain (which must not import
-            // business-auth to resolve it itself).
+            // (skipDomainValidation / useFrakBank). The admin decision is the
+            // canonical one (wallet allow-list OR verified @frak-labs.com
+            // account email), resolved here at the BFF layer and injected into
+            // the merchant domain (which must not import business-auth to
+            // resolve it itself).
             const isPlatformAdmin = businessSession
                 ? await isPlatformAdminAuth(businessSession)
                 : false;
@@ -246,8 +245,6 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
             await onMerchantRegistered({
                 merchantId,
                 frakBankLinked,
-                isPlatformAdmin,
-                takeads: body.takeads,
             });
 
             return { merchantId, verifiedViaShopify };
@@ -293,15 +290,6 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
                 // campaign bank instead of deploying a dedicated one.
                 skipDomainValidation: t.Optional(t.Boolean()),
                 useFrakBank: t.Optional(t.Boolean()),
-                // Platform-admin only (ignored otherwise): link this merchant
-                // to a TakeAds catalog brand so per-user share links and
-                // conversion ingestion can resolve it.
-                takeads: t.Optional(
-                    t.Object({
-                        takeadsMerchantId: t.Integer(),
-                        trackingLink: t.String(),
-                    })
-                ),
             }),
             response: {
                 200: t.Object({
@@ -373,10 +361,6 @@ type ShopifySessionRegistration = {
     name?: string;
     currency?: "usd" | "eur" | "gbp";
     primaryDomain?: string;
-    takeads?: {
-        takeadsMerchantId: number;
-        trackingLink: string;
-    };
 };
 
 /**
@@ -391,10 +375,6 @@ function resolveShopifySessionIdentity(
         name?: string;
         currency?: "usd" | "eur" | "gbp";
         primaryDomain?: string;
-        takeads?: {
-            takeadsMerchantId: number;
-            trackingLink: string;
-        };
     }
 ): ShopifySessionRegistration | null {
     if (!session) return null;
@@ -412,7 +392,6 @@ function resolveShopifySessionIdentity(
         name: body.name,
         currency: body.currency,
         primaryDomain: body.primaryDomain,
-        takeads: body.takeads,
     };
 }
 
@@ -528,49 +507,21 @@ async function registerFromShopifySession(
     await onMerchantRegistered({
         merchantId,
         frakBankLinked,
-        isPlatformAdmin: false,
-        takeads: params.takeads,
     });
 
     return { merchantId, verifiedViaShopify: true };
 }
 
 /**
- * Shared post-registration side effects (affiliate brand link + bank
- * deploy), so both the wallet/account path and the embedded-session path
- * trigger them identically.
+ * Shared post-registration side effect (bank deploy), so both the
+ * wallet/account path and the embedded-session path trigger it identically.
  */
 async function onMerchantRegistered(params: {
     merchantId: string;
     frakBankLinked: boolean;
-    isPlatformAdmin: boolean;
-    takeads?: {
-        takeadsMerchantId: number;
-        trackingLink: string;
-    };
 }): Promise<void> {
-    const { merchantId, frakBankLinked, isPlatformAdmin, takeads } = params;
+    const { merchantId, frakBankLinked } = params;
     const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-    // Link the merchant to its affiliate brand (platform admin only) so
-    // share-link generation + conversion ingestion can resolve it.
-    // Non-fatal: the merchant is already created, so a link failure must not
-    // strand it behind a 409-on-retry — we log and move on.
-    if (isPlatformAdmin && takeads) {
-        const externalId = String(takeads.takeadsMerchantId);
-        try {
-            await AffiliateContext.services.affiliateLink.registerBrand({
-                merchantId,
-                externalId,
-                trackingLink: takeads.trackingLink,
-            });
-        } catch (error) {
-            log.error(
-                { merchantId, externalId, error: msgOf(error) },
-                "Failed to link affiliate brand during registration"
-            );
-        }
-    }
 
     // Frak-bank merchants reuse the shared bank; everyone else gets a
     // dedicated per-merchant bank.

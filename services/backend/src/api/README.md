@@ -17,7 +17,6 @@ the pre-BFF paths onto the routers below.
 | `/user/identity` | `user/identity/` — `ensure`, `install-code`, `merge` | SDK, wallet |
 | `/user/wallet` | `user/wallet/` — `auth`, `balance`, `rewards`, `referral`, `notifications`, `merge`, `pairings` | wallet app |
 | `/user/merchant` | `user/merchant/` — resolve, estimated-rewards, explorer | SDK |
-| `/user/affiliate` | `user/affiliate/` | SDK |
 | `/business/auth` | `business/auth/` — login, `2fa`, `link`, `shopify`, `invite` | business dashboard |
 | `/business/merchant` | `business/merchant/` — registration, campaigns, billing, admins, bank, media, webhooks, transfer | business dashboard |
 | `/business/notifications`, `/business/funding` | `business/` | business dashboard |

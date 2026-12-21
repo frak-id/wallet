@@ -12,7 +12,6 @@ function merchant(
         domain: `${id}.example`,
         explorerConfig: null,
         activeCampaignCount: 0,
-        integration: "native",
         popularity: 0,
         views: 0,
         recent: null,

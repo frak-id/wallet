@@ -1,6 +1,5 @@
 import { describe, expect, test } from "@/tests/vitest-fixtures";
 import {
-    affiliateReportQueryKey,
     campaignConfigQueryKey,
     campaignDetailsQueryKey,
     campaignQueryKey,
@@ -60,9 +59,6 @@ describe("campaign query keys", () => {
             null,
             null,
         ]);
-        expect(
-            affiliateReportQueryKey("m1", false, undefined, undefined)
-        ).toEqual(["campaigns", "affiliate-report", "m1", "live", null, null]);
         expect(campaignQueryKey()).toEqual(["campaign"]);
         expect(campaignDetailsQueryKey("m1", "c1", false)).toEqual([
             "campaign",

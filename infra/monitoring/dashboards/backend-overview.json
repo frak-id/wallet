@@ -945,47 +945,6 @@
         },
         {
             "datasource": { "type": "prometheus", "uid": "${datasource}" },
-            "description": "Age of the affiliate ingestion watermark. Large / growing = ingestion falling behind or stuck.",
-            "fieldConfig": {
-                "defaults": {
-                    "color": { "mode": "thresholds" },
-                    "unit": "s",
-                    "thresholds": {
-                        "mode": "absolute",
-                        "steps": [
-                            { "color": "green", "value": null },
-                            { "color": "yellow", "value": 7200 },
-                            { "color": "red", "value": 21600 }
-                        ]
-                    }
-                },
-                "overrides": []
-            },
-            "gridPos": { "h": 7, "w": 6, "x": 0, "y": 56 },
-            "id": 19,
-            "options": {
-                "colorMode": "background",
-                "graphMode": "area",
-                "reduceOptions": { "calcs": ["lastNotNull"] },
-                "textMode": "auto"
-            },
-            "pluginVersion": "10.0.0",
-            "targets": [
-                {
-                    "datasource": {
-                        "type": "prometheus",
-                        "uid": "${datasource}"
-                    },
-                    "expr": "max(affiliate_ingestion_watermark_lag_seconds)",
-                    "legendFormat": "lag",
-                    "refId": "A"
-                }
-            ],
-            "title": "Affiliate ingestion watermark lag",
-            "type": "stat"
-        },
-        {
-            "datasource": { "type": "prometheus", "uid": "${datasource}" },
             "description": "Webhook handler errors — returned to e-commerce platforms as HTTP 200 'ko:' so they don't retry-storm, therefore invisible to status-code metrics.",
             "fieldConfig": {
                 "defaults": {
@@ -1000,7 +959,7 @@
                 },
                 "overrides": []
             },
-            "gridPos": { "h": 7, "w": 9, "x": 6, "y": 56 },
+            "gridPos": { "h": 7, "w": 12, "x": 0, "y": 56 },
             "id": 20,
             "options": {
                 "legend": {
@@ -1039,7 +998,7 @@
                 },
                 "overrides": []
             },
-            "gridPos": { "h": 7, "w": 9, "x": 15, "y": 56 },
+            "gridPos": { "h": 7, "w": 12, "x": 12, "y": 56 },
             "id": 21,
             "options": {
                 "legend": {
