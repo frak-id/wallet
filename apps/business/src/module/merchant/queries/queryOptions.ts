@@ -1,6 +1,7 @@
 import type {
     AffiliateBrandInfo,
     AllowedPackageId,
+    MerchantDetailResponse,
 } from "@frak-labs/backend-elysia/api/schemas";
 import { queryOptions } from "@tanstack/react-query";
 import type { Address } from "viem";
@@ -31,6 +32,7 @@ export type MerchantData = {
         description?: string;
     } | null;
     explorerEnabledAt: string | null;
+    explorerHiddenAt: string | null;
     verifiedAt: string | null;
     createdAt: string | null;
     role: MerchantRole;
@@ -38,6 +40,8 @@ export type MerchantData = {
     allowedPackageIds: AllowedPackageId[];
     isAffiliate?: boolean;
     affiliate?: AffiliateBrandInfo | null;
+    subscriptionProvider?: MerchantDetailResponse["subscriptionProvider"];
+    subscriptionStatus?: MerchantDetailResponse["subscriptionStatus"];
 };
 
 function getMerchantMockData(merchantId: string): MerchantData {
@@ -82,12 +86,15 @@ export const merchantQueryOptions = (merchantId: string, isDemoMode: boolean) =>
                 defaultRewardToken: data.defaultRewardToken,
                 explorerConfig: data.explorerConfig,
                 explorerEnabledAt: data.explorerEnabledAt,
+                explorerHiddenAt: data.explorerHiddenAt ?? null,
                 verifiedAt: data.verifiedAt,
                 createdAt: data.createdAt,
                 role: data.role,
                 allowedDomains: data.allowedDomains ?? [],
                 allowedPackageIds: data.allowedPackageIds ?? [],
                 affiliate: data.affiliate ?? null,
+                subscriptionProvider: data.subscriptionProvider ?? null,
+                subscriptionStatus: data.subscriptionStatus ?? null,
             };
         },
         staleTime: isDemoMode ? Number.POSITIVE_INFINITY : 5 * 60 * 1000,

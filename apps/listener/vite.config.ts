@@ -72,6 +72,7 @@ const LAZY_CHUNK_NAMES = [
     "ccip",
     "secp256k1",
     "lazy-shared",
+    "sharing-breakdown",
     "ui-vendor",
     "radix-collection",
     "ui-runtime",
@@ -585,6 +586,17 @@ export default defineConfig(async () => {
                                 // Default minShareCount on purpose: forcing 1
                                 // also hoists Modal-only markdown into this
                                 // chunk, which the sharing page loads.
+                            },
+                            // Above `lazy-shared`, whose `sharing` match would
+                            // put the FAQ's lazy breakdown back on the sharing
+                            // page's boot path. Not recursive: its imports
+                            // (sharing styles, formatters) belong to that page.
+                            {
+                                name: "sharing-breakdown",
+                                test: /wallet-shared[\\/]src[\\/]sharing[\\/]component[\\/]SharingPage[\\/]RewardBreakdown\./,
+                                priority: 26,
+                                minShareCount: 1,
+                                includeDependenciesRecursively: false,
                             },
                             {
                                 name: "lazy-shared",

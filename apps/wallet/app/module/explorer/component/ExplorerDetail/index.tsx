@@ -38,7 +38,7 @@ import { useToolbarTitleReveal } from "../../hook/useToolbarTitleReveal";
 import { useRewardOffer } from "../../rewardOffer";
 import { RewardOfferLines } from "../RewardOfferLines";
 import { CampaignInfoSection } from "./CampaignInfoSection";
-import { ExplorerDetailFooter } from "./Footer";
+import { ExplorerDetailFooter, webFooterButtonCount } from "./Footer";
 import * as styles from "./index.css";
 import {
     isCreateStepDisabled,
@@ -114,12 +114,16 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
     });
 
     const brandLinkUrl = useMemo(() => {
-        const url = new URL(`https://${merchant.domain}`);
-        url.searchParams.set("utm_source", "frak");
-        url.searchParams.set("utm_medium", "explorer");
-        url.searchParams.set("utm_campaign", merchant.id);
-        if (mergeToken) url.searchParams.set("fmt", mergeToken);
-        return url.toString();
+        try {
+            const url = new URL(`https://${merchant.domain}`);
+            url.searchParams.set("utm_source", "frak");
+            url.searchParams.set("utm_medium", "explorer");
+            url.searchParams.set("utm_campaign", merchant.id);
+            if (mergeToken) url.searchParams.set("fmt", mergeToken);
+            return url.toString();
+        } catch {
+            return undefined;
+        }
     }, [merchant.domain, merchant.id, mergeToken]);
 
     // Affiliate merchants attribute conversions through a per-user tracking
@@ -203,7 +207,10 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
 
     // Before the campaign starts, a purchase earns nothing.
     const shop =
-        view?.status === "live" && offer.purchase && !isAffiliate
+        view?.status === "live" &&
+        offer.purchase &&
+        !isAffiliate &&
+        brandLinkUrl
             ? {
                   href: brandLinkUrl,
                   label: t("explorer.detail.shop", { name: merchant.name }),
@@ -215,9 +222,9 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
             : undefined;
     const bodyClassName = nativeChrome
         ? styles.bodyContentNativeFooter
-        : shop
-          ? styles.bodyContentShopFooter
-          : styles.bodyContent;
+        : styles.bodyContentWebFooter[
+              webFooterButtonCount(!!shop, affiliateNeedsLink)
+          ];
 
     const handlePrimaryAction = resolvePrimaryShareAction(
         canShare,
@@ -313,21 +320,25 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                 <Spread align="top" space="m">
                     <div className={styles.brandInfo}>
                         <Text as="h1" variant="heading1" ref={brandTitleRef}>
-                            <ExternalLink
-                                href={brandLinkUrl}
-                                className={styles.brandLink}
-                            >
-                                {nameHead}
-                                <span className={styles.brandLinkTail}>
-                                    {nameTail}{" "}
-                                    <span className={styles.brandLinkIcon}>
-                                        <ExternalLinkIcon
-                                            width={14}
-                                            height={14}
-                                        />
+                            {brandLinkUrl ? (
+                                <ExternalLink
+                                    href={brandLinkUrl}
+                                    className={styles.brandLink}
+                                >
+                                    {nameHead}
+                                    <span className={styles.brandLinkTail}>
+                                        {nameTail}{" "}
+                                        <span className={styles.brandLinkIcon}>
+                                            <ExternalLinkIcon
+                                                width={14}
+                                                height={14}
+                                            />
+                                        </span>
                                     </span>
-                                </span>
-                            </ExternalLink>
+                                </ExternalLink>
+                            ) : (
+                                displayName
+                            )}
                         </Text>
                         <RewardOfferLines offer={offer} size="body" />
                     </div>

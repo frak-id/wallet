@@ -1,8 +1,12 @@
 import { getClientIdAsync } from "../config/clientId";
 import { getWalletUrl } from "../config/environment";
 import { sdkConfigStore } from "../config/sdkConfigStore";
+import type { InteractionTypeKey } from "../constants/interactionTypes";
 import { compactUuid } from "../identity/compactId";
 import { signProof } from "../identity/sign";
+import { parseInteractionTypeKey } from "../rewards/interactionKey";
+import { parseRewardKind } from "../rewards/rewardKind";
+import type { RewardKind } from "../types";
 
 /**
  * Build the wallet install URL (`/i`) for a merchant, carrying this page's own
@@ -13,14 +17,20 @@ import { signProof } from "../identity/sign";
  *
  * @param params.merchantId - Merchant to attribute the install to; defaults to `sdkConfigStore.resolveMerchantId()`
  * @param params.checkoutToken - Order token; the mint accepts it without a proof
+ * @param params.rewardKind - Reward kind the calling surface advertised, so the install page shows the same reward
+ * @param params.targetInteraction - Interaction the calling surface picked its reward for, for the same reason
  * @returns The install URL, or `undefined` when no merchant id resolves
  */
 export async function getInstallUrl({
     merchantId: explicitMerchantId,
     checkoutToken,
+    rewardKind,
+    targetInteraction,
 }: {
     merchantId?: string;
     checkoutToken?: string;
+    rewardKind?: RewardKind;
+    targetInteraction?: InteractionTypeKey;
 } = {}): Promise<string | undefined> {
     const merchantId =
         explicitMerchantId ?? (await sdkConfigStore.resolveMerchantId());
@@ -33,7 +43,13 @@ export async function getInstallUrl({
     const tokenParam = checkoutToken
         ? `&checkoutToken=${encodeURIComponent(checkoutToken)}`
         : "";
-    const base = `${walletUrl}/i?m=${merchantParam}`;
+    const kind = parseRewardKind(rewardKind);
+    const kindParam = kind ? `&rewardKind=${encodeURIComponent(kind)}` : "";
+    const interaction = parseInteractionTypeKey(targetInteraction);
+    const interactionParam = interaction
+        ? `&interaction=${encodeURIComponent(interaction)}`
+        : "";
+    const base = `${walletUrl}/i?m=${merchantParam}${kindParam}${interactionParam}`;
 
     const anonymousId = await getClientIdAsync().catch(() => undefined);
     if (!anonymousId) return `${base}${tokenParam}`;

@@ -1,9 +1,6 @@
 import { t } from "@backend-utils";
 import { Elysia, status } from "elysia";
-import {
-    ExplorerConfigSchema,
-    MerchantContext,
-} from "../../../domain/merchant";
+import { ExplorerConfigSchema } from "../../../domain/merchant";
 import { OrchestrationContext } from "../../../orchestration";
 import { MerchantIdParamSchema } from "../../schemas";
 import { businessSessionContext } from "../middleware/session";
@@ -15,21 +12,10 @@ export const merchantExplorerRoutes = new Elysia({
     .put(
         "",
         async ({ params: { merchantId }, body }) => {
-            const updated =
-                await MerchantContext.repositories.merchant.updateExplorer(
-                    merchantId,
-                    {
-                        config: body.config,
-                        enabled: body.enabled,
-                    }
-                );
-
-            OrchestrationContext.orchestrators.explorer.invalidateCache();
-            // The resolved SDK config carries the Explorer image as the ambassador photo default.
-            if (updated) {
-                MerchantContext.services.resolve.invalidateForMerchant(updated);
-            }
-
+            await OrchestrationContext.orchestrators.explorer.updateExplorer(
+                merchantId,
+                { config: body.config, enabled: body.enabled }
+            );
             return status(204);
         },
         {

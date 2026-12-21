@@ -201,10 +201,10 @@ jobs:
       - name: "🔎 Read the SDK version sdk.frak.id serves"
         id: served
         run: |
-          shim=$(curl -fsS --retry 3 "https://sdk.frak.id/components.js?ts=$(date +%s)")
-          version=$(printf '%s\n' "$shim" | sed -nE 's#^import\("https://cdn\.jsdelivr\.net/npm/@frak-labs/components@([^"/]+)/cdn/loader\.js"\);$#\1#p')
+          loader=$(curl -fsS --retry 3 "https://sdk.frak.id/loader.js?ts=$(date +%s)")
+          version=$(printf '%s\n' "$loader" | sed -nE 's#^export \* from "https://cdn\.jsdelivr\.net/npm/@frak-labs/components@([^"/]+)/cdn/loader\.js";$#\1#p')
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Cannot read the served version from sdk.frak.id/components.js: $shim"
+            echo "::error::Cannot read the served version from sdk.frak.id/loader.js: $loader"
             exit 1
           fi
           echo "Served SDK version: $version"

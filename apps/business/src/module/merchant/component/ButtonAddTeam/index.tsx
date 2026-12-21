@@ -17,7 +17,7 @@ import { Text } from "@frak-labs/design-system/components/Text";
 import { type PropsWithChildren, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Address, isAddress } from "viem";
-import { extractAuthErrorMessage } from "@/module/auth/utils/authError";
+import { authErrorMessage } from "@/module/auth/utils/authError";
 import { DiscardChangesDialog } from "@/module/common/component/DiscardChangesDialog";
 import { SheetCloseToolbar } from "@/module/common/component/SheetCloseToolbar";
 import { useDiscardGuard } from "@/module/common/hook/useDiscardGuard";
@@ -25,6 +25,10 @@ import { useAdminMutation } from "@/module/merchant/hook/useAdminMutation";
 import * as styles from "./add-team-sheet.css";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const ADD_ADMIN_CODE_KEYS = {
+    EMAIL_UNVERIFIED: "merchantEdit.team.add.emailUnverified",
+} as const;
 
 export function ButtonAddTeam({
     merchantId,
@@ -209,9 +213,11 @@ export function ButtonAddTeam({
                                 )}
                                 {isError && (
                                     <Text variant="caption" color="error">
-                                        {extractAuthErrorMessage(
+                                        {authErrorMessage(
                                             error,
-                                            t("merchantEdit.team.add.error")
+                                            t,
+                                            t("merchantEdit.team.add.error"),
+                                            ADD_ADMIN_CODE_KEYS
                                         )}
                                     </Text>
                                 )}

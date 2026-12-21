@@ -14,7 +14,7 @@ const CurrencySchema = t.String();
 
 const EconomicValueSchema = t.Object({
     currency: CurrencySchema,
-    /** Total reward spend on this campaign, denominated in `currency`. */
+    /** Reward spend earned on this campaign in `currency`; reserved plan steps are not spend yet. */
     spend: t.Number(),
     /** Distinct purchase interactions attributed to this campaign. */
     conversions: t.Number(),
@@ -26,8 +26,8 @@ const EconomicValueSchema = t.Object({
      * triggered any reward on this campaign. Deduped across
      * multi-recipient rewards so a single basket counts once.
      *
-     * This is the numerator of `efficiency.roi` and pairs with `spend`
-     * to give the full "what we spent vs what we drove" picture.
+     * Counted renewals of a subscription campaign's plans are added.
+     * This is the numerator of `efficiency.roi` and pairs with `spend`.
      */
     attributedGMV: t.Number(),
     /**
@@ -124,7 +124,10 @@ const TopAmbassadorSchema = t.Object({
 
 const EfficiencySchema = t.Object({
     currency: CurrencySchema,
-    /** `revenue / spend`. `0` when spend is zero. */
+    /**
+     * `attributedGMV / spend`: checkouts plus counted renewals over earned spend. `0` when spend is zero.
+     * Renewals count while the campaign's plan is live, up to its last row's expiry: approximate once its steps are released.
+     */
     roi: t.Number(),
     /** `spend / ambassadorStats.total`. `0` when there are no ambassadors. */
     avgReward: t.Number(),
@@ -134,12 +137,26 @@ const EfficiencySchema = t.Object({
     topPerformerWallet: t.Hex(),
 });
 
+/** Present on a subscription campaign only; amounts are in `currency`. */
+const SubscriptionStatsSchema = t.Object({
+    currency: CurrencySchema,
+    /** Plans with at least one step still to be paid. */
+    livePlans: t.Number(),
+    /** Steps paid out, counted once whichever side they went to. */
+    stepsPaid: t.Number(),
+    /** Held for steps not earned yet, expired and cancelled steps excluded; not part of `spend`. */
+    reserved: t.Number(),
+    /** Earned steps, paid out or on their way to the recipients; equals `spend`. */
+    paid: t.Number(),
+});
+
 export const CampaignDetailsResponseSchema = t.Object({
     economicValue: EconomicValueSchema,
     cpaBreakdown: CpaBreakdownSchema,
     ambassadorStats: AmbassadorStatsSchema,
     topAmbassadors: t.Array(TopAmbassadorSchema),
     efficiency: EfficiencySchema,
+    subscription: t.Optional(SubscriptionStatsSchema),
 });
 
 export type CampaignDetailsResponse = Static<

@@ -14,11 +14,10 @@ function getHeaderValue(
  * How many entries at the *right* end of `x-forwarded-for` to skip before
  * reaching the real client IP.
  *
- * Topology: internet -> GCP L4 LoadBalancer (passthrough, doesn't touch
- * headers) -> ingress-nginx (appends the peer IP it sees) -> this pod. A
- * single trusted hop, hence the default of `1`. No Cloudflare/vendor edge
- * sits in front, so vendor headers (`cf-connecting-ip`, `true-client-ip`,
- * `fastly-client-ip`, ...) are attacker-controlled here and must not be trusted.
+ * Topology: internet -> GCP L4 passthrough LB (`externalTrafficPolicy: Local`)
+ * -> Envoy Gateway (`numTrustedHops: 0`, appends the peer IP) -> this pod: one
+ * trusted hop. No vendor edge sits in front, so `cf-connecting-ip`,
+ * `true-client-ip`, ... are attacker-controlled here and must not be trusted.
  */
 function getTrustedProxyHops(): number {
     const raw = Number.parseInt(
@@ -73,7 +72,12 @@ export function getClientIp({
     } | null;
     remoteAddress?: string;
 }): string | null {
-    const forwardedFor = getHeaderValue(headers, "x-forwarded-for");
+    // A route's `headers` schema strips undeclared headers from Elysia's
+    // `ctx.headers`, x-forwarded-for included: read the raw request first.
+    const forwardedFor = getHeaderValue(
+        request?.headers ?? headers,
+        "x-forwarded-for"
+    );
     if (forwardedFor) {
         const ip = extractFromForwardedFor(forwardedFor);
         if (ip) return ip;
@@ -91,4 +95,48 @@ export function getClientIp({
     }
 
     return null;
+}
+
+/** `ipRateLimitKey` of the request's client IP, or `null` when none resolves. */
+export function clientIpRateLimitKey(
+    args: Parameters<typeof getClientIp>[0]
+): string | null {
+    const ip = getClientIp(args);
+    return ip ? ipRateLimitKey(ip) : null;
+}
+
+/**
+ * Rate-limit key for a client IP: an IPv4 address as is, an IPv6 address by
+ * its /64 (one client typically owns a whole /64).
+ */
+export function ipRateLimitKey(ip: string): string {
+    const host = ip.split("%")[0].toLowerCase();
+    const mappedIpv4 = host.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+    if (mappedIpv4) return `ip:${mappedIpv4[1]}`;
+    if (!host.includes(":")) return `ip:${host}`;
+
+    const toGroups = (part: string) =>
+        part
+            ? part
+                  .split(":")
+                  .flatMap((g) => (g.includes(".") ? ["0", "0"] : [g]))
+            : [];
+    const [head = "", tail] = host.split("::");
+    const headGroups = toGroups(head);
+    const tailGroups = toGroups(tail ?? "");
+    const groups =
+        tail === undefined
+            ? headGroups
+            : [
+                  ...headGroups,
+                  ...Array<string>(
+                      Math.max(0, 8 - headGroups.length - tailGroups.length)
+                  ).fill("0"),
+                  ...tailGroups,
+              ];
+    const prefix = groups
+        .slice(0, 4)
+        .map((g) => Number.parseInt(g, 16).toString(16))
+        .join(":");
+    return `ip6:${prefix}::/64`;
 }

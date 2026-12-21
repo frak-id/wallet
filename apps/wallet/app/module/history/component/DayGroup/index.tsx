@@ -30,9 +30,7 @@ export function HistoryDayGroup<T extends { id: string }>({
                 <Text as="h2" variant="bodySmall" color="secondary">
                     {day}
                 </Text>
-                {dayTotals?.[day] != null && (
-                    <DayTotal amount={dayTotals[day]} />
-                )}
+                <DayTotal amount={dayTotals?.[day]} />
             </Inline>
             <Card padding="none">
                 {items.map((item) => (
@@ -43,8 +41,9 @@ export function HistoryDayGroup<T extends { id: string }>({
     ));
 }
 
-function DayTotal({ amount }: { amount: number }) {
+function DayTotal({ amount }: { amount: number | undefined }) {
     const { i18n } = useTranslation();
+    if (!amount) return null;
     return (
         <Text variant="caption" color="secondary">
             +{formatCurrency(amount, "EUR", i18n.language)}

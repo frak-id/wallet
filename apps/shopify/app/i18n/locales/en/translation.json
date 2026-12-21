@@ -26,6 +26,7 @@
             "general": "General",
             "pixel": "Order tracking",
             "webhook": "Order updates",
+            "subscriptions": "Subscriptions (Recharge)",
             "theme": "Theme"
         },
         "home": "Home"
@@ -240,6 +241,46 @@
             }
         }
     },
+    "subscriptions": {
+        "description": "Connect Recharge so Frak can recognize subscription orders and reward subscribers as they keep paying. The token needs the read_orders and read_subscriptions scopes. This is optional.",
+        "unavailable": "We could not load the subscription status. Refresh the page in a few seconds. If it keeps failing, email hello@frak-labs.com.",
+        "noMerchant": "Your store is not connected to Frak yet. Finish step 1 of the setup guide above, then come back to connect Recharge.",
+        "connected": "{{provider}} is connected.",
+        "connectedTokenRejected": "{{provider}} is connected but its token was rejected.",
+        "providers": {
+            "recharge": "Recharge"
+        },
+        "fields": {
+            "token": "Recharge API token",
+            "tokenDetails": "Create it in Recharge under “Tools & apps” > “API tokens”, with the read_orders and read_subscriptions scopes. Frak stores it encrypted and never shows it again."
+        },
+        "actions": {
+            "connect": "Connect",
+            "reconnect": "Reconnect",
+            "disconnect": "Disconnect"
+        },
+        "disconnectModal": {
+            "heading": "Disconnect Recharge?",
+            "body": "Frak will stop recognizing subscription orders, so renewals no longer count toward rewards until you reconnect. If you reconnect within 7 days, the orders received in between are still counted.",
+            "cancel": "Cancel"
+        },
+        "messages": {
+            "connected": "Recharge connected",
+            "disconnected": "Recharge disconnected"
+        },
+        "lastError": {
+            "heading": "Your Recharge connection is not working. Paste a new token.",
+            "body": "Recharge rejected the token. Subscription orders are not recognized until you paste a valid token. Orders from the last 7 days will be counted once your token works again.",
+            "bodyAt": "Recharge rejected the token on {{date}} (UTC). Subscription orders are not recognized until you paste a valid token. Orders from the last 7 days will be counted once your token works again."
+        },
+        "errors": {
+            "invalidToken": "Recharge rejected this token. Check that it is correct and has the read_orders and read_subscriptions scopes.",
+            "webhookMissing": "Set up order tracking in “Order updates” first, then connect again.",
+            "unavailable": "Recharge could not be reached. Try again in a few seconds.",
+            "failed": "We could not connect Recharge. Try again. If it keeps failing, email hello@frak-labs.com.",
+            "disconnect": "We could not disconnect Recharge. Try again. If it keeps failing, email hello@frak-labs.com."
+        }
+    },
     "theme": {
         "title": "Theme",
         "connected": "Frak is on in your theme",
@@ -326,6 +367,9 @@
             "referrer": "Ambassador",
             "referee": "Referred customer",
             "tiered": "Varies by order total",
+            "subscription": "Subscription",
+            "step": "reward {{from}}",
+            "steps": "rewards {{from}} to {{to}}",
             "viewDetails": "View details",
             "statusDraft": "Draft",
             "statusActive": "Active",
@@ -542,12 +586,17 @@
         },
         "upload": {
             "dropzoneLabel": "Upload image",
+            "addFiles": "Add files",
+            "acceptedFormats": "PNG, JPEG, WebP, SVG or GIF",
             "restrictions": {
                 "logo": "At least 128×128 px. The longer side can be at most twice the shorter side. Max 4 MB.",
                 "hero": "At least 800×450 px. Landscape: the width is 1.33 to 2 times the height. Max 4 MB."
             },
             "failed": "We could not upload the image. Check the size and shape listed under the field, then try again.",
             "failedLarge": "We could not upload the image. It may be too large, or your connection was interrupted. Try again.",
+            "unsafeSvg": "We can't use this SVG. Export it as a plain SVG, without embedded fonts or links, or upload a PNG instead.",
+            "duplicateImage": "You already uploaded this image. Upload a different one.",
+            "invalidMimeType": "This file type is not accepted. Use a PNG, JPEG, WebP, SVG or GIF image.",
             "validation": {
                 "unsupportedType": "{{fileName}} is not a supported image format. Use PNG, JPEG, WebP, SVG or GIF.",
                 "tooLarge": "{{fileName}} is {{size}} MB. The limit is {{max}} MB."
@@ -588,6 +637,7 @@
             "enabledHint": "Make your store easy to find in the Frak app.",
             "previewDisabledLabel": "Not shown",
             "previewDisabledHint": "Turn on the switch to show your store",
+            "hiddenByFrak": "Frak has hidden your store from the Frak app. Your settings are kept and apply again once Frak shows it. <support>Contact us</support>.",
             "logoLabel": "Logo",
             "heroLabel": "Cover image",
             "heroExtrasLabel": "More cover images",

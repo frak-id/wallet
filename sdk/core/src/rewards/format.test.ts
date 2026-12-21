@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Currency, EstimatedReward } from "../types";
+import {
+    formatAmountParts,
+    percentAmountParts,
+} from "../utils/format/formatAmountParts";
 import goldenRewards from "./fixtures/golden-rewards.json";
 import {
     applyRewardPlaceholder,
     formatEstimatedReward,
     formatEstimatedRewardParts,
     formatRewardOrHide,
+    printsAsZeroMoney,
 } from "./format";
 
 /**
@@ -335,6 +340,22 @@ describe("formatRewardOrHide", () => {
                 ],
             })
         ).toBe("12 %");
+    });
+});
+
+describe("printsAsZeroMoney", () => {
+    it("reports money parts that round to no cents and no unit", () => {
+        expect(printsAsZeroMoney(formatAmountParts(0.004, "eur"))).toBe(true);
+        expect(printsAsZeroMoney(formatAmountParts(0, "usd"))).toBe(true);
+    });
+
+    it("reports money parts that print at least a cent as not zero", () => {
+        expect(printsAsZeroMoney(formatAmountParts(0.005, "eur"))).toBe(false);
+        expect(printsAsZeroMoney(formatAmountParts(10, "eur"))).toBe(false);
+    });
+
+    it("reports a percentage as not zero money", () => {
+        expect(printsAsZeroMoney(percentAmountParts(20))).toBe(false);
     });
 });
 

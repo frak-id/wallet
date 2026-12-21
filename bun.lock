@@ -719,6 +719,7 @@
         "permissionless": "catalog:",
         "postgres": "^3.4.9",
         "posthog-node": "catalog:",
+        "saxes": "^6.0.0",
         "viem": "catalog:",
         "web-push": "^4.0.0",
       },
@@ -829,7 +830,7 @@
     "ox": "0.14.59",
     "permissionless": "^0.5.2",
     "posthog-node": "^6.2.1",
-    "preact": "^11.2.0",
+    "preact": "^11.3.0",
     "qr": "^0.7.0",
     "radash": "^12.1.1",
     "react": "^19.3.1",
@@ -2193,7 +2194,7 @@
 
     "buffer-from": ["buffer-from@1.1.2", "", {}, "sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="],
 
-    "bun-types": ["bun-types@1.4.4", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "bytes": ["bytes@3.1.2", "", {}, "sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg=="],
 
@@ -2909,7 +2910,7 @@
 
     "posthog-node": ["posthog-node@6.2.1", "", { "dependencies": { "@posthog/core": "^1.69.3" }, "peerDependencies": { "@opentelemetry/api": "^1.2.0", "@react-email/render": "^2.1.0", "rxjs": "^7.0.0" }, "optionalPeers": ["@opentelemetry/api", "@react-email/render", "rxjs"] }, "sha512-0DjMZjO+yARJLjtCJHwVxxRBIH/v3DTU2ae98KfuJnsswZxsh2m5FNuBgrCnw/UiHHG5owSJMrkbBCw19s3zdw=="],
 
-    "preact": ["preact@11.2.0", "", { "peerDependencies": { "preact-render-to-string": ">=6.7.0" }, "optionalPeers": ["preact-render-to-string"] }, "sha512-/HfHI/7N84e6GrWBJ3J280z3mLaRJiDcSvj/A+y/4AbLnND/1UlGHe1sR6oYuTGwId0nP7dqDU9OnLxMPZ7xBg=="],
+    "preact": ["preact@11.3.0", "", { "peerDependencies": { "preact-render-to-string": ">=6.7.0" }, "optionalPeers": ["preact-render-to-string"] }, "sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg=="],
 
     "preact-custom-element": ["preact-custom-element@4.6.0", "", { "peerDependencies": { "preact": ">= 10.25.0 || >=11.0.0-0" } }, "sha512-RhPMuFpEIsbpEwnF+MoRbddzX0y8AdLn1dSpJSbpc6Nx3aSAPXSW9t2xAqQyGfEH1sl/bcsi8Vf0XbvStUy/Ug=="],
 

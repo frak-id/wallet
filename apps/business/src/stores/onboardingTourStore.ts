@@ -33,10 +33,15 @@ export type TourKey = TourId | `${TourId}:${string}`;
 /** Choices made on the current page that add steps to its tour. */
 export type TourVariants = {
     /** Only the goals the wizard offers. */
-    goal?: Extract<CampaignGoal, "sales" | "traffic" | "registration">;
+    goal?: Extract<
+        CampaignGoal,
+        "sales" | "traffic" | "registration" | "subscription"
+    >;
     productsMode?: ProductScopeMode;
     rewardModel?: RewardModel;
     referralChain?: "enabled";
+    /** A saved plan the reward page cannot edit: it shows one banner instead of the fields. */
+    subscriptionPlan?: "unsupported";
 };
 
 export type WelcomeTourStatus = "pending" | "completed" | "dismissed";

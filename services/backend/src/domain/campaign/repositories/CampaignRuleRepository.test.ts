@@ -51,6 +51,8 @@ describe("hasRemainingBudget", () => {
 });
 
 describe("CampaignRuleRepository.restoreBudgetsBatch", () => {
+    const createdAt = new Date("2026-12-01T10:00:00Z");
+
     it("groups rewards by campaign and forwards a single restoreBudget call per campaign", async () => {
         const repo = new CampaignRuleRepository();
         const restoreSpy = vi
@@ -58,15 +60,20 @@ describe("CampaignRuleRepository.restoreBudgetsBatch", () => {
             .mockResolvedValue(undefined);
 
         const restored = await repo.restoreBudgetsBatch([
-            { campaignRuleId: "campaign-1", amount: "100" },
-            { campaignRuleId: "campaign-1", amount: "25.5" },
-            { campaignRuleId: "campaign-2", amount: "10" },
+            { campaignRuleId: "campaign-1", amount: "100", createdAt },
+            { campaignRuleId: "campaign-1", amount: "25.5", createdAt },
+            { campaignRuleId: "campaign-2", amount: "10", createdAt },
         ]);
 
         expect(restored).toEqual({ "campaign-1": 125.5, "campaign-2": 10 });
         expect(restoreSpy).toHaveBeenCalledTimes(2);
-        expect(restoreSpy).toHaveBeenCalledWith("campaign-1", 125.5);
-        expect(restoreSpy).toHaveBeenCalledWith("campaign-2", 10);
+        expect(restoreSpy).toHaveBeenCalledWith("campaign-1", [
+            { amount: 100, reservedAt: createdAt },
+            { amount: 25.5, reservedAt: createdAt },
+        ]);
+        expect(restoreSpy).toHaveBeenCalledWith("campaign-2", [
+            { amount: 10, reservedAt: createdAt },
+        ]);
     });
 
     it("ignores rewards without a campaignRuleId (legacy data)", async () => {
@@ -76,8 +83,8 @@ describe("CampaignRuleRepository.restoreBudgetsBatch", () => {
             .mockResolvedValue(undefined);
 
         const restored = await repo.restoreBudgetsBatch([
-            { campaignRuleId: null, amount: "999" },
-            { campaignRuleId: "campaign-1", amount: "1" },
+            { campaignRuleId: null, amount: "999", createdAt },
+            { campaignRuleId: "campaign-1", amount: "1", createdAt },
         ]);
 
         expect(restored).toEqual({ "campaign-1": 1 });
@@ -105,7 +112,9 @@ describe("processBudgetRestore", () => {
     it("subtracts the amount from a non-windowed budget", () => {
         const used: BudgetUsed = { total: { used: 250 } };
 
-        const result = processBudgetRestore(lifetimeBudget, used, 100);
+        const result = processBudgetRestore(lifetimeBudget, used, [
+            { amount: 100 },
+        ]);
 
         expect(result.total.used).toBe(150);
         expect(result.total.resetAt).toBeUndefined();
@@ -114,7 +123,9 @@ describe("processBudgetRestore", () => {
     it("never drives usage below zero", () => {
         const used: BudgetUsed = { total: { used: 40 } };
 
-        const result = processBudgetRestore(lifetimeBudget, used, 100);
+        const result = processBudgetRestore(lifetimeBudget, used, [
+            { amount: 100 },
+        ]);
 
         expect(result.total.used).toBe(0);
     });
@@ -126,7 +137,7 @@ describe("processBudgetRestore", () => {
         ];
         const used: BudgetUsed = { daily: { used: 200, resetAt } };
 
-        const result = processBudgetRestore(config, used, 50);
+        const result = processBudgetRestore(config, used, [{ amount: 50 }]);
 
         expect(result.daily.used).toBe(150);
         expect(result.daily.resetAt).toBe(resetAt);
@@ -139,7 +150,7 @@ describe("processBudgetRestore", () => {
         ];
         const used: BudgetUsed = { daily: { used: 30, resetAt: past } };
 
-        const result = processBudgetRestore(config, used, 100);
+        const result = processBudgetRestore(config, used, [{ amount: 100 }]);
 
         expect(result.daily.used).toBe(0);
         expect(result.daily.resetAt).toBeDefined();
@@ -148,8 +159,48 @@ describe("processBudgetRestore", () => {
         ).toBeGreaterThan(Date.now());
     });
 
+    describe("an amount reserved before the running window", () => {
+        const DAY_MS = 86_400_000;
+        const config: BudgetConfig = [
+            { label: "daily", durationInSeconds: 86_400, amount: 100 },
+        ];
+        const resetAt = new Date(Date.now() + DAY_MS / 2).toISOString();
+        const windowStart = Date.parse(resetAt) - DAY_MS;
+        const used: BudgetUsed = { daily: { used: 90, resetAt } };
+
+        it("is not taken back from the running window", () => {
+            const result = processBudgetRestore(config, used, [
+                { amount: 80, reservedAt: new Date(windowStart - 1) },
+            ]);
+
+            expect(result.daily).toEqual({ used: 90, resetAt });
+        });
+
+        it("leaves the amounts of the running window to be taken back", () => {
+            const result = processBudgetRestore(config, used, [
+                { amount: 80, reservedAt: new Date(windowStart - DAY_MS) },
+                { amount: 30, reservedAt: new Date(windowStart) },
+                { amount: 5 },
+            ]);
+
+            expect(result.daily.used).toBe(55);
+        });
+
+        it("is still taken back from a budget with no window", () => {
+            const result = processBudgetRestore(
+                lifetimeBudget,
+                { total: { used: 250 } },
+                [{ amount: 80, reservedAt: new Date(0) }]
+            );
+
+            expect(result.total.used).toBe(170);
+        });
+    });
+
     it("ignores budgets that have no recorded usage", () => {
-        const result = processBudgetRestore(lifetimeBudget, {}, 100);
+        const result = processBudgetRestore(lifetimeBudget, {}, [
+            { amount: 100 },
+        ]);
 
         expect(result.total).toBeUndefined();
     });
@@ -157,7 +208,7 @@ describe("processBudgetRestore", () => {
     it("does not mutate the input usage object", () => {
         const used: BudgetUsed = { total: { used: 250 } };
 
-        processBudgetRestore(lifetimeBudget, used, 100);
+        processBudgetRestore(lifetimeBudget, used, [{ amount: 100 }]);
 
         expect(used.total.used).toBe(250);
     });

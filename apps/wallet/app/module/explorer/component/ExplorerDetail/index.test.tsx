@@ -1,5 +1,5 @@
 import type { ExplorerMerchantItem } from "@frak-labs/backend-elysia/orchestration/schemas";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { enTranslate } from "@/tests/helpers/enTranslate";
 import { beforeEach, describe, expect, test } from "@/tests/vitest-fixtures";
@@ -16,6 +16,13 @@ const mocks = vi.hoisted(() => ({
 
 const liveView: CampaignView = {
     status: "live",
+    isPlan: false,
+    headlineUpTo: false,
+    headlineFrom: false,
+    headlinePercent: false,
+    refereePlanUpTo: false,
+    refereePlanFrom: false,
+    refereePlanPercent: false,
     isImmediate: true,
     hasProductScope: false,
 };
@@ -159,6 +166,25 @@ describe("ExplorerDetail", () => {
         expect(mocks.trackEvent).toHaveBeenCalledWith("explorer_shop_clicked", {
             merchant_id: "m1",
         });
+    });
+
+    test("a merchant with an unparseable domain shows its name as plain text, without link or buy button", () => {
+        mocks.offer = purchaseOffer;
+        render(
+            <ExplorerDetail
+                merchant={merchant({ domain: "" })}
+                onClose={vi.fn()}
+            />
+        );
+
+        const title = screen.getByRole("heading", { level: 1 });
+
+        expect(title.textContent).toBe("Brand");
+        expect(within(title).queryByRole("link")).toBeNull();
+        expect(buyLink()).toBeNull();
+        expect(
+            screen.getByRole("button", { name: "Share and earn" })
+        ).toBeVisible();
     });
 
     test("no buy link before the campaign starts", () => {

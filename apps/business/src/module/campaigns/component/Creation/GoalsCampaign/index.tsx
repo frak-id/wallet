@@ -10,13 +10,17 @@ import {
     BarChartIcon,
     CartIcon,
     CommunityIcon,
+    RefreshIcon,
 } from "@frak-labs/design-system/icons";
 import { useNavigate } from "@tanstack/react-router";
+import clsx from "clsx";
 import { useMemo } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import { useActiveMerchantId } from "@/module/common/hook/useActiveMerchantId";
+import { SubscriptionRejectedNotice } from "@/module/merchant/component/SubscriptionRejectedNotice";
+import { useMerchant } from "@/module/merchant/hook/useMerchant";
 import { useTourVariant } from "@/module/onboarding/useTourVariant";
 import {
     applyGoalTrigger,
@@ -39,6 +43,13 @@ const GOALS = [
         descKey: "campaigns.create.goals.options.sales.description",
     },
     {
+        id: "subscription",
+        icon: <RefreshIcon width={24} height={24} />,
+        titleKey: "campaigns.create.goals.options.subscription.title",
+        descKey: "campaigns.create.goals.options.subscription.description",
+        dataTour: "goal-subscription",
+    },
+    {
         id: "traffic",
         icon: <CommunityIcon width={24} height={24} />,
         titleKey: "campaigns.create.goals.options.traffic.title",
@@ -52,12 +63,76 @@ const GOALS = [
     },
 ] as const;
 
+/** Why a goal cannot be picked: still checking the connection, or no provider connected. */
+type GoalLock = "loading" | "notConnected";
+
+function GoalOption({
+    goal,
+    lock,
+}: {
+    goal: (typeof GOALS)[number];
+    lock: GoalLock | undefined;
+}) {
+    const { t } = useTranslation();
+    const hintId = `goal-${goal.id}-hint`;
+    const locked = lock !== undefined;
+    const hinted = lock === "notConnected";
+    const dimmed = locked ? styles.dimmed : undefined;
+    return (
+        <label
+            htmlFor={`goal-${goal.id}`}
+            data-tour={"dataTour" in goal ? goal.dataTour : undefined}
+            className={
+                locked ? `${styles.row} ${styles.rowLocked}` : styles.row
+            }
+        >
+            <span className={styles.left}>
+                <RadioGroupItem
+                    id={`goal-${goal.id}`}
+                    value={goal.id}
+                    size="l"
+                    disabled={locked}
+                    aria-describedby={hinted ? hintId : undefined}
+                />
+                <span className={clsx(styles.badge, dimmed)}>{goal.icon}</span>
+            </span>
+            <span className={styles.main}>
+                <span className={clsx(styles.textBlock, dimmed)}>
+                    <Text variant="body" weight="medium">
+                        {t(goal.titleKey)}
+                    </Text>
+                    <Text variant="bodySmall" color="secondary">
+                        {t(goal.descKey)}
+                    </Text>
+                </span>
+                {hinted && (
+                    <Text id={hintId} variant="bodySmall" color="action">
+                        {t(
+                            "campaigns.create.goals.options.subscription.notConnected"
+                        )}
+                    </Text>
+                )}
+            </span>
+        </label>
+    );
+}
+
 export function GoalsCampaign() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const merchantId = useActiveMerchantId();
     const draft = campaignStore((s) => s.draft);
     const saveCampaign = useSaveCampaign();
+    const { data: merchant } = useMerchant({ merchantId, fresh: true });
+    // Subscription orders are only resolved through a connected provider.
+    const connectionLoading = merchant === undefined;
+    const subscriptionLock: GoalLock | undefined = connectionLoading
+        ? "loading"
+        : merchant.subscriptionProvider
+          ? undefined
+          : "notConnected";
+    // A rejected token keeps the goal selectable: the campaign can be set up while the token is fixed.
+    const subscriptionRejected = merchant?.subscriptionStatus === "rejected";
 
     const form = useForm<CampaignDraft>({
         values: useMemo(() => ({ ...draft, merchantId }), [draft, merchantId]),
@@ -65,7 +140,10 @@ export function GoalsCampaign() {
     });
 
     const goal = useWatch({ control: form.control, name: "metadata.goal" });
-    useTourVariant("goal", GOALS.find((option) => option.id === goal)?.id);
+    // An already chosen goal stays selectable, but cannot move on before the connection is known.
+    const waitsForConnection = goal === "subscription" && connectionLoading;
+    const tourGoal = GOALS.find((option) => option.id === goal)?.id;
+    useTourVariant("goal", tourGoal);
 
     // The goal picks the trigger, and the trigger decides which later steps
     // and reward models exist — so it's resolved here, on save.
@@ -73,6 +151,7 @@ export function GoalsCampaign() {
         applyGoalTrigger({ ...values, merchantId }, values.metadata.goal);
 
     async function onSubmit(values: CampaignDraft) {
+        if (waitsForConnection) return;
         const saved = await saveCampaign.mutateAsync(withTrigger(values));
         navigate({
             to: "/m/$merchantId/campaigns/draft/$campaignId/territory",
@@ -88,9 +167,13 @@ export function GoalsCampaign() {
         <WizardStep
             stepKey="goals"
             formId={FORM_ID}
-            isValid={form.formState.isValid}
+            isValid={form.formState.isValid && !waitsForConnection}
             save={saveCampaign}
-            disabledReason={t("campaigns.create.goals.continueHint")}
+            disabledReason={t(
+                waitsForConnection
+                    ? "campaigns.create.goals.checkingConnection"
+                    : "campaigns.create.goals.continueHint"
+            )}
             onSaveDraft={handleSaveDraft}
             onClose={() => form.reset(draft)}
             hasUnsavedChanges={form.formState.isDirty}
@@ -101,6 +184,7 @@ export function GoalsCampaign() {
                         <InfoBanner>
                             {t("campaigns.create.goals.info")}
                         </InfoBanner>
+                        {subscriptionRejected && <SubscriptionRejectedNotice />}
                         <Controller
                             control={form.control}
                             name="metadata.goal"
@@ -117,44 +201,18 @@ export function GoalsCampaign() {
                                             onValueChange={field.onChange}
                                         >
                                             {GOALS.map((goal) => (
-                                                <label
+                                                <GoalOption
                                                     key={goal.id}
-                                                    htmlFor={`goal-${goal.id}`}
-                                                    className={styles.row}
-                                                >
-                                                    <span
-                                                        className={styles.left}
-                                                    >
-                                                        <RadioGroupItem
-                                                            id={`goal-${goal.id}`}
-                                                            value={goal.id}
-                                                            size="l"
-                                                        />
-                                                        <span
-                                                            className={
-                                                                styles.badge
-                                                            }
-                                                        >
-                                                            {goal.icon}
-                                                        </span>
-                                                    </span>
-                                                    <span
-                                                        className={styles.main}
-                                                    >
-                                                        <Text
-                                                            variant="body"
-                                                            weight="medium"
-                                                        >
-                                                            {t(goal.titleKey)}
-                                                        </Text>
-                                                        <Text
-                                                            variant="bodySmall"
-                                                            color="secondary"
-                                                        >
-                                                            {t(goal.descKey)}
-                                                        </Text>
-                                                    </span>
-                                                </label>
+                                                    goal={goal}
+                                                    lock={
+                                                        goal.id ===
+                                                            "subscription" &&
+                                                        draft.metadata.goal !==
+                                                            "subscription"
+                                                            ? subscriptionLock
+                                                            : undefined
+                                                    }
+                                                />
                                             ))}
                                         </RadioGroup>
                                         <FieldError>

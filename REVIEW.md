@@ -20,6 +20,9 @@ realistic case is major, even when the PR touches none of their code:
   (`apps/wallet/AGENTS.md`).
 - **The WordPress and PrestaShop plugins** in merchant stores: the merchant lookup and the order
   webhooks they call, and the error-as-body shapes they parse (`services/backend/AGENTS.md`).
+- **`window.__frakEarlyRequests`**: the pointer-served `components.js` writes it and whatever core
+  version the page loaded (possibly npm-pinned) reads it, so it is a cross-version contract. Change
+  its shape only compatibly: a mismatch must at worst cost a second request.
 
 ## Published surface
 

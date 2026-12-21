@@ -20,6 +20,7 @@ export type PageKey =
     | "internalBank"
     | "internalCashback"
     | "internalPromotions"
+    | "internalSdkActivity"
     | "internalLookup"
     | "internalSetupCode";
 

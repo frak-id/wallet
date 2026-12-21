@@ -70,3 +70,27 @@ export function extractStartDate(conditions: RuleConditions): Date | undefined {
     if (values.length === 0) return undefined;
     return new Date(Math.min(...values) * 1000);
 }
+
+function requiredConditions(nodes: readonly ConditionNode[]): RuleCondition[] {
+    return nodes.flatMap((node) => {
+        if (!("logic" in node)) return [node];
+        return node.logic === "all" ? requiredConditions(node.conditions) : [];
+    });
+}
+
+/**
+ * Whether a campaign's conditions rule subscription orders out, as the
+ * business app's "Exclude subscription orders" toggle writes them. Only
+ * AND-ed conditions count: an `any` or `none` group does not require it.
+ */
+export function excludesSubscriptionOrders(
+    conditions: RuleConditions
+): boolean {
+    const nodes = Array.isArray(conditions) ? conditions : [conditions];
+    return requiredConditions(nodes).some(
+        (condition) =>
+            condition.field === "purchase.isSubscription" &&
+            ((condition.operator === "neq" && condition.value === true) ||
+                (condition.operator === "eq" && condition.value === false))
+    );
+}

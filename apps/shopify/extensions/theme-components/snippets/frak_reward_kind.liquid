@@ -1,0 +1,25 @@
+{% comment %}
+  Prints the `reward-kind` attribute of a Frak web component, or nothing.
+  `override` is the block's setting. `auto` reads the product: every variant
+  needing a selling plan means subscription, no selling plan group at all
+  means one-time purchase, and a product offering both gets no attribute so
+  the best reward of every campaign shows. Only the two literals are printed.
+{% endcomment %}
+{%- liquid
+  assign reward_kind = override
+  if reward_kind == blank or reward_kind == 'auto'
+    assign reward_kind = ''
+    if product
+      if product.requires_selling_plan
+        assign reward_kind = 'subscription'
+      elsif product.selling_plan_groups.size == 0
+        assign reward_kind = 'purchase'
+      endif
+    endif
+  endif
+  if reward_kind == 'subscription'
+    echo 'reward-kind="subscription"'
+  elsif reward_kind == 'purchase'
+    echo 'reward-kind="purchase"'
+  endif
+-%}

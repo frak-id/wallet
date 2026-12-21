@@ -309,6 +309,44 @@ describe("mapI18nConfig", () => {
             );
         });
 
+        it("routes a reward placeholder to the worded phrase unless the text says up to or from", () => {
+            addCustomizedResources(mockI18n, "en", {
+                "sdk.modal.a": "Earn {{ estimatedReward }}",
+                "sdk.modal.b": "Earn up to {{ estimatedReward }}",
+                "sdk.modal.c": "Gagnez à partir de {{ estimatedReward }}",
+            });
+
+            expect(mockI18n.addResourceBundle).toHaveBeenCalledWith(
+                "en",
+                "customized",
+                {
+                    sdk: {
+                        modal: {
+                            a: "Earn {{ estimatedRewardPhrase }}",
+                            b: "Earn up to {{ estimatedReward }}",
+                            c: "Gagnez à partir de {{ estimatedReward }}",
+                        },
+                    },
+                },
+                true,
+                true
+            );
+        });
+
+        it("leaves an array value an array", () => {
+            addCustomizedResources(mockI18n, "en", {
+                "sdk.modal.list": ["a", "b"],
+            });
+
+            expect(mockI18n.addResourceBundle).toHaveBeenCalledWith(
+                "en",
+                "customized",
+                { sdk: { modal: { list: ["a", "b"] } } },
+                true,
+                true
+            );
+        });
+
         it("keeps the default subtree when an override would flatten it to a string", async () => {
             mockI18n.getResourceBundle.mockReturnValue({
                 sdk: {

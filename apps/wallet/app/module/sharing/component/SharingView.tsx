@@ -1,16 +1,18 @@
 import { IS_TAURI } from "@frak-labs/app-essentials/utils/platform";
+import type { RewardKind } from "@frak-labs/core-sdk";
 import { openExternalUrl } from "@frak-labs/wallet-shared/common/utils/openExternalUrl";
+import { wordRewardPlaceholders } from "@frak-labs/wallet-shared/common/utils/rewardPhrase";
 import {
     buildInstallUrl,
+    LazyToaster,
     SharingPage,
     type SharingT,
     useSharingIdentity,
     useSharingPageController,
 } from "@frak-labs/wallet-shared/sharing";
 import { sessionStore } from "@frak-labs/wallet-shared/stores/sessionStore";
-import { useMemo } from "react";
+import { Suspense, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Toaster } from "sonner";
 import { useStore } from "zustand";
 import { useMerchantResolvedConfig } from "@/module/common/hook/useMerchantResolvedConfig";
 import { isHostEmbedded } from "@/module/common/utils/hostEmbed";
@@ -30,6 +32,7 @@ export type SharingNavigation = {
         merchantId?: string;
         // No `clientId`: this page holds no keypair, so it never carries one.
         checkoutToken?: string;
+        rewardKind?: RewardKind;
         /** Absolute URL built by `buildInstallUrl`, for surfaces without a router. */
         installUrl: string;
     }) => void;
@@ -76,6 +79,8 @@ export function SharingView({
         appName,
         logoUrl,
         products,
+        rewardKind,
+        currency,
         checkoutToken,
         redirectUrl,
         embed,
@@ -146,8 +151,8 @@ export function SharingView({
             );
             if (typeof override !== "string") return liveT(key, options);
             return i18n.services.interpolator.interpolate(
-                override,
-                options ?? {},
+                wordRewardPlaceholders(override),
+                { estimatedRewardPhrase: options?.estimatedReward, ...options },
                 i18n.resolvedLanguage ?? i18n.language,
                 i18n.options.interpolation ?? {}
             );
@@ -164,9 +169,11 @@ export function SharingView({
         return buildInstallUrl({
             merchantId,
             checkoutToken,
+            rewardKind,
+            currency,
             allowCredentialless: true,
         });
-    }, [merchantId, checkoutToken]);
+    }, [merchantId, checkoutToken, rewardKind, currency]);
 
     const controller = useSharingPageController({
         merchantId,
@@ -174,6 +181,11 @@ export function SharingView({
         wallet: walletAddress,
         link,
         products,
+        // Same precedence as the SDK: the dashboard currency, then the host's.
+        rewardQuery: {
+            rewardKind,
+            currency: config?.sdkConfig?.currency ?? currency,
+        },
         merchant: {
             name: appName ?? config?.sdkConfig?.name ?? config?.name,
             logoUrl: logoUrl ?? config?.sdkConfig?.logoUrl ?? undefined,
@@ -230,6 +242,7 @@ export function SharingView({
                 navigation.toInstall({
                     merchantId,
                     checkoutToken,
+                    rewardKind,
                     installUrl,
                 });
             },
@@ -238,7 +251,9 @@ export function SharingView({
 
     return (
         <>
-            <Toaster position="top-center" />
+            <Suspense fallback={null}>
+                <LazyToaster position="top-center" />
+            </Suspense>
             <SharingPage {...controller} />
         </>
     );

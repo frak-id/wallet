@@ -204,6 +204,34 @@ function extractErrorMessage(error: unknown): string {
     return "Unknown error";
 }
 
+/** The backend refuses to publish or resume a subscription campaign while the merchant has no provider connected. */
+export const SUBSCRIPTION_PROVIDER_REQUIRED = "SUBSCRIPTION_PROVIDER_REQUIRED";
+
+export function subscriptionProviderRequiredError(): Error {
+    return new Error("Connect a subscription provider first", {
+        cause: SUBSCRIPTION_PROVIDER_REQUIRED,
+    });
+}
+
+function isProviderRequiredResponse(
+    error: { status: unknown; value: unknown } | null
+): boolean {
+    const value = error?.value;
+    return (
+        error?.status === 409 &&
+        typeof value === "object" &&
+        value !== null &&
+        "code" in value &&
+        value.code === SUBSCRIPTION_PROVIDER_REQUIRED
+    );
+}
+
+export function isSubscriptionProviderRequired(error: unknown): boolean {
+    return (
+        error instanceof Error && error.cause === SUBSCRIPTION_PROVIDER_REQUIRED
+    );
+}
+
 export async function publishCampaign({
     merchantId,
     campaignId,
@@ -216,6 +244,9 @@ export async function publishCampaign({
         .campaigns({ campaignId })
         .publish.post();
 
+    if (isProviderRequiredResponse(error)) {
+        throw subscriptionProviderRequiredError();
+    }
     if (error || !data) {
         throw new Error(
             `Failed to publish campaign: ${extractErrorMessage(error)}`
@@ -258,6 +289,9 @@ export async function resumeCampaign({
         .campaigns({ campaignId })
         .resume.post();
 
+    if (isProviderRequiredResponse(error)) {
+        throw subscriptionProviderRequiredError();
+    }
     if (error || !data) {
         throw new Error(
             `Failed to resume campaign: ${extractErrorMessage(error)}`

@@ -1,4 +1,4 @@
-import type { EstimatedReward } from "@frak-labs/core-sdk";
+import type { EstimatedReward, SubscriptionRewards } from "@frak-labs/core-sdk";
 import { isMatchedItemsBasis } from "@frak-labs/core-sdk/rewards";
 
 type TieredReward = Extract<EstimatedReward, { payoutType: "tiered" }>;
@@ -8,15 +8,27 @@ export type RewardCell =
     | { kind: "amount"; eur: number }
     | { kind: "percent"; percent: number; matchedItems: boolean };
 
+/** What a tier boundary counts: the basket, the eligible products' amount, or items. */
+export type TierAxis = "basket" | "eligible" | "quantity";
+
 export type RewardRange =
     | { kind: "every" }
     | { kind: "below"; max: number }
     | { kind: "between"; min: number; max: number }
-    | { kind: "from"; min: number };
+    | { kind: "from"; min: number }
+    /** Whole items, `last` included; no `last` means "or more". */
+    | { kind: "items"; min: number; last?: number };
 
 export type RewardTableRow = {
     range: RewardRange;
     cells: (RewardCell | undefined)[];
+};
+
+/** One table: the indexes of the rewards it shows, and its rows. */
+export type RewardTableSection = {
+    axis: TierAxis;
+    columns: number[];
+    rows: RewardTableRow[];
 };
 
 const isTiered = (reward: EstimatedReward): reward is TieredReward =>
@@ -51,21 +63,62 @@ function cellAt(
     return tier && tierCell(tier, isMatchedItemsBasis(reward));
 }
 
-function rangeOf(start: number, end: number | undefined): RewardRange {
+/** A reward without tiers goes with what its percentage is of; a fixed one, with the basket. */
+function axisOf(reward: EstimatedReward): TierAxis {
+    if (!isTiered(reward)) {
+        return isMatchedItemsBasis(reward) ? "eligible" : "basket";
+    }
+    switch (reward.tierField) {
+        case "purchase.matchedQuantity":
+            return "quantity";
+        case "purchase.matchedAmount":
+            return "eligible";
+        default:
+            return "basket";
+    }
+}
+
+/**
+ * The backend pays a tier up to its max included, unless the reward's next tier
+ * starts there and wins it: as whole items, each tier then ends before `max + 1`.
+ */
+function asWholeItems(reward: EstimatedReward): EstimatedReward {
+    if (!isTiered(reward)) return reward;
+    const starts = new Set(reward.tiers.map(({ minValue }) => minValue));
+    return {
+        ...reward,
+        tiers: reward.tiers.map((tier) =>
+            tier.maxValue == null || starts.has(tier.maxValue)
+                ? tier
+                : { ...tier, maxValue: tier.maxValue + 1 }
+        ),
+    };
+}
+
+function rangeOf(
+    axis: TierAxis,
+    start: number,
+    end: number | undefined
+): RewardRange {
+    if (start === 0 && end === undefined) return { kind: "every" };
+    if (axis === "quantity") {
+        return end === undefined
+            ? { kind: "items", min: start }
+            : { kind: "items", min: start, last: end - 1 };
+    }
     if (end === undefined) return { kind: "from", min: start };
     return start === 0
         ? { kind: "below", max: end }
         : { kind: "between", min: start, max: end };
 }
 
-/**
- * Lines up rewards that may bracket the basket differently into one table:
- * a row per span between every tier boundary at or above the minimum purchase.
- */
-export function buildRewardTable(
-    rewards: EstimatedReward[],
+/** A row per span between tier boundaries; a basket table starts at the minimum purchase. */
+function tierRows(
+    axis: TierAxis,
+    shown: EstimatedReward[],
     minPurchase: number | undefined
 ): RewardTableRow[] {
+    const rewards = axis === "quantity" ? shown.map(asWholeItems) : shown;
     const tiered = rewards.filter(isTiered);
     if (tiered.length === 0) {
         return [
@@ -75,7 +128,6 @@ export function buildRewardTable(
             },
         ];
     }
-
     // The minimum purchase is a basket amount: it only bounds tiers on the basket.
     const onBasket = tiered.every(
         (reward) => reward.tierField === "purchase.amount"
@@ -98,9 +150,48 @@ export function buildRewardTable(
         if (tiered.every((reward) => !cellAt(reward, start))) return [];
         return [
             {
-                range: rangeOf(start, breakpoints[index + 1]),
+                range: rangeOf(axis, start, breakpoints[index + 1]),
                 cells: rewards.map((reward) => cellAt(reward, start)),
             },
         ];
+    });
+}
+
+/** Lines up rewards into one table per thing their tiers count, so euros and item counts never share an axis. */
+export function buildRewardTables(
+    rewards: EstimatedReward[],
+    minPurchase: number | undefined
+): RewardTableSection[] {
+    const axes = [...new Set(rewards.map(axisOf))];
+    return axes.map((axis) => {
+        const columns = rewards.flatMap((reward, index) =>
+            axisOf(reward) === axis ? [index] : []
+        );
+        const shown = columns.map((index) => rewards[index]);
+        return { axis, columns, rows: tierRows(axis, shown, minPurchase) };
+    });
+}
+
+export type PlanAudience = "referrer" | "referee";
+
+export type PlanTableRow = {
+    from: number;
+    to: number;
+    cells: (RewardCell | undefined)[];
+};
+
+/** A row per plan step range that pays one of `audiences`; a plan step is never tiered. */
+export function buildPlanTable(
+    subscription: SubscriptionRewards,
+    audiences: PlanAudience[]
+): PlanTableRow[] {
+    return subscription.steps.flatMap(({ from, to, ...rewards }) => {
+        const cells = audiences.map((audience) => {
+            const reward = rewards[audience];
+            return reward && !isTiered(reward) ? flatCell(reward) : undefined;
+        });
+        return cells.some((cell) => cell !== undefined)
+            ? [{ from, to, cells }]
+            : [];
     });
 }

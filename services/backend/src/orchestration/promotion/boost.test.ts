@@ -134,6 +134,17 @@ describe("applyPromotionToItem", () => {
         expect(boosted.promotion?.regular).toEqual({ referee });
     });
 
+    it("leaves a subscription plan unboosted, since no boost pays its steps", () => {
+        const plan = {
+            ...item,
+            subscription: {
+                steps: [{ from: 1, to: 3, referrer, referee }],
+                stepBy: "cycle" as const,
+            },
+        };
+        expect(applyPromotionToItem(plan, promotion())).toBe(plan);
+    });
+
     it("leaves an item with no boosted side without a promotion", () => {
         expect(
             applyPromotionToItem(

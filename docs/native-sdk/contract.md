@@ -20,6 +20,7 @@ Native adds six additive params; absent, the page renders exactly as before.
 | `clientId` | required | trap 1 |
 | `products` | required for product shares | array of `SharingPageProduct` |
 | `link` | required | the URL being shared |
+| `rewardKind` | optional | `subscription` or `purchase`: keeps the advertised reward to that kind of order, and is forwarded to `/install`; native SDKs do not send it |
 | `appName`, `logoUrl` | recommended | |
 | `shareTitle` | optional | per-call OS-share override, `str` capped at 120 — trap 4 |
 | `shareText` | optional | as above, capped at 280, control chars stripped |
@@ -32,6 +33,7 @@ Native adds six additive params; absent, the page renders exactly as before.
 | `sdkv=` | recommended | SDK version, logged only — drives nothing, see §5 |
 | `preload=1` | pool only | fires `sharing_page_preloaded` instead of `sharing_page_viewed` |
 | `checkoutToken` | never sent by native | order-derived fallback — sent by the Shopify checkout extension and by `<frak-post-purchase>` on any platform |
+| `currency` | never sent by native | store currency: `eur`, `usd` or `gbp` in any case, anything else dropped; used only when the merchant set no dashboard currency. Sent by the Shopify checkout extension |
 | `redirectUrl` | unused in native mode | |
 
 Unknown params are dropped, not rejected, and a test pins it — an older page tolerates a newer SDK.
@@ -129,6 +131,8 @@ is absent. Under native the SDK owns the whole install step; the page has no sig
 - `extractSearchParams` forwards `p`; the proof resolves fragment first, then search param.
 - `/install` accepts `returnScheme` and `sid` through the same sanitiser as `/sharing`, so the
   install code can come back over the return channel.
+- `/install` accepts `currency` with the same rules as `/sharing` (§1.1), and both sharing pages
+  forward theirs on the install CTA. Native SDKs do not send it.
 - The install-code field is autofocused. **One-tap paste does not exist on any shipping iOS
   release** — the QuickType suggestion is the real mechanism.
 - **The SDK must never read the pasteboard.** Reading raises a banner and, since iOS 16, a
@@ -157,6 +161,7 @@ is absent. Under native the SDK owns the whole install step; the page has no sig
 
 - `?formatted=1` returns `best.formatted` from the same `selectBestReward` the web uses — one money
   source of truth.
+- `best` leaves out subscription plans unless `plans=1` is sent, which native SDKs never send.
 - `lang` is accepted by `resolve` but **not** by `estimated-rewards`; there, locale is
   currency-driven: `eur→fr-FR`, `usd→en-US`, `gbp→en-GB`.
 - **Rate limits.** `resolve` is 60/min. `estimated-rewards` declares 90/min but is charged to the

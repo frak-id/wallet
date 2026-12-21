@@ -29,6 +29,7 @@
   classname="button {{ button_class | escape }} {{ full_width_class | escape }} {{ custom_class | escape }}"
   {% if no_reward_text != blank %}no-reward-text="{{ no_reward_text | escape }}"{% endif %}
   {% if block.settings.target_interaction != blank %}target-interaction="{{ block.settings.target_interaction | escape }}"{% endif %}
+  {% render 'frak_reward_kind', product: product, override: block.settings.reward_kind %}
   {% if request.design_mode and block.settings.enable_preview %}preview="true"{% endif %}
 ></frak-button-share>
 
@@ -48,7 +49,7 @@
       "type": "text",
       "id": "text",
       "label": "Button text",
-      "info": "Leave blank to use the default text (for example \"Share and earn!\"). Add {REWARD} to show the estimated reward (for example \"Share and earn up to {REWARD}!\")."
+      "info": "Leave blank to use the default text (for example \"Share and earn!\"). Add {REWARD} to show the estimated reward (for example \"Share and earn {REWARD}!\"). A subscription reward already reads \"up to …\" or \"from …\", so do not write those words before {REWARD}."
     },
     {
       "type": "text",
@@ -102,6 +103,27 @@
       "id": "target_interaction",
       "label": "Reward type (advanced)",
       "info": "Leave blank unless a campaign uses a custom reward type (for example custom.customerMeeting)."
+    },
+    {
+      "type": "select",
+      "id": "reward_kind",
+      "label": "t:blocks.reward_kind.label",
+      "info": "t:blocks.reward_kind.info",
+      "options": [
+        {
+          "value": "auto",
+          "label": "t:blocks.reward_kind.options__auto.label"
+        },
+        {
+          "value": "subscription",
+          "label": "t:blocks.reward_kind.options__subscription.label"
+        },
+        {
+          "value": "purchase",
+          "label": "t:blocks.reward_kind.options__purchase.label"
+        }
+      ],
+      "default": "auto"
     },
     {
       "type": "color",

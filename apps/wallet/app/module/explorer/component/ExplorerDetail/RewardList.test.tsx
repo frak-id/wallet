@@ -23,22 +23,37 @@ function fixed(eur: number): EstimatedReward {
     return { payoutType: "fixed", amount: money(eur) };
 }
 
-function tiered(
-    tiers: [min: number, max: number | undefined, eur: number][]
+type Tier = [min: number, max: number | undefined, value: number];
+
+function tieredOn(
+    tierField: string,
+    tiers: Tier[],
+    unit: "eur" | "percent" = "eur"
 ): EstimatedReward {
     return {
         payoutType: "tiered",
-        tierField: "purchase.amount",
-        tiers: tiers.map(([minValue, maxValue, eur]) => ({
-            minValue,
-            maxValue,
-            amount: money(eur),
-        })),
+        tierField,
+        tiers: tiers.map(([minValue, maxValue, value]) =>
+            unit === "eur"
+                ? { minValue, maxValue, amount: money(value) }
+                : { minValue, maxValue, percent: value }
+        ),
     };
+}
+
+function tiered(tiers: Tier[]): EstimatedReward {
+    return tieredOn("purchase.amount", tiers);
 }
 
 const baseView: CampaignView = {
     status: "live",
+    isPlan: false,
+    headlineUpTo: false,
+    headlineFrom: false,
+    headlinePercent: false,
+    refereePlanUpTo: false,
+    refereePlanFrom: false,
+    refereePlanPercent: false,
     isImmediate: true,
     hasProductScope: false,
 };
@@ -291,5 +306,146 @@ describe("RewardList", () => {
                 "Earnings availability"
             ).parentElement?.parentElement?.querySelector("svg")
         ).toBeNull();
+    });
+});
+
+const QUANTITY = "purchase.matchedQuantity";
+
+function shareTables(referrer: EstimatedReward, referee: EstimatedReward) {
+    const { getByRole, getAllByRole } = renderList(
+        { ...baseView, referrer, referee },
+        { share: { amount: "5 €" } }
+    );
+    fireEvent.click(getByRole("button", { name: row("Referrals") }));
+    return getAllByRole("table", { hidden: true }).map((table) =>
+        within(table)
+            .getAllByRole("row", { hidden: true })
+            .map((tableRow) => tableRow.textContent)
+    );
+}
+
+describe("RewardList tier units", () => {
+    test("labels quantity tiers in items, not euros", () => {
+        expect(
+            shareTables(
+                tieredOn(QUANTITY, [
+                    [1, 3, 2],
+                    [3, undefined, 5],
+                ]),
+                tieredOn(QUANTITY, [
+                    [1, 3, 1],
+                    [3, undefined, 3],
+                ])
+            )
+        ).toEqual([
+            [
+                "Items your friend buysYouYour friend",
+                `1–2 items${formatAmount(2)}${formatAmount(1)}`,
+                `3 items or more${formatAmount(5)}${formatAmount(3)}`,
+            ],
+        ]);
+    });
+
+    test.for([
+        ["a gap before the next tier", 3, ["1–2 items", "3 items or more"]],
+        ["a touching tier one item up", 2, ["1 item", "2 items or more"]],
+    ] as const)("counts the items of a tier with %s", ([, next, labels]) => {
+        const reward = tieredOn(QUANTITY, [
+            [1, 2, 2],
+            [next, undefined, 5],
+        ]);
+        const [table] = shareTables(reward, fixed(1));
+
+        expect(table.slice(1)).toEqual([
+            `${labels[0]}${formatAmount(2)}`,
+            `${labels[1]}${formatAmount(5)}`,
+        ]);
+    });
+
+    test("gives rewards tiered on different fields one table each", () => {
+        expect(
+            shareTables(
+                tieredOn("purchase.amount", [
+                    [0, 50, 5],
+                    [50, undefined, 10],
+                ]),
+                tieredOn(QUANTITY, [
+                    [1, 3, 1],
+                    [3, undefined, 3],
+                ])
+            )
+        ).toEqual([
+            [
+                "Your friend's basketYou",
+                `Under ${formatAmount(50)}${formatAmount(5)}`,
+                `${formatAmount(50)} and above${formatAmount(10)}`,
+            ],
+            [
+                "Items your friend buysYour friend",
+                `1–2 items${formatAmount(1)}`,
+                `3 items or more${formatAmount(3)}`,
+            ],
+        ]);
+    });
+
+    test("heads eligible-product tiers with the products and keeps the cells short", () => {
+        const eligible = (low: number, high: number) =>
+            tieredOn(
+                "purchase.matchedAmount",
+                [
+                    [0, 100, low],
+                    [100, undefined, high],
+                ],
+                "percent"
+            );
+
+        expect(shareTables(eligible(10, 15), eligible(5, 8))).toEqual([
+            [
+                "Eligible productsYouYour friend",
+                `Under ${formatAmount(100)}10%5%`,
+                `${formatAmount(100)} and above15%8%`,
+            ],
+        ]);
+    });
+
+    test("keeps a reward without tiers on the basket, beside item or eligible-product tiers", () => {
+        const wholeBasket: EstimatedReward = {
+            payoutType: "percentage",
+            percent: 8,
+            percentOf: "purchase_amount",
+        };
+
+        expect(
+            shareTables(
+                tieredOn(
+                    "purchase.matchedAmount",
+                    [
+                        [0, 100, 10],
+                        [100, undefined, 15],
+                    ],
+                    "percent"
+                ),
+                wholeBasket
+            )
+        ).toEqual([
+            [
+                "Eligible productsYou",
+                `Under ${formatAmount(100)}10%`,
+                `${formatAmount(100)} and above15%`,
+            ],
+            ["Your friend's basketYour friend", "Every purchase8%"],
+        ]);
+    });
+
+    test("heads flat percentages of eligible products with the products too", () => {
+        const ofEligible = (percent: number): EstimatedReward => ({
+            payoutType: "percentage",
+            percent,
+            percentOf: "matched_items_amount",
+        });
+
+        expect(shareTables(ofEligible(10), ofEligible(5))).toEqual([
+            ["Eligible productsYouYour friend", "Every purchase10%5%"],
+        ]);
     });
 });

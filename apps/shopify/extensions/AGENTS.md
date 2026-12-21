@@ -12,7 +12,9 @@ extensions/
 │   │   ├── referral_button.liquid  # Share button web component
 │   │   ├── banner.liquid       # Referral banner web component
 │   │   └── ambassador.liquid   # Ambassador component for v1 `/pages/` pages (the current page is `proxy/ambassador.liquid`)
-│   ├── locales/                # en.default.json, fr.json
+│   ├── snippets/
+│   │   └── frak_reward_kind.liquid  # `reward-kind` attribute from the product's selling plans
+│   ├── locales/                # en.default.json, fr.json, plus en.default.schema.json, fr.schema.json (theme-editor labels)
 │   ├── assets/customizations.css
 │   └── shopify.extension.toml
 ├── checkout-post-purchase/     # Checkout UI extension (Preact/TSX)
@@ -37,6 +39,7 @@ Theme blocks (listener.liquid)
 
 referral_button.liquid / banner.liquid / ambassador.liquid
   → Renders <frak-button-share> / <frak-banner> / <frak-ambassador> web components
+  → The first two add `reward-kind` from the product (`frak_reward_kind` snippet): `requires_selling_plan` → subscription, no selling plan group → purchase, both → none; a block setting overrides it
   → ambassador.liquid has no settings on purpose: its copy and images will come from the business dashboard
 
 checkout-web-pixel

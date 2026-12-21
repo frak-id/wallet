@@ -23,7 +23,7 @@
   },
   "description": "Frak ecosystem packages",
   "license": "GNU GPL 3.0",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "private": true,
   "scripts": {
     "build:infra": "sst build --stage dev",
@@ -135,7 +135,7 @@
     "sonner": "^2.0.8",
     "canvas-confetti": "^1.9.4",
     "@types/canvas-confetti": "^1.9.0",
-    "preact": "^11.2.0",
+    "preact": "^11.3.0",
     "@preact/preset-vite": "^2.10.6",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/router-generator": "1.167.46",

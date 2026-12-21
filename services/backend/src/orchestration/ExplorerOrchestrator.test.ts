@@ -1,12 +1,20 @@
+import { log } from "@backend-infrastructure";
+import { pickFlatBasket } from "@frak-labs/core-sdk/rewards";
 import type { Address } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RewardDefinition } from "../domain/campaign/schemas";
+import type {
+    CampaignRuleDefinition,
+    RewardDefinition,
+} from "../domain/campaign/schemas";
+import type { MerchantRepository } from "../domain/merchant/repositories/MerchantRepository";
+import type { MerchantResolveService } from "../domain/merchant/services/MerchantResolveService";
 import type { PromotionSelect } from "../domain/promotion";
 import type { PricingRepository } from "../infrastructure/pricing/PricingRepository";
 import {
     ExplorerOrchestrator,
     explorerPromotion,
     maxRewardEurValue,
+    planEurValue,
 } from "./ExplorerOrchestrator";
 import type { PromotionOrchestrator } from "./promotion";
 
@@ -43,7 +51,9 @@ describe("ExplorerOrchestrator.getViewsByMerchant", () => {
     function makeOrchestrator() {
         return new ExplorerOrchestrator(
             {} as PricingRepository,
-            {} as PromotionOrchestrator
+            {} as PromotionOrchestrator,
+            {} as MerchantRepository,
+            {} as MerchantResolveService
         );
     }
 
@@ -198,5 +208,192 @@ describe("explorerPromotion", () => {
         expect(
             explorerPromotion(undefined, { boosted: 5, regular: 5 })
         ).toEqual({});
+    });
+});
+
+const token = "0x0000000000000000000000000000000000000001";
+const prices = new Map([[token, { eur: 2, usd: 2, gbp: 2 }]]);
+
+const rule = (
+    rewards: CampaignRuleDefinition["rewards"],
+    subscription: CampaignRuleDefinition["subscription"]
+): CampaignRuleDefinition => ({
+    trigger: "purchase",
+    conditions: [],
+    subscription,
+    rewards,
+});
+
+describe("planEurValue", () => {
+    it("adds every step of every range for the best-paid side", () => {
+        const value = planEurValue(
+            rule(
+                [
+                    {
+                        recipient: "referrer",
+                        type: "token",
+                        amountType: "fixed",
+                        amount: 10,
+                        cycles: { from: 1, to: 1 },
+                    },
+                    {
+                        recipient: "referrer",
+                        type: "token",
+                        amountType: "fixed",
+                        amount: 5,
+                        cycles: { from: 2, to: 5 },
+                    },
+                    {
+                        recipient: "referee",
+                        type: "token",
+                        amountType: "fixed",
+                        amount: 1,
+                        cycles: { from: 1, to: 5 },
+                    },
+                ],
+                { inactivityDays: 45 }
+            ),
+            token,
+            prices,
+            undefined
+        );
+
+        expect(value).toBe((10 + 5 * 4) * 2);
+    });
+
+    it("values the later steps of a percentage on the step amount of an amount plan, priced in euros", () => {
+        const value = planEurValue(
+            rule(
+                [
+                    {
+                        recipient: "referrer",
+                        type: "token",
+                        amountType: "percentage",
+                        percent: 10,
+                        percentOf: "purchase_amount",
+                        cycles: { from: 1, to: 3 },
+                    },
+                ],
+                { stepBy: "amount", stepAmount: 40 }
+            ),
+            token,
+            prices,
+            undefined
+        );
+
+        expect(value).toBeCloseTo(
+            0.1 * pickFlatBasket(undefined) + 2 * (0.1 * 40 * 2)
+        );
+    });
+});
+
+describe("ExplorerOrchestrator.setHidden", () => {
+    function setup(updated: { id: string; domain: string } | null) {
+        const merchants = {
+            setExplorerHidden: vi.fn().mockResolvedValue(updated),
+        };
+        const merchantResolve = { invalidateForMerchant: vi.fn() };
+        const orchestrator = new ExplorerOrchestrator(
+            {} as PricingRepository,
+            {} as PromotionOrchestrator,
+            merchants as never,
+            merchantResolve as never
+        );
+        const clear = vi.spyOn(orchestrator, "invalidateCache");
+        return { orchestrator, merchants, merchantResolve, clear };
+    }
+
+    it("writes the flag, then clears the explorer cache and the merchant's resolve cache", async () => {
+        const merchant = { id: "m-1", domain: "acme.com" };
+        const { orchestrator, merchants, merchantResolve, clear } =
+            setup(merchant);
+
+        await orchestrator.setHidden("m-1", true, "admin@frak.id");
+
+        expect(merchants.setExplorerHidden).toHaveBeenCalledWith("m-1", true);
+        expect(clear).toHaveBeenCalled();
+        expect(merchantResolve.invalidateForMerchant).toHaveBeenCalledWith(
+            merchant
+        );
+    });
+
+    it("logs who changed the visibility once the update succeeded", async () => {
+        const { orchestrator } = setup({ id: "m-1", domain: "acme.com" });
+        vi.mocked(log.info).mockClear();
+
+        await orchestrator.setHidden("m-1", true, "admin@frak.id");
+
+        expect(log.info).toHaveBeenCalledTimes(1);
+        expect(log.info).toHaveBeenCalledWith(
+            { merchantId: "m-1", hidden: true, actor: "admin@frak.id" },
+            "merchant explorer visibility changed by admin"
+        );
+    });
+
+    it("throws not found and clears nothing for an unknown merchant", async () => {
+        const { orchestrator, merchantResolve, clear } = setup(null);
+
+        await expect(
+            orchestrator.setHidden("unknown", true, "admin@frak.id")
+        ).rejects.toMatchObject({ status: 404 });
+
+        expect(clear).not.toHaveBeenCalled();
+        expect(merchantResolve.invalidateForMerchant).not.toHaveBeenCalled();
+    });
+
+    it("logs nothing for an unknown merchant", async () => {
+        const { orchestrator } = setup(null);
+        vi.mocked(log.info).mockClear();
+
+        await expect(
+            orchestrator.setHidden("unknown", true, "admin@frak.id")
+        ).rejects.toMatchObject({ status: 404 });
+
+        expect(log.info).not.toHaveBeenCalled();
+    });
+});
+
+describe("ExplorerOrchestrator.updateExplorer", () => {
+    function setup(updated: { id: string; domain: string } | null) {
+        const merchants = {
+            updateExplorer: vi.fn().mockResolvedValue(updated),
+        };
+        const merchantResolve = { invalidateForMerchant: vi.fn() };
+        const orchestrator = new ExplorerOrchestrator(
+            {} as PricingRepository,
+            {} as PromotionOrchestrator,
+            merchants as never,
+            merchantResolve as never
+        );
+        const clear = vi.spyOn(orchestrator, "invalidateCache");
+        return { orchestrator, merchants, merchantResolve, clear };
+    }
+
+    it("saves the change, then clears the explorer cache and the merchant's resolve cache", async () => {
+        const merchant = { id: "m-1", domain: "acme.com" };
+        const { orchestrator, merchants, merchantResolve, clear } =
+            setup(merchant);
+
+        const result = await orchestrator.updateExplorer("m-1", {
+            enabled: true,
+        });
+
+        expect(merchants.updateExplorer).toHaveBeenCalledWith("m-1", {
+            enabled: true,
+        });
+        expect(clear).toHaveBeenCalled();
+        expect(merchantResolve.invalidateForMerchant).toHaveBeenCalledWith(
+            merchant
+        );
+        expect(result).toBe(merchant);
+    });
+
+    it("leaves the resolve cache alone when no merchant was updated", async () => {
+        const { orchestrator, merchantResolve, clear } = setup(null);
+
+        await orchestrator.updateExplorer("unknown", { enabled: true });
+
+        expect(clear).toHaveBeenCalled();
+        expect(merchantResolve.invalidateForMerchant).not.toHaveBeenCalled();
     });
 });

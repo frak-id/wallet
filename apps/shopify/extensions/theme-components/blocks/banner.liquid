@@ -28,6 +28,7 @@
 <frak-banner
   classname="{{ custom_class | escape }}"
   {% if block.settings.interaction != 'default' and block.settings.interaction != blank %}interaction="{{ block.settings.interaction | escape }}"{% endif %}
+  {% render 'frak_reward_kind', product: product, override: block.settings.reward_kind %}
   {% if referral_title != blank %}referral-title="{{ referral_title | escape }}"{% endif %}
   {% if referral_description != blank %}referral-description="{{ referral_description | escape }}"{% endif %}
   {% if referral_cta != blank %}referral-cta="{{ referral_cta | escape }}"{% endif %}
@@ -186,6 +187,27 @@
         }
       ],
       "default": "default"
+    },
+    {
+      "type": "select",
+      "id": "reward_kind",
+      "label": "t:blocks.reward_kind.label",
+      "info": "t:blocks.reward_kind.info",
+      "options": [
+        {
+          "value": "auto",
+          "label": "t:blocks.reward_kind.options__auto.label"
+        },
+        {
+          "value": "subscription",
+          "label": "t:blocks.reward_kind.options__subscription.label"
+        },
+        {
+          "value": "purchase",
+          "label": "t:blocks.reward_kind.options__purchase.label"
+        }
+      ],
+      "default": "auto"
     },
     {
       "type": "select",

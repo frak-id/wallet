@@ -109,6 +109,8 @@ export {
     MerchantCampaignParamSchema,
     type MerchantIdParam,
     MerchantIdParamSchema,
+    MerchantWebhookParamSchema,
+    UuidSchema,
 } from "./commonApiSchemas";
 export {
     type SendEmailVerificationBody,
@@ -151,4 +153,7 @@ export {
     SaveRecoveryBlobBodySchema,
     SaveRecoveryResponseSchema,
 } from "./recoverySchemas";
-export { WebhookStatusResponseSchema } from "./webhookStatusSchemas";
+export {
+    SubscriptionStatusResponseSchema,
+    WebhookStatusResponseSchema,
+} from "./webhookStatusSchemas";

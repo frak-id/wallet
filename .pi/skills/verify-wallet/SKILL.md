@@ -121,4 +121,5 @@ Isolation: concurrent `flow` runs are fine (free ports, separate browsers, separ
 
 - `scripts/verify-wallet.sh` — the harness above. `verify-wallet.sh --help` prints usage.
 - `scripts/drive.mjs` — Playwright driver started by `flow`; do not call it directly (it needs the env the harness sets).
+- `scripts/bundle-auth.sh <outfile>` — bundles the e2e suite's passkey mock and `AuthPage` for node; `--real-dev` calls it, and so does `verify-referral-e2e`.
 - `flows/*.mjs` — tested flows, run with `verify-wallet.sh flow <surface> .pi/skills/verify-wallet/flows/<name>.mjs`.

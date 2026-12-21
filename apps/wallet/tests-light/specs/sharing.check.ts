@@ -6,6 +6,10 @@ import {
     merchantResolveFixture,
     mockDefaultApiRoutes,
     mockNoReward,
+    mockPlanFloorReward,
+    mockPlanReward,
+    PLAN_FLOOR_EUR,
+    PLAN_REWARD_EUR,
     REFERRER_REWARD_EUR,
 } from "../mocks/api";
 import { RETURN_SCHEME, recordHostResults } from "../mocks/nativeHost";
@@ -287,6 +291,8 @@ test.describe("Sharing page — host bridge", () => {
         await expect
             .poll(() => page.evaluate(() => navigator.clipboard.readText()))
             .toContain("fCtx=");
+        // The toaster is a lazy chunk: this is what proves it still mounts.
+        await expect(page.getByText(/link copied|lien copié/i)).toBeVisible();
 
         await context.close();
     });
@@ -401,6 +407,81 @@ test.describe("Sharing page — locale", () => {
             await expect(page.getByText(TAGLINE[other])).toHaveCount(0);
 
             await shoot(page, `sharing-locale-${lng}.png`);
+        });
+    }
+});
+
+test.describe("Sharing page — subscription plan", () => {
+    const COPY = {
+        en: {
+            tagline: new RegExp(`Earn up to ${PLAN_REWARD_EUR}\\s?€`),
+            spread: "spread over the subscription!",
+            everyPurchase: "on every purchase!",
+            calculation: "How is my reward calculated?",
+            renewals: "Payments 2 to 5",
+        },
+        fr: {
+            tagline: new RegExp(`Gagnez jusqu'à ${PLAN_REWARD_EUR}\\s?€`),
+            spread: "répartis sur la durée de l'abonnement !",
+            everyPurchase: "à chaque achat réalisé !",
+            calculation: "Comment est calculée ma récompense ?",
+            renewals: "Paiements 2 à 5",
+        },
+    } as const;
+
+    for (const lng of ["en", "fr"] as const) {
+        test(`words the headline as a ceiling in ${lng}`, async ({ page }) => {
+            await page.setViewportSize(VIEWPORTS.iphone);
+            await mockPlanReward(page);
+            await open(page, sharingUrl({ lng }));
+            await page.getByRole("dialog").waitFor({ state: "visible" });
+
+            const tagline = page.getByText(COPY[lng].tagline);
+            await expect(tagline).toBeVisible();
+            await expect(tagline).toContainText(COPY[lng].spread);
+            await expect(tagline).not.toContainText(COPY[lng].everyPurchase);
+        });
+
+        test(`loads the plan breakdown when its question opens in ${lng}`, async ({
+            page,
+        }) => {
+            await page.setViewportSize(VIEWPORTS.iphone);
+            await mockPlanReward(page);
+            await open(page, sharingUrl({ lng }));
+            await expect(page.getByText(COPY[lng].tagline)).toBeVisible();
+
+            await page
+                .getByText(COPY[lng].calculation, { exact: true })
+                .click();
+            await expect(
+                page.getByText(COPY[lng].renewals, { exact: true })
+            ).toBeVisible();
+        });
+    }
+});
+
+test.describe("Sharing page — subscription plan with no ceiling", () => {
+    const COPY = {
+        en: {
+            tagline: new RegExp(`Earn from ${PLAN_FLOOR_EUR}\\s?€`),
+            spread: "spread over the subscription!",
+        },
+        fr: {
+            tagline: new RegExp(`Gagnez à partir de ${PLAN_FLOOR_EUR}\\s?€`),
+            spread: "répartis sur la durée de l'abonnement !",
+        },
+    } as const;
+
+    for (const lng of ["en", "fr"] as const) {
+        test(`words the headline as a floor in ${lng}`, async ({ page }) => {
+            await page.setViewportSize(VIEWPORTS.iphone);
+            await mockPlanFloorReward(page);
+            await open(page, sharingUrl({ lng }));
+            await page.getByRole("dialog").waitFor({ state: "visible" });
+
+            const tagline = page.getByText(COPY[lng].tagline);
+            await expect(tagline).toBeVisible();
+            await expect(tagline).toContainText(COPY[lng].spread);
         });
     }
 });

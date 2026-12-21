@@ -257,6 +257,109 @@ describe("PurchaseRepository", () => {
         });
     });
 
+    describe("upsertWithItems — orderedAt", () => {
+        it("only fills a stored orderedAt that is still null", async () => {
+            const orderedAt = new Date("2026-11-20T09:00:00Z");
+
+            await new PurchaseRepository().upsertWithItems({
+                purchase: { ...basePurchase, orderedAt },
+                items: [],
+            });
+
+            const rendered = render(upsertSet().orderedAt);
+            expect(rendered.sql).toBe(
+                'coalesce("purchases"."ordered_at", $1::timestamptz)'
+            );
+            expect(rendered.params).toEqual([orderedAt.toISOString()]);
+        });
+
+        it("leaves the stored orderedAt untouched when the delivery carries none", async () => {
+            await new PurchaseRepository().upsertWithItems({
+                purchase: basePurchase,
+                items: [],
+            });
+
+            expect("orderedAt" in upsertSet()).toBe(false);
+        });
+
+        it("returns the stored orderedAt", async () => {
+            const orderedAt = new Date("2026-11-19T09:00:00Z");
+            mockPurchaseReturning.mockResolvedValue([
+                { purchaseId: "purchase-1", orderedAt },
+            ]);
+
+            const result = await new PurchaseRepository().upsertWithItems({
+                purchase: {
+                    ...basePurchase,
+                    orderedAt: new Date("2026-11-20T09:00:00Z"),
+                },
+                items: [],
+            });
+
+            expect(result.orderedAt).toBe(orderedAt);
+        });
+    });
+
+    describe("upsertWithItems — subscription redelivery", () => {
+        const pending = {
+            state: "pending" as const,
+            attempts: 0,
+            nextAttemptAt: null,
+        };
+
+        async function subscriptionSet(
+            candidate: "selling_plan" | "possible_renewal"
+        ) {
+            await new PurchaseRepository().upsertWithItems({
+                purchase: {
+                    ...basePurchase,
+                    subscription: { ...pending, candidate },
+                },
+                items: [],
+            });
+            return render(upsertSet().subscription);
+        }
+
+        it("raises only the candidate of a pending row to a possible renewal, keeping attempts and nextAttemptAt", async () => {
+            const rendered = await subscriptionSet("possible_renewal");
+
+            expect(rendered.sql).toBe(
+                `case when "purchases"."subscription"->>'state' = 'pending' then jsonb_set("purchases"."subscription", '{candidate}', '"possible_renewal"') else coalesce("purchases"."subscription", $1::jsonb) end`
+            );
+        });
+
+        it("keeps a resolved or unresolved row as stored when a strong signal arrives", async () => {
+            const rendered = await subscriptionSet("possible_renewal");
+
+            expect(rendered.sql).toMatch(
+                /else coalesce\("purchases"\."subscription", \$1::jsonb\) end$/
+            );
+            expect(rendered.params).toEqual([
+                JSON.stringify({ ...pending, candidate: "possible_renewal" }),
+            ]);
+        });
+
+        it("never lowers a stored candidate on a weak redelivery", async () => {
+            const rendered = await subscriptionSet("selling_plan");
+
+            expect(rendered.sql).toBe(
+                'coalesce("purchases"."subscription", $1::jsonb)'
+            );
+            expect(rendered.params).toEqual([
+                JSON.stringify({ ...pending, candidate: "selling_plan" }),
+            ]);
+        });
+
+        it("leaves the stored subscription untouched when the delivery carries none", async () => {
+            await new PurchaseRepository().upsertWithItems({
+                purchase: basePurchase,
+                items: [],
+            });
+
+            expect("subscription" in upsertSet()).toBe(false);
+        });
+    });
+
     describe("upsertWithItems — items", () => {
         it("passes sku through into the inserted item values", async () => {
             const repository = new PurchaseRepository();

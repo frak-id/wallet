@@ -14,6 +14,15 @@ const AIRTABLE_FIELD_MAPPING: Record<string, string> = {
     channels: "Acquisition Channels",
 };
 
+/** Airtable string literals honour backslash escapes, so the backslash must be escaped before the quote. */
+function toAirtableStringLiteral(value: string): string {
+    return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+}
+
+export function emailMatchFormula(email: string): string {
+    return `LOWER({Email}) = ${toAirtableStringLiteral(email.toLowerCase())}`;
+}
+
 export function mapToAirtableFields(
     data: AirtableRequestBody
 ): Record<string, unknown> {

@@ -194,6 +194,9 @@ export class PurchaseLinkingOrchestrator {
             identityGroupId: finalIdentityGroupId,
             merchantId,
             cancelled: isCancelled,
+            subscription: purchase.subscription,
+            createdAt: purchase.createdAt ?? undefined,
+            orderedAt: purchase.orderedAt,
         });
 
         if (interactionLogId) {

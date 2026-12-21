@@ -103,6 +103,11 @@ const CURRENCY_GLYPHS: Record<string, string> = {
     usd: "$",
 };
 
+/** The display glyph of a preferred-currency code (€ / £ / $). */
+export function currencyToGlyph(currency: Currency): string {
+    return CURRENCY_GLYPHS[currency] ?? currency.toUpperCase();
+}
+
 /**
  * Resolve a reward-token address to its display glyph (€ / £ / $). Falls back
  * to € for an unknown/undefined token (e.g. a merchant default from another

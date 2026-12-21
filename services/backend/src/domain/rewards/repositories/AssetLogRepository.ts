@@ -1,4 +1,5 @@
 import {
+    type AnyColumn,
     and,
     desc,
     eq,
@@ -10,10 +11,12 @@ import {
     isNull,
     lt,
     lte,
+    notExists,
     or,
     type SQL,
     sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Address, Hex } from "viem";
 import {
     db,
@@ -28,9 +31,10 @@ import {
     type AssetLogSelect,
     assetLogsTable,
     interactionLogsTable,
+    unearnedPlanStep,
 } from "../db/schema";
 import type { MerchantRewardRow } from "../rewardSummary";
-import { LIVE_ASSET_STATUSES } from "../schemas";
+import { LIVE_ASSET_STATUSES, PLAN_ROW_STATUSES } from "../schemas";
 import type {
     AssetStatus,
     CancellationReason,
@@ -39,6 +43,41 @@ import type {
 } from "../types";
 
 const DEFAULT_EXPIRATION_DAYS = 90;
+
+const rivalStepOne = alias(assetLogsTable, "rival_step_one");
+
+const liveRank = (status: AnyColumn) =>
+    sql`(CASE WHEN ${inArray(status, LIVE_ASSET_STATUSES)} THEN 1 ELSE 0 END)`;
+
+// A subscription plan is one reward as far as the per-user caps go; a re-armed
+// step 1 counts once, through its live row, else its latest.
+const firstStepOnly = () =>
+    and(
+        sql`(${assetLogsTable.planStep} IS NULL OR ${assetLogsTable.planStep} = 1)`,
+        notExists(
+            db
+                .select({ id: rivalStepOne.id })
+                .from(rivalStepOne)
+                .where(
+                    and(
+                        eq(rivalStepOne.planStep, 1),
+                        eq(
+                            rivalStepOne.interactionLogId,
+                            assetLogsTable.interactionLogId
+                        ),
+                        eq(
+                            rivalStepOne.campaignRuleId,
+                            assetLogsTable.campaignRuleId
+                        ),
+                        eq(
+                            rivalStepOne.recipientType,
+                            assetLogsTable.recipientType
+                        ),
+                        sql`(${liveRank(rivalStepOne.status)}, ${rivalStepOne.createdAt}, ${rivalStepOne.id}) > (${liveRank(assetLogsTable.status)}, ${assetLogsTable.createdAt}, ${assetLogsTable.id})`
+                    )
+                )
+        )
+    );
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
@@ -99,6 +138,8 @@ export type TerminatedReward = {
     campaignRuleId: string | null;
     promotionId: string | null;
     amount: string;
+    /** When its campaign budget was reserved. */
+    createdAt: Date;
 };
 
 export class AssetLogRepository {
@@ -157,6 +198,7 @@ export class AssetLogRepository {
                 ),
                 availableAt,
                 heldAt: p.held ? new Date() : undefined,
+                planStep: p.planStep,
             };
         });
     }
@@ -459,28 +501,39 @@ export class AssetLogRepository {
     /**
      * Release held rewards. Each stays unpaid until its `availableAt` (if
      * later) and payable for at least `graceMs` after that. A reward already
-     * past its expiry stays expired.
+     * past its expiry stays expired. `planCycleId` records the paid cycle a
+     * plan step is released for.
      */
     async releaseHeld(
-        items: { id: string; availableAt: Date | null }[],
-        graceMs: number
+        items: {
+            id: string;
+            availableAt: Date | null;
+            planCycleId?: string;
+        }[],
+        graceMs: number,
+        runner: PgRunner = db
     ): Promise<string[]> {
         if (items.length === 0) return [];
 
         const now = new Date();
         const rows = JSON.stringify(
-            items.map(({ id, availableAt }) => ({ id, ready_at: availableAt }))
+            items.map(({ id, availableAt, planCycleId }) => ({
+                id,
+                ready_at: availableAt,
+                cycle_id: planCycleId ?? null,
+            }))
         );
         const opensAt = sql`GREATEST(${assetLogsTable.availableAt}, v.ready_at)`;
-        const results = await db
+        const results = await runner
             .update(assetLogsTable)
             .set({
                 releasedAt: now,
+                planCycleId: sql`v.cycle_id`,
                 availableAt: opensAt,
                 expiresAt: sql`GREATEST(${assetLogsTable.expiresAt}, GREATEST(${opensAt}, ${now.toISOString()}::timestamp) + ${graceMs} * interval '1 millisecond')`,
             })
             .from(
-                sql`jsonb_to_recordset(${rows}::jsonb) AS v(id uuid, ready_at timestamp)`
+                sql`jsonb_to_recordset(${rows}::jsonb) AS v(id uuid, ready_at timestamp, cycle_id uuid)`
             )
             .where(
                 and(
@@ -500,12 +553,15 @@ export class AssetLogRepository {
     }
 
     /** Hold released rewards again, as long as they are not being paid. */
-    async reholdReleased(ids: string[]): Promise<number> {
+    async reholdReleased(
+        ids: string[],
+        runner: PgRunner = db
+    ): Promise<number> {
         if (ids.length === 0) return 0;
 
-        const results = await db
+        const results = await runner
             .update(assetLogsTable)
-            .set({ releasedAt: null, heldAt: new Date() })
+            .set({ releasedAt: null, planCycleId: null, heldAt: new Date() })
             .where(
                 and(
                     inArray(assetLogsTable.id, ids),
@@ -572,6 +628,7 @@ export class AssetLogRepository {
                 campaignRuleId: assetLogsTable.campaignRuleId,
                 promotionId: assetLogsTable.promotionId,
                 amount: assetLogsTable.amount,
+                createdAt: assetLogsTable.createdAt,
             });
 
         return rows;
@@ -719,7 +776,13 @@ export class AssetLogRepository {
      * NULL `campaignRuleId` carry no budget to restore and are ignored by
      * `restoreBudgetsBatch`. Single SQL round-trip; no find-then-update race.
      */
-    async expirePendingPastDeadline(): Promise<TerminatedReward[]> {
+    async expirePendingPastDeadline(): Promise<
+        (TerminatedReward & {
+            identityGroupId: string;
+            planStep: number | null;
+            releasedAt: Date | null;
+        })[]
+    > {
         const now = new Date();
         return db
             .update(assetLogsTable)
@@ -744,13 +807,50 @@ export class AssetLogRepository {
                 campaignRuleId: assetLogsTable.campaignRuleId,
                 promotionId: assetLogsTable.promotionId,
                 amount: assetLogsTable.amount,
+                createdAt: assetLogsTable.createdAt,
+                identityGroupId: assetLogsTable.identityGroupId,
+                planStep: assetLogsTable.planStep,
+                releasedAt: assetLogsTable.releasedAt,
             });
     }
 
+    /**
+     * One entry per reward, a subscription plan counting once: its first step
+     * stands for it, the rest come from {@link findPlanSteps}.
+     */
     async findDetailedByIdentityGroup(
         identityGroupId: string,
         options?: { limit?: number; offset?: number }
     ): Promise<DetailedAssetLog[]> {
+        return this.selectDetailed(
+            and(
+                eq(assetLogsTable.identityGroupId, identityGroupId),
+                eq(assetLogsTable.assetType, "token"),
+                isNotNull(assetLogsTable.tokenAddress),
+                firstStepOnly()
+            )
+        )
+            .orderBy(desc(assetLogsTable.createdAt))
+            .limit(options?.limit ?? 500)
+            .offset(options?.offset ?? 0);
+    }
+
+    /** Every step after the first of the plans the given first steps open. */
+    async findPlanSteps(
+        identityGroupId: string,
+        interactionLogIds: string[]
+    ): Promise<DetailedAssetLog[]> {
+        if (interactionLogIds.length === 0) return [];
+        return this.selectDetailed(
+            and(
+                eq(assetLogsTable.identityGroupId, identityGroupId),
+                inArray(assetLogsTable.interactionLogId, interactionLogIds),
+                gt(assetLogsTable.planStep, 1)
+            )
+        ).orderBy(assetLogsTable.planStep);
+    }
+
+    private selectDetailed(where: SQL | undefined) {
         return db
             .select({
                 id: assetLogsTable.id,
@@ -762,6 +862,9 @@ export class AssetLogRepository {
                 settledAt: assetLogsTable.settledAt,
                 availableAt: assetLogsTable.availableAt,
                 held: sql<boolean>`${assetLogsTable.heldAt} IS NOT NULL AND ${assetLogsTable.releasedAt} IS NULL`,
+                planStep: assetLogsTable.planStep,
+                campaignRuleId: assetLogsTable.campaignRuleId,
+                interactionLogId: assetLogsTable.interactionLogId,
                 cancellationReason: assetLogsTable.cancellationReason,
                 onchainTxHash: assetLogsTable.onchainTxHash,
                 interactionType: interactionLogsTable.type,
@@ -782,19 +885,10 @@ export class AssetLogRepository {
                 merchantsTable,
                 eq(assetLogsTable.merchantId, merchantsTable.id)
             )
-            .where(
-                and(
-                    eq(assetLogsTable.identityGroupId, identityGroupId),
-                    eq(assetLogsTable.assetType, "token"),
-                    isNotNull(assetLogsTable.tokenAddress)
-                )
-            )
-            .orderBy(desc(assetLogsTable.createdAt))
-            .limit(options?.limit ?? 500)
-            .offset(options?.offset ?? 0);
+            .where(where);
     }
 
-    /** Per-token totals of the group's live rewards not on-chain yet: locked, pending, being pushed or waiting on funding. */
+    /** Per-token totals of the group's live rewards not on-chain yet: locked, pending, being pushed or waiting on funding, upcoming plan steps included. */
     async sumUnpaidByIdentityGroup(
         identityGroupId: string
     ): Promise<Array<{ tokenAddress: Address; total: string }>> {
@@ -822,7 +916,7 @@ export class AssetLogRepository {
         >;
     }
 
-    /** The group's token rewards at one merchant that are unpaid or already settled. */
+    /** The group's token rewards at one merchant that are unpaid or already settled, reserved plan steps left out. */
     async findSummaryRowsByIdentityGroupAndMerchant(
         identityGroupId: string,
         merchantId: string
@@ -838,12 +932,16 @@ export class AssetLogRepository {
                     Boolean
                 ),
                 expiresAt: assetLogsTable.expiresAt,
+                planKey: sql<
+                    string | null
+                >`CASE WHEN ${assetLogsTable.planStep} IS NULL THEN NULL ELSE ${assetLogsTable.interactionLogId}::text || ':' || COALESCE(${assetLogsTable.campaignRuleId}::text, '') || ':' || ${assetLogsTable.recipientType} END`,
             })
             .from(assetLogsTable)
             .where(
                 and(
                     eq(assetLogsTable.identityGroupId, identityGroupId),
                     eq(assetLogsTable.merchantId, merchantId),
+                    sql`NOT ${unearnedPlanStep}`,
                     eq(assetLogsTable.assetType, "token"),
                     isNotNull(assetLogsTable.tokenAddress),
                     inArray(assetLogsTable.status, [
@@ -867,7 +965,8 @@ export class AssetLogRepository {
                 and(
                     eq(assetLogsTable.identityGroupId, identityGroupId),
                     eq(assetLogsTable.assetType, "token"),
-                    isNotNull(assetLogsTable.tokenAddress)
+                    isNotNull(assetLogsTable.tokenAddress),
+                    firstStepOnly()
                 )
             );
         return result?.count ?? 0;
@@ -894,7 +993,8 @@ export class AssetLogRepository {
                     inArray(assetLogsTable.campaignRuleId, campaignRuleIds),
                     eq(assetLogsTable.identityGroupId, identityGroupId),
                     inArray(assetLogsTable.status, LIVE_ASSET_STATUSES),
-                    eq(assetLogsTable.recipientType, "referee")
+                    eq(assetLogsTable.recipientType, "referee"),
+                    firstStepOnly()
                 )
             )
             .groupBy(assetLogsTable.campaignRuleId);
@@ -929,7 +1029,8 @@ export class AssetLogRepository {
                     eq(assetLogsTable.identityGroupId, identityGroupId),
                     inArray(assetLogsTable.status, LIVE_ASSET_STATUSES),
                     eq(assetLogsTable.recipientType, "referee"),
-                    isNull(assetLogsTable.promotionId)
+                    isNull(assetLogsTable.promotionId),
+                    firstStepOnly()
                 )
             );
         return result?.count ?? 0;
@@ -1163,5 +1264,93 @@ export class AssetLogRepository {
             .groupBy(assetLogsTable.tokenAddress) as Promise<
             Array<{ tokenAddress: Address; total: string }>
         >;
+    }
+
+    /** Whether the referee already holds a plan at this merchant, whatever its state but a refund. */
+    async hasPlan(
+        merchantId: string,
+        refereeGroupId: string
+    ): Promise<boolean> {
+        const [row] = await db
+            .select({ id: assetLogsTable.id })
+            .from(assetLogsTable)
+            .innerJoin(
+                interactionLogsTable,
+                eq(assetLogsTable.interactionLogId, interactionLogsTable.id)
+            )
+            .where(
+                and(
+                    eq(assetLogsTable.merchantId, merchantId),
+                    eq(interactionLogsTable.identityGroupId, refereeGroupId),
+                    isNotNull(assetLogsTable.planStep),
+                    inArray(assetLogsTable.status, PLAN_ROW_STATUSES)
+                )
+            )
+            .limit(1);
+        return row !== undefined;
+    }
+
+    /** Every plan row of the referee at this merchant; `lock` takes the reconciler's row locks. */
+    async findPlanRows(
+        runner: PgRunner,
+        merchantId: string,
+        refereeGroupId: string,
+        lock = false
+    ): Promise<AssetLogSelect[]> {
+        const checkouts = runner
+            .select({ id: interactionLogsTable.id })
+            .from(interactionLogsTable)
+            .where(
+                and(
+                    eq(interactionLogsTable.merchantId, merchantId),
+                    eq(interactionLogsTable.identityGroupId, refereeGroupId)
+                )
+            );
+        const query = runner
+            .select()
+            .from(assetLogsTable)
+            .where(
+                and(
+                    eq(assetLogsTable.merchantId, merchantId),
+                    isNotNull(assetLogsTable.planStep),
+                    inArray(assetLogsTable.interactionLogId, checkouts)
+                )
+            )
+            .orderBy(assetLogsTable.planStep, assetLogsTable.createdAt);
+        return lock ? query.for("update", { of: assetLogsTable }) : query;
+    }
+
+    async insertPlanRows(
+        runner: PgRunner,
+        rows: AssetLogInsert[]
+    ): Promise<AssetLogSelect[]> {
+        if (rows.length === 0) return [];
+        return runner.insert(assetLogsTable).values(rows).returning();
+    }
+
+    async updatePlanRowAmount(
+        runner: PgRunner,
+        id: string,
+        amount: string
+    ): Promise<void> {
+        await runner
+            .update(assetLogsTable)
+            .set({ amount })
+            .where(eq(assetLogsTable.id, id));
+    }
+
+    /** Pushes the expiry of held rows forward, never back. */
+    async extendHeldExpiry(
+        runner: PgRunner,
+        ids: string[],
+        expiresAt: Date
+    ): Promise<void> {
+        if (ids.length === 0) return;
+        await runner
+            .update(assetLogsTable)
+            .set({
+                expiresAt: sql`GREATEST(${assetLogsTable.expiresAt}, ${expiresAt.toISOString()}::timestamp)`,
+            })
+            .where(inArray(assetLogsTable.id, ids));
     }
 }

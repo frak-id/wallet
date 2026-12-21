@@ -1,6 +1,7 @@
 import type { RewardHistoryItem } from "@frak-labs/wallet-shared";
 import { describe, expect, test } from "@/tests/vitest-fixtures";
-import { computeHistoryStats } from "./computeHistoryStats";
+import { computeDayTotals, computeHistoryStats } from "./computeHistoryStats";
+import { eur, makePlan, makeStep } from "./rewardPlan.fixtures";
 
 function makeReward(
     overrides: Partial<RewardHistoryItem> = {}
@@ -36,5 +37,29 @@ describe("computeHistoryStats", () => {
         ]);
 
         expect(stats.totalEarningsEur).toBe(5);
+    });
+});
+
+describe("plan earnings", () => {
+    const plan = makePlan([
+        makeStep(1, { status: "paid", amount: eur(5) }),
+        makeStep(2, { status: "unlocking", amount: eur(3) }),
+        makeStep(3, { amount: eur(10) }),
+        makeStep(4, { status: "expired", amount: eur(7) }),
+    ]);
+    const planItem = makeReward({ amount: eur(18), plan });
+
+    test("counts only the earned steps of a plan in total earnings", () => {
+        const stats = computeHistoryStats([planItem, makeReward()]);
+
+        expect(stats.totalEarningsEur).toBe(9);
+    });
+
+    test("counts only the earned steps of a plan in a day total", () => {
+        const totals = computeDayTotals({
+            Today: [planItem, makeReward()],
+        });
+
+        expect(totals).toEqual({ Today: 9 });
     });
 });

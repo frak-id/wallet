@@ -1,5 +1,5 @@
 import { db, log } from "@backend-infrastructure";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Hex } from "viem";
 import { pairingTable } from "../db/schema";
 
@@ -90,8 +90,8 @@ export class PairingRepository {
     /**
      * Mark a pairing resolved at target join. `authenticatorId` is
      * captured here so resume can replay the `authenticated` payload
-     * using the exact credential the target joined with — no later
-     * `wallet -> binding` lookup needed.
+     * using the exact credential the target joined with. Conditional on
+     * `resolved_at IS NULL`: `false` means a concurrent join already won.
      */
     async markResolved(params: {
         pairingId: string;
@@ -99,9 +99,9 @@ export class PairingRepository {
         authenticatorId: string;
         targetUserAgent: string;
         targetName: string;
-    }): Promise<void> {
+    }): Promise<boolean> {
         const now = new Date();
-        await db
+        const rows = await db
             .update(pairingTable)
             .set({
                 wallet: params.wallet,
@@ -111,7 +111,14 @@ export class PairingRepository {
                 resolvedAt: now,
                 lastActiveAt: now,
             })
-            .where(eq(pairingTable.pairingId, params.pairingId));
+            .where(
+                and(
+                    eq(pairingTable.pairingId, params.pairingId),
+                    isNull(pairingTable.resolvedAt)
+                )
+            )
+            .returning({ pairingId: pairingTable.pairingId });
+        return rows.length > 0;
     }
 
     /**

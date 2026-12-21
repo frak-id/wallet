@@ -2,7 +2,7 @@ import { isRunningLocally } from "@frak-labs/app-essentials";
 import { Elysia, status } from "elysia";
 import { log } from "../external/logger";
 import { infraMetrics } from "../telemetry/infraMetrics";
-import { getClientIp } from "./ipExtraction";
+import { clientIpRateLimitKey } from "./ipExtraction";
 
 type RateLimitWindow = {
     currentCount: number;
@@ -116,6 +116,14 @@ export class InMemoryRateLimitStore {
         return entry.currentStart + config.windowMs;
     }
 
+    /** Whole seconds until `key` frees up, at least 1 (a `Retry-After` value). */
+    retryAfterSec(key: string, config: RateLimitConfig): number {
+        return Math.max(
+            1,
+            Math.ceil((this.getResetAt(key, config) - Date.now()) / 1000)
+        );
+    }
+
     /**
      * Purge entries with no residual effect: only safe once *two* full
      * `windowMs` have elapsed since `currentStart`, since before that the
@@ -174,18 +182,17 @@ type RateLimitOptions = Partial<RateLimitConfig> & {
 };
 
 const ipKeyExtractor: KeyExtractor = ({ request, headers, server }) => {
-    const ip = getClientIp({
+    const key = clientIpRateLimitKey({
         request,
         headers: headers as Record<string, string | undefined>,
         server: server as {
             requestIP?: (req: Request) => { address: string } | null;
         } | null,
     });
-    if (!ip) {
+    if (!key) {
         log.warn("Rate limit: could not resolve client IP, allowing");
-        return null;
     }
-    return `ip:${ip}`;
+    return key;
 };
 
 export function rateLimitMiddleware(config: RateLimitOptions) {
@@ -213,13 +220,9 @@ export function rateLimitMiddleware(config: RateLimitOptions) {
                 infraMetrics.rateLimitRejected(
                     (ctx as { route?: string }).route ?? "unknown"
                 );
-                const retryAfterSec = Math.max(
-                    1,
-                    Math.ceil(
-                        (store.getResetAt(key, finalConfig) - Date.now()) / 1000
-                    )
+                ctx.set.headers["retry-after"] = String(
+                    store.retryAfterSec(key, finalConfig)
                 );
-                ctx.set.headers["retry-after"] = String(retryAfterSec);
                 return status(429, "Too Many Requests");
             }
         })

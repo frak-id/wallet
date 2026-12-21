@@ -1,4 +1,8 @@
-import type { Language } from "@frak-labs/core-sdk";
+import type {
+    InteractionTypeKey,
+    Language,
+    RewardKind,
+} from "@frak-labs/core-sdk";
 import { trackEvent } from "@frak-labs/core-sdk";
 import { getInstallUrl } from "@frak-labs/core-sdk/actions";
 import { applyRewardPlaceholder } from "@frak-labs/core-sdk/rewards";
@@ -77,11 +81,15 @@ export function useRefereeClaim({
     };
 }
 
+/** The card, its sharing page and its install page pick their reward for the same interaction. */
+export const CARD_INTERACTION = "purchase" satisfies InteractionTypeKey;
+
 type ClaimButtonProps = {
     claim: ReturnType<typeof useRefereeClaim>;
     token?: string;
     merchantId?: string;
     placement?: string;
+    rewardKind?: RewardKind;
     isPreview: boolean;
     isClientReady: boolean;
 };
@@ -96,6 +104,7 @@ function ClaimLink({
     token,
     merchantId,
     placement,
+    rewardKind,
     isPreview,
     isClientReady,
 }: ClaimButtonProps) {
@@ -113,7 +122,14 @@ function ClaimLink({
     useEffect(() => {
         if (isPreview || !isClientReady) return;
         let cancelled = false;
-        getInstallUrl({ merchantId, checkoutToken: token })
+        // A link built for the inputs before this change advertises their reward.
+        setInstallUrl(undefined);
+        getInstallUrl({
+            merchantId,
+            checkoutToken: token,
+            rewardKind,
+            targetInteraction: CARD_INTERACTION,
+        })
             .then((url) => {
                 if (!cancelled) setInstallUrl(url);
             })
@@ -121,7 +137,7 @@ function ClaimLink({
         return () => {
             cancelled = true;
         };
-    }, [isPreview, isClientReady, merchantId, token]);
+    }, [isPreview, isClientReady, merchantId, token, rewardKind]);
 
     useEffect(() => {
         if (

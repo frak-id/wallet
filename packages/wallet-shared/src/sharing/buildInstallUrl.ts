@@ -1,3 +1,12 @@
+import type {
+    Currency,
+    InteractionTypeKey,
+    RewardKind,
+} from "@frak-labs/core-sdk";
+import {
+    parseInteractionTypeKey,
+    parseRewardKind,
+} from "@frak-labs/core-sdk/rewards";
 import { PLAY_STORE_URL } from "../common/utils/storeUrls";
 
 /**
@@ -13,6 +22,9 @@ export function buildInstallUrl({
     clientId,
     checkoutToken,
     installProof,
+    rewardKind,
+    targetInteraction,
+    currency,
     allowCredentialless = false,
 }: {
     /** Omit for a same-origin link. */
@@ -22,6 +34,12 @@ export function buildInstallUrl({
     /** Shopify credential, for a buyer whose surface holds an order and no client id. */
     checkoutToken?: string;
     installProof?: string;
+    /** Kind of order behind the opening surface, so `/install` advertises the same reward. */
+    rewardKind?: RewardKind;
+    /** Interaction the opening surface picked its reward for, for the same reason. */
+    targetInteraction?: InteractionTypeKey;
+    /** Store currency of the opening surface; `/install` uses it only without a dashboard currency. */
+    currency?: Currency;
     /**
      * Build a merchant-only link instead of returning `null`. The destination
      * then renders the store CTA with no code, which is the whole surface for
@@ -36,6 +54,14 @@ export function buildInstallUrl({
     if (checkoutToken) {
         params.push(`checkoutToken=${encodeURIComponent(checkoutToken)}`);
     }
+
+    const kind = parseRewardKind(rewardKind);
+    if (kind) params.push(`rewardKind=${encodeURIComponent(kind)}`);
+    const interaction = parseInteractionTypeKey(targetInteraction);
+    if (interaction) {
+        params.push(`interaction=${encodeURIComponent(interaction)}`);
+    }
+    if (currency) params.push(`currency=${encodeURIComponent(currency)}`);
 
     const url = `${baseUrl}/install?${params.join("&")}`;
     return installProof ? `${url}#p=${encodeURIComponent(installProof)}` : url;

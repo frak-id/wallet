@@ -40,8 +40,8 @@ function preconnectLinks(pointerOrigin: string, env: FrakEnvironment): string {
 }
 
 /**
- * The pointer file is a single `import()` statement, so a failed load ran
- * nothing — the jsDelivr shim can replace it without double-evaluating.
+ * A script that fails to load never executes, so the jsDelivr shim can
+ * replace the pointer without double-evaluating.
  * The dev pointer tracks the beta channel, so its fallback must too.
  */
 function onErrorFallback(componentsUrl: string): string {

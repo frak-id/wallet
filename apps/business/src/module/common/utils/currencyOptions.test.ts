@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     currencyMetadata,
     currencyOptions,
+    currencyToGlyph,
     formatTokenBalance,
     tokenAddressToCurrencyGlyph,
 } from "./currencyOptions";
@@ -197,5 +198,13 @@ describe("tokenAddressToCurrencyGlyph", () => {
                 "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
             )
         ).toBe("€");
+    });
+});
+
+describe("currencyToGlyph", () => {
+    it("maps each preferred currency to its glyph", () => {
+        expect(currencyToGlyph("eur")).toBe("€");
+        expect(currencyToGlyph("usd")).toBe("$");
+        expect(currencyToGlyph("gbp")).toBe("£");
     });
 });

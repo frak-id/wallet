@@ -92,6 +92,8 @@ export type CampaignDetailsAggregates = {
     conversions: number;
     ambassadorsTotal: number;
     attributedGMV: number;
+    /** Counted renewals of a subscription campaign's plans; 0 on any other campaign. */
+    renewalRevenue: number;
     leaderboard: Array<{
         wallet: Address;
         earned: number;
@@ -113,6 +115,7 @@ export function buildDetailsResponse(
     const metaEquivalentCost = metaCpa * agg.conversions;
     const savedVsMeta = Math.max(0, metaEquivalentCost - agg.spend);
     const top = agg.leaderboard[0];
+    const revenue = agg.attributedGMV + agg.renewalRevenue;
 
     return {
         economicValue: {
@@ -120,7 +123,7 @@ export function buildDetailsResponse(
             spend: agg.spend,
             conversions: agg.conversions,
             cpa,
-            attributedGMV: agg.attributedGMV,
+            attributedGMV: revenue,
             avgBasketValue: safeRatio(agg.attributedGMV, agg.conversions),
             metaEquivalentCost,
             metaCpa,
@@ -147,7 +150,7 @@ export function buildDetailsResponse(
         topAmbassadors: agg.leaderboard,
         efficiency: {
             currency: agg.currency,
-            roi: safeRatio(agg.attributedGMV, agg.spend),
+            roi: safeRatio(revenue, agg.spend),
             avgReward: safeRatio(agg.spend, agg.ambassadorsTotal),
             topPerformerPct: top
                 ? safeRatio(top.revenue, agg.leaderboardTotalRevenue)

@@ -18,9 +18,10 @@ VARIABLES
     glob,           \* window.__frakSdkConfig
     page,           \* "off" | "starting" (setupClient, iframe loading, no client yet) | "connecting" | "fetchwait"
                     \* | "merging" (setup done, fresh merge pending) | "done"
-    fetch,          \* configPromise: "none" (not started) | "inflight" | "ok" | "fail"
+    fetch,          \* configPromise: "none" (not started) | "inflight" | "ok" | "fail" | "notfound"
     fetchOks,       \* successful /resolve responses so far; each one is a newer backend config
-    sentCached,     \* postConnectionSetup sent the cached config (used by the fix mutants)
+    gone,           \* the last /resolve answer was a 404: the backend does not know this merchant
+    sentCached,     \* postConnectionSetup sent the cached config (Merge keeps it when the fetch fails)
     chain,          \* sendChain: queued resolved-config posts, oldest first
     ctxSent,        \* contextSent resolved
     lctx,           \* listener's resolvingContextStore context (last write wins)
@@ -30,7 +31,7 @@ VARIABLES
     \* ghosts: what the rules are about, never read by an action's guard
     downgraded, writeAfterDestroy, earlyRequest
 
-vars == << lsCfg, lsFresh, glob, page, fetch, fetchOks, sentCached, chain, ctxSent, lctx,
+vars == << lsCfg, lsFresh, glob, page, fetch, fetchOks, gone, sentCached, chain, ctxSent, lctx,
            destroyed, detached, repushes, reloads, downgraded, writeAfterDestroy, earlyRequest >>
 
 pageVars == << glob, page, fetch, sentCached, chain, ctxSent, lctx, destroyed, detached, repushes >>
@@ -43,6 +44,7 @@ Init ==
     /\ page = "off"
     /\ fetch = "none"
     /\ fetchOks = 0
+    /\ gone = FALSE
     /\ sentCached = FALSE
     /\ chain = << >>
     /\ ctxSent = FALSE
@@ -68,7 +70,7 @@ Start ==
     /\ glob' = IF lsCfg = Nothing THEN Empty ELSE lsCfg
     /\ fetch' = IF CacheFresh THEN "none" ELSE "inflight"
     /\ page' = "starting"
-    /\ UNCHANGED << lsCfg, lsFresh, fetchOks, sentCached, chain, ctxSent, lctx, destroyed,
+    /\ UNCHANGED << lsCfg, lsFresh, fetchOks, gone, sentCached, chain, ctxSent, lctx, destroyed,
                     detached, repushes, reloads, ghosts >>
 
 (* createIFrameFrakClient once the iframe has loaded: loadCachedConfig again (the same  *)
@@ -80,9 +82,9 @@ Attach ==
     /\ glob' = IF lsCfg = Nothing THEN Empty ELSE lsCfg
     /\ fetch' \in CASE CacheFresh \/ fetch \in {"inflight", "ok"} -> {fetch}
                   [] fetch = "none" -> {"inflight"}
-                  [] OTHER -> {"fail", "inflight"}
+                  [] OTHER -> {fetch, "inflight"}
     /\ page' = "connecting"
-    /\ UNCHANGED << lsCfg, lsFresh, fetchOks, sentCached, chain, ctxSent, lctx, destroyed,
+    /\ UNCHANGED << lsCfg, lsFresh, fetchOks, gone, sentCached, chain, ctxSent, lctx, destroyed,
                     detached, repushes, reloads, ghosts >>
 
 (* fetchFromBackend answers. *)
@@ -90,14 +92,24 @@ FetchOk ==
     /\ fetch = "inflight" /\ fetchOks < MaxFetchOk
     /\ fetch' = "ok"
     /\ fetchOks' = fetchOks + 1
+    /\ gone' = FALSE
     /\ UNCHANGED << lsCfg, lsFresh, glob, page, sentCached, chain, ctxSent, lctx, destroyed,
                     detached, repushes, reloads, ghosts >>
 
-(* Network error or non-2xx: resolve() catches and yields undefined. *)
+(* Network error or a non-2xx other than 404: resolve() catches and yields undefined. *)
 FetchFail ==
     /\ fetch = "inflight"
     /\ fetch' = "fail"
-    /\ UNCHANGED << lsCfg, lsFresh, glob, page, fetchOks, sentCached, chain, ctxSent, lctx,
+    /\ UNCHANGED << lsCfg, lsFresh, glob, page, fetchOks, gone, sentCached, chain, ctxSent, lctx,
+                    destroyed, detached, repushes, reloads, ghosts >>
+
+(* 404: fetchFromBackend removes this page's cache entry, then resolve() yields undefined. *)
+FetchNotFound ==
+    /\ fetch = "inflight"
+    /\ fetch' = "notfound"
+    /\ gone' = TRUE
+    /\ lsCfg' = Nothing
+    /\ UNCHANGED << lsFresh, glob, page, fetchOks, sentCached, chain, ctxSent, lctx,
                     destroyed, detached, repushes, reloads, ghosts >>
 
 (* postConnectionSetup after `await lifecycleManager.isConnected`: send the cached *)
@@ -110,21 +122,28 @@ Connect ==
     /\ page' = CASE fetch = "none" -> "done"
                   [] glob.k # "empty" -> "merging"
                   [] OTHER -> "fetchwait"
-    /\ UNCHANGED << lsCfg, lsFresh, glob, fetch, fetchOks, ctxSent, lctx, destroyed, detached,
+    /\ UNCHANGED << lsCfg, lsFresh, glob, fetch, fetchOks, gone, ctxSent, lctx, destroyed, detached,
                     repushes, reloads, ghosts >>
 
-(* configPromise settles: mergeAndSetConfig → sdkConfigStore.setConfig (global + *)
-(* writeCache, both unconditional on isResolved), then sendLifecycleConfig.        *)
+(* applyFresh once configPromise settles. It returns without touching anything when the *)
+(* client was destroyed (isDestroyed), or when the fetch failed and the cached config   *)
+(* was already sent. Otherwise mergeAndSetConfig → sdkConfigStore.setConfig publishes   *)
+(* the global, and caches it only for a backend response (a fallback is never cached),  *)
+(* then sendLifecycleConfig.                                                           *)
 Merge ==
-    /\ page \in {"fetchwait", "merging"} /\ fetch \in {"ok", "fail"}
-    /\ LET cfg == IF fetch = "ok" THEN Backend(fetchOks) ELSE Fallback
-       IN /\ glob' = cfg
-          /\ lsCfg' = cfg
-          /\ lsFresh' = TRUE
-          /\ Send(cfg, TRUE)
-    /\ writeAfterDestroy' = (writeAfterDestroy \/ destroyed)
+    /\ page \in {"fetchwait", "merging"} /\ fetch \in {"ok", "fail", "notfound"}
     /\ page' = "done"
-    /\ UNCHANGED << fetch, fetchOks, sentCached, ctxSent, lctx, destroyed, detached, repushes,
+    /\ LET stop == destroyed
+           keep == fetch # "ok" /\ sentCached
+           cfg  == IF fetch = "ok" THEN Backend(fetchOks) ELSE Fallback
+       IN IF stop \/ keep
+          THEN UNCHANGED << glob, lsCfg, lsFresh, chain, writeAfterDestroy >>
+          ELSE /\ glob' = cfg
+               /\ IF fetch = "ok" THEN lsCfg' = cfg /\ lsFresh' = TRUE
+                  ELSE UNCHANGED << lsCfg, lsFresh >>
+               /\ Send(cfg, TRUE)
+               /\ writeAfterDestroy' = (writeAfterDestroy \/ destroyed)
+    /\ UNCHANGED << fetch, fetchOks, gone, sentCached, ctxSent, lctx, destroyed, detached, repushes,
                     reloads, downgraded, earlyRequest >>
 
 (* sendChain step: buildSdkIdentity, rpcClient.sendLifecycle, then .then(contextSent.resolve) *)
@@ -137,8 +156,8 @@ PostAt(i) ==
                   /\ downgraded' = (downgraded \/ (lctx.k = "backend" /\ m.cfg.k # "backend"))
           /\ ctxSent' = (ctxSent \/ m.resolves)
     /\ chain' = SubSeq(chain, 1, i - 1) \o SubSeq(chain, i + 1, Len(chain))
-    /\ UNCHANGED << lsCfg, lsFresh, glob, page, fetch, fetchOks, sentCached, destroyed, detached,
-                    repushes, reloads, writeAfterDestroy, earlyRequest >>
+    /\ UNCHANGED << lsCfg, lsFresh, glob, page, fetch, fetchOks, gone, sentCached, destroyed,
+                    detached, repushes, reloads, writeAfterDestroy, earlyRequest >>
 
 \* Oldest first: each send is chained onto the previous one.
 Post == chain # << >> /\ PostAt(1)
@@ -147,7 +166,7 @@ Post == chain # << >> /\ PostAt(1)
 Request ==
     /\ page \in {"fetchwait", "merging", "done"} /\ ~detached /\ ctxSent
     /\ earlyRequest' = (earlyRequest \/ lctx = Nothing)
-    /\ UNCHANGED << lsCfg, lsFresh, glob, page, fetch, fetchOks, sentCached, chain, ctxSent,
+    /\ UNCHANGED << lsCfg, lsFresh, glob, page, fetch, fetchOks, gone, sentCached, chain, ctxSent,
                     lctx, destroyed, detached, repushes, reloads, downgraded, writeAfterDestroy >>
 
 (* setupProofFreshnessRepush, installed once setup returns, stopped by destroy. *)
@@ -155,7 +174,7 @@ Repush ==
     /\ page \in {"merging", "done"} /\ ~destroyed /\ glob.k # "empty" /\ repushes < MaxRepush
     /\ Send(glob, FALSE)
     /\ repushes' = repushes + 1
-    /\ UNCHANGED << lsCfg, lsFresh, glob, page, fetch, fetchOks, sentCached, ctxSent, lctx,
+    /\ UNCHANGED << lsCfg, lsFresh, glob, page, fetch, fetchOks, gone, sentCached, ctxSent, lctx,
                     destroyed, detached, reloads, ghosts >>
 
 (* client.destroy(): cleanup; the full form also clearCache() then reset(), which finds *)
@@ -167,14 +186,14 @@ Destroy(full) ==
     /\ IF full
        THEN lsCfg' = Nothing /\ glob' = Empty
        ELSE UNCHANGED << lsCfg, glob >>
-    /\ UNCHANGED << lsFresh, page, fetch, fetchOks, sentCached, chain, ctxSent, lctx, repushes,
-                    reloads, ghosts >>
+    /\ UNCHANGED << lsFresh, page, fetch, fetchOks, gone, sentCached, chain, ctxSent, lctx,
+                    repushes, reloads, ghosts >>
 
 (* CACHE_TTL (30 s) passes. *)
 CacheAges ==
     /\ lsCfg # Nothing /\ lsFresh
     /\ lsFresh' = FALSE
-    /\ UNCHANGED << lsCfg, glob, page, fetch, fetchOks, sentCached, chain, ctxSent, lctx,
+    /\ UNCHANGED << lsCfg, glob, page, fetch, fetchOks, gone, sentCached, chain, ctxSent, lctx,
                     destroyed, detached, repushes, reloads, ghosts >>
 
 (* The visitor navigates or reloads: page memory and the iframe are gone, localStorage stays. *)
@@ -191,14 +210,14 @@ Reload ==
     /\ destroyed' = FALSE
     /\ detached' = FALSE
     /\ repushes' = 0
-    /\ UNCHANGED << lsCfg, lsFresh, fetchOks, ghosts >>
+    /\ UNCHANGED << lsCfg, lsFresh, fetchOks, gone, ghosts >>
 
 DestroyFull == Destroy(TRUE)
 DestroyDetach == Destroy(FALSE)
 
 Next ==
-    \/ Start \/ Attach \/ FetchOk \/ FetchFail \/ Connect \/ Merge \/ Post \/ Request \/ Repush
-    \/ DestroyFull \/ DestroyDetach \/ CacheAges \/ Reload
+    \/ Start \/ Attach \/ FetchOk \/ FetchFail \/ FetchNotFound \/ Connect \/ Merge \/ Post
+    \/ Request \/ Repush \/ DestroyFull \/ DestroyDetach \/ CacheAges \/ Reload
 
 Spec == Init /\ [][Next]_vars
 
@@ -208,6 +227,8 @@ Spec == Init /\ [][Next]_vars
 NoTrustDowngrade == ~downgraded
 
 CacheOnlyBackend == lsCfg.k \in {"none", "backend"}
+
+CacheForgetsUnknown == gone => lsCfg.k # "backend"
 
 Settled == page \in {"merging", "done"} /\ chain = << >> /\ ~detached
 

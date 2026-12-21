@@ -1,4 +1,5 @@
 import { isValidUrl } from "@frak-labs/app-essentials";
+import { useDropZoneFiles } from "app/hooks/useDropZoneFiles";
 import {
     ACCEPTED_IMAGE_TYPES,
     imageValidationMessage,
@@ -16,6 +17,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { useImageCrop } from "../ImageCrop";
+import { resolveUploadError } from "../resolveUploadError";
+import { UploadDropZoneContent } from "../UploadDropZoneContent";
 
 type MediaFile = { type: string; url: string };
 
@@ -129,6 +132,8 @@ export function ImageUploadField({
         [uploadFile, prepareImage, t]
     );
 
+    const dropZoneRef = useDropZoneFiles(handleDropZoneChange);
+
     // Removal only clears the pending reference; the storage delete is
     // replayed on Save, so Discard can still restore it until then.
     const handleClear = useCallback(() => {
@@ -179,24 +184,16 @@ export function ImageUploadField({
                 )}
             </s-grid>
 
-            {/* Cast at the boundary: @shopify/ui-extensions augments this tag
-                without `.files`, but the runtime element is App Home's
-                DropZone, which exposes it. Its built-in "Accepts .png, ..."
-                caption stays English (no caption/slot prop, Shadow DOM) — the
-                localized `<s-text>` sibling below carries that info instead. */}
             {cropPanel ?? (
                 <s-drop-zone
+                    ref={dropZoneRef}
                     label={t("appearance.upload.dropzoneLabel")}
                     accept={acceptAttr}
                     error={dropZoneError ?? undefined}
                     disabled={isPending || undefined}
-                    onChange={(e) => {
-                        const target = e.currentTarget as unknown as {
-                            files: File[];
-                        };
-                        handleDropZoneChange(Array.from(target.files ?? []));
-                    }}
-                />
+                >
+                    <UploadDropZoneContent disabled={isPending} />
+                </s-drop-zone>
             )}
 
             <s-text color="subdued">
@@ -217,23 +214,6 @@ export function ImageUploadField({
             />
         </s-stack>
     );
-}
-
-function resolveUploadError(
-    data: unknown,
-    t: (key: string) => string
-): string | null {
-    if (data === undefined || data === null) return null;
-    if (typeof data === "object") {
-        const d = data as { success?: boolean };
-        if (d.success === false) {
-            return t("appearance.upload.failed");
-        }
-        return null;
-    }
-    // Non-object payload — typically a 413/502 from the SSR Lambda or an
-    // upstream proxy returning HTML before the action could respond.
-    return t("appearance.upload.failedLarge");
 }
 
 function ExistingFilePicker({

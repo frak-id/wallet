@@ -43,8 +43,11 @@ const challenge = (
 const createEmailVerificationRepository = () =>
     ({
         findByGroup: vi.fn(),
-        upsert: vi.fn(),
-        incrementAttempts: vi.fn(),
+        claimSendSlot: vi.fn().mockResolvedValue(true),
+        storeCode: vi.fn(),
+        releaseSendSlot: vi.fn(),
+        reserveAttempt: vi.fn(),
+        lockUnconsumed: vi.fn().mockResolvedValue({ email: "user@test.com" }),
         consume: vi.fn(),
         deleteExpired: vi.fn(),
     }) as unknown as Mocked<EmailVerificationRepository>;
@@ -146,7 +149,7 @@ describe("EmailVerificationService", () => {
             const result = await service.sendCode({ groupId: GROUP_ID });
 
             expect(result).toEqual({ status: "sent" });
-            expect(emailVerificationRepository.upsert).toHaveBeenCalledWith(
+            expect(emailVerificationRepository.storeCode).toHaveBeenCalledWith(
                 expect.objectContaining({
                     groupId: GROUP_ID,
                     email: "user@test.com",
@@ -158,7 +161,7 @@ describe("EmailVerificationService", () => {
             );
         });
 
-        it("persists the challenge only after a successful send", async () => {
+        it("releases the claimed slot and stores nothing when the provider send fails", async () => {
             identityRepository.findLinkedEmail.mockResolvedValue({
                 email: "user@test.com",
                 verifiedAt: null,
@@ -172,8 +175,58 @@ describe("EmailVerificationService", () => {
                 service.sendCode({ groupId: GROUP_ID })
             ).rejects.toMatchObject({ code: "EMAIL_SEND_FAILED" });
 
-            // A failed send must not stamp the challenge / debounce window.
-            expect(emailVerificationRepository.upsert).not.toHaveBeenCalled();
+            const claim =
+                emailVerificationRepository.claimSendSlot.mock.calls[0][0];
+            expect(
+                emailVerificationRepository.releaseSendSlot
+            ).toHaveBeenCalledWith({
+                groupId: GROUP_ID,
+                code: claim.code,
+                sentAt: claim.sentAt,
+                previousSentAt: new Date(0),
+            });
+            expect(
+                emailVerificationRepository.storeCode
+            ).not.toHaveBeenCalled();
+        });
+
+        it("claims the resend slot against the debounce before sending", async () => {
+            identityRepository.findLinkedEmail.mockResolvedValue({
+                email: "user@test.com",
+                verifiedAt: null,
+            });
+            emailVerificationRepository.findByGroup.mockResolvedValue(null);
+
+            await service.sendCode({ groupId: GROUP_ID });
+
+            const claim =
+                emailVerificationRepository.claimSendSlot.mock.calls[0][0];
+            expect(
+                claim.sentAt.getTime() - claim.lastSentBefore.getTime()
+            ).toBe(30_000);
+            expect(
+                emailVerificationRepository.claimSendSlot.mock
+                    .invocationCallOrder[0]
+            ).toBeLessThan(
+                vi.mocked(resendClient.send).mock.invocationCallOrder[0]
+            );
+        });
+
+        it("throttles without sending when a concurrent send claimed the slot", async () => {
+            identityRepository.findLinkedEmail.mockResolvedValue({
+                email: "user@test.com",
+                verifiedAt: null,
+            });
+            emailVerificationRepository.findByGroup.mockResolvedValue(null);
+            emailVerificationRepository.claimSendSlot.mockResolvedValue(false);
+
+            const result = await service.sendCode({ groupId: GROUP_ID });
+
+            expect(result).toEqual({ status: "throttled", retryAfterSec: 30 });
+            expect(resendClient.send).not.toHaveBeenCalled();
+            expect(
+                emailVerificationRepository.storeCode
+            ).not.toHaveBeenCalled();
         });
 
         it("throttles a resend inside the debounce window", async () => {
@@ -190,7 +243,9 @@ describe("EmailVerificationService", () => {
                 expect(result.retryAfterSec).toBeGreaterThan(0);
                 expect(result.retryAfterSec).toBeLessThanOrEqual(30);
             }
-            expect(emailVerificationRepository.upsert).not.toHaveBeenCalled();
+            expect(
+                emailVerificationRepository.claimSendSlot
+            ).not.toHaveBeenCalled();
             expect(resendClient.send).not.toHaveBeenCalled();
         });
 
@@ -203,7 +258,7 @@ describe("EmailVerificationService", () => {
             });
 
             expect(result).toEqual({ status: "sent" });
-            expect(emailVerificationRepository.upsert).toHaveBeenCalledWith(
+            expect(emailVerificationRepository.storeCode).toHaveBeenCalledWith(
                 expect.objectContaining({
                     groupId: GROUP_ID,
                     email: "new@test.com",
@@ -247,7 +302,10 @@ describe("EmailVerificationService", () => {
     });
 
     describe("verifyCode", () => {
+        const reserved = { email: "user@test.com", code: "ABC234" };
+
         it("returns expired when no challenge exists", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(null);
             emailVerificationRepository.findByGroup.mockResolvedValue(null);
 
             const result = await service.verifyCode({
@@ -259,6 +317,7 @@ describe("EmailVerificationService", () => {
         });
 
         it("returns expired for a past-expiry challenge", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(null);
             emailVerificationRepository.findByGroup.mockResolvedValue(
                 challenge({
                     expiresAt: new Date(Date.now() - 1_000),
@@ -274,6 +333,7 @@ describe("EmailVerificationService", () => {
         });
 
         it("returns alreadyVerified for a consumed challenge even past expiry", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(null);
             emailVerificationRepository.findByGroup.mockResolvedValue(
                 challenge({
                     consumedAt: new Date(),
@@ -294,7 +354,8 @@ describe("EmailVerificationService", () => {
             expect(emailVerificationRepository.consume).not.toHaveBeenCalled();
         });
 
-        it("returns tooManyAttempts past the cap", async () => {
+        it("returns tooManyAttempts and never compares when no attempt could be reserved", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(null);
             emailVerificationRepository.findByGroup.mockResolvedValue(
                 challenge({
                     attempts: 5,
@@ -307,11 +368,31 @@ describe("EmailVerificationService", () => {
             });
 
             expect(result).toEqual({ status: "tooManyAttempts" });
+            expect(
+                emailVerificationRepository.lockUnconsumed
+            ).not.toHaveBeenCalled();
+            expect(identityRepository.confirmEmail).not.toHaveBeenCalled();
         });
 
-        it("increments attempts and returns invalid on mismatch", async () => {
-            emailVerificationRepository.findByGroup.mockResolvedValue(
-                challenge()
+        it("reserves the attempt against the cap before comparing", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(
+                reserved
+            );
+
+            await service.verifyCode({ groupId: GROUP_ID, code: "ABC234" });
+
+            expect(
+                emailVerificationRepository.reserveAttempt
+            ).toHaveBeenCalledWith({
+                groupId: GROUP_ID,
+                now: expect.any(Date),
+                maxAttempts: 5,
+            });
+        });
+
+        it("returns invalid on mismatch without any further write", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(
+                reserved
             );
 
             const result = await service.verifyCode({
@@ -321,14 +402,14 @@ describe("EmailVerificationService", () => {
 
             expect(result).toEqual({ status: "invalid" });
             expect(
-                emailVerificationRepository.incrementAttempts
-            ).toHaveBeenCalledWith(GROUP_ID);
+                emailVerificationRepository.lockUnconsumed
+            ).not.toHaveBeenCalled();
             expect(identityRepository.confirmEmail).not.toHaveBeenCalled();
         });
 
         it("matches the code case-insensitively", async () => {
-            emailVerificationRepository.findByGroup.mockResolvedValue(
-                challenge()
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(
+                reserved
             );
 
             const result = await service.verifyCode({
@@ -339,10 +420,13 @@ describe("EmailVerificationService", () => {
             expect(result.status).toBe("verified");
         });
 
-        it("attaches the email and consumes on a correct code", async () => {
-            emailVerificationRepository.findByGroup.mockResolvedValue(
-                challenge()
+        it("attaches the locked row's email and consumes on a correct code", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(
+                reserved
             );
+            emailVerificationRepository.lockUnconsumed.mockResolvedValue({
+                email: "locked@test.com",
+            });
 
             const result = await service.verifyCode({
                 groupId: GROUP_ID,
@@ -351,12 +435,18 @@ describe("EmailVerificationService", () => {
 
             expect(result.status).toBe("verified");
             if (result.status === "verified") {
-                expect(result.email).toBe("user@test.com");
+                expect(result.email).toBe("locked@test.com");
                 expect(typeof result.verifiedAt).toBe("string");
             }
+            expect(
+                emailVerificationRepository.lockUnconsumed
+            ).toHaveBeenCalledWith(
+                { groupId: GROUP_ID, code: "ABC234" },
+                expect.anything()
+            );
             expect(identityRepository.confirmEmail).toHaveBeenCalledWith(
                 GROUP_ID,
-                "user@test.com",
+                "locked@test.com",
                 expect.anything()
             );
             expect(emailVerificationRepository.consume).toHaveBeenCalledWith(
@@ -365,9 +455,53 @@ describe("EmailVerificationService", () => {
             );
         });
 
-        it("returns conflict and writes nothing when the address is owned by another group", async () => {
+        it("returns alreadyVerified to the loser of two concurrent correct submissions", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(
+                reserved
+            );
+            emailVerificationRepository.lockUnconsumed
+                .mockResolvedValueOnce({ email: "user@test.com" })
+                .mockResolvedValueOnce(null);
             emailVerificationRepository.findByGroup.mockResolvedValue(
-                challenge()
+                challenge({ consumedAt: new Date() })
+            );
+
+            const results = await Promise.all([
+                service.verifyCode({ groupId: GROUP_ID, code: "ABC234" }),
+                service.verifyCode({ groupId: GROUP_ID, code: "ABC234" }),
+            ]);
+
+            expect(results.map((r) => r.status).sort()).toEqual([
+                "alreadyVerified",
+                "verified",
+            ]);
+            expect(identityRepository.confirmEmail).toHaveBeenCalledTimes(1);
+            expect(emailVerificationRepository.consume).toHaveBeenCalledTimes(
+                1
+            );
+        });
+
+        it("returns invalid, not tooManyAttempts, when a concurrent resend replaced the code", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(
+                reserved
+            );
+            emailVerificationRepository.lockUnconsumed.mockResolvedValue(null);
+            emailVerificationRepository.findByGroup.mockResolvedValue(
+                challenge({ code: "NEW999", attempts: 0, consumedAt: null })
+            );
+
+            const result = await service.verifyCode({
+                groupId: GROUP_ID,
+                code: "ABC234",
+            });
+
+            expect(result).toEqual({ status: "invalid" });
+            expect(identityRepository.confirmEmail).not.toHaveBeenCalled();
+        });
+
+        it("returns conflict and writes nothing when the address is owned by another group", async () => {
+            emailVerificationRepository.reserveAttempt.mockResolvedValue(
+                reserved
             );
             identityRepository.confirmEmail.mockResolvedValue(false);
 

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Frak: our story</title>
+    </head>
+    <body>
+        <h1>Frak</h1>
+        <p>
+            Frak started as a family workshop. Our frak jackets are sewn in
+            Lyon, and a frak is also a Dutch word for a formal tailcoat. Read
+            about the frak sdk we do not use.
+        </p>
+        <a href="https://frak.id">partner site</a>
+    </body>
+</html>

@@ -9,11 +9,13 @@
             "defaultRewardToken": "0xFdEed5cE7E281B4e0F163B70eBe2Cf0B10803b7B",
             "explorerConfig": null,
             "explorerEnabledAt": null,
+            "explorerHiddenAt": null,
             "verifiedAt": null,
             "createdAt": "2026-01-01T00:00:00.000Z",
             "role": "owner",
             "allowedDomains": [],
-            "allowedPackageIds": []
+            "allowedPackageIds": [],
+            "subscriptionProvider": "recharge"
         },
         {
             "id": "22222222-2222-2222-2222-222222222222",
@@ -24,6 +26,7 @@
             "defaultRewardToken": "0xFdEed5cE7E281B4e0F163B70eBe2Cf0B10803b7B",
             "explorerConfig": null,
             "explorerEnabledAt": null,
+            "explorerHiddenAt": null,
             "verifiedAt": null,
             "createdAt": "2026-01-01T00:00:00.000Z",
             "role": "owner",
@@ -39,6 +42,7 @@
             "defaultRewardToken": "0xFdEed5cE7E281B4e0F163B70eBe2Cf0B10803b7B",
             "explorerConfig": null,
             "explorerEnabledAt": null,
+            "explorerHiddenAt": null,
             "verifiedAt": null,
             "createdAt": "2026-01-01T00:00:00.000Z",
             "role": "owner",
@@ -52,8 +56,11 @@
             "ownerWallet": "0x0000000000000000000000000000000000000000",
             "bankAddress": "0x5555555555555555555555555555555555555555",
             "defaultRewardToken": "0xFdEed5cE7E281B4e0F163B70eBe2Cf0B10803b7B",
-            "explorerConfig": null,
-            "explorerEnabledAt": null,
+            "explorerConfig": {
+                "description": "Handmade accessories and gifts, shipped from our shop in Lyon."
+            },
+            "explorerEnabledAt": "2026-02-01T09:00:00.000Z",
+            "explorerHiddenAt": "2026-03-12T10:30:00.000Z",
             "verifiedAt": null,
             "createdAt": "2026-01-01T00:00:00.000Z",
             "role": "owner",
@@ -71,6 +78,7 @@
             "defaultRewardToken": "0xFdEed5cE7E281B4e0F163B70eBe2Cf0B10803b7B",
             "explorerConfig": null,
             "explorerEnabledAt": null,
+            "explorerHiddenAt": null,
             "verifiedAt": null,
             "createdAt": "2026-01-01T00:00:00.000Z",
             "role": "admin",

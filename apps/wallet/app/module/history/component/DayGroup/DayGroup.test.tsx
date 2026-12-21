@@ -31,6 +31,14 @@ describe("HistoryDayGroup", () => {
         expect(screen.getByText("Older reward")).toBe(before);
     });
 
+    it("shows no day total when the day earned nothing", () => {
+        i18n.language = "en";
+
+        render(renderGroup([], { Today: 0 }));
+
+        expect(screen.queryByText(/€/)).not.toBeInTheDocument();
+    });
+
     it.each([
         ["en", "+€1,234.50"],
         ["fr", "+1\u00a0234,50\u00a0€"],

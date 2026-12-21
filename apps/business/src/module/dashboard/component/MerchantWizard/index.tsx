@@ -82,11 +82,15 @@ export function MerchantWizard() {
 
     const onContinue = form.handleSubmit(async (values) => {
         try {
-            const { isAlreadyRegistered, isDomainValid, verifiedViaShopify } =
-                await checkDomain({
-                    domain: values.domain,
-                    setupCode: values.setupCode,
-                });
+            const {
+                isAlreadyRegistered,
+                isDomainValid,
+                verifiedViaShopify,
+                setupCodeEmailUnverified,
+            } = await checkDomain({
+                domain: values.domain,
+                setupCode: values.setupCode,
+            });
             if (isAlreadyRegistered) {
                 setDomainError(
                     t("merchant.create.fields.domain.alreadyRegistered", {
@@ -97,7 +101,11 @@ export function MerchantWizard() {
             }
             // Platform admins may skip the DNS ownership check entirely.
             if (!values.skipDomainValidation && !isDomainValid) {
-                setDomainError(t("merchant.create.fields.domain.dnsNotSet"));
+                setDomainError(
+                    setupCodeEmailUnverified
+                        ? t("merchant.create.fields.setupCode.emailUnverified")
+                        : t("merchant.create.fields.domain.dnsNotSet")
+                );
                 return;
             }
             setDomainError(undefined);

@@ -2,6 +2,7 @@ import { Text } from "@frak-labs/design-system/components/Text";
 import { Archive, Pause, Play, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { isSubscriptionProviderRequired } from "@/module/campaigns/api/campaignApi";
 import { useDeleteCampaign } from "@/module/campaigns/hook/useDeleteCampaign";
 import { useStatusTransition } from "@/module/campaigns/hook/useStatusTransition";
 import { AlertDialog } from "@/module/common/component/AlertDialog";
@@ -102,7 +103,7 @@ export function ModalResume({
     const {
         mutateAsync: onResumeClick,
         isPending: isResuming,
-        isError,
+        error,
     } = useStatusTransition();
 
     return (
@@ -132,9 +133,13 @@ export function ModalResume({
                 />
             }
             text={
-                isError ? (
+                error ? (
                     <Text color="error">
-                        {t("campaigns.actions.errorResume")}
+                        {t(
+                            isSubscriptionProviderRequired(error)
+                                ? "campaigns.actions.errorResumeProvider"
+                                : "campaigns.actions.errorResume"
+                        )}
                     </Text>
                 ) : undefined
             }

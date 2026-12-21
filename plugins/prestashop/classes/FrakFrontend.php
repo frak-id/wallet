@@ -87,8 +87,8 @@ class FrakFrontend
      * The SDK `<script>` tag with an `onerror` fallback to jsDelivr, after a
      * modulepreload of the loader the shim would only request once it runs. Raw
      * markup because `registerJavascript()`'s `attribute` is whitelisted to
-     * `async`/`defer` (`JavascriptManagerCore::$valid_attribute`). The pointer
-     * file is a single `import()`, so a failed fetch ran nothing to double-run.
+     * `async`/`defer` (`JavascriptManagerCore::$valid_attribute`). A script that
+     * fails to load never executes, so there is nothing to double-run.
      */
     private static function sdkScriptTag(): string
     {

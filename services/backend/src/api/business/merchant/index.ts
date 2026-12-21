@@ -3,6 +3,8 @@ import { Elysia, status } from "elysia";
 import { AffiliateContext } from "../../../domain/affiliate";
 import { BusinessAuthContext } from "../../../domain/business-auth";
 import { MerchantContext, type Platform } from "../../../domain/merchant";
+import type { SubscriptionStatus } from "../../../domain/purchases";
+import { PurchasesContext } from "../../../domain/purchases/context";
 import {
     MerchantDetailResponseSchema,
     MerchantIdParamSchema,
@@ -26,8 +28,20 @@ import { merchantMediaRoutes } from "./media";
 import { merchantMembersRoutes } from "./members";
 import { merchantRegistrationRoutes } from "./registration";
 import { merchantSdkConfigRoutes } from "./sdkConfig";
+import { merchantSubscriptionsRoutes } from "./subscriptions";
 import { merchantTransferRoutes } from "./transfer";
 import { merchantWebhooksRoutes } from "./webhooks";
+
+function subscriptionStatusOf(
+    connection: SubscriptionStatus
+): "connected" | "rejected" | null {
+    if (!connection.provider) return null;
+    return connection.lastError ? "rejected" : "connected";
+}
+
+function toIsoOrNull(date: Date | null): string | null {
+    return date ? date.toISOString() : null;
+}
 
 export const merchantRoutes = new Elysia({ prefix: "/merchant" })
     .use(merchantRegistrationRoutes)
@@ -44,8 +58,9 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 return status(401, "Authentication required");
             }
 
+            // Fresh: the dashboard reads right after a save that may have hit another pod.
             const merchant =
-                await MerchantContext.repositories.merchant.findById(
+                await MerchantContext.repositories.merchant.findByIdFresh(
                     merchantId
                 );
             if (!merchant) {
@@ -80,9 +95,18 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 }
             }
 
-            const brand =
-                await AffiliateContext.repositories.affiliateBrand.findByMerchantId(
+            const [brand, webhook] = await Promise.all([
+                AffiliateContext.repositories.affiliateBrand.findByMerchantId(
                     merchantId
+                ),
+                PurchasesContext.repositories.purchase.getWebhookByMerchantId(
+                    merchantId
+                ),
+            ]);
+
+            const subscription =
+                PurchasesContext.services.subscriptionConnection.statusOf(
+                    webhook
                 );
 
             return {
@@ -107,6 +131,7 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 explorerConfig: merchant.explorerConfig ?? null,
                 explorerEnabledAt:
                     merchant.explorerEnabledAt?.toISOString() ?? null,
+                explorerHiddenAt: toIsoOrNull(merchant.explorerHiddenAt),
                 verifiedAt: merchant.verifiedAt?.toISOString() ?? null,
                 createdAt: merchant.createdAt?.toISOString() ?? null,
                 role,
@@ -117,6 +142,8 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                           trackingLink: brand.trackingLink,
                       }
                     : null,
+                subscriptionProvider: subscription.provider,
+                subscriptionStatus: subscriptionStatusOf(subscription),
             };
         },
         {
@@ -294,6 +321,7 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
     .use(merchantCampaignOverviewRoutes)
     .use(merchantMembersRoutes)
     .use(merchantWebhooksRoutes)
+    .use(merchantSubscriptionsRoutes)
     .use(merchantMediaRoutes)
     .use(merchantAllowedDomainsRoutes)
     .use(merchantAllowedPackageIdsRoutes)

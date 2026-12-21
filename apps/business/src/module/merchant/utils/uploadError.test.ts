@@ -30,7 +30,7 @@ describe("getUploadErrorMessage", () => {
         expect(getUploadErrorMessage(undefined)).toBeNull();
     });
 
-    it("surfaces the message from an HttpError body", () => {
+    it("translates a duplicate image instead of echoing the English reason", () => {
         const error = edenError(409, {
             success: false,
             code: "DUPLICATE_IMAGE",
@@ -38,8 +38,54 @@ describe("getUploadErrorMessage", () => {
         });
 
         expect(getUploadErrorMessage(error, t)).toBe(
-            "This image is already uploaded"
+            "merchantEdit.explorer.errors.duplicateImage"
         );
+    });
+
+    it("translates an unsupported file type instead of echoing the English reason", () => {
+        const error = edenError(400, {
+            success: false,
+            code: "INVALID_MIME_TYPE",
+            error: "Invalid image type: image/bmp. Accepted: image/png, image/jpeg, image/webp, image/svg+xml, image/gif",
+        });
+
+        expect(getUploadErrorMessage(error, t)).toBe(
+            "merchantEdit.explorer.errors.invalidMimeType"
+        );
+    });
+
+    it("translates a rejected SVG instead of echoing the English reason", () => {
+        const error = edenError(400, {
+            success: false,
+            code: "UNSAFE_SVG",
+            error: "SVG rejected: the <font> element is not allowed",
+        });
+
+        expect(getUploadErrorMessage(error, t)).toBe(
+            "merchantEdit.explorer.errors.unsafeSvg"
+        );
+    });
+
+    it("keeps the raw reason of a rejected SVG without a translator", () => {
+        const error = edenError(400, {
+            success: false,
+            code: "UNSAFE_SVG",
+            error: "SVG rejected: the <font> element is not allowed",
+        });
+
+        expect(getUploadErrorMessage(error)).toBe(
+            "SVG rejected: the <font> element is not allowed"
+        );
+    });
+
+    it("keeps the message of a code it has no translation for", () => {
+        const error = edenError(400, {
+            success: false,
+            code: "constructor",
+            error: "Something else",
+        });
+
+        expect(getUploadErrorMessage(error, t)).toBe("Something else");
     });
 
     it("translates a rejected file instead of echoing the schema text", () => {

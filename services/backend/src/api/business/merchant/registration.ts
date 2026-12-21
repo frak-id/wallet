@@ -104,6 +104,9 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
                 normalizedDomain
             );
 
+            const setupEmail = setupCode
+                ? await setupCodeEmail(businessSession?.accountId ?? null)
+                : NO_SETUP_CODE_EMAIL;
             const isDomainValid =
                 verifiedViaShopify ||
                 (await dnsCheck.isValidDomain({
@@ -111,9 +114,7 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
                     owner,
                     setupCode,
                     // Walletless setup codes bind to the account email.
-                    email: setupCode
-                        ? await accountEmail(businessSession?.accountId ?? null)
-                        : null,
+                    email: setupEmail.email,
                 }));
 
             const existingMerchant =
@@ -125,6 +126,12 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
                 isDomainValid,
                 isAlreadyRegistered: existingMerchant !== null,
                 verifiedViaShopify,
+                // Lets the wizard send the user to confirm their email instead
+                // of reporting a bad code.
+                setupCodeEmailUnverified:
+                    !isDomainValid &&
+                    "accountId" in owner &&
+                    setupEmail.pendingVerification,
             };
         },
         {
@@ -137,6 +144,7 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
                     isDomainValid: t.Boolean(),
                     isAlreadyRegistered: t.Boolean(),
                     verifiedViaShopify: t.Boolean(),
+                    setupCodeEmailUnverified: t.Optional(t.Boolean()),
                 }),
                 400: t.ErrorResponse,
             },
@@ -221,7 +229,11 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
                     // Walletless setup codes bind to the account email
                     // (resolved here — the merchant domain can't read it).
                     ownerEmail: body.setupCode
-                        ? await accountEmail(businessSession?.accountId ?? null)
+                        ? (
+                              await setupCodeEmail(
+                                  businessSession?.accountId ?? null
+                              )
+                          ).email
                         : null,
                     defaultRewardToken: body.defaultRewardToken,
                     allowedDomains: body.allowedDomains,
@@ -305,16 +317,27 @@ export const merchantRegistrationRoutes = new Elysia({ prefix: "/register" })
         }
     );
 
+type SetupCodeEmail = { email: string | null; pendingVerification: boolean };
+const NO_SETUP_CODE_EMAIL: SetupCodeEmail = {
+    email: null,
+    pendingVerification: false,
+};
+
 /**
- * Resolve the account's email for the walletless setup-code path (the code
- * binds to it). Kept at the BFF layer since the merchant domain must not read
- * business-auth state.
+ * The account email a walletless setup code binds to — only once verified, or
+ * anyone holding an unproven copy of the address could redeem the code. Kept
+ * at the BFF layer since the merchant domain must not read business-auth.
  */
-async function accountEmail(accountId: string | null): Promise<string | null> {
-    if (!accountId) return null;
+async function setupCodeEmail(
+    accountId: string | null
+): Promise<SetupCodeEmail> {
+    if (!accountId) return NO_SETUP_CODE_EMAIL;
     const account =
         await BusinessAuthContext.repositories.account.findById(accountId);
-    return account?.email ?? null;
+    if (!account?.email) return NO_SETUP_CODE_EMAIL;
+    return account.emailVerifiedAt
+        ? { email: account.email, pendingVerification: false }
+        : { email: null, pendingVerification: true };
 }
 
 /**

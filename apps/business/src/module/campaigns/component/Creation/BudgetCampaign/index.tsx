@@ -10,6 +10,11 @@ import { startOfDay } from "date-fns";
 import { useMemo } from "react";
 import { type Control, Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import {
+    formatMoney,
+    hasUncappedPercentStep,
+    storedPlanReserve,
+} from "@/module/campaigns/component/Creation/RewardCampaign/subscription";
 import { useCampaignCurrencyGlyph } from "@/module/campaigns/hook/useCampaignCurrencyGlyph";
 import { useSaveCampaign } from "@/module/campaigns/hook/useSaveCampaign";
 import {
@@ -30,6 +35,7 @@ import {
 } from "@/stores/campaignStore";
 import { DistributionBar } from "../DistributionBar";
 import { shouldShowError } from "../fieldError";
+import { InfoBanner } from "../InfoBanner";
 import { NumberStepper } from "../RewardCampaign/StepperField";
 import { WizardFieldCard } from "../WizardFieldCard";
 import { WizardStep } from "../WizardStep";
@@ -232,7 +238,7 @@ export function BudgetCapField({
                                 variant="bare"
                                 tone="muted"
                                 error={showError}
-                                classNameWrapper={styles.capInputWrapper}
+                                spinner="hidden"
                                 label={t("campaigns.create.budget.cap.label")}
                                 hint={t(CAP_HINT_KEYS[period ?? "global"])}
                                 rightSection={
@@ -264,6 +270,53 @@ export function BudgetCapField({
                 currencyGlyph={currencyGlyph}
             />
         </div>
+    );
+}
+
+/** One stored plan's reserve against the cap: how many new subscribers a window covers. */
+export function PlanBudgetNotice({
+    control,
+    planReserve,
+}: {
+    control: Control<BudgetFormValues>;
+    planReserve: number;
+}) {
+    const { t } = useTranslation();
+    const glyph = useCampaignCurrencyGlyph();
+    const amount = useWatch({ control, name: "amount" }) ?? 0;
+    const period = useWatch({ control, name: "period" });
+    const cost = formatMoney(planReserve, glyph);
+    if (amount <= 0) return null;
+    if (amount < planReserve) {
+        return (
+            <InfoBanner tone="error">
+                {t("campaigns.create.budget.planBelowCap", {
+                    cap: formatMoney(amount, glyph),
+                    cost,
+                })}
+            </InfoBanner>
+        );
+    }
+    return (
+        <InfoBanner>
+            {t("campaigns.create.budget.planCost", {
+                cost,
+                count: Math.floor(amount / planReserve),
+                period: t(
+                    `campaigns.create.budget.period.${period}`
+                ).toLowerCase(),
+            })}
+        </InfoBanner>
+    );
+}
+
+/** Warns that percentage steps of a payment with no maximum sit outside the plan cost and the reserve. */
+export function UncappedPercentNotice() {
+    const { t } = useTranslation();
+    const uncapped = campaignStore((s) => hasUncappedPercentStep(s.draft.rule));
+    if (!uncapped) return null;
+    return (
+        <InfoBanner>{t("campaigns.create.budget.uncappedPercent")}</InfoBanner>
     );
 }
 
@@ -475,6 +528,10 @@ export function BudgetCampaign() {
     const merchantId = useActiveMerchantId();
     const draft = campaignStore((s) => s.draft);
     const updateDraft = campaignStore((s) => s.updateDraft);
+    const isSubscription = campaignStore(
+        (s) => s.draft.rule.subscription !== undefined
+    );
+    const planReserve = campaignStore((s) => storedPlanReserve(s.draft.rule));
     const saveCampaign = useSaveCampaign();
 
     const defaultValues = useMemo(() => draftToBudgetValues(draft), [draft]);
@@ -535,6 +592,19 @@ export function BudgetCampaign() {
                     <WizardFieldCard dataTour="campaign-budget-amount">
                         <BudgetCapField control={form.control} />
                     </WizardFieldCard>
+
+                    {isSubscription && (
+                        <InfoBanner dataTour="campaign-budget-plan">
+                            {t("campaigns.create.budget.subscriptionReserve")}
+                        </InfoBanner>
+                    )}
+                    {isSubscription && <UncappedPercentNotice />}
+                    {isSubscription && planReserve !== undefined && (
+                        <PlanBudgetNotice
+                            control={form.control}
+                            planReserve={planReserve}
+                        />
+                    )}
 
                     <WizardFieldCard
                         dataTour="campaign-budget-schedule"

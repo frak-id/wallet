@@ -391,13 +391,17 @@ export class PairingOrchestrator {
         }
 
         const targetName = describeUserAgent(userAgent);
-        await this.pairingRepository.markResolved({
+        const resolved = await this.pairingRepository.markResolved({
             pairingId: pairing.pairingId,
             wallet: wallet.address,
             authenticatorId: wallet.authenticatorId,
             targetUserAgent: userAgent ?? "Unknown",
             targetName,
         });
+        if (!resolved) {
+            ws.close(WsCloseCode.FORBIDDEN, "Pairing already resolved");
+            return;
+        }
 
         await this.handleReconnection({ userAgent, wallet, ws });
 

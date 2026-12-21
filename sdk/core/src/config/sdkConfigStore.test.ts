@@ -382,6 +382,34 @@ describe("sdkConfigStore", () => {
         });
     });
 
+    describe("sdkConfigStore.setConfig", () => {
+        const config = {
+            isResolved: true,
+            merchantId: "merchant-123",
+            domain: "shop.example.com",
+            allowedDomains: [],
+        };
+
+        it("publishes the config and caches it by default", () => {
+            sdkConfigStore.setCacheScope("shop.example.com", "en");
+
+            sdkConfigStore.setConfig(config);
+
+            expect(window.__frakSdkConfig).toEqual(config);
+            expect(sdkConfigStore.isCacheFresh).toBe(true);
+        });
+
+        it("publishes the config without caching it when persist is false", () => {
+            sdkConfigStore.setCacheScope("shop.example.com", "en");
+
+            sdkConfigStore.setConfig(config, { persist: false });
+
+            expect(window.__frakSdkConfig).toEqual(config);
+            expect(sdkConfigStore.isCacheFresh).toBe(false);
+            expect(window.localStorage.length).toBe(0);
+        });
+    });
+
     describe("sdkConfigStore.setCacheScope", () => {
         const entry = (merchantId: string) =>
             JSON.stringify({
@@ -472,6 +500,111 @@ describe("sdkConfigStore", () => {
             expect(
                 window.sessionStorage.getItem("frak-merchant-id")
             ).toBeNull();
+        });
+    });
+
+    describe("a /resolve the components.js shim already started", () => {
+        const URL =
+            "https://backend.frak.id/user/merchant/resolve?domain=shop.example.com&lang=fr";
+        const RESOLVED = {
+            merchantId: "merchant-early",
+            name: "Test",
+            domain: "shop.example.com",
+            allowedDomains: [],
+        };
+
+        beforeEach(() => {
+            global.fetch = vi.fn().mockResolvedValue({
+                ok: true,
+                json: async () => RESOLVED,
+            });
+        });
+
+        afterEach(() => {
+            delete window.__frakEarlyRequests;
+        });
+
+        function plant(response: Promise<Response>, startedAt = Date.now()) {
+            window.__frakEarlyRequests = new Map([
+                [URL, { response, startedAt }],
+            ]);
+        }
+
+        it("uses its response and sends no request of its own", async () => {
+            plant(Promise.resolve(new Response(JSON.stringify(RESOLVED))));
+
+            const result = await sdkConfigStore.resolve(
+                "shop.example.com",
+                "fr"
+            );
+
+            expect(result).toEqual(RESOLVED);
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(window.sessionStorage.getItem("frak-merchant-id")).toBe(
+                "merchant-early"
+            );
+        });
+
+        it("hands the response over once, then fetches normally", async () => {
+            plant(Promise.resolve(new Response(JSON.stringify(RESOLVED))));
+            await sdkConfigStore.resolve("shop.example.com", "fr");
+            sdkConfigStore.clearCache();
+
+            await sdkConfigStore.resolve("shop.example.com", "fr");
+
+            expect(global.fetch).toHaveBeenCalledExactlyOnceWith(URL);
+        });
+
+        it("resolves to undefined when the early request rejects", async () => {
+            plant(Promise.reject(new TypeError("Failed to fetch")));
+
+            const result = await sdkConfigStore.resolve(
+                "shop.example.com",
+                "fr"
+            );
+
+            expect(result).toBeUndefined();
+            expect(global.fetch).not.toHaveBeenCalled();
+        });
+
+        it("resolves to undefined when the early request answers an error", async () => {
+            plant(Promise.resolve(new Response("{}", { status: 500 })));
+
+            const result = await sdkConfigStore.resolve(
+                "shop.example.com",
+                "fr"
+            );
+
+            expect(result).toBeUndefined();
+        });
+
+        it("ignores one older than 30 s and fetches itself", async () => {
+            plant(
+                Promise.resolve(new Response(JSON.stringify(RESOLVED))),
+                Date.now() - 30_000
+            );
+
+            await sdkConfigStore.resolve("shop.example.com", "fr");
+            sdkConfigStore.clearCache();
+            await sdkConfigStore.resolve("shop.example.com", "fr");
+
+            expect(global.fetch).toHaveBeenCalledTimes(2);
+            expect(global.fetch).toHaveBeenNthCalledWith(1, URL);
+        });
+
+        it("leaves a request for another scope alone", async () => {
+            plant(Promise.resolve(new Response(JSON.stringify(RESOLVED))));
+
+            await sdkConfigStore.resolve("shop.example.com", "en");
+            const result = await sdkConfigStore.resolve(
+                "shop.example.com",
+                "fr"
+            );
+
+            expect(result).toEqual(RESOLVED);
+            expect(global.fetch).toHaveBeenCalledExactlyOnceWith(
+                "https://backend.frak.id/user/merchant/resolve?domain=shop.example.com&lang=en"
+            );
         });
     });
 });

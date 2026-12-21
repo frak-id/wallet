@@ -34,6 +34,18 @@ export type ExplorerDetailFooterProps = ShareActionProps & {
 
 type ShopAction = { href: string; label: string; onOpen: () => void };
 
+const hasCopyButton = (needsLink: boolean) => !ua.isMobile && !needsLink;
+
+/** How many buttons {@link WebFooter} stacks, so the body can clear them. */
+export function webFooterButtonCount(
+    hasShop: boolean,
+    needsLink: boolean
+): 1 | 2 | 3 {
+    const copy = hasCopyButton(needsLink);
+    if (hasShop && copy) return 3;
+    return hasShop || copy ? 2 : 1;
+}
+
 /**
  * Explorer detail's bottom actions: "buy" above "share and earn" when there is a
  * shop. A native prominent glass button on iOS 26 (the buy one when there is a
@@ -55,7 +67,7 @@ function WebFooter({
         <DetailSheetFooter className={styles.floatingFooter}>
             {shop && <ShopLink {...shop} />}
             <ShareButton {...share} variant={shop ? "secondary" : "primary"} />
-            {!ua.isMobile && !share.needsLink && (
+            {hasCopyButton(share.needsLink) && (
                 <Button
                     variant="ghost"
                     width="full"

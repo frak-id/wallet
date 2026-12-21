@@ -22,8 +22,15 @@ import { Skeleton } from "@/module/common/component/Skeleton";
 import { HistoryEntryRow } from "@/module/history/component/HistoryEntryRow";
 import { MerchantLogo } from "@/module/history/component/MerchantLogo";
 import { useHistory } from "@/module/history/hook/useHistory";
+import { formatDayMonth } from "@/module/history/utils/formatDayMonth";
 import { formatHistoryDateTime } from "@/module/history/utils/formatHistoryDateTime";
 import { pendingReason } from "@/module/history/utils/pendingReason";
+import {
+    approximately,
+    planDisplayEur,
+    planProgressKey,
+    planRowStatus,
+} from "@/module/history/utils/rewardPlan";
 import { modalStore } from "@/module/stores/modalStore";
 import * as styles from "./index.css";
 
@@ -90,7 +97,13 @@ function RewardHistoryEmpty() {
 export function RewardHistoryItem({ item }: { item: RewardHistoryItemType }) {
     const { t, i18n } = useTranslation();
     const locale = i18n.language;
-    const displayAmount = `+${formatCurrency(item.amount.eurAmount, "EUR", locale)}`;
+    const amount = formatCurrency(planDisplayEur(item), "EUR", locale);
+    const lostPlan =
+        item.plan && (item.status === "cancelled" || item.status === "expired");
+    const displayAmount = approximately(
+        lostPlan ? amount : `+${amount}`,
+        item.plan?.estimated ?? false
+    );
     const purchaseAmount = item.purchase
         ? `-${formatCurrency(item.purchase.amount, item.purchase.currency, locale)}`
         : undefined;
@@ -134,6 +147,14 @@ export function RewardHistoryItem({ item }: { item: RewardHistoryItemType }) {
                                     t
                                 )}
                             </Text>
+                            {item.plan && (
+                                <Text variant="bodySmall" color="secondary">
+                                    {t(planProgressKey(item.plan), {
+                                        count: item.plan.stepsEarned,
+                                        total: item.plan.stepsTotal,
+                                    })}
+                                </Text>
+                            )}
                             {item.status !== "consumed" && (
                                 <Text
                                     variant="bodySmall"
@@ -170,17 +191,29 @@ export function RewardHistoryItem({ item }: { item: RewardHistoryItemType }) {
 
 function StatusLabel({ item }: { item: RewardHistoryItemType }) {
     const { t, i18n } = useTranslation();
-    if (item.status !== "pending") return t(`reward.status.${item.status}`);
+    const reason = rowStatus(item);
+    if (!reason) return t(`reward.status.${item.status}`);
 
-    const reason = pendingReason(item);
-    if (reason.kind === "purchase") return t("reward.status.pending");
-    if (reason.kind === "payout") return t("reward.pending.onItsWay");
-    return t("reward.pending.availableOn", {
-        date: new Date(reason.availableAt).toLocaleDateString(i18n.language, {
-            day: "numeric",
-            month: "long",
-        }),
-    });
+    switch (reason.kind) {
+        case "purchase":
+            return t("reward.status.pending");
+        case "payout":
+            return t("reward.pending.onItsWay");
+        case "inProgress":
+            return t("reward.plan.status.inProgress");
+        case "locked":
+            return t("reward.status.locked");
+        case "date":
+            return t("reward.pending.availableOn", {
+                date: formatDayMonth(reason.availableAt, i18n.language),
+            });
+    }
+}
+
+function rowStatus(item: RewardHistoryItemType) {
+    const waiting = ["pending", "locked", "settled"].includes(item.status);
+    if (item.plan && waiting) return planRowStatus(item.plan);
+    return item.status === "pending" ? pendingReason(item) : undefined;
 }
 
 function MerchantLogoWithBadge({

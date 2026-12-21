@@ -1,29 +1,24 @@
-/**
- * measure-sdk-startup compare: two or more local `sdk/components/cdn` builds
- * against the stage's real listener and backend, on shaped networks.
- *
- *   bun scripts/compare.ts --merchant <domain> --arms base=<cdn dir>,new=<cdn dir>
- *       [--stage dev|prod] [--networks fast,fast4g,slow4g] [--conditions desktop,mobile]
- *       [--runs N] [--click-delay MS | --no-click] [--label NAME] [--evidence DIR]
- */
+/** measure-sdk-startup compare: SDK and listener builds side by side on shaped networks. */
 import {
     appendFileSync,
-    existsSync,
     mkdtempSync,
-    readdirSync,
     readFileSync,
     rmSync,
     writeFileSync,
 } from "node:fs";
 import http2 from "node:http2";
-import { tmpdir } from "node:os";
+import { loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { brotliCompressSync, constants } from "node:zlib";
 import {
     type FrakStage,
     STAGE_ORIGINS,
 } from "../../../../apps/shopify/scripts/stageArtifacts.ts";
+import {
+    type CdnBuild,
+    readCdnBuild,
+    serveCdn,
+} from "../../../../sdk/components/scripts/cdnRoutes.ts";
 import { type CompareVisit, compareReport } from "./compare-report.ts";
 import {
     chromium,
@@ -36,7 +31,36 @@ import {
     selfSignedCert,
     sleep,
 } from "./harness.ts";
+import {
+    brotli,
+    type ListenerFiles,
+    mirrorListener,
+    type Reply,
+    readListenerBuild,
+    serveListener,
+} from "./listenerArm.ts";
 import { NETWORKS, startShapingProxy } from "./shaper.ts";
+
+const USAGE = `bun compare.ts --merchant <domain> --arms <arm>,<arm>,... [options]
+
+An arm is name=<sdk>[+<listener>]; the first arm is the baseline.
+  <sdk>        a built sdk/components/cdn directory, or "real" for the stage's published SDK
+  <listener>   omitted: the stage's deployed listener, over the network
+               mirror: the stage's deployed listener, served from this machine
+               <dir>: an apps/listener build directory (bun run --cwd apps/listener build),
+                      served from this machine at the stage's wallet origin under /listener
+  e.g. --arms deployed=real+mirror,local=real+/tmp/listener-dist
+  Only arms served the same way (all mirror/dir, or all without) compare like with like.
+
+Options:
+  --stage dev|prod                 default dev
+  --networks fast,fast4g,slow4g    default all three
+  --conditions desktop,mobile      default both
+  --runs N                         default 6
+  --click-delay MS | --no-click    default 1000: click the share button and time the dialog
+  --no-page-merchant-id            as for run.ts
+  --label NAME  --evidence DIR     where results.jsonl and summary.md go
+`;
 
 const SERVER_PORT = 8446;
 const PROXY_PORT = 8447;
@@ -54,9 +78,15 @@ const { values: opts } = parseArgs({
         "no-click": { type: "boolean", default: false },
         label: { type: "string", default: "compare" },
         evidence: { type: "string" },
+        help: { type: "boolean", short: "h", default: false },
         ...PAGE_OPTIONS,
     },
 });
+
+if (opts.help) {
+    console.log(USAGE);
+    process.exit(0);
+}
 
 if (!Object.hasOwn(STAGE_ORIGINS, opts.stage))
     die(`unknown --stage: ${opts.stage}`);
@@ -75,89 +105,88 @@ const conditions = opts.conditions.split(",") as CompareVisit["condition"][];
 if (!conditions.every((c) => c === "desktop" || c === "mobile"))
     die(`bad --conditions: ${opts.conditions}`);
 
-// Each arm is a built cdn dir; its components.js names the version its loader lives under.
-// `name=real` serves the stage's published SDK from the real SDK origin and jsDelivr.
+// An arm with a `build` serves it Brotli-compressed; without one (`real`) the stage's published SDK is tunnelled.
+// An arm with a `listener` serves it from this machine at the wallet origin; without one the stage's is tunnelled.
 type Arm = {
     name: string;
-    version: string;
-    files: Map<string, Uint8Array>;
-    real?: boolean;
+    build?: CdnBuild;
+    listener?: ListenerFiles;
 };
-const arms: Arm[] = (opts.arms ?? die("pass --arms name=<cdn dir>,..."))
-    .split(",")
-    .map((spec) => {
-        const [name, dir] = spec.split("=");
-        if (dir === "real")
-            return { name, version: "", files: new Map(), real: true };
-        if (!name || !dir || !existsSync(join(dir, "components.js")))
-            die(`bad arm ${spec}: want name=<dir holding components.js>`);
-        const shim = readFileSync(join(dir, "components.js"), "utf8");
-        const version =
-            shim.match(/components@([^/"'`]+)\/cdn\/loader\.js/)?.[1] ??
-            die(`${dir}/components.js names no components@<version> loader`);
-        const files = new Map<string, Uint8Array>();
-        for (const file of readdirSync(dir))
-            files.set(
-                file,
-                brotliCompressSync(readFileSync(join(dir, file)), {
-                    params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
-                })
-            );
-        return { name, version, files };
-    });
+let mirrored: Promise<ListenerFiles> | undefined;
+function listenerFor(spec: string) {
+    if (spec !== "mirror") return readListenerBuild(spec, stage.backend);
+    mirrored ??= mirrorListener(stage.wallet);
+    return mirrored;
+}
+
+async function parseArm(spec: string): Promise<Arm> {
+    const [name, build = ""] = spec.split("=");
+    const plus = build.indexOf("+");
+    const sdk = plus < 0 ? build : build.slice(0, plus);
+    const listenerSpec = plus < 0 ? undefined : build.slice(plus + 1);
+    if (!name || !sdk || listenerSpec === "")
+        die(`bad arm ${spec}: want name=<sdk>[+<listener>], see --help`);
+    const listener =
+        listenerSpec === undefined
+            ? undefined
+            : await listenerFor(listenerSpec);
+    if (sdk === "real") return { name, listener };
+    let cdn: CdnBuild;
+    try {
+        cdn = readCdnBuild(sdk);
+    } catch (e) {
+        die(`bad arm ${spec}: ${(e as Error).message}`);
+    }
+    const files = new Map(
+        [...cdn.files].map(([path, bytes]) => [path, brotli(bytes)])
+    );
+    return { name, build: { ...cdn, files }, listener };
+}
+
+const arms: Arm[] = [];
+for (const spec of (opts.arms ?? die("pass --arms, see --help")).split(","))
+    arms.push(await parseArm(spec));
 if (arms.length < 2) die("pass at least two arms; the first is the baseline");
+if (arms.some((a) => a.listener) && arms.some((a) => !a.listener))
+    console.log(
+        `note: ${arms.filter((a) => !a.listener).map((a) => a.name)} use the deployed listener over the network, the others serve one from this machine; only compare their listener timings with arms served the same way`
+    );
 
 const guard = readOnlyGuard(stage.backend);
 const merchantId = await guard.assertMerchant(merchant, opts.stage);
 const evidence = evidenceDir(opts.evidence, `sdk-compare-${opts.label}`);
-const cert = selfSignedCert([merchant, sdkHost, CDN]);
+const walletHost = new URL(stage.wallet).host;
+const cert = selfSignedCert([merchant, sdkHost, CDN, walletHost]);
 const page = merchantPage(stage, "Frak startup compare", merchantId, opts);
 
 let arm = arms[0];
-const cdnBase = (a: Arm) =>
-    `https://${CDN}/npm/@frak-labs/components@${a.version}/cdn`;
-// timing-allow-origin, as jsDelivr sends it, so Resource Timing keeps each phase.
-const js = {
-    "content-type": "text/javascript; charset=utf-8",
-    "access-control-allow-origin": "*",
-    "timing-allow-origin": "*",
-};
-type Reply = {
-    status: number;
-    headers: Record<string, string>;
-    body: string | Uint8Array;
-};
+const unserved = new Set<string>();
 function respond(host: string, path: string): Reply {
-    if (host === sdkHost) {
-        // What infra/sdk-pointer.ts serves: the published shim, and loader.js as a re-export.
-        if (path === "/components.js")
-            return {
-                status: 200,
-                headers: { ...js, "content-encoding": "br" },
-                body: arm.files.get("components.js") ?? "",
-            };
-        if (path === "/loader.js")
-            return {
-                status: 200,
-                headers: js,
-                body: `export * from "${cdnBase(arm)}/loader.js";`,
-            };
+    if (host === walletHost && arm.listener) {
+        const reply = serveListener(arm.listener, path);
+        if (reply) return reply;
+        unserved.add(`${arm.name} ${path}`);
     }
-    if (host === CDN) {
-        const prefix = `/npm/@frak-labs/components@${arm.version}/cdn/`;
-        const body =
-            path.startsWith(prefix) && arm.files.get(path.slice(prefix.length));
-        if (body)
-            return {
-                status: 200,
-                headers: {
-                    ...js,
+    const cdn =
+        arm.build &&
+        serveCdn(arm.build, new URL(`https://${host}${path}`), sdkHost);
+    if (cdn?.kind === "missing")
+        return { status: 404, headers: {}, body: cdn.reason };
+    if (cdn)
+        return {
+            status: 200,
+            headers: {
+                ...cdn.headers,
+                // The re-export of loader.js is the only uncompressed answer.
+                ...(typeof cdn.body !== "string" && {
                     "content-encoding": "br",
+                }),
+                ...(host === CDN && {
                     "cache-control": "public, max-age=31536000",
-                },
-                body,
-            };
-    }
+                }),
+            },
+            body: cdn.body,
+        };
     if (host === merchant && path === "/produit")
         return {
             status: 200,
@@ -193,7 +222,8 @@ const proxy = startShapingProxy({
     route: (host, port) => {
         if (
             host === merchant ||
-            (!arm.real && (host === sdkHost || host === CDN))
+            (host === walletHost && arm.listener) ||
+            (arm.build && (host === sdkHost || host === CDN))
         )
             return { hostname: "127.0.0.1", port: SERVER_PORT };
         return realHosts.includes(host) || host === sdkHost || host === CDN
@@ -228,6 +258,44 @@ const INIT = `(() => {
 })();`;
 
 type Marks = [number, string][];
+
+// One frame's Resource Timing, ms from the page's navigation start.
+async function frameTimings(
+    frame: { evaluate<R>(fn: () => R): Promise<R> },
+    pageOrigin: number
+) {
+    const { origin, entries } = await frame.evaluate(() => ({
+        origin: performance.timeOrigin,
+        entries: [
+            ...performance.getEntriesByType("navigation"),
+            ...performance.getEntriesByType("resource"),
+        ].map((e) => {
+            const r = e as PerformanceResourceTiming;
+            return {
+                url: r.name,
+                start: r.startTime,
+                connectStart: r.connectStart,
+                connectEnd: r.connectEnd,
+                requestStart: r.requestStart,
+                responseStart: r.responseStart,
+                end: r.responseEnd,
+                bytes: r.transferSize,
+                initiator: r.initiatorType,
+            };
+        }),
+    }));
+    const rel = (t: number) => Math.round(origin + t - pageOrigin);
+    const phase = (t: number) => (t ? rel(t) : 0);
+    return entries.map((e) => ({
+        ...e,
+        start: rel(e.start),
+        connectStart: phase(e.connectStart),
+        connectEnd: phase(e.connectEnd),
+        requestStart: phase(e.requestStart),
+        responseStart: phase(e.responseStart),
+        end: rel(e.end),
+    }));
+}
 const results = join(evidence, "results.jsonl");
 let failures = 0;
 
@@ -266,13 +334,27 @@ for (let run = 0; run < runs && !guard.abortReason; run++) {
                 ctx.on("request", (req) =>
                     guard.onRequest(new URL(req.url()), req.method())
                 );
-                ctx.on("response", (res) =>
-                    guard.onResponse(new URL(res.url()), res.status())
-                );
+                const pageErrors: string[] = [];
+                ctx.on("response", (res) => {
+                    const url = new URL(res.url());
+                    guard.onResponse(url, res.status());
+                    if (
+                        res.status() >= 400 &&
+                        (url.host === walletHost || url.host === merchant) &&
+                        url.pathname !== "/favicon.ico"
+                    )
+                        pageErrors.push(`HTTP ${res.status()} ${url.pathname}`);
+                });
                 await ctx.addInitScript(INIT);
                 const tab = ctx.pages()[0] ?? (await ctx.newPage());
-                const pageErrors: string[] = [];
                 tab.on("pageerror", (e) => pageErrors.push(e.message));
+                tab.on("console", (m) => {
+                    if (
+                        m.type() === "error" &&
+                        !m.text().startsWith("Failed to load resource")
+                    )
+                        pageErrors.push(`console: ${m.text()}`);
+                });
                 if (condition === "mobile")
                     await (await ctx.newCDPSession(tab)).send(
                         "Emulation.setCPUThrottlingRate",
@@ -326,23 +408,20 @@ for (let run = 0; run < runs && !guard.abortReason; run++) {
                     () => performance.timeOrigin
                 );
                 const since = (t: number) => Math.round(t - timeOrigin);
-                const resources = await tab.evaluate(() =>
-                    [
-                        ...performance.getEntriesByType("navigation"),
-                        ...performance.getEntriesByType("resource"),
-                    ]
-                        .map((e) => e as PerformanceResourceTiming)
-                        .map((e) => ({
-                            url: e.name,
-                            start: Math.round(e.startTime),
-                            connectStart: Math.round(e.connectStart),
-                            connectEnd: Math.round(e.connectEnd),
-                            requestStart: Math.round(e.requestStart),
-                            responseStart: Math.round(e.responseStart),
-                            end: Math.round(e.responseEnd),
-                            bytes: e.transferSize,
-                        }))
+                const resources = await frameTimings(
+                    tab.mainFrame(),
+                    timeOrigin
                 );
+                const listenerResources = (
+                    await Promise.all(
+                        tab
+                            .frames()
+                            .filter((f) => f.url().startsWith(stage.wallet))
+                            .map((f) =>
+                                frameTimings(f, timeOrigin).catch(() => [])
+                            )
+                    )
+                ).flat();
                 const hostsSeen = [...new Set(downBytes.map(([, h]) => h))];
                 const visit: CompareVisit = {
                     arm: a.name,
@@ -363,9 +442,11 @@ for (let run = 0; run < runs && !guard.abortReason; run++) {
                                 ]),
                         ])
                     ),
-                    walletHost: new URL(stage.wallet).host,
+                    walletHost,
                     pageErrors,
                     resources,
+                    listenerResources,
+                    load1: loadavg()[0],
                 };
                 appendFileSync(results, `${JSON.stringify(visit)}\n`);
                 if (!("reward" in visit.marks)) failures++;
@@ -382,6 +463,10 @@ for (let run = 0; run < runs && !guard.abortReason; run++) {
             }
         }
     }
+}
+if (unserved.size) {
+    console.log(`listener paths the arm does not hold: ${[...unserved]}`);
+    failures++;
 }
 server.close();
 proxy.stop(true);

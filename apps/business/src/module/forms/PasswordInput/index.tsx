@@ -6,9 +6,10 @@ import * as styles from "./password-input.css";
 
 /**
  * Client-side mirror of the backend password policy
- * (`PasswordService.MIN_LENGTH`) — keep the two in sync.
+ * (`PasswordService.MIN_LENGTH` / `MAX_LENGTH`) — keep them in sync.
  */
 export const MIN_PASSWORD_LENGTH = 10;
+export const MAX_PASSWORD_LENGTH = 128;
 
 /**
  * Password field with a show/hide reveal toggle rendered in the DS Input's

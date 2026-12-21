@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { loaderUrl, waitFor } from "./wait-for-jsdelivr";
+import { loaderUrl, shimUrl, waitFor } from "./wait-for-jsdelivr";
 
 const URL = loaderUrl("1.2.2");
 const quiet = { pollIntervalMs: 0, log: () => {} };
@@ -14,6 +14,14 @@ describe("loaderUrl", () => {
     it("keeps a beta prerelease version intact", () => {
         expect(loaderUrl("1.2.2-beta.f0ed3664")).toContain(
             "@1.2.2-beta.f0ed3664/cdn/loader.js"
+        );
+    });
+});
+
+describe("shimUrl", () => {
+    it("targets the exact-version shim the pointer serves", () => {
+        expect(shimUrl("1.2.2")).toBe(
+            "https://cdn.jsdelivr.net/npm/@frak-labs/components@1.2.2/cdn/components.js"
         );
     });
 });

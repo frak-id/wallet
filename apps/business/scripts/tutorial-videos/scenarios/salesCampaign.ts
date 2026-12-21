@@ -175,7 +175,7 @@ async function reviewAndPublish(studio: Studio) {
 export const salesCampaign: Scenario = {
     name: "create-sales-campaign",
     description:
-        'Create a "Sales" campaign end to end, opening Help on the wizard steps that have a tour, then publish it.',
+        'Create a "Sales" campaign end to end (picked among the four goals, Subscriptions included since the demo store is connected to Recharge), opening Help on the budget, rewards and review steps, then publish it.',
     async run(studio) {
         await studio.openDashboard();
         await studio.pause(1200);

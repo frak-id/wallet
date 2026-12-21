@@ -28,6 +28,13 @@ describe("query params", () => {
         expect(fromUrl("?sdkVersion=0.1").sdkVersion).toBe("0.1");
     });
 
+    it("reads currency only when the reward formatter supports it", () => {
+        expect(fromUrl("?currency=usd").currency).toBe("usd");
+        expect(fromUrl("?currency=GBP").currency).toBe("gbp");
+        expect(fromUrl("?currency=cad").currency).toBeUndefined();
+        expect(parseSharingSearch({}).currency).toBeUndefined();
+    });
+
     it("reads embed as an enum, not a flag", () => {
         expect(fromUrl("?embed=native").embed).toBe("native");
         expect(fromUrl("?embed=1").embed).toBeUndefined();
@@ -150,6 +157,29 @@ describe("products, in both encodings", () => {
         expect(
             parseSharingSearch({ products: "not-json" }).products
         ).toBeUndefined();
+    });
+});
+
+describe("rewardKind", () => {
+    it("reads the two known kinds from the query", () => {
+        expect(fromUrl("?rewardKind=subscription").rewardKind).toBe(
+            "subscription"
+        );
+        expect(fromUrl("?rewardKind=purchase").rewardKind).toBe("purchase");
+    });
+
+    it("drops anything else", () => {
+        expect(fromUrl("?rewardKind=all").rewardKind).toBeUndefined();
+        expect(
+            parseSharingSearch({ rewardKind: 1 }).rewardKind
+        ).toBeUndefined();
+        expect(parseSharingSearch({}).rewardKind).toBeUndefined();
+    });
+
+    it("may arrive in the activation fragment", () => {
+        expect(parseSharingFragment("#rewardKind=subscription")).toMatchObject({
+            rewardKind: "subscription",
+        });
     });
 });
 

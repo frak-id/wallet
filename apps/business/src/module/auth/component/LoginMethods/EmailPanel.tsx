@@ -18,6 +18,7 @@ import {
     isRejectedInput,
 } from "@/module/auth/utils/authError";
 import { Input } from "@/module/forms/Input";
+import { OtpCodeInput } from "@/module/forms/OtpCodeInput";
 import {
     MIN_PASSWORD_LENGTH,
     PasswordInput,
@@ -258,12 +259,7 @@ function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => void }) {
             <Text variant="bodySmall" color="secondary">
                 {t("auth.login.email.resetSent")}
             </Text>
-            <Input
-                variant="bare"
-                tone="muted"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
+            <OtpCodeInput
                 label={t("auth.login.email.resetCodePlaceholder")}
                 value={code}
                 onChange={(event) => setCode(event.target.value)}

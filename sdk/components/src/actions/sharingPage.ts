@@ -1,5 +1,6 @@
 import type {
     InteractionTypeKey,
+    RewardKind,
     SharingPageEntryPoint,
     SharingPageProduct,
 } from "@frak-labs/core-sdk";
@@ -29,6 +30,8 @@ export type OpenSharingPageOptions = {
      * identity from the order when no `clientId` is available.
      */
     checkoutToken?: string;
+    /** Kind of order behind the surface, so the page advertises the same campaign. */
+    rewardKind?: RewardKind;
 };
 
 export async function openSharingPage(
@@ -57,6 +60,7 @@ export async function openSharingPage(
             metadata: {
                 entryPoint,
                 ...(targetInteraction && { targetInteraction }),
+                ...(options?.rewardKind && { rewardKind: options.rewardKind }),
             },
         },
         placement

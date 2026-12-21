@@ -9,6 +9,7 @@ import type {
     MagentoOrderWebhookDto,
 } from "../../../../domain/purchases/dto/MagentoWebhook";
 import { OrchestrationContext } from "../../../../orchestration/context";
+import { MerchantWebhookParamSchema } from "../../../schemas";
 import { resolveAndVerifyWebhook } from "./resolveAndVerifyWebhook";
 
 export const magentoWebhook = new Elysia()
@@ -18,9 +19,7 @@ export const magentoWebhook = new Elysia()
                 "x-hmac-sha256": t.String(),
             })
         ),
-        params: t.Object({
-            merchantId: t.Optional(t.String()),
-        }),
+        params: MerchantWebhookParamSchema,
     })
     .onBeforeHandle(({ headers }) => {
         if (!headers["x-hmac-sha256"]) {
@@ -75,9 +74,7 @@ export const magentoWebhook = new Elysia()
         {
             parse: "text",
             body: t.String(),
-            params: t.Object({
-                merchantId: t.Optional(t.String()),
-            }),
+            params: MerchantWebhookParamSchema,
         }
     );
 

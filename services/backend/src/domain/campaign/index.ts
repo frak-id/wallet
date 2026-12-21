@@ -30,10 +30,12 @@ export {
     CampaignTriggerSchema,
     ConditionGroupSchema,
     ConditionOperatorSchema,
+    DEFAULT_SUBSCRIPTION_INACTIVITY_DAYS,
     RewardChainingSchema,
     RewardDefinitionSchema,
     RuleConditionSchema,
     RuleConditionsSchema,
+    subscriptionStepBy,
 } from "./schemas";
 export { CampaignManagementService } from "./services/CampaignManagementService";
 export { RewardCalculator } from "./services/RewardCalculator";
@@ -66,6 +68,8 @@ export type {
     RewardsFilter,
     RuleCondition,
     RuleContext,
+    SubscriptionRule,
+    SubscriptionStepBy,
     TieredRewardDefinition,
     TimeContext,
 } from "./types";

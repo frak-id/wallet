@@ -20,8 +20,8 @@
                 "replace": "    /\\ sentCached' = (glob.k # \"empty\")\n    /\\ ctxSent' = (ctxSent \\/ glob.k # \"empty\")"
             },
             {
-                "find": "    /\\ UNCHANGED << lsCfg, lsFresh, glob, fetch, fetchOks, ctxSent, lctx, destroyed, detached,\n                    repushes, reloads, ghosts >>",
-                "replace": "    /\\ UNCHANGED << lsCfg, lsFresh, glob, fetch, fetchOks, lctx, destroyed, detached,\n                    repushes, reloads, ghosts >>"
+                "find": "    /\\ UNCHANGED << lsCfg, lsFresh, glob, fetch, fetchOks, gone, ctxSent, lctx, destroyed, detached,\n                    repushes, reloads, ghosts >>",
+                "replace": "    /\\ UNCHANGED << lsCfg, lsFresh, glob, fetch, fetchOks, gone, lctx, destroyed, detached,\n                    repushes, reloads, ghosts >>"
             }
         ]
     },
@@ -37,61 +37,76 @@
         ]
     },
     {
+        "name": "merge-after-destroy",
+        "code": "applyFresh: drop the isDestroyed() check, so a late fetch merges into a destroyed client (FRA-448)",
+        "expect": {
+            "NoWriteAfterDestroy": "breaks",
+            "NoTrustDowngrade": "holds",
+            "CacheOnlyBackend": "holds"
+        },
+        "edits": [
+            {
+                "find": "LET stop == destroyed",
+                "replace": "LET stop == FALSE"
+            }
+        ]
+    },
+    {
+        "name": "send-fallback-after-cached-send",
+        "code": "applyFresh: drop the `!merchantConfig && sentCached` early return, so a failed fetch sends the fallback after the cached config (FRA-444)",
+        "expect": {
+            "NoTrustDowngrade": "breaks",
+            "CacheOnlyBackend": "holds",
+            "ContextAlwaysArrives": "holds"
+        },
+        "edits": [
+            {
+                "find": "keep == fetch # \"ok\" /\\ sentCached",
+                "replace": "keep == FALSE"
+            }
+        ]
+    },
+    {
+        "name": "cache-the-fallback",
+        "code": "mergeAndSetConfig: drop `persist: merchantConfig !== undefined`, so the fallback is written to localStorage as resolved (FRA-444)",
+        "expect": {
+            "CacheOnlyBackend": "breaks",
+            "NoTrustDowngrade": "holds",
+            "ContextAlwaysArrives": "holds"
+        },
+        "edits": [
+            {
+                "find": "               /\\ IF fetch = \"ok\" THEN lsCfg' = cfg /\\ lsFresh' = TRUE\n                  ELSE UNCHANGED << lsCfg, lsFresh >>",
+                "replace": "               /\\ lsCfg' = cfg /\\ lsFresh' = TRUE"
+            }
+        ]
+    },
+    {
         "name": "naive-fra-444-fix",
-        "code": "postConnectionSetup: when configPromise yields undefined, skip mergeAndSetConfig and the send entirely",
+        "code": "applyFresh: return on an undefined fetch result even when nothing was sent, so setup ends with no context",
         "expect": {
             "NoTrustDowngrade": "holds",
             "ContextAlwaysArrives": "breaks"
         },
         "edits": [
             {
-                "find": "    /\\ LET cfg == IF fetch = \"ok\" THEN Backend(fetchOks) ELSE Fallback\n       IN /\\ glob' = cfg",
-                "replace": "    /\\ LET cfg == IF fetch = \"ok\" THEN Backend(fetchOks) ELSE Fallback\n       IN IF fetch = \"fail\" THEN UNCHANGED << glob, lsCfg, lsFresh, chain >> ELSE\n          /\\ glob' = cfg"
+                "find": "keep == fetch # \"ok\" /\\ sentCached",
+                "replace": "keep == fetch # \"ok\""
             }
         ]
     },
     {
-        "name": "fra-444-candidate-fix",
-        "code": "FRA-444's candidate: on undefined, skip merge and send only when the cached config was already sent; otherwise keep today's fallback",
+        "name": "keep-cache-on-404",
+        "code": "fetchFromBackend: drop the 404 removeCache, so a merchant the backend no longer knows stays cached and is sent on every load",
         "expect": {
+            "CacheForgetsUnknown": "breaks",
             "NoTrustDowngrade": "holds",
-            "ContextAlwaysArrives": "holds",
-            "CacheOnlyBackend": "breaks"
+            "CacheOnlyBackend": "holds"
         },
         "edits": [
             {
-                "find": "    /\\ LET cfg == IF fetch = \"ok\" THEN Backend(fetchOks) ELSE Fallback\n       IN /\\ glob' = cfg",
-                "replace": "    /\\ LET cfg == IF fetch = \"ok\" THEN Backend(fetchOks) ELSE Fallback\n       IN IF fetch = \"fail\" /\\ sentCached THEN UNCHANGED << glob, lsCfg, lsFresh, chain >> ELSE\n          /\\ glob' = cfg"
-            }
-        ]
-    },
-    {
-        "name": "fra-444-full-fix",
-        "code": "As fra-444-candidate-fix, and the fallback is published but never written to the localStorage cache",
-        "expect": {
-            "NoTrustDowngrade": "holds",
-            "ContextAlwaysArrives": "holds",
-            "CacheOnlyBackend": "holds",
-            "ListenerEndsOnLatest": "holds"
-        },
-        "edits": [
-            {
-                "find": "    /\\ LET cfg == IF fetch = \"ok\" THEN Backend(fetchOks) ELSE Fallback\n       IN /\\ glob' = cfg\n          /\\ lsCfg' = cfg\n          /\\ lsFresh' = TRUE",
-                "replace": "    /\\ LET cfg == IF fetch = \"ok\" THEN Backend(fetchOks) ELSE Fallback\n       IN IF fetch = \"fail\" /\\ sentCached THEN UNCHANGED << glob, lsCfg, lsFresh, chain >> ELSE\n          /\\ glob' = cfg\n          /\\ IF fetch = \"ok\" THEN lsCfg' = cfg /\\ lsFresh' = TRUE ELSE UNCHANGED << lsCfg, lsFresh >>"
-            }
-        ]
-    },
-    {
-        "name": "setup-stops-when-destroyed",
-        "code": "postConnectionSetup: return before mergeAndSetConfig when destroy() already ran",
-        "expect": {
-            "NoWriteAfterDestroy": "holds",
-            "ContextAlwaysArrives": "holds"
-        },
-        "edits": [
-            {
-                "find": "    /\\ page \\in {\"fetchwait\", \"merging\"} /\\ fetch \\in {\"ok\", \"fail\"}\n",
-                "replace": "    /\\ page \\in {\"fetchwait\", \"merging\"} /\\ fetch \\in {\"ok\", \"fail\"} /\\ ~destroyed\n"
+                "find": "    /\\ gone' = TRUE\n    /\\ lsCfg' = Nothing\n    /\\ UNCHANGED << lsFresh,",
+                "replace": "    /\\ gone' = TRUE\n    /\\ UNCHANGED << lsCfg, lsFresh,"
             }
         ]
     }

@@ -65,6 +65,7 @@ const baseDetails: CampaignDetailsAggregates = {
     conversions: 10,
     ambassadorsTotal: 5,
     attributedGMV: 500,
+    renewalRevenue: 0,
     leaderboard: [],
     leaderboardTotalRevenue: 0,
     totalReferees: 40,
@@ -81,6 +82,17 @@ describe("buildDetailsResponse", () => {
         expect(res.economicValue.metaEquivalentCost).toBe(830); // 83 * 10
         expect(res.economicValue.savedVsMeta).toBe(730); // 830 - 100
         expect(res.economicValue.avgBasketValue).toBe(50); // 500 / 10
+    });
+
+    it("sets the counted renewals against the earned spend, not the basket average", () => {
+        const res = buildDetailsResponse({
+            ...baseDetails,
+            renewalRevenue: 500,
+        });
+
+        expect(res.economicValue.attributedGMV).toBe(1000);
+        expect(res.economicValue.avgBasketValue).toBe(50);
+        expect(res.efficiency.roi).toBe(10); // 1000 / 100
     });
 
     it("never reports negative savings when the campaign costs more than Meta", () => {

@@ -16,6 +16,8 @@ export type MerchantRewardRow = {
     availableAt: Date | null;
     held: boolean;
     expiresAt: Date | null;
+    /** Identifies the plan a subscription step belongs to; null on any other reward. */
+    planKey: string | null;
 };
 
 type FiatTotals = { eur: Decimal; usd: Decimal; gbp: Decimal };
@@ -56,6 +58,12 @@ function earliest(dates: Date[]): string | null {
     return new Date(first).toISOString();
 }
 
+/** A subscription plan counts as one reward, whatever its earned steps. */
+function countRewards(rows: MerchantRewardRow[]): number {
+    const plans = new Set(rows.flatMap((row) => row.planKey ?? []));
+    return rows.filter((row) => !row.planKey).length + plans.size;
+}
+
 function summarizePending(
     rows: MerchantRewardRow[],
     prices: Map<string, TokenPrice>,
@@ -92,7 +100,7 @@ function summarizePending(
         total: totalAmounts,
         cashback: toFiatAmounts(cashback),
         fromFriends: toFiatAmounts(fromFriends),
-        count: rows.length,
+        count: countRewards(rows),
         lockedCount,
         nextUnlockAt: earliest(upcomingUnlocks),
         expiresAt: earliest(

@@ -53,7 +53,7 @@ export class PromotionOrchestrator {
         const live = await this.liveAt(at);
         if (live.length === 0) return null;
         const explorerListed = live.some((p) => p.merchantIds === null)
-            ? await this.isExplorerListed(merchantId)
+            ? await this.merchants.isExplorerListed(merchantId)
             : false;
         return selectPromotion(live, { merchantId, explorerListed }, at);
     }
@@ -194,10 +194,5 @@ export class PromotionOrchestrator {
     private async liveAt(at: Date): Promise<PromotionSelect[]> {
         const promotions = await this.promotions.findLive();
         return promotions.filter((promotion) => isPromotionLive(promotion, at));
-    }
-
-    private async isExplorerListed(merchantId: string): Promise<boolean> {
-        const merchant = await this.merchants.findById(merchantId);
-        return Boolean(merchant?.explorerEnabledAt);
     }
 }

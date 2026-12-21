@@ -1,3 +1,5 @@
+import type { RewardKind } from "@frak-labs/core-sdk";
+
 /**
  * Props for the {@link Ambassador} component.
  * @inline
@@ -12,6 +14,12 @@ export type AmbassadorProps = {
      * CSS class names passed through to the root element (Light DOM).
      */
     classname?: string;
+    /**
+     * Kind of order behind this surface: `"purchase"` never advertises a
+     * subscription campaign, `"subscription"` prefers one. Unset when unknown
+     * or when the product offers both; a placement's `rewardKind` wins.
+     */
+    rewardKind?: RewardKind;
     /**
      * Override the hero headline. `{REWARD}` marks the amount; an override using it
      * gives way to the default headline while no fixed amount resolves.

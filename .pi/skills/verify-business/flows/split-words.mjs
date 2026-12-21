@@ -11,15 +11,9 @@ const pages = (m) => [
     `/m/${m}/campaigns`,
     `/m/${m}/campaigns/list`,
     `/m/${m}/campaigns/draft/new`,
-    ...[
-        "",
-        "goals",
-        "territory",
-        "budget",
-        "reward",
-        "referral-chain",
-        "validation",
-    ].map((s) => `/m/${m}/campaigns/draft/camp_003/${s}`),
+    ...["", "goals", "territory", "budget", "reward", "validation"].map(
+        (s) => `/m/${m}/campaigns/draft/camp_003/${s}`
+    ),
     `/m/${m}/members`,
     `/m/${m}/push`,
     `/m/${m}/merchant`,

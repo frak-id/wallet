@@ -5,6 +5,7 @@ import {
     type ImageType,
     imageTypeConfigs,
 } from "./imageVariants";
+import { assertSafeSvg } from "./svgSafety";
 
 export type { ImageType } from "./imageVariants";
 
@@ -19,7 +20,7 @@ type ProcessedImage = {
 
 /**
  * Service for validating and processing merchant images
- *  - SVGs are passed through as-is (already vector, no compression needed)
+ *  - SVGs are stored as-is once they pass the active-content allowlist
  *  - Raster images are validated, and resized into sm/md/lg WebP variants
  */
 export class ImageProcessingService {
@@ -33,6 +34,7 @@ export class ImageProcessingService {
 
         // SVG passthrough — already vector, no validation on dimensions
         if (file.type === "image/svg+xml") {
+            assertSafeSvg(inputBuffer);
             return {
                 contentType: "image/svg+xml",
                 canonical: inputBuffer,

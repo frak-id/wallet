@@ -4,6 +4,7 @@ import {
     getFrakWebhookStatus,
     getMerchantBankStatus,
     getMerchantCampaigns,
+    getMerchantExplorerSettings,
     setupFrakWebhook,
 } from "./backendMerchant";
 
@@ -326,6 +327,53 @@ describe("getMerchantCampaigns", () => {
         expect(mockGet).toHaveBeenCalledWith({
             headers: { "X-Shopify-Session-Token": "header-token" },
         });
+    });
+});
+
+describe("getMerchantExplorerSettings", () => {
+    const mockContext = {} as AuthenticatedContext;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    async function fetchWith(explorerHiddenAt: string | null | undefined) {
+        const mockGet = vi.fn().mockResolvedValue({
+            data: {
+                explorerEnabledAt: "2026-02-01T09:00:00.000Z",
+                explorerHiddenAt,
+                explorerConfig: { description: "Handmade gifts" },
+            },
+            error: null,
+        });
+        vi.mocked(resolveMerchantId).mockResolvedValue("merchant-explorer");
+        vi.mocked(backendApi.business.merchant).mockReturnValue({
+            get: mockGet,
+        } as any);
+        return getMerchantExplorerSettings(
+            mockContext,
+            makeRequest("https://test.myshopify.com/app")
+        );
+    }
+
+    it("flags the merchant as hidden by Frak when the backend hid it", async () => {
+        const result = await fetchWith("2026-03-12T10:30:00.000Z");
+
+        expect(result?.hiddenByFrak).toBe(true);
+        expect(result?.enabled).toBe(true);
+        expect(result?.description).toBe("Handmade gifts");
+    });
+
+    it("does not flag a merchant the backend did not hide", async () => {
+        const result = await fetchWith(null);
+
+        expect(result?.hiddenByFrak).toBe(false);
+    });
+
+    it("does not flag a merchant when the backend predates the field", async () => {
+        const result = await fetchWith(undefined);
+
+        expect(result?.hiddenByFrak).toBe(false);
     });
 });
 

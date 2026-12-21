@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+    <head>
+        <meta charset="utf-8">
+        <title>Boutique Acme</title>
+        <link rel="dns-prefetch" href="https://sdk.frak.id">
+        <link rel="preconnect" href="https://sdk.frak.id">
+        <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+        <link rel="dns-prefetch" href="https://wallet.frak.id">
+        <link rel="preconnect" href="https://wallet.frak.id">
+        <link rel="dns-prefetch" href="https://backend.frak.id">
+        <link rel="preconnect" href="https://backend.frak.id" crossorigin>
+        <link rel="modulepreload" href="https://sdk.frak.id/loader.js">
+        <script
+            src="https://sdk.frak.id/components.js"
+            defer="defer"
+            onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@frak-labs/components@latest/cdn/components.js';s.defer=true;document.head.appendChild(s)"
+        ></script>
+        <script type="text/javascript">
+        // Precompute a few stuff
+        const lang = "" === "default" ? undefined : "";
+
+        // Top level Frak SDK config
+        const frakConfig = {
+            env: {
+                wallet: "https://wallet.frak.id",
+                backend: "https://backend.frak.id",
+            },
+            metadata: {
+                name: "Boutique Acme",
+                lang,
+                logoUrl: "https://acme.myshopify.com/cdn/shop/files/logo.png",
+            },
+            customizations: {
+                css: "https://cdn.shopify.com/s/files/1/0001/customizations.css",
+                i18n: {},
+            },
+            domain: window.location.host,
+            waitForBackendConfig: false,
+            rewardReminder: {
+                enabled: true,
+            },
+        };
+
+        window.FrakSetup = {
+            config: frakConfig,
+        };
+        </script>
+    </head>
+    <body>
+        <main><h1>Boutique Acme</h1></main>
+    </body>
+</html>

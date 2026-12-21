@@ -1,5 +1,5 @@
 import type { FrakWalletSdkConfig, Language } from "../types/config";
-import { detectPageLanguage } from "../utils/i18n/detectPageLanguage";
+import { pageScope } from "./earlyRequests";
 import { sdkConfigStore } from "./sdkConfigStore";
 
 /**
@@ -10,11 +10,7 @@ import { sdkConfigStore } from "./sdkConfigStore";
 export function loadCachedConfig(
     config: FrakWalletSdkConfig
 ): Language | undefined {
-    // `metadata.lang` → page `<html lang>` → browser language.
-    const lang = config.metadata.lang ?? detectPageLanguage();
-    const domain =
-        config.domain ??
-        (typeof window !== "undefined" ? window.location.hostname : "");
+    const { domain, lang } = pageScope(config);
     sdkConfigStore.setCacheScope(domain, lang);
     sdkConfigStore.reset();
     return lang;

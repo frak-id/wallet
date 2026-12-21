@@ -1,3 +1,4 @@
+import { escapeMrkdwn, field, slackDate } from "./mrkdwn";
 import type { SlackMessage } from "./SlackClient";
 
 export type PaymentProvider = "stripe" | "shopify";
@@ -34,14 +35,6 @@ const PROVIDER_LABEL: Record<PaymentProvider, string> = {
     shopify: "Shopify",
 };
 
-/** Slack mrkdwn control characters; everything payer-supplied goes through it. */
-function escapeMrkdwn(value: string): string {
-    return value
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;");
-}
-
 export function formatPaymentAmount(amount: number, currency: string): string {
     try {
         return new Intl.NumberFormat("en-US", {
@@ -51,10 +44,6 @@ export function formatPaymentAmount(amount: number, currency: string): string {
     } catch {
         return `${amount} ${currency.toUpperCase()}`;
     }
-}
-
-function field(label: string, value: string) {
-    return { type: "mrkdwn", text: `*${label}*\n${value}` };
 }
 
 function merchantValue(
@@ -99,7 +88,6 @@ export function buildPaymentMessage(
     const reference = notification.referenceUrl
         ? `<${notification.referenceUrl}|${escapeMrkdwn(notification.reference)}>`
         : `\`${escapeMrkdwn(notification.reference)}\``;
-    const paidAtUnix = Math.floor(notification.paidAt.getTime() / 1000);
     const merchantLabel = notification.merchant
         ? ` from ${escapeMrkdwn(notification.merchant.name)} (${escapeMrkdwn(notification.merchant.domain)})`
         : "";
@@ -125,10 +113,7 @@ export function buildPaymentMessage(
                             : "—"
                     ),
                     field("Reference", reference),
-                    field(
-                        "Paid at",
-                        `<!date^${paidAtUnix}^{date_short_pretty} at {time}|${notification.paidAt.toISOString()}>`
-                    ),
+                    field("Paid at", slackDate(notification.paidAt)),
                 ],
             },
         ],

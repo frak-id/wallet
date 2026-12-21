@@ -163,6 +163,30 @@ describe("MerchantResolveService localizable text", () => {
     });
 });
 
+describe("MerchantResolveService placement reward kind", () => {
+    it("resolves a placement's reward kind next to its target interaction", async () => {
+        const config: SdkConfig = {
+            placements: {
+                hero: { targetInteraction: "purchase", rewardKind: "purchase" },
+                plain: { targetInteraction: "purchase" },
+            },
+        };
+
+        const resolved = await createService(config).resolve({
+            domain: "example.com",
+            lang: "en",
+        });
+
+        expect(resolved?.sdkConfig?.placements?.hero).toMatchObject({
+            targetInteraction: "purchase",
+            rewardKind: "purchase",
+        });
+        expect(resolved?.sdkConfig?.placements?.plain).not.toHaveProperty(
+            "rewardKind"
+        );
+    });
+});
+
 describe("MerchantResolveService ambassador settings", () => {
     const EXPLORER_HERO = "https://cdn.example.com/hero.jpg";
     const STORED_HERO = "https://cdn.example.com/ambassador.jpg";

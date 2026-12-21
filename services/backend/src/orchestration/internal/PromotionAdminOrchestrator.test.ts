@@ -167,17 +167,31 @@ describe("PromotionAdminOrchestrator.list", () => {
 });
 
 describe("PromotionAdminOrchestrator.merchantOptions", () => {
-    it("lists explorer brands first and never Frak itself", async () => {
+    it("lists explorer brands first, treats a hidden brand as unlisted, and never lists Frak itself", async () => {
         const { orchestrator, merchants } = makeOrchestrator();
+        const listing = { explorerEnabledAt: NOW, explorerHiddenAt: null };
         merchants.findAll.mockResolvedValue([
-            { id: "b", name: "Beta", domain: "b.com", explorerEnabledAt: null },
+            {
+                id: "b",
+                name: "Beta",
+                domain: "b.com",
+                explorerEnabledAt: null,
+                explorerHiddenAt: null,
+            },
+            {
+                id: "c",
+                name: "Gamma",
+                domain: "c.com",
+                explorerEnabledAt: NOW,
+                explorerHiddenAt: NOW,
+            },
             {
                 id: FRAK_MERCHANT_ID,
                 name: "Frak",
                 domain: "frak.id",
-                explorerEnabledAt: NOW,
+                ...listing,
             },
-            { id: "a", name: "Alpha", domain: "a.com", explorerEnabledAt: NOW },
+            { id: "a", name: "Alpha", domain: "a.com", ...listing },
         ]);
 
         const options = await orchestrator.merchantOptions();
@@ -185,6 +199,7 @@ describe("PromotionAdminOrchestrator.merchantOptions", () => {
         expect(options.map((o) => [o.id, o.explorer])).toEqual([
             ["a", true],
             ["b", false],
+            ["c", false],
         ]);
     });
 });

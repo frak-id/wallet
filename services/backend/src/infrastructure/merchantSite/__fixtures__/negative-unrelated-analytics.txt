@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <title>Acme Shop</title>
+        <script
+            async
+            src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"
+        ></script>
+        <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+            dataLayer.push(arguments);
+        }
+        gtag("js", new Date());
+        gtag("config", "G-ABC123");
+        </script>
+        <script
+            defer
+            src="https://cdn.jsdelivr.net/npm/some-other-lib@1.2.3/dist/lib.js"
+        ></script>
+        <script>
+        window.AcmeSetup = { debug: false };
+        </script>
+    </head>
+    <body>
+        <main><h1>Acme Shop</h1></main>
+    </body>
+</html>

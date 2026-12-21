@@ -3,12 +3,14 @@ import {
     decodeProductsParam,
     sanitizeSharingProducts,
 } from "@frak-labs/core-sdk";
+import { parseRewardKind } from "@frak-labs/core-sdk/rewards";
 import {
     SHARE_BUDGET,
     sanitizeShareImage,
     truncateForShare,
 } from "@frak-labs/wallet-shared/sharing";
 import { decodeHostEmbed } from "@/module/common/utils/hostEmbed";
+import { parseCurrency } from "@/module/common/utils/parseCurrency";
 import { sanitizeRedirectUrl } from "@/module/common/utils/sanitizeRedirectUrl";
 import { sanitizeReturnScheme } from "@/module/common/utils/sanitizeReturnScheme";
 import { sanitizeSeededReward } from "@/module/common/utils/sanitizeSeededReward";
@@ -66,8 +68,8 @@ const cappedStr =
 /**
  * The `/sharing` param contract, read by both the query string and the
  * activation fragment. `merchantId`, `clientId`, `link`, `appName`, `logoUrl`,
- * `products`, `checkoutToken`, `redirectUrl`, `returnScheme` and `sid` are live
- * host/Shopify params: renaming or tightening one is a behaviour change.
+ * `products`, `currency`, `checkoutToken`, `redirectUrl`, `returnScheme` and `sid`
+ * are live host/Shopify params: renaming or tightening one is a behaviour change.
  */
 export const SHARING_PARAMS = {
     merchantId: { decode: str, transport: "query" },
@@ -76,6 +78,10 @@ export const SHARING_PARAMS = {
     appName: { decode: str, transport: "query" },
     logoUrl: { decode: str, transport: "both" },
     products: { decode: productList, transport: "both" },
+    /** Kind of order behind the opening surface; it keeps the advertised reward to what that order earns. */
+    rewardKind: { decode: parseRewardKind, transport: "both" },
+    /** Store currency, used only when the merchant set none in the dashboard. */
+    currency: { decode: parseCurrency, transport: "query" },
     checkoutToken: { decode: str, transport: "query" },
     redirectUrl: { decode: sanitizeRedirectUrl, transport: "query" },
 

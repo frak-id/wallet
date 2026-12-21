@@ -1,4 +1,4 @@
-import type { InteractionTypeKey } from "@frak-labs/core-sdk";
+import type { InteractionTypeKey, RewardKind } from "@frak-labs/core-sdk";
 
 /**
  * The props type for {@link ButtonWallet}.
@@ -19,4 +19,10 @@ export type ButtonWalletProps = {
      * Target interaction behind this sharing action (will be used to get the right reward to display)
      */
     targetInteraction?: InteractionTypeKey;
+    /**
+     * Kind of order behind this surface: `"purchase"` never advertises a
+     * subscription campaign, `"subscription"` prefers one. Unset when unknown
+     * or when the product offers both; a placement's `rewardKind` wins.
+     */
+    rewardKind?: RewardKind;
 };

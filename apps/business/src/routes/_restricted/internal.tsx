@@ -36,6 +36,11 @@ const TABS = [
         to: "/internal/promotions",
         page: "internalPromotions",
     },
+    {
+        value: "sdk-activity",
+        to: "/internal/sdk-activity",
+        page: "internalSdkActivity",
+    },
     { value: "lookup", to: "/internal/lookup", page: "internalLookup" },
     {
         value: "setup-code",

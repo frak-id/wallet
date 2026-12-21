@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { cloneElement, type ReactElement } from "react";
 import { afterEach, vi } from "vitest";
 import { describe, expect, test } from "@/tests/vitest-fixtures";
 
 // Keys pass through as their name; `Trans` renders the element handed to its
-// `support` slot, so the mailto the component builds is what gets asserted.
+// `support` slot with the translated text, so the mailto it builds is what
+// gets asserted.
 vi.mock("react-i18next", () => ({
     useTranslation: () => ({ t: (key: string) => key }),
     Trans: ({
@@ -12,13 +13,13 @@ vi.mock("react-i18next", () => ({
         components,
     }: {
         i18nKey: string;
-        components?: { support?: ReactElement<{ href?: string }> };
+        components?: { support?: ReactElement };
     }) => (
         <span>
             {i18nKey}
-            {components?.support ? (
-                <a href={components.support.props.href}>hello@frak-labs.com</a>
-            ) : null}
+            {components?.support
+                ? cloneElement(components.support, {}, "hello@frak-labs.com")
+                : null}
         </span>
     ),
 }));

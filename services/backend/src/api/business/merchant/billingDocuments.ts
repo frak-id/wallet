@@ -7,12 +7,12 @@ import {
 } from "../../../domain/billing/schemas";
 import { toBillingDocumentResponse } from "../../../domain/billing/schemas/toResponse";
 import { OrchestrationContext } from "../../../orchestration/context";
-import { MerchantIdParamSchema } from "../../schemas";
+import { MerchantIdParamSchema, UuidSchema } from "../../schemas";
 import { businessSessionContext } from "../middleware/session";
 
 const DocumentIdParamSchema = t.Object({
-    merchantId: t.String(),
-    id: t.String({ format: "uuid" }),
+    merchantId: UuidSchema,
+    id: UuidSchema,
 });
 
 const ListDocumentsQuerySchema = t.Object({

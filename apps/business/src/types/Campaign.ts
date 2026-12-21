@@ -1,6 +1,10 @@
 import type {
-    CampaignListItem as ApiCampaignListItem,
     CampaignListResponse as ApiCampaignListResponse,
+    CampaignListItem,
+} from "@frak-labs/backend-elysia/api/schemas";
+
+export type {
+    CampaignListItem,
     CampaignListReward,
 } from "@frak-labs/backend-elysia/api/schemas";
 
@@ -30,11 +34,9 @@ export type CampaignActions = {
     canArchive: boolean;
 };
 
-export type CampaignListItem = ApiCampaignListItem;
-export type CampaignListItemWithActions = ApiCampaignListItem & {
+export type CampaignListItemWithActions = CampaignListItem & {
     actions: CampaignActions;
 };
-export type { CampaignListReward };
 export type CampaignListResponse = Omit<
     ApiCampaignListResponse,
     "campaigns"

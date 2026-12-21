@@ -10,12 +10,13 @@ vi.mock("react-i18next", () => ({
 }));
 
 const mockAddAdmin = vi.fn();
+const mutationError: { current: unknown } = { current: null };
 vi.mock("@/module/merchant/hook/useAdminMutation", () => ({
     useAdminMutation: () => ({
         mutate: mockAddAdmin,
         isPending: false,
-        isError: false,
-        error: null,
+        isError: mutationError.current !== null,
+        error: mutationError.current,
     }),
 }));
 
@@ -49,6 +50,7 @@ function addTeamMember(email: string, status: "active" | "invited") {
 describe("ButtonAddTeam", () => {
     afterEach(() => {
         vi.clearAllMocks();
+        mutationError.current = null;
     });
 
     test("shows the direct-add notice when the email matched an existing account", () => {
@@ -72,6 +74,28 @@ describe("ButtonAddTeam", () => {
             screen.getByText(
                 "merchantEdit.team.add.invitedSuccess:new@test.com"
             )
+        ).toBeInTheDocument();
+    });
+
+    test("explains an email whose account never verified it", () => {
+        mutationError.current = {
+            status: 409,
+            value: {
+                success: false,
+                code: "EMAIL_UNVERIFIED",
+                error: "raw backend message",
+            },
+        };
+
+        render(
+            <ButtonAddTeam merchantId="merchant-1">
+                <button type="button">open</button>
+            </ButtonAddTeam>
+        );
+        fireEvent.click(screen.getByText("open"));
+
+        expect(
+            screen.getByText("merchantEdit.team.add.emailUnverified")
         ).toBeInTheDocument();
     });
 });

@@ -3,17 +3,21 @@ import type {
     AttributionParams,
     Currency,
     InteractionTypeKey,
+    RewardKind,
     SharingPageProduct,
 } from "@frak-labs/core-sdk";
 import { formatPromotionEnd } from "@frak-labs/core-sdk/rewards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import type { Address } from "viem";
 import { trackEvent } from "../../common/analytics";
 import type { SharingSource } from "../../common/analytics/events";
 import { rewardProductsForSelection } from "../../common/hook/rewardProductsForSelection";
 import { useCopyToClipboardWithState } from "../../common/hook/useCopyToClipboardWithState";
 import { useFormattedEstimatedReward } from "../../common/hook/useFormattedEstimatedReward";
+import {
+    swapRewardPrefix,
+    wordEstimatedReward,
+} from "../../common/utils/rewardPhrase";
 import { buildSharingLink } from "../buildSharingLink";
 import {
     firstRenderableIndex,
@@ -30,6 +34,7 @@ import {
 } from "../utils/confirmation";
 import { sanitizeShareImage } from "../utils/sanitizeShareImage";
 import { SHARE_BUDGET, truncateForShare } from "../utils/shareBudget";
+import { toastSuccess } from "../utils/toast";
 import { useShareLink } from "./useShareLink";
 
 /** The resolved share payload, after precedence and sanitization: what actually goes out. */
@@ -72,10 +77,11 @@ export type SharingPageControllerInput = {
     merchant: { name?: string; logoUrl?: string };
     attribution?: AttributionParams | null;
     defaultAttribution?: AttributionDefaults;
-    /** Extra inputs the listener's reward query needs; the wallet has none. */
+    /** Extra inputs of the reward query: the listener's currency and interaction, any host's reward kind. */
     rewardQuery?: {
         currency?: Currency;
         targetInteraction?: InteractionTypeKey;
+        rewardKind?: RewardKind;
         context?: string;
     };
     /** A host's cached headline, painted until the real query resolves. */
@@ -209,15 +215,30 @@ export function useSharingPageController({
         : reward?.formatted;
     const appName = merchant.name ?? "";
 
-    // Inject the reward and merchant name into every interpolation.
+    // A plan's figure is a ceiling or a floor; a seed never is, it has no plan behind it.
+    const rewardWording = useMemo(
+        () =>
+            estimatedReward && !isRewardStillResolving && reward
+                ? wordEstimatedReward(rawT, reward, estimatedReward)
+                : { phrase: estimatedReward ?? "" },
+        [rawT, estimatedReward, isRewardStillResolving, reward]
+    );
+
+    // Inject the reward and merchant name into every interpolation. A merchant text
+    // that wrote its own "up to" before the figure still gets the plan's wording.
     const t = useCallback<SharingT>(
         (key, options) =>
-            rawT(key, {
-                ...options,
-                estimatedReward: estimatedReward ?? "",
-                productName: appName,
-            }),
-        [rawT, estimatedReward, appName]
+            swapRewardPrefix(
+                rawT(key, {
+                    ...options,
+                    estimatedReward: estimatedReward ?? "",
+                    estimatedRewardPhrase: rewardWording.phrase,
+                    productName: appName,
+                }),
+                estimatedReward ?? "",
+                rewardWording.prefix
+            ),
+        [rawT, estimatedReward, rewardWording, appName]
     );
 
     // No chrome means a native host drew its own, which is the only signal
@@ -358,7 +379,7 @@ export function useSharingPageController({
             onShared: outcomes.recordSharing,
             onSuccess: (result) => {
                 if (!result) return;
-                toast.success(t("sharing.btn.shareSuccess"));
+                toastSuccess(t("sharing.btn.shareSuccess"));
                 confirm("shared");
             },
         }
@@ -415,7 +436,7 @@ export function useSharingPageController({
             native,
         });
         outcomes.recordSharing?.();
-        toast.success(t("sharing.btn.copySuccess"));
+        toastSuccess(t("sharing.btn.copySuccess"));
         confirm("copied");
     }, [outcomes, sharingLink, copy, source, merchantId, native, t, confirm]);
 
@@ -431,11 +452,19 @@ export function useSharingPageController({
     const rewardView: SharingReward = useMemo(() => {
         // A seeded headline is content, so skip the skeleton.
         if (isRewardStillResolving && !seedReward) return { status: "loading" };
-        if (isRewardStillResolving) return { status: "ready" };
+        // Skeleton taglines only while a fetch can still replace the seed: after a
+        // failed one nothing will, and they would never resolve.
+        if (isRewardStillResolving) {
+            return isRewardPending
+                ? { status: "ready", provisional: true }
+                : { status: "ready" };
+        }
         if (!reward) return { status: "empty" };
         return {
             status: "ready",
             payoutType: reward.payoutType,
+            upTo: reward.upTo,
+            from: reward.from,
             minPurchaseAmount: reward.minPurchaseAmount,
             isProductScoped: reward.isProductScoped,
             lockupDurationDays: reward.lockupDurationDays,
@@ -443,6 +472,8 @@ export function useSharingPageController({
                 referrer: reward.referrerReward,
                 referee: reward.refereeReward,
                 minPurchaseValue: reward.minPurchaseValue,
+                plan: reward.subscription,
+                currency: rewardQuery?.currency,
             },
             parts: reward.parts,
             promotion:
@@ -459,7 +490,14 @@ export function useSharingPageController({
                       }
                     : undefined,
         };
-    }, [isRewardStillResolving, seedReward, reward, locale]);
+    }, [
+        isRewardStillResolving,
+        isRewardPending,
+        seedReward,
+        reward,
+        rewardQuery?.currency,
+        locale,
+    ]);
 
     return {
         merchant: { name: appName, logoUrl: merchant.logoUrl },

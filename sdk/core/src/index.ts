@@ -11,6 +11,7 @@ export {
     type ResolvedEnvironment,
     sdkConfigStore,
     setEnvironment,
+    startEarlyRequests,
 } from "./config";
 // Constants
 export { DEEP_LINK_SCHEME } from "./constants";
@@ -81,6 +82,7 @@ export type {
     ProductDetails,
     ResolvedPlacement,
     ResolvedSdkConfig,
+    RewardKind,
     RewardPromotion,
     RewardSummary,
     RewardTier,
@@ -99,6 +101,9 @@ export type {
     SiweAuthenticateReturnType,
     SiweAuthenticationParams,
     SsoMetadata,
+    SubscriptionRewards,
+    SubscriptionStepBy,
+    SubscriptionStepRewards,
     TokenAmountType,
     // Tracking
     TrackArrivalParams,

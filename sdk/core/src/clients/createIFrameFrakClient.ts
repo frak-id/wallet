@@ -192,6 +192,7 @@ export async function createIFrameFrakClient({
         lifecycleManager,
         configPromise,
         contextSent,
+        isDestroyed: () => destroyed,
         analytics,
         track,
         clientId: resolvedClientId,
@@ -353,6 +354,7 @@ async function postConnectionSetup({
     lifecycleManager,
     configPromise,
     contextSent,
+    isDestroyed,
     analytics,
     track,
     clientId,
@@ -364,6 +366,7 @@ async function postConnectionSetup({
     lifecycleManager: IframeLifecycleManager;
     configPromise: Promise<MerchantConfigResult> | undefined;
     contextSent: Deferred<void>;
+    isDestroyed: () => boolean;
     analytics: PostHogClient | undefined;
     track: TrackLifecycle | undefined;
     /** Resolved once by the caller — see `createIFrameFrakClient`. */
@@ -427,7 +430,9 @@ async function postConnectionSetup({
                       lang: config.metadata.lang,
                       currency: config.metadata.currency,
                       attribution: mergedAttribution,
-                  }
+                  },
+            // A fallback is published, never cached: the cache holds backend config only.
+            { persist: merchantConfig !== undefined }
         );
     };
 
@@ -511,7 +516,11 @@ async function postConnectionSetup({
     // `contextSent` then depends on this send.
     if (configPromise) {
         const applyFresh = async () => {
-            mergeAndSetConfig(await configPromise);
+            const merchantConfig = await configPromise;
+            if (isDestroyed()) return;
+            // A failed fetch must not replace the cached config the listener already holds.
+            if (!merchantConfig && sentCached) return;
+            mergeAndSetConfig(merchantConfig);
             void sendLifecycleConfig(sdkConfigStore.getConfig()).then(
                 contextSent.resolve
             );

@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium, type Route } from "@playwright/test";
+import { readCdnBuild, serveCdn } from "./cdnRoutes.ts";
 
 const USAGE =
     "Usage: bun run try:merchant <store-page-url> [--image <url>|none] [--with-content] [--shot] [--password <storefront password>]\n" +
@@ -34,23 +35,19 @@ if (!existsSync(join(cdnDir, "loader.js"))) {
     process.exit(1);
 }
 
-// Merchants load either sdk.frak.id/components.js or the jsdelivr package, and preload
-// sdk.frak.id/loader.js; all of them resolve to cdn/ files, which we serve locally.
+const build = readCdnBuild(cdnDir);
 function serveLocal(route: Route) {
-    const file = route
-        .request()
-        .url()
-        .match(/\/([^/?#]+\.js)(?:[?#]|$)/)?.[1];
-    const path = join(
-        cdnDir,
-        file && existsSync(join(cdnDir, file)) ? file : "components.js"
-    );
+    const answer = serveCdn(build, new URL(route.request().url()));
+    if (answer?.kind !== "file") {
+        console.warn(answer?.reason ?? "not an SDK URL");
+        return route.fulfill({ status: 404, body: "not in the local build" });
+    }
     return route.fulfill({
-        body: readFileSync(path),
-        headers: {
-            "content-type": "application/javascript",
-            "access-control-allow-origin": "*",
-        },
+        body:
+            typeof answer.body === "string"
+                ? answer.body
+                : Buffer.from(answer.body),
+        headers: answer.headers,
     });
 }
 
@@ -68,10 +65,8 @@ const context = await browser.newContext({
         ? `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version()} Safari/537.36`
         : undefined,
 });
-await context.route("https://sdk.frak.id/components.js*", serveLocal);
-await context.route("https://sdk.frak.id/loader.js*", serveLocal);
 await context.route(
-    "https://cdn.jsdelivr.net/npm/@frak-labs/components**",
+    (target) => serveCdn(build, target) !== undefined,
     serveLocal
 );
 

@@ -1,3 +1,4 @@
+import { useDropZoneFiles } from "app/hooks/useDropZoneFiles";
 import {
     ACCEPTED_IMAGE_TYPES,
     imageValidationMessage,
@@ -8,6 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { useImageCrop } from "../ImageCrop";
+import { resolveUploadError } from "../resolveUploadError";
+import { UploadDropZoneContent } from "../UploadDropZoneContent";
 
 type MultiHeroImagesFieldProps = {
     label: string;
@@ -85,6 +88,8 @@ export function MultiHeroImagesField({
         [reachedLimit, uploadFile, prepareImage, t]
     );
 
+    const dropZoneRef = useDropZoneFiles(handleDropZoneChange);
+
     // Removal only drops the pending reference; the storage delete is
     // replayed on Save.
     const handleRemove = useCallback(
@@ -119,22 +124,18 @@ export function MultiHeroImagesField({
                 </s-stack>
             )}
 
-            {/* `s-drop-zone`'s built-in "Accepts .png, ..." caption stays
-                English (no caption/slot prop, Shadow DOM) — the localized
-                `<s-text>` sibling below carries that info instead. */}
             {cropPanel ?? (
                 <s-drop-zone
+                    ref={dropZoneRef}
                     label={label}
                     accept={acceptAttr}
                     error={errorMessage ?? undefined}
                     disabled={isPending || reachedLimit || undefined}
-                    onChange={(e) => {
-                        const target = e.currentTarget as unknown as {
-                            files: File[];
-                        };
-                        handleDropZoneChange(Array.from(target.files ?? []));
-                    }}
-                />
+                >
+                    <UploadDropZoneContent
+                        disabled={isPending || reachedLimit}
+                    />
+                </s-drop-zone>
             )}
             <s-text color="subdued">
                 {reachedLimit
@@ -146,21 +147,4 @@ export function MultiHeroImagesField({
             </s-text>
         </s-stack>
     );
-}
-
-function resolveUploadError(
-    data: unknown,
-    t: (key: string) => string
-): string | null {
-    if (data === undefined || data === null) return null;
-    if (typeof data === "object") {
-        const d = data as { success?: boolean };
-        if (d.success === false) {
-            return t("appearance.upload.failed");
-        }
-        return null;
-    }
-    // Non-object payload — typically a 413/502 from the SSR Lambda or an
-    // upstream proxy returning HTML before the action could respond.
-    return t("appearance.upload.failedLarge");
 }

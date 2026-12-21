@@ -7,9 +7,18 @@ import {
 import { Stack } from "@frak-labs/design-system/components/Stack";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { Minus, Plus } from "lucide-react";
-import { RewardBreakdown } from "./RewardBreakdown";
+import { lazy, Suspense } from "react";
 import * as styles from "./sharingPage.css";
-import { noRewardContext, type SharingReward, type SharingT } from "./types";
+import { rewardContext, type SharingReward, type SharingT } from "./types";
+
+// Only shown inside a collapsed answer, so it stays off the page's boot path.
+// A failed chunk load drops the breakdown rather than crashing the page.
+const RewardBreakdown = lazy(() =>
+    import("./RewardBreakdown").then(
+        (module) => ({ default: module.RewardBreakdown }),
+        () => ({ default: () => null })
+    )
+);
 
 /**
  * The FAQ entries, in display order. `id` is the i18n key suffix (`faq.q1`), not
@@ -33,7 +42,7 @@ const FAQ_ITEMS = [
 export function Faq({ reward, t }: { reward: SharingReward; t: SharingT }) {
     const breakdown = reward.status === "ready" ? reward.breakdown : undefined;
     const isEmpty = reward.status === "empty";
-    const emptyContext = isEmpty ? noRewardContext : undefined;
+    const context = rewardContext(reward);
     const items = FAQ_ITEMS.filter(
         (item) => !(isEmpty && "rewardOnly" in item)
     );
@@ -51,7 +60,7 @@ export function Faq({ reward, t }: { reward: SharingReward; t: SharingT }) {
                         className={styles.faqItem}
                     >
                         <AccordionTrigger className={styles.faqTrigger}>
-                            {t(`sdk.sharingPage.faq.q${item.id}`, emptyContext)}
+                            {t(`sdk.sharingPage.faq.q${item.id}`, context)}
                             <Plus
                                 size={20}
                                 className={`${styles.faqIcon} ${styles.faqIconPlus}`}
@@ -63,21 +72,22 @@ export function Faq({ reward, t }: { reward: SharingReward; t: SharingT }) {
                         </AccordionTrigger>
                         <AccordionContent>
                             <div className={styles.faqContent}>
-                                {t(
-                                    `sdk.sharingPage.faq.a${item.id}`,
-                                    emptyContext
-                                )}
+                                {t(`sdk.sharingPage.faq.a${item.id}`, context)}
                                 {"slot" in item &&
                                     item.slot === "rewardBreakdown" &&
                                     breakdown && (
-                                        <RewardBreakdown
-                                            referrer={breakdown.referrer}
-                                            referee={breakdown.referee}
-                                            minPurchaseValue={
-                                                breakdown.minPurchaseValue
-                                            }
-                                            t={t}
-                                        />
+                                        <Suspense fallback={null}>
+                                            <RewardBreakdown
+                                                referrer={breakdown.referrer}
+                                                referee={breakdown.referee}
+                                                minPurchaseValue={
+                                                    breakdown.minPurchaseValue
+                                                }
+                                                plan={breakdown.plan}
+                                                currency={breakdown.currency}
+                                                t={t}
+                                            />
+                                        </Suspense>
                                     )}
                             </div>
                         </AccordionContent>

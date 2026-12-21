@@ -34,6 +34,7 @@ class Frak_Component_Renderer {
 		'placement'           => 'placement',
 		'classname'           => 'classname',
 		'interaction'         => 'interaction',
+		'rewardKind'          => 'reward-kind',
 		'referralTitle'       => 'referral-title',
 		'referralDescription' => 'referral-description',
 		'referralCta'         => 'referral-cta',
@@ -65,6 +66,7 @@ class Frak_Component_Renderer {
 		'classname'         => 'classname',
 		'noRewardText'      => 'no-reward-text',
 		'targetInteraction' => 'target-interaction',
+		'rewardKind'        => 'reward-kind',
 	);
 
 	/**
@@ -104,6 +106,7 @@ class Frak_Component_Renderer {
 		'refereeText'  => 'referee-text',
 		'ctaText'      => 'cta-text',
 		'imageUrl'     => 'image-url',
+		'rewardKind'   => 'reward-kind',
 	);
 
 	/**

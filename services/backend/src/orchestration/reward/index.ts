@@ -4,6 +4,7 @@ export {
     payFrakShareAsWelcomeBonus,
 } from "./frakReferralPolicy";
 export { InteractionContextBuilder } from "./InteractionContextBuilder";
+export { SubscriptionPlanOrchestrator } from "./SubscriptionPlanOrchestrator";
 export type {
     InteractionContextResult,
     TypeSpecificContextResult,

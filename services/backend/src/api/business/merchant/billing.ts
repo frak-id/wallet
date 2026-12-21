@@ -10,7 +10,7 @@ import {
     WithdrawValidationError,
 } from "../../../orchestration/billing/BillingOrchestrator";
 import { OrchestrationContext } from "../../../orchestration/context";
-import { MerchantIdParamSchema } from "../../schemas";
+import { MerchantIdParamSchema, UuidSchema } from "../../schemas";
 import { businessSessionContext } from "../middleware/session";
 
 // Bounded to what `numeric(36,18)` can hold — an unbounded digit string
@@ -37,9 +37,9 @@ const CreateWithdrawBodySchema = t.Object({
     remainingBankAmount: DecimalStringSchema,
     currency: StablecoinSchema,
     documentDate: t.String({ format: "date-time" }),
-    // uuid-validated at the boundary so a malformed id 404s here instead of
-    // reaching Postgres as a 500 (same rule as the param schemas).
-    linkedDepositId: t.String({ format: "uuid" }),
+    // Same rule as the param schemas: a malformed id is a 422 here, not a
+    // Postgres 500.
+    linkedDepositId: UuidSchema,
     // The frontend already obfuscates this before sending (§3.5); the
     // backend re-masks defensively regardless of what's received here.
     rawIban: t.String({ maxLength: 64 }),
@@ -47,12 +47,11 @@ const CreateWithdrawBodySchema = t.Object({
     txHash: t.Optional(t.Hex()),
 });
 
-// Document-scoped routes carry both the merchant and the document uuid. Both
-// map to `uuid` columns, so the id is validated as a uuid here (a malformed
-// id 404s at the schema boundary instead of reaching Postgres as a 500).
+// Both ids map to `uuid` columns: a malformed one fails at the schema boundary
+// instead of reaching Postgres as a 500.
 const BillingDocumentParamSchema = t.Object({
-    merchantId: t.String(),
-    id: t.String({ format: "uuid" }),
+    merchantId: UuidSchema,
+    id: UuidSchema,
 });
 
 /**
