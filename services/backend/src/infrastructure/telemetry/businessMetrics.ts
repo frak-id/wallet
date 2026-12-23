@@ -72,7 +72,7 @@ const loginChallengeTotal = register(
     new Counter({
         name: "login_challenge_total",
         help: "Login attempts by challenge freshness verdict",
-        // route: login | ecdsaLogin ; verdict: fresh | stale | legacy
+        // route: login | ecdsaLogin ; verdict: fresh | stale
         labelNames: ["route", "verdict"] as const,
     })
 );
@@ -106,10 +106,7 @@ export const businessMetrics = {
     ) {
         if (n > 0) notificationsSentTotal.inc({ channel, outcome }, n);
     },
-    loginChallenge(
-        route: "login" | "ecdsaLogin",
-        verdict: "fresh" | "stale" | "legacy"
-    ) {
+    loginChallenge(route: "login" | "ecdsaLogin", verdict: "fresh" | "stale") {
         loginChallengeTotal.inc({ route, verdict });
     },
 };

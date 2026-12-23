@@ -42,7 +42,6 @@ export {
     buildMergeConsentChallenge,
     buildMergeConsentChallengeSlots,
     formatUtcHourSlot,
-    isLoginChallenge,
     LOGIN_CHALLENGE_PREFIX,
     MERGE_CONSENT_PREFIX,
     utcHourSlotWindow,

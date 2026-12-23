@@ -35,7 +35,7 @@ export const recoverRoutes = new Elysia().post(
             );
         }
         if (result.status === "conflict") {
-            return status(409, "Credential id conflict");
+            return status(409, "Credential already registered");
         }
 
         return result.session;

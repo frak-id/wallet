@@ -5,17 +5,10 @@ import {
     buildCurrentLoginChallengeHex,
     buildLoginChallenge,
     buildLoginChallengeSlots,
-    isLoginChallenge,
-    LOGIN_CHALLENGE_PREFIX,
 } from "./loginChallenge";
-import { buildMergeConsentChallenge } from "./mergeConsent";
 
 const MID_HOUR = new Date("2026-05-20T14:37:12.345Z");
 const NEW_YEAR = new Date("2026-01-01T00:30:00.000Z");
-
-// Shape of the pre-freshness challenge: `generatePrivateKey()` output.
-const LEGACY_CHALLENGE =
-    "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
 
 describe("buildLoginChallenge", () => {
     it("formats a challenge as frak-login:{UTC hour slot}", () => {
@@ -109,37 +102,6 @@ describe("hex encoding", () => {
         const hex = buildCurrentLoginChallengeHex(MID_HOUR);
         expect(hexToString(hex.toUpperCase() as `0x${string}`)).toBe(
             hexToString(hex)
-        );
-    });
-});
-
-describe("isLoginChallenge", () => {
-    it("accepts a challenge built by this module", () => {
-        expect(isLoginChallenge(buildCurrentLoginChallenge(MID_HOUR))).toBe(
-            true
-        );
-    });
-
-    it("accepts a stale slot: freshness is the caller's job", () => {
-        expect(isLoginChallenge("frak-login:1999-01-01T00")).toBe(true);
-    });
-
-    it("rejects a legacy random challenge", () => {
-        expect(isLoginChallenge(LEGACY_CHALLENGE)).toBe(false);
-    });
-
-    it("rejects a merge-consent challenge", () => {
-        const consent = buildMergeConsentChallenge({
-            winner: "0x1234567890AbcdEF1234567890aBcdef12345678",
-            loserAuthenticatorId: "credential-id",
-            hourSlot: "2026-05-20T14",
-        });
-        expect(isLoginChallenge(consent)).toBe(false);
-    });
-
-    it("rejects a prefix that is not followed by a separator", () => {
-        expect(isLoginChallenge(`${LOGIN_CHALLENGE_PREFIX}-evil:x`)).toBe(
-            false
         );
     });
 });

@@ -114,31 +114,25 @@ export class RecoveryClaimOrchestrator {
             verification.registrationInfo;
 
         // 3. Persist the credential bound to the RECOVERED wallet.
-        const { created, document } =
-            await this.authenticatorRepository.createAuthenticator({
-                _id: id,
-                smartWalletAddress: recoveredWallet,
-                userAgent,
-                credentialPublicKey: Buffer.from(credential.publicKey).toString(
-                    "base64"
-                ),
-                counter: credential.counter,
-                credentialDeviceType,
-                credentialBackedUp,
-                publicKey,
-                transports: credential.transports,
-            });
+        const created = await this.authenticatorRepository.createAuthenticator({
+            _id: id,
+            smartWalletAddress: recoveredWallet,
+            userAgent,
+            credentialPublicKey: Buffer.from(credential.publicKey).toString(
+                "base64"
+            ),
+            counter: credential.counter,
+            credentialDeviceType,
+            credentialBackedUp,
+            publicKey,
+            transports: credential.transports,
+        });
 
-        // Same credential id with a different pubkey is either a real
-        // collision or a malicious overwrite attempt — never reuse.
-        if (
-            !created &&
-            (document.publicKey.x !== publicKey.x ||
-                document.publicKey.y !== publicKey.y)
-        ) {
+        // Sessions on an existing credential go through `/login`
+        if (!created) {
             log.warn(
                 { credentialId: id },
-                "Recovery claim: credential id reused with a different public key"
+                "Recovery claim: credential already registered"
             );
             return { status: "conflict" };
         }

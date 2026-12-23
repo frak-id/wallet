@@ -31,10 +31,7 @@ function verifiedRegistration() {
 
 function makeOrchestrator() {
     const authenticatorRepository = {
-        createAuthenticator: vi.fn().mockResolvedValue({
-            created: true,
-            document: { publicKey: { x: PUBLIC_KEY.x, y: PUBLIC_KEY.y } },
-        }),
+        createAuthenticator: vi.fn().mockResolvedValue(true),
     };
     const walletBindingRepository = { seedInitialBinding: vi.fn() };
     const webAuthNService = {
@@ -148,15 +145,20 @@ describe("RecoveryClaimOrchestrator", () => {
         expect(ctx.webAuthNValidatorReader.getPasskey).not.toHaveBeenCalled();
     });
 
-    it("reports a conflict when the credential id is reused with another key", async () => {
+    it("mints nothing for a credential that is already registered", async () => {
         const ctx = makeOrchestrator();
-        ctx.authenticatorRepository.createAuthenticator.mockResolvedValue({
-            created: false,
-            document: { publicKey: { x: "0xff", y: "0xee" } },
-        });
+        ctx.authenticatorRepository.createAuthenticator.mockResolvedValue(
+            false
+        );
 
         const result = await ctx.orchestrator.claimRecoveredWallet(params);
 
         expect(result.status).toBe("conflict");
+        expect(
+            ctx.walletBindingRepository.seedInitialBinding
+        ).not.toHaveBeenCalled();
+        expect(
+            ctx.walletSessionOrchestrator.mintSessionForExplicitWallet
+        ).not.toHaveBeenCalled();
     });
 });

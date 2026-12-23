@@ -68,7 +68,6 @@ module.exports = {
                     "(^|/)(?:babel|webpack|vitest|biome)[.]config[.](?:js|cjs|mjs|ts|cts|mts|json)$",
                     "^src/index[.]ts$",
                     "^src/legacyRoutes[.]ts$",
-                    "^src/debug[.]ts$",
                     "^src/global[.]d[.]ts$",
                     "^src/jobs/", // jobs self-register via side-effect imports
                     "^scripts/",

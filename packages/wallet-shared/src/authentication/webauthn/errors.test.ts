@@ -448,10 +448,12 @@ describe("classifier-derived predicates", () => {
         ).toBe(false);
     });
 
-    it("isAuthenticatorAlreadyRegistered matches InvalidStateError", () => {
+    it("isAuthenticatorAlreadyRegistered matches InvalidStateError and a 409", () => {
         expect(
             isAuthenticatorAlreadyRegistered(webError("InvalidStateError"))
         ).toBe(true);
+        expect(isAuthenticatorAlreadyRegistered({ status: 409 })).toBe(true);
+        expect(isAuthenticatorAlreadyRegistered({ status: 400 })).toBe(false);
         expect(
             isAuthenticatorAlreadyRegistered(webError("NotAllowedError"))
         ).toBe(false);
