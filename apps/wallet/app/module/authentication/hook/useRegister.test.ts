@@ -17,6 +17,7 @@ type AuthState = {
     setSsoContext: ReturnType<typeof vi.fn>;
 };
 let authState: AuthState;
+const { mockLogin } = vi.hoisted(() => ({ mockLogin: vi.fn() }));
 
 vi.mock("@frak-labs/wallet-shared", async (importOriginal) => {
     const original =
@@ -48,6 +49,7 @@ vi.mock("@frak-labs/wallet-shared", async (importOriginal) => {
         },
         identifyAuthenticatedUser: vi.fn(),
         trackEvent: vi.fn(),
+        useLogin: () => ({ login: mockLogin }),
     };
 });
 
@@ -471,7 +473,7 @@ describe("useRegister", () => {
         } as any);
         vi.mocked(authenticatedWalletApi.auth.register.post).mockResolvedValue({
             data: null,
-            error: { status: 409, value: "Credential id conflict" },
+            error: { status: 400, value: "Registration failed" },
         } as any);
 
         const { result } = renderHook(() => useRegister(), {
@@ -484,6 +486,60 @@ describe("useRegister", () => {
             expect.objectContaining({ credentialId: "cred-id" })
         );
         expect(authState.setPendingRegistration).toHaveBeenLastCalledWith(null);
+        expect(mockLogin).not.toHaveBeenCalled();
+    });
+
+    describe("when the passkey was saved by an earlier attempt", () => {
+        const conflict = {
+            status: 409,
+            value: "Credential already registered",
+        };
+
+        beforeEach(async () => {
+            const { authenticatedWalletApi } = await import(
+                "@frak-labs/wallet-shared"
+            );
+            authState.pendingRegistration = {
+                credentialId: "cred-id",
+                publicKey: { x: "0x1", y: "0x2", prefix: 4 },
+                rawEncoded: "base64-raw",
+                userAgent: "test-ua",
+                createdAt: Date.now(),
+            };
+            vi.mocked(
+                authenticatedWalletApi.auth.register.post
+            ).mockResolvedValue({ data: null, error: conflict } as any);
+        });
+
+        test("should log in with that passkey", async ({ queryWrapper }) => {
+            const session = { address: "0x123", token: "token" };
+            mockLogin.mockResolvedValue(session);
+
+            const { result } = renderHook(() => useRegister(), {
+                wrapper: queryWrapper.wrapper,
+            });
+
+            await expect(result.current.register()).resolves.toEqual(session);
+
+            expect(mockLogin).toHaveBeenCalledWith({
+                allowedCredentialIds: ["cred-id"],
+            });
+            expect(authState.setPendingRegistration).toHaveBeenLastCalledWith(
+                null
+            );
+        });
+
+        test("should surface the 409 when the login is cancelled", async ({
+            queryWrapper,
+        }) => {
+            mockLogin.mockRejectedValue(new Error("User cancelled"));
+
+            const { result } = renderHook(() => useRegister(), {
+                wrapper: queryWrapper.wrapper,
+            });
+
+            await expect(result.current.register()).rejects.toEqual(conflict);
+        });
     });
 
     test("should drop non-string args before persisting", async ({

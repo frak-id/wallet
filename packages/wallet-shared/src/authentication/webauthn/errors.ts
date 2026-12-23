@@ -20,6 +20,8 @@
  * @see https://www.corbado.com/blog/webauthn-errors
  */
 
+import { getErrorStatus } from "../../common/api/errors";
+
 export type WebauthnErrorKind =
     | "cancelled" // user dismissed / timed out — soft, retryable
     | "permissions-policy" // frame not allowed to run WebAuthn (delegation missing, or an extension's own gate)
@@ -256,6 +258,10 @@ function kindFromSignals(
  * DOMException/`TYPE_*`/prose signals (see `classifyWebauthnError`).
  */
 export function classifyWebauthnError(error: unknown): WebauthnError {
+    // The backend refused a passkey it already knows
+    if (getErrorStatus(error) === 409) {
+        return { kind: "already-registered", retryable: false, message: "" };
+    }
     const { haystack, gpsCode, message } = collectSignals(error);
     const name = resolveDomName(haystack);
     // A *mapped* GPS code is the most precise signal (FIDO2 path, where the
@@ -272,7 +278,7 @@ export function isUserCancellation(error: unknown): boolean {
     return classifyWebauthnError(error).kind === "cancelled";
 }
 
-/** True when registration failed because a passkey already exists (excludeCredentials match). */
+/** True when registration failed because a passkey already exists (excludeCredentials match, or the backend's 409). */
 export function isAuthenticatorAlreadyRegistered(error: unknown): boolean {
     return classifyWebauthnError(error).kind === "already-registered";
 }

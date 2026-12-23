@@ -241,7 +241,7 @@ function Sso() {
      * The action error state (from login/register, retryable)
      */
     const [error, setError] = useState<Error | null>(null);
-    useWebauthnErrorToast(error);
+    useWebauthnErrorToast(error, { operation: "register" });
 
     /**
      * Current view: initial auth choices or QR-code pairing screen.

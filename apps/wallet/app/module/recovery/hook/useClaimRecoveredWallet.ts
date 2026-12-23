@@ -1,8 +1,10 @@
 import {
     addLastAuthentication,
     authenticatedWalletApi,
+    getErrorStatus,
     type Session,
     sessionStore,
+    useLogin,
 } from "@frak-labs/wallet-shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Address } from "viem";
@@ -21,6 +23,7 @@ import { recoverySetupKey } from "@/module/recovery-setup/queryKeys/recovery-set
  */
 export function useClaimRecoveredWallet() {
     const queryClient = useQueryClient();
+    const { login } = useLogin();
 
     const { mutateAsync, ...mutation } = useMutation({
         mutationKey: recoveryKey.claimRecovery,
@@ -40,6 +43,11 @@ export function useClaimRecoveredWallet() {
                     userAgent: navigator.userAgent,
                     wallet,
                 });
+            // An earlier claim saved this passkey but failed before its session
+            // got here: it already opens the recovered wallet.
+            if (getErrorStatus(error) === 409) {
+                return login({ allowedCredentialIds: [credential.id] });
+            }
             if (error) {
                 throw error;
             }
