@@ -14,6 +14,9 @@ export function getLibsqlDb(): LibSQLDatabase<typeof authSchema> {
 
     const client = createClient({
         url: process.env.LIBSQL_URL as string,
+        // Bun gives up on a hung connection only after 5 minutes.
+        fetch: (request: Request) =>
+            fetch(request, { signal: AbortSignal.timeout(3_000) }),
     });
 
     cachedDb = drizzle(client, { schema: authSchema });
