@@ -9,6 +9,7 @@ import {
     authenticationStore,
     authKey,
     extractAuthError,
+    getErrorStatus,
     getRegisterOptions,
     getTauriCreateFn,
     identifyAuthenticatedUser,
@@ -20,6 +21,7 @@ import {
     startFlow,
     transientRetry,
     transientRetryDelay,
+    useLogin,
     webauthnErrorContext,
 } from "@frak-labs/wallet-shared";
 import type { UseMutationOptions } from "@tanstack/react-query";
@@ -40,6 +42,7 @@ export function useRegister(
     options?: UseMutationOptions<Session, Error, UseRegisterArgs>
 ) {
     const { data: previousAuthenticators } = usePreviousAuthenticators();
+    const { login } = useLogin();
 
     const {
         isPending: isRegisterInProgress,
@@ -91,6 +94,16 @@ export function useRegister(
                     // the user can start a fresh ceremony rather than
                     // replaying the broken submit.
                     authenticationStore.getState().setPendingRegistration(null);
+                }
+                // An earlier attempt saved this passkey but failed before its
+                // session got here. If the login fails too, surface the 409:
+                // the UI then offers "Log in" instead of a new passkey.
+                if (getErrorStatus(apiError) === 409) {
+                    return login({
+                        allowedCredentialIds: [pending.credentialId],
+                    }).catch(() => {
+                        throw apiError;
+                    });
                 }
                 throw apiError;
             }

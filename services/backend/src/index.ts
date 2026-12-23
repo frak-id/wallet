@@ -13,14 +13,13 @@ import {
 import { corsPlugin } from "@backend-infrastructure/macro/cors";
 import { internalErrorMask } from "@backend-infrastructure/macro/internalErrorMask";
 import { noContentPatch } from "@backend-utils";
-import { isRunningInProd, isRunningLocally } from "@frak-labs/app-essentials";
+import { isRunningLocally } from "@frak-labs/app-essentials";
 import { Elysia } from "elysia";
 import { businessApi } from "./api/business";
 import { commonApi } from "./api/common";
 import { wellKnownRoutes } from "./api/common/wellKnown";
 import { externalApi } from "./api/external";
 import { userApi } from "./api/user";
-import { debugRoutes } from "./debug";
 import { CronRegistry } from "./jobs";
 import { legacyRouteMapper } from "./legacyRoutes";
 import { OrchestrationContext } from "./orchestration";
@@ -93,10 +92,6 @@ const app = new Elysia({
     .use(externalApi)
     // Finally, the legacy route mapper routes
     .use(legacyRouteMapper);
-
-if (!isRunningInProd) {
-    app.use(debugRoutes);
-}
 
 /**
  * Get TLS config for local development, reusing vite-plugin-mkcert certificates.

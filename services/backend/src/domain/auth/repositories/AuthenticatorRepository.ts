@@ -46,9 +46,8 @@ export class AuthenticatorRepository {
     }
 
     /**
-     * Idempotent insert: if a row with the same credential id already exists,
-     * returns it instead of throwing. Lets clients safely retry registration
-     * after a transient backend failure without producing duplicates or 500s.
+     * Insert a new credential. Returns `false`, leaving the row untouched,
+     * when the credential id already exists.
      *
      * Writes only the credential row (libSQL). The corresponding postgres
      * wallet binding is seeded by the register route via
@@ -57,7 +56,7 @@ export class AuthenticatorRepository {
      */
     public async createAuthenticator(
         authenticator: AuthenticatorDocument
-    ): Promise<{ created: boolean; document: AuthenticatorDocument }> {
+    ): Promise<boolean> {
         const db = getLibsqlDb();
         const insertedRows = await db
             .insert(authenticatorsTable)
@@ -78,16 +77,6 @@ export class AuthenticatorRepository {
             .onConflictDoNothing()
             .returning();
 
-        if (insertedRows.length > 0) {
-            return { created: true, document: authenticator };
-        }
-
-        const existingDoc = await this.getByCredentialId(authenticator._id);
-        if (!existingDoc) {
-            throw new Error(
-                "Authenticator insert reported conflict but row could not be retrieved"
-            );
-        }
-        return { created: false, document: existingDoc };
+        return insertedRows.length > 0;
     }
 }
