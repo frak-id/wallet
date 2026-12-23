@@ -28,6 +28,7 @@ export { sessionContext } from "./macro";
 // Events
 export { eventEmitter } from "./messaging/events";
 // Database
+export { getBannedAuthenticatorIds } from "./persistence/bannedAuthenticators";
 export { getLibsqlDb } from "./persistence/libsql";
 export {
     db,
