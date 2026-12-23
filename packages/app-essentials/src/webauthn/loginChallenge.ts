@@ -36,11 +36,3 @@ export function buildLoginChallengeSlots(params?: { now?: Date }): string[] {
         buildLoginChallenge({ hourSlot })
     );
 }
-
-/**
- * Whether a challenge claims the Frak login scheme, and is therefore
- * subject to freshness validation.
- */
-export function isLoginChallenge(challenge: string): boolean {
-    return challenge.startsWith(`${LOGIN_CHALLENGE_PREFIX}:`);
-}

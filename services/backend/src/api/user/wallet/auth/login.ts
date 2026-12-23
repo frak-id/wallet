@@ -4,7 +4,7 @@ import { Elysia, status } from "elysia";
 import { verifyMessage } from "viem/actions";
 import {
     AuthContext,
-    checkLoginChallenge,
+    isFreshLoginChallenge,
     WalletAuthResponseDto,
 } from "../../../../domain/auth";
 import { OrchestrationContext } from "../../../../orchestration/context";
@@ -30,12 +30,13 @@ export const loginRoutes = new Elysia()
             // Bound the replay window before spending a signature check:
             // the challenge is embedded in the signed message below, so a
             // captured payload cannot be re-dated.
-            const challengeCheck = checkLoginChallenge({
-                challenge: expectedChallenge,
-                route: "ecdsaLogin",
-            });
-            if (!challengeCheck.accepted) {
-                return status(404, challengeCheck.reason);
+            if (
+                !isFreshLoginChallenge({
+                    challenge: expectedChallenge,
+                    route: "ecdsaLogin",
+                })
+            ) {
+                return status(404, "Stale challenge");
             }
 
             // Rebuild the message that have been signed
@@ -127,12 +128,13 @@ export const loginRoutes = new Elysia()
             // Bound the replay window before the signature check: the
             // challenge is signed into the assertion's clientDataJSON, so a
             // captured assertion cannot be re-dated onto a live hour slot.
-            const challengeCheck = checkLoginChallenge({
-                challenge: expectedChallenge,
-                route: "login",
-            });
-            if (!challengeCheck.accepted) {
-                return status(404, challengeCheck.reason);
+            if (
+                !isFreshLoginChallenge({
+                    challenge: expectedChallenge,
+                    route: "login",
+                })
+            ) {
+                return status(404, "Stale challenge");
             }
 
             // Check if that's a valid webauthn signature

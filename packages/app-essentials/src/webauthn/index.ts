@@ -121,7 +121,6 @@ export {
     buildCurrentLoginChallengeHex,
     buildLoginChallenge,
     buildLoginChallengeSlots,
-    isLoginChallenge,
     LOGIN_CHALLENGE_PREFIX,
 } from "./loginChallenge";
 export {
