@@ -65,7 +65,6 @@ export const registerRoutes = new Elysia()
                 publicKey,
                 raw: rawRegistrationResponse,
                 userAgent,
-                previousWallet,
                 merchantId,
                 email,
                 proof,
@@ -83,7 +82,10 @@ export const registerRoutes = new Elysia()
                 expectedRPID: WebAuthN.rpAllowedIds,
                 expectedOrigin: WebAuthN.rpAllowedOrigins,
             });
-            if (!verification.verified) {
+            if (
+                !verification.verified ||
+                verification.registrationInfo.credential.id !== id
+            ) {
                 log.error(
                     {
                         verification,
@@ -99,18 +101,17 @@ export const registerRoutes = new Elysia()
             const { email: cleanEmail, merchantId: cleanMerchantId } =
                 sanitiseInputs(email, merchantId);
 
-            const computedWalletAddress =
-                previousWallet ??
-                (await AuthContext.services.webAuthN.getWalletAddress({
-                    authenticatorId: credential.id,
+            const walletAddress =
+                await AuthContext.services.webAuthN.getWalletAddress({
+                    authenticatorId: id,
                     pubKey: publicKey,
-                }));
+                });
 
-            const { created, document } =
+            const created =
                 await AuthContext.repositories.authenticator.createAuthenticator(
                     {
                         _id: id,
-                        smartWalletAddress: computedWalletAddress,
+                        smartWalletAddress: walletAddress,
                         userAgent,
                         credentialPublicKey: Buffer.from(
                             credential.publicKey
@@ -123,48 +124,34 @@ export const registerRoutes = new Elysia()
                     }
                 );
 
-            // Same credential id with a different pubkey is either a real
-            // collision or a malicious overwrite attempt — never reuse.
-            if (
-                !created &&
-                (document.publicKey.x !== publicKey.x ||
-                    document.publicKey.y !== publicKey.y)
-            ) {
+            // Sessions on an existing credential go through `/login`
+            if (!created) {
                 log.warn(
-                    {
-                        credentialId: id,
-                        existingPubkey: document.publicKey,
-                        incomingPubkey: publicKey,
-                    },
-                    "Credential id reused with a different public key"
+                    { credentialId: id },
+                    "Registration of an already registered credential"
                 );
-                return status(409, "Credential id conflict");
+                return status(409, "Credential already registered");
             }
 
             const session =
                 await OrchestrationContext.orchestrators.walletSession.sessionForVerifiedCredential(
                     {
-                        credentialId: document._id,
+                        credentialId: id,
                         publicKey,
-                        transports: document.transports,
-                        // An existing row may predate the patched validator: never hand it a patched-derived wallet
-                        fallbackWallet: created
-                            ? computedWalletAddress
-                            : (document.smartWalletAddress ?? undefined),
+                        transports: credential.transports,
+                        fallbackWallet: walletAddress,
                     }
                 );
 
-            if (created) {
-                await OrchestrationContext.orchestrators.identity.linkWalletToFingerprint(
-                    {
-                        walletAddress: session.address,
-                        clientId: headers["x-frak-client-id"],
-                        merchantId: cleanMerchantId,
-                        email: cleanEmail,
-                        proof,
-                    }
-                );
-            }
+            await OrchestrationContext.orchestrators.identity.linkWalletToFingerprint(
+                {
+                    walletAddress: session.address,
+                    clientId: headers["x-frak-client-id"],
+                    merchantId: cleanMerchantId,
+                    email: cleanEmail,
+                    proof,
+                }
+            );
 
             return session;
         },
@@ -178,7 +165,6 @@ export const registerRoutes = new Elysia()
                 }),
                 raw: t.String(),
                 userAgent: t.String(),
-                previousWallet: t.Optional(t.Address()),
                 setSessionCookie: t.Optional(t.Boolean()),
                 merchantId: t.Optional(t.String()),
                 email: t.Optional(t.String()),
