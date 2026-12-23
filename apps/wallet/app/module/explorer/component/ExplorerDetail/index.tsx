@@ -33,17 +33,13 @@ import { useSlideCarousel } from "@/module/common/hook/useSlideCarousel";
 import { GlassDetailActions } from "@/module/native-glass/component/GlassDetailActions";
 import { useNativeDetailChrome } from "@/module/native-glass/hook/useNativeDetailChrome";
 import { useCampaignView } from "../../campaignView";
-import { useAffiliateShareLink } from "../../hook/useAffiliateShareLink";
 import { useToolbarTitleReveal } from "../../hook/useToolbarTitleReveal";
 import { useRewardOffer } from "../../rewardOffer";
 import { RewardOfferLines } from "../RewardOfferLines";
 import { CampaignInfoSection } from "./CampaignInfoSection";
 import { ExplorerDetailFooter, webFooterButtonCount } from "./Footer";
 import * as styles from "./index.css";
-import {
-    isCreateStepDisabled,
-    resolvePrimaryShareAction,
-} from "./shareActions";
+import { resolvePrimaryShareAction } from "./shareActions";
 import { ToolbarBlur, ToolbarTitle } from "./Toolbar";
 
 type ExplorerDetailProps = {
@@ -126,28 +122,8 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
         }
     }, [merchant.domain, merchant.id, mergeToken]);
 
-    // Affiliate merchants attribute conversions through a per-user tracking
-    // link minted server-side (the subId is bound to the wallet identity).
-    // Native merchants use the client-side fCtx sharing link instead.
-    const isAffiliate = merchant.integration === "affiliate";
-    const {
-        link: affiliateLink,
-        isLoading: isAffiliateLinkLoading,
-        create: createAffiliateLink,
-        isCreating: isCreatingAffiliateLink,
-        isCreateError: isAffiliateLinkCreateError,
-    } = useAffiliateShareLink({
-        merchantId: merchant.id,
-        enabled: isAffiliate,
-    });
-
-    // Two-step affiliate flow: the user must explicitly mint their tracking
-    // link before it can be shared/copied. `null` link + affiliate = step 1.
-    const affiliateNeedsLink = isAffiliate && !affiliateLink;
-
     const shareUrl = useMemo(() => {
         const baseUrl = `https://${merchant.domain}`;
-        if (isAffiliate) return affiliateLink?.url ?? baseUrl;
         return (
             buildSharingLink({
                 clientId: clientId ?? undefined,
@@ -156,14 +132,7 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                 baseUrl,
             }) ?? baseUrl
         );
-    }, [
-        isAffiliate,
-        affiliateLink?.url,
-        clientId,
-        walletAddress,
-        merchant.domain,
-        merchant.id,
-    ]);
+    }, [clientId, walletAddress, merchant.domain, merchant.id]);
 
     const { mutate: triggerSharing, canShare } = useShareLink(
         shareUrl,
@@ -189,28 +158,24 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
     const handleShare = useCallback(() => {
         // `canShare` is true on Tauri (routed through the native plugin) and on
         // web browsers that expose `navigator.share`. No-op elsewhere.
-        if (!canShare || affiliateNeedsLink) return;
+        if (!canShare) return;
         triggerSharing();
-    }, [canShare, affiliateNeedsLink, triggerSharing]);
+    }, [canShare, triggerSharing]);
 
     const { copied, copy } = useCopyToClipboardWithState();
 
     const handleCopy = useCallback(() => {
-        if (affiliateNeedsLink) return;
         copy(shareUrl);
         trackEvent("sharing_link_copied", {
             source: "explorer_detail",
             merchant_id: merchant.id,
             link: shareUrl,
         });
-    }, [copy, affiliateNeedsLink, shareUrl, merchant.id]);
+    }, [copy, shareUrl, merchant.id]);
 
     // Before the campaign starts, a purchase earns nothing.
     const shop =
-        view?.status === "live" &&
-        offer.purchase &&
-        !isAffiliate &&
-        brandLinkUrl
+        view?.status === "live" && offer.purchase && brandLinkUrl
             ? {
                   href: brandLinkUrl,
                   label: t("explorer.detail.shop", { name: merchant.name }),
@@ -222,18 +187,12 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
             : undefined;
     const bodyClassName = nativeChrome
         ? styles.bodyContentNativeFooter
-        : styles.bodyContentWebFooter[
-              webFooterButtonCount(!!shop, affiliateNeedsLink)
-          ];
+        : styles.bodyContentWebFooter[webFooterButtonCount(!!shop)];
 
     const handlePrimaryAction = resolvePrimaryShareAction(
         canShare,
         handleShare,
         handleCopy
-    );
-    const isCreateButtonDisabled = isCreateStepDisabled(
-        isCreatingAffiliateLink,
-        isAffiliateLinkLoading
     );
 
     return (
@@ -277,11 +236,7 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
                         id="explorerDetail"
                         onClose={onClose}
                         closeLabel={t("explorer.detail.close")}
-                        onShare={
-                            canShare && !affiliateNeedsLink
-                                ? handleShare
-                                : undefined
-                        }
+                        onShare={canShare ? handleShare : undefined}
                         shareLabel={t("explorer.detail.share")}
                     />
                 </DetailSheetActions>
@@ -403,11 +358,6 @@ export function ExplorerDetail({ merchant, onClose }: ExplorerDetailProps) {
             </DetailSheetBody>
 
             <ExplorerDetailFooter
-                needsLink={affiliateNeedsLink}
-                creating={isCreatingAffiliateLink}
-                createDisabled={isCreateButtonDisabled}
-                createError={isAffiliateLinkCreateError}
-                onCreate={() => createAffiliateLink()}
                 onShare={handlePrimaryAction}
                 copied={copied}
                 onCopy={handleCopy}

@@ -40,8 +40,6 @@ function labelFor(segment: string, t: TFunction): string {
             return pageNav(t, "funding");
         case "setup-status":
             return pageNav(t, "setupStatus");
-        case "affiliate-report":
-            return pageNav(t, "campaignsAffiliateReport");
         case "internal":
             return pageNav(t, "internal");
         case "game":

@@ -51,7 +51,7 @@ constructor(repo?: IdentityRepository) { this.repo = repo ?? new IdentityReposit
 - **Use `{Domain}Context.services.*` everywhere** — never `new Service()` in API handlers.
 - **Drizzle schemas live per-domain** (`src/domain/*/db/schema.ts`) — no central `schema.ts`. Not every domain has one (e.g. `wallet`, `campaign-bank`, `media` are DB-less).
 - **Migrations: at most one per env per change, never a prod one during dev work** (hotfix only). Schema edits live here, migrations in `services/bootstrap/drizzle/` — the full rule is in `services/bootstrap/AGENTS.md`.
-- **WebAuthn credentials live in libSQL/Turso** (`src/domain/auth/db/schema.ts` uses `sqliteTable`). Append-only, shared across environments. PostgreSQL backs every other domain. Migration config (`drizzle-libsql.config.ts`) lives in `services/bootstrap/`.
+- **WebAuthn credentials live in libSQL/Turso** (`src/domain/auth/db/schema.ts` uses `sqliteTable`). Append-only, shared across environments. PostgreSQL backs every other domain. A credential id added by hand to `banned_authenticators` is treated as unknown and its wallet sessions are refused once each pod reloads the list (every minute, under traffic). Migration config (`drizzle-libsql.config.ts`) lives in `services/bootstrap/`.
 - **Macro pattern** = reusable Elysia middleware (auth, rate limit, CORS) in `src/infrastructure/macro/`.
 - **Path aliases**: `@backend-utils`, `@backend-infrastructure/*`, `@backend-domain/*` (see tsconfig).
 - **BFF split**: `src/api/{user,business,external,common}` — pick the right one by consumer, not by feature.

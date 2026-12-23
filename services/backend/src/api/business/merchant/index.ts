@@ -1,6 +1,5 @@
 import { t } from "@backend-utils";
 import { Elysia, status } from "elysia";
-import { AffiliateContext } from "../../../domain/affiliate";
 import { BusinessAuthContext } from "../../../domain/business-auth";
 import { MerchantContext, type Platform } from "../../../domain/merchant";
 import type { SubscriptionStatus } from "../../../domain/purchases";
@@ -15,7 +14,6 @@ import {
     isPlatformAdminAuth,
 } from "../middleware/session";
 import { merchantAdminsRoutes } from "./admins";
-import { merchantAffiliateReportingRoutes } from "./affiliateReporting";
 import { merchantAllowedDomainsRoutes } from "./allowedDomains";
 import { merchantAllowedPackageIdsRoutes } from "./allowedPackageIds";
 import { merchantBankRoutes } from "./bank";
@@ -95,14 +93,10 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 }
             }
 
-            const [brand, webhook] = await Promise.all([
-                AffiliateContext.repositories.affiliateBrand.findByMerchantId(
+            const webhook =
+                await PurchasesContext.repositories.purchase.getWebhookByMerchantId(
                     merchantId
-                ),
-                PurchasesContext.repositories.purchase.getWebhookByMerchantId(
-                    merchantId
-                ),
-            ]);
+                );
 
             const subscription =
                 PurchasesContext.services.subscriptionConnection.statusOf(
@@ -135,13 +129,6 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 verifiedAt: merchant.verifiedAt?.toISOString() ?? null,
                 createdAt: merchant.createdAt?.toISOString() ?? null,
                 role,
-                affiliate: brand
-                    ? {
-                          provider: brand.provider,
-                          externalId: brand.externalId,
-                          trackingLink: brand.trackingLink,
-                      }
-                    : null,
                 subscriptionProvider: subscription.provider,
                 subscriptionStatus: subscriptionStatusOf(subscription),
             };
@@ -211,8 +198,8 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 )
             );
 
-            // Platform admins get the full list (for `allMerchants` + the
-            // affiliate batch); everyone else only needs their own rows.
+            // Platform admins get the full list (for `allMerchants`);
+            // everyone else only needs their own rows.
             const allMerchantsRaw = isPlatAdmin
                 ? await MerchantContext.repositories.merchant.findAll()
                 : [];
@@ -240,16 +227,6 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 ).values(),
             ];
 
-            // One batched lookup so each card can flag affiliate (TakeAds) brands.
-            const affiliateIds =
-                await AffiliateContext.repositories.affiliateBrand.listMerchantIdsWithBrand(
-                    [
-                        ...owned.map((m) => m.id),
-                        ...nonNullAdmins.map((m) => m.id),
-                        ...allMerchantsRaw.map((m) => m.id),
-                    ]
-                );
-
             const toSummary = (m: {
                 id: string;
                 domain: string;
@@ -258,7 +235,6 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
                 id: m.id,
                 domain: m.domain,
                 name: m.name,
-                isAffiliate: affiliateIds.has(m.id),
             });
 
             return {
@@ -325,5 +301,4 @@ export const merchantRoutes = new Elysia({ prefix: "/merchant" })
     .use(merchantMediaRoutes)
     .use(merchantAllowedDomainsRoutes)
     .use(merchantAllowedPackageIdsRoutes)
-    .use(merchantAffiliateReportingRoutes)
     .use(merchantBillingRoutes);

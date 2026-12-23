@@ -162,8 +162,7 @@
                 "members": "les membres",
                 "campaigns": "les campagnes",
                 "campaignOverview": "la vue d'ensemble des campagnes",
-                "campaignConfig": "les réglages de la campagne",
-                "affiliateReport": "le rapport TakeAds"
+                "campaignConfig": "les réglages de la campagne"
             }
         },
         "campaignCreate": {
@@ -224,9 +223,6 @@
             "campaignsList": {
                 "nav": "Liste",
                 "title": "Toutes les campagnes"
-            },
-            "campaignsAffiliateReport": {
-                "nav": "Rapport TakeAds"
             },
             "members": {
                 "nav": "Membres",
@@ -494,34 +490,6 @@
         }
     },
     "campaigns": {
-        "affiliateReport": {
-            "brand": {
-                "title": "Boutique TakeAds n°{{id}}"
-            },
-            "truncated": "Des données manquent car la période est trop longue. Choisissez une période plus courte.",
-            "noData": "Pas de données sur cette période. Choisissez une période plus longue.",
-            "clicksOverTime": "Clics par jour",
-            "actionsOverTime": "Actions par jour",
-            "statusBreakdown": "Actions par statut",
-            "kpi": {
-                "clicks": "Clics",
-                "actions": "Actions",
-                "sales": "Commandes",
-                "conversion": "Taux de clic vers action"
-            },
-            "status": {
-                "pending": "En attente",
-                "confirmed": "Confirmées",
-                "settled": "Versées",
-                "canceled": "Annulées"
-            },
-            "revenue": {
-                "title": "Ventes par devise",
-                "currency": "Devise",
-                "orders": "Montant des commandes",
-                "commission": "Commission"
-            }
-        },
         "create": {
             "steps": {
                 "basics": {
@@ -1590,7 +1558,6 @@
         "resources": {
             "list": "vos campagnes",
             "overview": "la vue d'ensemble des campagnes",
-            "affiliateReport": "le rapport d'affiliation",
             "config": "les réglages de la campagne",
             "details": "les résultats de la campagne"
         }
@@ -2034,13 +2001,6 @@
         }
     },
     "merchant": {
-        "affiliateTag": "TakeAds",
-        "affiliate": {
-            "title": "Configuration d'affiliation",
-            "description": "Cette boutique est rémunérée via sa connexion d'affiliation TakeAds.",
-            "brandId": "Identifiant TakeAds",
-            "trackingLink": "Lien de suivi"
-        },
         "create": {
             "steps": {
                 "details": {
@@ -2072,16 +2032,6 @@
                 "useFrakBank": {
                     "title": "Utiliser le budget de récompenses Frak partagé",
                     "description": "Associer cette boutique au budget de récompenses Frak partagé au lieu d'en créer un dédié."
-                },
-                "takeadsMerchantId": {
-                    "label": "Identifiant TakeAds",
-                    "placeholder": "ex. 12345",
-                    "mustBeInteger": "Saisissez un nombre entier positif"
-                },
-                "takeadsTrackingLink": {
-                    "label": "Lien de suivi TakeAds",
-                    "placeholder": "https://tatrck.com/h/...",
-                    "invalidUrl": "Saisissez une URL valide"
                 }
             },
             "fields": {
@@ -2183,7 +2133,6 @@
         "close": "Fermer",
         "tabs": {
             "identity": "Apparence",
-            "affiliate": "Affiliation",
             "integration": "Connexions",
             "explorer": "Fiche dans l'app",
             "team": "Équipe"

@@ -1,7 +1,6 @@
 import { Spinner } from "@frak-labs/design-system/components/Spinner";
 import { Text } from "@frak-labs/design-system/components/Text";
 import { useQueryClient } from "@tanstack/react-query";
-import { Navigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useIsDemoMode } from "@/module/common/atoms/demoMode";
@@ -102,18 +101,6 @@ export function CustomizePage({ merchantId }: { merchantId: string }) {
             isDemoMode,
         ]
     );
-
-    // Affiliate (e.g. TakeAds) merchants have no SDK to customize — send them
-    // to their dedicated affiliate configuration page instead.
-    if (merchant?.affiliate) {
-        return (
-            <Navigate
-                to="/m/$merchantId/merchant/affiliate"
-                params={{ merchantId }}
-                replace
-            />
-        );
-    }
 
     if (!sdkConfigData || isMerchantPending) {
         return (

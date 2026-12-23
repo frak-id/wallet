@@ -2,8 +2,7 @@ appId: id.frak.wallet.dev
 name: Explorer offer detail shares a referral link
 ---
 # Offers are live dev data: match any card, never a given brand.
-# Read-only: the share sheet is dismissed, nothing is sent; affiliate offers are skipped
-# because their first tap mints a server-side link.
+# Read-only: the share sheet is dismissed, nothing is sent.
 # Texts match English|French: the wallet keeps the language of its first launch.
 - launchApp
 - runFlow: common/wallet-home.yaml

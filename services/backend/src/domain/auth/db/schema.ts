@@ -1,6 +1,15 @@
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+/** WebAuthn credential ids the backend refuses, in every environment; rows are added by hand. */
+export const bannedAuthenticatorsTable = sqliteTable("banned_authenticators", {
+    authenticatorId: text("authenticator_id").primaryKey(),
+    reason: text("reason").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" })
+        .notNull()
+        .default(sql`(unixepoch())`),
+});
+
 /**
  * WebAuthn credentials, in sqld (libSQL), shared across all environments and
  * append-only: a row is inserted at register, never updated or deleted.

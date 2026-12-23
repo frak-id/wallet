@@ -1,4 +1,7 @@
-import { getLibsqlDb } from "@backend-infrastructure";
+import {
+    getBannedAuthenticatorIds,
+    getLibsqlDb,
+} from "@backend-infrastructure";
 import { eq } from "drizzle-orm";
 import { getAddress } from "viem";
 import { authenticatorsTable } from "../db/schema";
@@ -19,6 +22,9 @@ export class AuthenticatorRepository {
     public async getByCredentialId(
         credentialId: string
     ): Promise<AuthenticatorDocument | null> {
+        const banned = await getBannedAuthenticatorIds();
+        if (banned.has(credentialId)) return null;
+
         const db = getLibsqlDb();
         const [row] = await db
             .select()
@@ -47,7 +53,7 @@ export class AuthenticatorRepository {
 
     /**
      * Insert a new credential. Returns `false`, leaving the row untouched,
-     * when the credential id already exists.
+     * when the credential id already exists or is banned.
      *
      * Writes only the credential row (libSQL). The corresponding postgres
      * wallet binding is seeded by the register route via
@@ -57,6 +63,9 @@ export class AuthenticatorRepository {
     public async createAuthenticator(
         authenticator: AuthenticatorDocument
     ): Promise<boolean> {
+        const banned = await getBannedAuthenticatorIds();
+        if (banned.has(authenticator._id)) return false;
+
         const db = getLibsqlDb();
         const insertedRows = await db
             .insert(authenticatorsTable)

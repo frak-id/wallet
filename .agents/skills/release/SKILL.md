@@ -86,7 +86,9 @@ New `.sql` under `drizzle/dev/` with none under `drizzle/prod/` means it is
 missing, and the release would ship schema code onto an unmigrated prod database.
 It must land on `dev` first, as one migration: `bun -F @frak-labs/bootstrap
 db:generate:prod` (needs `.env.prod`), commit `chore(db): prod migration`. Ask
-the user who runs it; never open the release PR without it.
+the user who runs it; never open the release PR without it. drizzle-kit only
+emits DDL: copy any hand-added statement from the new `drizzle/dev/*.sql` (an
+`UPDATE` before a `DROP`, say) into the prod migration at the same position.
 
 ## Phase 1: bring `main` into `dev` (only with divergence)
 

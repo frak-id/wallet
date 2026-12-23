@@ -162,8 +162,7 @@
                 "members": "members",
                 "campaigns": "campaigns",
                 "campaignOverview": "the campaign overview",
-                "campaignConfig": "the campaign settings",
-                "affiliateReport": "the TakeAds report"
+                "campaignConfig": "the campaign settings"
             }
         },
         "campaignCreate": {
@@ -224,9 +223,6 @@
             "campaignsList": {
                 "nav": "List",
                 "title": "All campaigns"
-            },
-            "campaignsAffiliateReport": {
-                "nav": "TakeAds report"
             },
             "members": {
                 "nav": "Members",
@@ -494,34 +490,6 @@
         }
     },
     "campaigns": {
-        "affiliateReport": {
-            "brand": {
-                "title": "TakeAds store #{{id}}"
-            },
-            "truncated": "Some data is missing because the period is too long. Choose a shorter period.",
-            "noData": "No data for this period. Choose a longer period.",
-            "clicksOverTime": "Clicks per day",
-            "actionsOverTime": "Actions per day",
-            "statusBreakdown": "Actions by status",
-            "kpi": {
-                "clicks": "Clicks",
-                "actions": "Actions",
-                "sales": "Orders",
-                "conversion": "Click to action rate"
-            },
-            "status": {
-                "pending": "Pending",
-                "confirmed": "Confirmed",
-                "settled": "Paid",
-                "canceled": "Canceled"
-            },
-            "revenue": {
-                "title": "Sales by currency",
-                "currency": "Currency",
-                "orders": "Order amount",
-                "commission": "Commission"
-            }
-        },
         "create": {
             "steps": {
                 "basics": {
@@ -1590,7 +1558,6 @@
         "resources": {
             "list": "your campaigns",
             "overview": "the campaigns overview",
-            "affiliateReport": "the affiliate report",
             "config": "the campaign settings",
             "details": "the campaign results"
         }
@@ -2034,13 +2001,6 @@
         }
     },
     "merchant": {
-        "affiliateTag": "TakeAds",
-        "affiliate": {
-            "title": "Affiliate configuration",
-            "description": "This store earns through its TakeAds affiliate connection.",
-            "brandId": "TakeAds ID",
-            "trackingLink": "Tracking link"
-        },
         "create": {
             "steps": {
                 "details": {
@@ -2072,16 +2032,6 @@
                 "useFrakBank": {
                     "title": "Use the shared Frak reward budget",
                     "description": "Link this store to the shared Frak reward budget instead of creating a dedicated one."
-                },
-                "takeadsMerchantId": {
-                    "label": "TakeAds ID",
-                    "placeholder": "e.g. 12345",
-                    "mustBeInteger": "Enter a positive whole number"
-                },
-                "takeadsTrackingLink": {
-                    "label": "TakeAds tracking link",
-                    "placeholder": "https://tatrck.com/h/...",
-                    "invalidUrl": "Enter a valid URL"
                 }
             },
             "fields": {
@@ -2183,7 +2133,6 @@
         "close": "Close",
         "tabs": {
             "identity": "Appearance",
-            "affiliate": "Affiliation",
             "integration": "Connections",
             "explorer": "App listing",
             "team": "Team"

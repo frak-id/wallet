@@ -69,15 +69,6 @@ vi.mock("@frak-labs/wallet-shared", async () => {
 
 vi.mock("../../campaignView", () => ({ useCampaignView: () => mocks.view }));
 vi.mock("../../rewardOffer", () => ({ useRewardOffer: () => mocks.offer }));
-vi.mock("../../hook/useAffiliateShareLink", () => ({
-    useAffiliateShareLink: () => ({
-        link: undefined,
-        isLoading: false,
-        create: vi.fn(),
-        isCreating: false,
-        isCreateError: false,
-    }),
-}));
 vi.mock("../RewardOfferLines", () => ({ RewardOfferLines: () => null }));
 vi.mock("./CampaignInfoSection", () => ({ CampaignInfoSection: () => null }));
 
@@ -93,7 +84,6 @@ function merchant(
             heroImageUrls: ["https://cdn.example/hero-2.jpg"],
         },
         activeCampaignCount: 0,
-        integration: "native",
         popularity: 0,
         views: 0,
         recent: null,
@@ -205,21 +195,6 @@ describe("ExplorerDetail", () => {
         expect(buyLink()).toBeNull();
         expect(
             screen.getByRole("button", { name: "Share and earn" })
-        ).toBeVisible();
-    });
-
-    test("no buy link for an affiliate merchant, whose share link comes first", () => {
-        mocks.offer = purchaseOffer;
-        render(
-            <ExplorerDetail
-                merchant={merchant({ integration: "affiliate" })}
-                onClose={vi.fn()}
-            />
-        );
-
-        expect(buyLink()).toBeNull();
-        expect(
-            screen.getByRole("button", { name: "Create my sharing link" })
         ).toBeVisible();
     });
 });

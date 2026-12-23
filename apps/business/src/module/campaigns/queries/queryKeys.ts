@@ -56,23 +56,6 @@ export function overviewAnalyticsQueryKey(
     ] as const;
 }
 
-/** Platform-admin affiliate reporting, keyed by merchant + date window. */
-export function affiliateReportQueryKey(
-    merchantId: string,
-    isDemoMode: boolean,
-    from: string | undefined,
-    to: string | undefined
-) {
-    return [
-        ...campaignsQueryKey(),
-        "affiliate-report",
-        merchantId,
-        isDemoMode ? "demo" : "live",
-        from ?? null,
-        to ?? null,
-    ] as const;
-}
-
 /**
  * Root single-campaign key (`["campaign"]`). Prefix-matches every
  * single-campaign query (config and details, which interleave `merchantId`

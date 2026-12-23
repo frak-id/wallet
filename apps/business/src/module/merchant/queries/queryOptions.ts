@@ -1,5 +1,4 @@
 import type {
-    AffiliateBrandInfo,
     AllowedPackageId,
     MerchantDetailResponse,
 } from "@frak-labs/backend-elysia/api/schemas";
@@ -38,8 +37,6 @@ export type MerchantData = {
     role: MerchantRole;
     allowedDomains: string[];
     allowedPackageIds: AllowedPackageId[];
-    isAffiliate?: boolean;
-    affiliate?: AffiliateBrandInfo | null;
     subscriptionProvider?: MerchantDetailResponse["subscriptionProvider"];
     subscriptionStatus?: MerchantDetailResponse["subscriptionStatus"];
 };
@@ -92,7 +89,6 @@ export const merchantQueryOptions = (merchantId: string, isDemoMode: boolean) =>
                 role: data.role,
                 allowedDomains: data.allowedDomains ?? [],
                 allowedPackageIds: data.allowedPackageIds ?? [],
-                affiliate: data.affiliate ?? null,
                 subscriptionProvider: data.subscriptionProvider ?? null,
                 subscriptionStatus: data.subscriptionStatus ?? null,
             };

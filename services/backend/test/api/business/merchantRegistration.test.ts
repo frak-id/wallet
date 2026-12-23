@@ -27,7 +27,6 @@ vi.mock("../../../src/domain/merchant", () => ({
     },
 }));
 
-vi.mock("../../../src/domain/affiliate", () => ({ AffiliateContext: {} }));
 vi.mock("../../../src/domain/campaign-bank", () => ({
     CampaignBankContext: {},
 }));

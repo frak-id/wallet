@@ -1,4 +1,9 @@
-import { db, type PgRunner, type PgTx } from "@backend-infrastructure";
+import {
+    db,
+    getBannedAuthenticatorIds,
+    type PgRunner,
+    type PgTx,
+} from "@backend-infrastructure";
 import type { FrakChainId } from "@frak-labs/app-essentials/blockchain";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
@@ -121,7 +126,10 @@ export class WalletBindingRepository {
                 )
             )
             .orderBy(authenticatorWalletBindingsTable.id);
-        return rows.map((row) => row.authenticatorId);
+        const banned = await getBannedAuthenticatorIds();
+        return rows
+            .map((row) => row.authenticatorId)
+            .filter((id) => !banned.has(id));
     }
 
     /**

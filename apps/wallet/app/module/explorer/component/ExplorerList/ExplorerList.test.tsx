@@ -47,7 +47,6 @@ function merchant(id: string, withPromotion: boolean): ExplorerMerchantItem {
         domain: `${id}.example`,
         explorerConfig: null,
         activeCampaignCount: 1,
-        integration: "native",
         popularity: 0,
         views: 0,
         recent: null,
