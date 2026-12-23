@@ -529,6 +529,7 @@ vi.mock("@backend-infrastructure", () => ({
     viemClient: viemMocks,
     adminWalletsRepository: adminWalletsRepositoryMocks,
     rolesRepository: rolesRepositoryMocks,
+    getBannedAuthenticatorIds: async () => new Set<string>(),
     sessionContext: sessionContextMock,
     rateLimitMiddleware: () => new Elysia({ name: "Mock.rateLimit" }),
     createRateLimitStore: () => rateLimitStoreMocks,

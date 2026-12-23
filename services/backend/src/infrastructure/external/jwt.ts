@@ -18,9 +18,10 @@ import { BusinessInvitationTokenDto } from "../../domain/business-auth/models/Bu
 import { AnonymousMergeTokenDto } from "../../domain/identity/models/AnonymousMergeTokenDto";
 import { InstallTicketDto } from "../../domain/identity/models/InstallTicketDto";
 import { OriginResumeTokenDto } from "../../domain/pairing/models/OriginResumeTokenDto";
+import { getBannedAuthenticatorIds } from "../persistence/bannedAuthenticators";
 
 export namespace JwtContext {
-    export const wallet = buildJwtContext({
+    const walletJwt = buildJwtContext({
         secret: process.env.JWT_SECRET as string,
         schema: WalletTokenDto,
         // 30 days
@@ -28,6 +29,15 @@ export namespace JwtContext {
         // Default jwt payload
         iss: "frak.id",
     });
+    export const wallet: typeof walletJwt = {
+        ...walletJwt,
+        async verify(jwt) {
+            const payload = await walletJwt.verify(jwt);
+            if (!payload) return false;
+            const banned = await getBannedAuthenticatorIds();
+            return banned.has(payload.authenticatorId) ? false : payload;
+        },
+    };
     export const walletSdk = buildJwtContext({
         secret: process.env.JWT_SDK_SECRET as string,
         schema: WalletSdkTokenDto,
