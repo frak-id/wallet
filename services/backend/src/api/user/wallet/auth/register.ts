@@ -5,8 +5,13 @@ import {
     type RegistrationResponseJSON,
     verifyRegistrationResponse,
 } from "@simplewebauthn/server";
+import {
+    cose,
+    decodeCredentialPublicKey,
+} from "@simplewebauthn/server/helpers";
 import { Elysia, getSchemaValidator, status } from "elysia";
 import type { PublicKeyCredential } from "ox/WebAuthnP256";
+import { bytesToBigInt, type Hex, hexToBigInt } from "viem";
 import { AuthContext, WalletAuthResponseDto } from "../../../../domain/auth";
 import { OrchestrationContext } from "../../../../orchestration/context";
 import { FrakClientIdHeaderSchema } from "../../../schemas";
@@ -52,6 +57,23 @@ function sanitiseInputs(
     };
 }
 
+/** Compared as numbers: clients send the coordinates without zero padding. */
+function isCredentialKey(
+    credentialPublicKey: Uint8Array<ArrayBuffer>,
+    { x, y }: { x: Hex; y: Hex }
+): boolean {
+    const key = decodeCredentialPublicKey(credentialPublicKey);
+    if (!cose.isCOSEPublicKeyEC2(key)) return false;
+    const keyX = key.get(cose.COSEKEYS.x);
+    const keyY = key.get(cose.COSEKEYS.y);
+    return (
+        !!keyX &&
+        !!keyY &&
+        bytesToBigInt(keyX) === hexToBigInt(x) &&
+        bytesToBigInt(keyY) === hexToBigInt(y)
+    );
+}
+
 export const registerRoutes = new Elysia()
     .guard({
         headers: FrakClientIdHeaderSchema,
@@ -84,7 +106,11 @@ export const registerRoutes = new Elysia()
             });
             if (
                 !verification.verified ||
-                verification.registrationInfo.credential.id !== id
+                verification.registrationInfo.credential.id !== id ||
+                !isCredentialKey(
+                    verification.registrationInfo.credential.publicKey,
+                    publicKey
+                )
             ) {
                 log.error(
                     {

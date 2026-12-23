@@ -1,4 +1,5 @@
 import { verifyRegistrationResponse } from "@simplewebauthn/server";
+import { isoCBOR } from "@simplewebauthn/server/helpers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -51,6 +52,16 @@ import { registerRoutes } from "./register";
 
 const WALLET = "0x1111111111111111111111111111111111111111";
 const CREDENTIAL_ID = "cred-abc";
+// P-256 key with x = 1 and y = 2, in COSE form
+const COSE_KEY = isoCBOR.encode(
+    new Map<number, number | Uint8Array>([
+        [1, 2],
+        [3, -7],
+        [-1, 1],
+        [-2, new Uint8Array(32).fill(1, 31)],
+        [-3, new Uint8Array(32).fill(2, 31)],
+    ])
+);
 
 function register(extra: Record<string, unknown> = {}) {
     return registerRoutes.handle(
@@ -59,7 +70,7 @@ function register(extra: Record<string, unknown> = {}) {
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
                 id: CREDENTIAL_ID,
-                publicKey: { x: "0x01", y: "0x02", prefix: 4 },
+                publicKey: { x: "0x1", y: "0x2", prefix: 4 },
                 raw: "raw-registration",
                 userAgent: "test",
                 ...extra,
@@ -75,7 +86,7 @@ describe("POST /register", () => {
             registrationInfo: {
                 credential: {
                     id: CREDENTIAL_ID,
-                    publicKey: new Uint8Array([1, 2, 3]),
+                    publicKey: COSE_KEY,
                     counter: 0,
                 },
                 credentialDeviceType: "singleDevice",
@@ -117,10 +128,16 @@ describe("POST /register", () => {
         expect(mocks.linkWalletToFingerprint).not.toHaveBeenCalled();
     });
 
-    it("rejects an id that is not the verified credential's", async () => {
-        const response = await register({ id: "another-id" });
+    it.each([
+        ["id", { id: "another-id" }],
+        ["public key", { publicKey: { x: "0x1", y: "0x3", prefix: 4 } }],
+    ])(
+        "rejects a %s that is not the verified credential's",
+        async (_, body) => {
+            const response = await register(body);
 
-        expect(response.status).toBe(400);
-        expect(mocks.createAuthenticator).not.toHaveBeenCalled();
-    });
+            expect(response.status).toBe(400);
+            expect(mocks.createAuthenticator).not.toHaveBeenCalled();
+        }
+    );
 });
