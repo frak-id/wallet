@@ -11,7 +11,6 @@ import {
     fcmServiceAccount,
     jwtBusinessSecret,
     moneriumClientId,
-    mongoNexusUri,
     nexusRpcSecret,
     pimlicoApiKey,
     platformAdminWallets,
@@ -109,9 +108,6 @@ export const elysiaEnv = {
 
     // Sqld database
     LIBSQL_URL: sqldUrl,
-
-    // Mongo related
-    MONGODB_NEXUS_URI: mongoNexusUri.value,
 
     // Sessions
     JWT_SECRET: new sst.Secret("JWT_SECRET").value,

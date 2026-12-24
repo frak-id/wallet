@@ -1132,8 +1132,6 @@ hygiene:
     services/backend/src/utils/stepUpRequired.ts: { baseline: fail }
     services/backend/src/utils/typebox/typeSystem.ts: { baseline: fail }
     services/bootstrap/drizzle-libsql.config.ts: { baseline: fail }
-    services/credential-sync/src/sqld.ts: { baseline: fail }
-    services/credential-sync/src/verify.ts: { baseline: fail }
   escape-hatches:
     "(root)": { baseline: 5 }
     apps/business: { baseline: 27 }
@@ -1161,4 +1159,3 @@ hygiene:
     sdk/react: { baseline: 3 }
     services/backend: { baseline: 41 }
     services/bootstrap: { baseline: 0 }
-    services/credential-sync: { baseline: 0 }

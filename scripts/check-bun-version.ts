@@ -65,12 +65,6 @@ const SITES: Site[] = [
         values: 1,
         why: "migrations run before the backend deploys",
     },
-    {
-        file: "services/credential-sync/Dockerfile",
-        pattern: /^ARG BUN_VERSION=([0-9]+\.[0-9]+\.[0-9]+)$/gm,
-        values: 1,
-        why: "the only alpine base — musl fixes land per release",
-    },
 ];
 
 function die(message: string): never {
