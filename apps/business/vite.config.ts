@@ -455,7 +455,7 @@ export default defineConfig(async () => {
                 getSstResource("FUNDING_ON_RAMP_URL")
             ),
             "process.env.APP_VERSION": JSON.stringify(appVersion),
-            // Not placing mongo or session encryption key, that's only server side normally
+            // Not placing session encryption key, that's only server side normally
         },
         build: {
             rolldownOptions: {

@@ -85,11 +85,6 @@ const config: KnipConfig = {
             // and drizzle-kit configs alongside src/.
             project: ["*.ts", "src/**/*.ts"],
         },
-        "services/credential-sync": {
-            // Single-shot sync job, bundled from src/index.ts by build.ts.
-            entry: ["src/index.ts"],
-            project: ["*.ts", "src/**/*.ts"],
-        },
         "packages/app-essentials": {
             // Public API is the `exports` map (".", "./blockchain",
             // "./utils/env", "./utils/platform", "./constants/*"); knip derives

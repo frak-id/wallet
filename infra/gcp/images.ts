@@ -41,25 +41,3 @@ export const bootstrapImage = new dockerbuild.Image("bootstrap-image", {
     push: true,
     tags: getRegistryPath("bootstrap"),
 });
-
-/**
- * Bidirectional MongoDB to sqld credential sync service.
- */
-export const credentialSyncImage = new dockerbuild.Image(
-    "credential-sync-image",
-    {
-        context: { location: $cli.paths.root },
-        dockerfile: {
-            location: path.join(
-                $cli.paths.root,
-                "services/credential-sync/Dockerfile"
-            ),
-        },
-        platforms: ["linux/amd64"],
-        buildArgs: {
-            NODE_ENV: "production",
-        },
-        push: true,
-        tags: getRegistryPath("credential-sync"),
-    }
-);

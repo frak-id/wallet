@@ -4,7 +4,7 @@ Non-obvious knowledge only. See children for deep context.
 
 ## Overview
 
-Frak Wallet monorepo — Web3 referral tracking & rewards. TS/React/Bun + ERC-4337 + WebAuthn. Config-as-code across 4 apps, 8 packages, 3 plugins, 3 services, split AWS/GCP infra.
+Frak Wallet monorepo — Web3 referral tracking & rewards. TS/React/Bun + ERC-4337 + WebAuthn. Config-as-code across 4 apps, 8 packages, 3 plugins, 2 services, split AWS/GCP infra.
 
 ## Quick Commands
 
@@ -28,7 +28,6 @@ bun run deploy / deploy:prod         # AWS SST · bun run deploy-gcp:{staging,pr
 | SDK iframe RPC handlers | `apps/listener/app/module/hooks/` (registered in `apps/listener/app/bootstrap.ts`) |
 | Shopify embedded app | `apps/shopify/app/` (React Router 7, held there by Shopify's library; Polaris web components; no `@/*` alias) |
 | Backend domains | `services/backend/src/domain/` · cross-domain → `src/orchestration/` |
-| MongoDB ↔ sqld credential sync | `services/credential-sync/` (the only MongoDB consumer in the repo) |
 | SDK actions | `sdk/core/src/actions/` · React hooks → `sdk/react/src/hook/` |
 | Design tokens / Box | `packages/design-system/` |
 | Blockchain config/ABIs | `packages/app-essentials/src/blockchain/` |

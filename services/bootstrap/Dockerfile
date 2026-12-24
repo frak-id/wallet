@@ -3,9 +3,9 @@
 # Bootstrap orchestrator — runs Postgres + libSQL Drizzle migrations and RustFS
 # bucket provisioning as a one-shot K8s Job before backend rollout.
 #
-# Bundled into a single `dist/index.js` via Bun's bundler (same approach as
-# services/credential-sync); the runtime image ships dist/ + drizzle/ SQL files
-# and no node_modules at all — nothing here needs a native binding.
+# Bundled into a single `dist/index.js` via Bun's bundler; the runtime image
+# ships dist/ + drizzle/ SQL files and no node_modules at all — nothing here
+# needs a native binding.
 # The `drizzle/` directory must be present at runtime because drizzle-orm's
 # migrator reads `.sql` files from disk (`./drizzle/{prod,dev,v2,local,libsql}`
 # paths resolved relative to cwd).
