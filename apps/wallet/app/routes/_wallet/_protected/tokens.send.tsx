@@ -22,7 +22,7 @@ import type {
     UseFormResetField,
     UseFormSetValue,
 } from "react-hook-form";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { Address, Hex } from "viem";
 import { isAddressEqual, parseUnits } from "viem";
@@ -35,6 +35,7 @@ import { TokenMax } from "@/module/tokens/component/TokenMax";
 import { TokenModalList } from "@/module/tokens/component/TokenModalList";
 import { TransactionError } from "@/module/tokens/component/TransactionError";
 import { TransactionSuccess } from "@/module/tokens/component/TransactionSuccess";
+import { UsdcFundingOptions } from "@/module/tokens/component/UsdcFundingOptions";
 import { erc20TransferAbi } from "@/module/tokens/utils/abi";
 import { resolveSelectedToken } from "@/module/tokens/utils/resolveSelectedToken";
 import { validateAmount } from "@/module/tokens/utils/validateAmount";
@@ -192,6 +193,7 @@ function TokensSendPage() {
     const flowRef = useRef<Flow | null>(null);
 
     const {
+        control,
         register,
         handleSubmit,
         setValue,
@@ -209,7 +211,13 @@ function TokensSendPage() {
         }
     }, [prefillAddress, setValue]);
 
-    const { userBalance, refetch } = useGetUserBalance();
+    const {
+        userBalance,
+        refetch,
+        isLoading,
+        error: balanceError,
+    } = useGetUserBalance();
+    const amount = useWatch({ control, name: "amount" });
 
     // Keyed by address, not by object identity: the balance query hands back a
     // fresh `BalanceItem` on every refetch, so holding the item itself forced
@@ -339,6 +347,18 @@ function TokensSendPage() {
                         />
                     )}
 
+                    {selectedToken &&
+                        errors.amount?.type === "validate" &&
+                        !isLoading &&
+                        !balanceError &&
+                        !isPending &&
+                        !isConfirming &&
+                        !isSuccess && (
+                            <UsdcFundingOptions
+                                amount={amount}
+                                token={selectedToken}
+                            />
+                        )}
                     <TransactionStatus
                         isSuccess={isSuccess}
                         isError={isError}

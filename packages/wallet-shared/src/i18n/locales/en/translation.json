@@ -721,6 +721,10 @@
         "share-and-earn": "Share<br />& Earn",
         "tokens": {
             "amountLessThanBalance": "Amount must be less than balance",
+            "fundingTitle": "Get USDC on Arbitrum with Bitpont",
+            "fundingNotice": "Use your own external wallet. Check fees and keep ETH for gas. Bitpont may earn a fee. After settlement, send native USDC on Arbitrum One to your verified Frak address, then return to review the transfer.",
+            "swapArbitrumEth": "Swap ETH on Arbitrum One",
+            "bridgeBaseUsdc": "Bridge USDC from Base",
             "amountPositive": "Amount must be positive",
             "amountToSend": "Amount to send",
             "sendTitle": "Transfer to a crypto wallet"
