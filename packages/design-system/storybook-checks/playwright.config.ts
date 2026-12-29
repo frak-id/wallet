@@ -7,6 +7,9 @@ const PORT = Number(process.env.COMPONENT_CHECKS_PORT ?? 3300);
 const HOST = process.env.COMPONENT_CHECKS_HOST ?? "127.0.0.1";
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+// CI builds Storybook beside the browser download and sets this so the build is not repeated.
+const PREBUILT = process.env.COMPONENT_CHECKS_PREBUILT === "1";
+
 const ENGINES = {
     chromium: devices["Desktop Chrome"],
     webkit: devices["Desktop Safari"],
@@ -41,7 +44,7 @@ export default defineConfig({
     // Playwright starts this before it loads the spec, which lists the stories from the built `index.json`.
     webServer: {
         cwd: "..",
-        command: `storybook build && vite preview --outDir storybook-static --host ${HOST} --port ${PORT} --strictPort`,
+        command: `${PREBUILT ? "" : "storybook build && "}vite preview --outDir storybook-static --host ${HOST} --port ${PORT} --strictPort`,
         url: `${BASE_URL}/index.json`,
         // A server left on the port by another worktree would be tested in place of this build.
         reuseExistingServer: false,
