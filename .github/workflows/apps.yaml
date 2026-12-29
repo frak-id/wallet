@@ -846,8 +846,8 @@ jobs:
   #
   # Each engine is sharded (the config is `fullyParallel`, so shards split by story):
   # one runner took 3.5 min (chromium), 5.7 min (firefox) and 5 min (webkit) for 455
-  # stories. WebKit stops at two: the free plan runs five macOS jobs at once, shared
-  # with the iOS jobs below.
+  # stories. WebKit stops at three: the free plan runs five macOS jobs at once, and
+  # the two iOS jobs below (`ios-sdk`, `wallet-ios`) take the other two.
   design-system-components:
     name: "🧩 Design system · Component checks (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})"
     runs-on: ${{ matrix.os }}
@@ -857,14 +857,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, os: ubuntu-latest, workers: "", shard: 1, shards: 2 }
-          - { browser: chromium, os: ubuntu-latest, workers: "", shard: 2, shards: 2 }
-          - { browser: firefox, os: ubuntu-latest, workers: "", shard: 1, shards: 3 }
-          - { browser: firefox, os: ubuntu-latest, workers: "", shard: 2, shards: 3 }
-          - { browser: firefox, os: ubuntu-latest, workers: "", shard: 3, shards: 3 }
+          # ubuntu-latest has 4 cores and Playwright defaults to half of them: 2 workers.
+          - { browser: chromium, os: ubuntu-latest, workers: "--workers=4", shard: 1, shards: 2 }
+          - { browser: chromium, os: ubuntu-latest, workers: "--workers=4", shard: 2, shards: 2 }
+          - { browser: firefox, os: ubuntu-latest, workers: "--workers=4", shard: 1, shards: 3 }
+          - { browser: firefox, os: ubuntu-latest, workers: "--workers=4", shard: 2, shards: 3 }
+          - { browser: firefox, os: ubuntu-latest, workers: "--workers=4", shard: 3, shards: 3 }
           # macos-26 has 3 cores and Playwright defaults to half of them, rounded down: 1 worker.
-          - { browser: webkit, os: macos-26, workers: "--workers=3", shard: 1, shards: 2 }
-          - { browser: webkit, os: macos-26, workers: "--workers=3", shard: 2, shards: 2 }
+          - { browser: webkit, os: macos-26, workers: "--workers=3", shard: 1, shards: 3 }
+          - { browser: webkit, os: macos-26, workers: "--workers=3", shard: 2, shards: 3 }
+          - { browser: webkit, os: macos-26, workers: "--workers=3", shard: 3, shards: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
