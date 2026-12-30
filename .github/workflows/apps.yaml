@@ -703,7 +703,7 @@ jobs:
       - name: "🔎 Typecheck"
         run: bun run typecheck
       - name: "💾 Save tsc build info"
-        if: github.event_name == 'push' && steps.tsc-cache.outputs.cache-hit != 'true'
+        if: steps.tsc-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
