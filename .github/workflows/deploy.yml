@@ -27,13 +27,16 @@ defaults:
     shell: bash
 
 jobs:
-  deploy:
-    name: "☁️ Deploy"
+  # GCP services: the long pole (five image builds, migration Jobs, rollouts).
+  # Runs beside `deploy-aws` rather than before it: separate SST stages, separate state.
+  deploy-gcp:
+    name: "☁️ Deploy · GCP services"
     # In-cluster hetzner runner. `frak-hetzner-wallet` scale set in
     # infra-core (`infra/hetzner/arc.ts`). ARC autoscales pods on demand
     # (min=0, max=3), so the first run has a 30-60s cold start.
     runs-on: 'frak-hetzner-wallet'
     # Scopes vars.MIN_VERSION_* per stage, so a staging floor never arms production.
+    # Both jobs keep it: the AWS role's trust policy may be scoped to the environment.
     environment: ${{ github.ref == 'refs/heads/main' && 'gcp-production' || 'gcp-staging' }}
     steps:
       - name: Checkout Repo
@@ -93,15 +96,15 @@ jobs:
               - 'sst.config.ts'
 
       - name: "🔨 Install dependencies"
-        if: steps.changes.outputs.deployRequired == 'true' || github.event.inputs.force_deploy == 'true'
+        if: steps.changes.outputs.services == 'true' || github.event.inputs.force_deploy == 'true'
         run: bun install --frozen-lockfile
 
       - name: "🔨 Build the SDK"
-        if: steps.changes.outputs.deployRequired == 'true' || github.event.inputs.force_deploy == 'true'
+        if: steps.changes.outputs.services == 'true' || github.event.inputs.force_deploy == 'true'
         run: bun run build:sdk
 
       - name: "👥 Configure AWS Credentials"
-        if: steps.changes.outputs.deployRequired == 'true' || github.event.inputs.force_deploy == 'true'
+        if: steps.changes.outputs.services == 'true' || github.event.inputs.force_deploy == 'true'
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: arn:aws:iam::262732185023:role/github-action-deploy-role
@@ -154,7 +157,7 @@ jobs:
           gcloud container clusters get-credentials master-cluster --location europe-west1-b --project frak-main-v1
 
       - name: "🔧 Setup environment"
-        if: steps.changes.outputs.deployRequired == 'true' || github.event.inputs.force_deploy == 'true'
+        if: steps.changes.outputs.services == 'true' || github.event.inputs.force_deploy == 'true'
         shell: bash
         run: |
           echo "COMMIT_HASH=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
@@ -184,6 +187,103 @@ jobs:
           # Hard-update gate. `0.0.0` = disabled.
           MIN_VERSION_IOS: ${{ vars.MIN_VERSION_IOS || '0.0.0' }}
           MIN_VERSION_ANDROID: ${{ vars.MIN_VERSION_ANDROID || '0.0.0' }}
+
+  # AWS stages (`dev`/`prod` apps, `example`): ~30s together, so they finish long
+  # before `deploy-gcp`. No buildkit, Google auth or Cloud SDK needed here.
+  deploy-aws:
+    name: "☁️ Deploy · AWS apps & examples"
+    # In-cluster hetzner runner. `frak-hetzner-wallet` scale set in
+    # infra-core (`infra/hetzner/arc.ts`). ARC autoscales pods on demand
+    # (min=0, max=3), so the first run has a 30-60s cold start.
+    runs-on: 'frak-hetzner-wallet'
+    # Scopes vars.MIN_VERSION_* per stage, so a staging floor never arms production.
+    # Both jobs keep it: the AWS role's trust policy may be scoped to the environment.
+    environment: ${{ github.ref == 'refs/heads/main' && 'gcp-production' || 'gcp-staging' }}
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Setup SST Cache
+        id: sst-caching
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .sst/platform/
+            .sst/provider-lock.json
+            .sst/esbuild.json
+          # Bump v2 when Pulumi/SST updates require cache invalidation
+          key: ${{ runner.os }}-sst-v2-${{ hashFiles('./sst.config.ts') }}
+          restore-keys: ${{ runner.os }}-sst-v2-
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        name: Check changes
+        id: changes
+        with:
+          base: ${{ github.ref }}
+          list-files: 'shell'
+          filters: |
+            deployRequired:
+              - 'apps/**'
+              - 'packages/**'
+              - 'example/**'
+              - 'services/**'
+              - 'infra/**'
+              - 'sst.config.ts'
+            example:
+              - 'example/**'
+              - 'packages/**'
+              - 'infra/**'
+              - 'sst.config.ts'
+            apps:
+              - 'apps/**'
+              - 'packages/**'
+              - 'infra/**'
+              - 'sst.config.ts'
+            services:
+              - 'apps/wallet/**'
+              - 'apps/listener/**'
+              - 'apps/business/**'
+              - 'apps/shopify/**'
+              - 'packages/wallet-shared/**'
+              - 'services/**'
+              - 'packages/**'
+              - 'infra/**'
+              - 'sst.config.ts'
+
+      - name: "🔨 Install dependencies"
+        if: steps.changes.outputs.apps == 'true' || steps.changes.outputs.example == 'true' || github.event.inputs.force_deploy == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: "🔨 Build the SDK"
+        if: steps.changes.outputs.apps == 'true' || steps.changes.outputs.example == 'true' || github.event.inputs.force_deploy == 'true'
+        run: bun run build:sdk
+
+      - name: "👥 Configure AWS Credentials"
+        if: steps.changes.outputs.apps == 'true' || steps.changes.outputs.example == 'true' || github.event.inputs.force_deploy == 'true'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::262732185023:role/github-action-deploy-role
+          aws-region: eu-west-1
+          retry-max-attempts: 5
+
+      - name: "🔧 Setup environment"
+        if: steps.changes.outputs.apps == 'true' || steps.changes.outputs.example == 'true' || github.event.inputs.force_deploy == 'true'
+        run: |
+          echo "COMMIT_HASH=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            STAGE=prod
+          else
+            STAGE=dev
+          fi
+          echo "STAGE=$STAGE" >> $GITHUB_ENV
+
+          echo "Deployment stage: $STAGE"
 
       - name: "🚀 Deploy Apps"
         if: steps.changes.outputs.apps == 'true' || github.event.inputs.force_deploy == 'true'
