@@ -78,19 +78,28 @@ ENV NODE_ENV=$NODE_ENV \
 WORKDIR /app/apps/shopify
 RUN bun run build
 
+# Runtime node_modules: this app's production closure only (~0.5 GB, not the
+# ~1.3 GB workspace-wide tree). `drizzle-kit` is a dependency, not a devDependency,
+# because the migrate Job runs it from this image.
+FROM app-builder AS runtime-deps
+WORKDIR /app
+RUN --mount=type=cache,id=bun-store,target=/root/.bun/install/cache,sharing=locked \
+    find . -name node_modules -type d -prune -exec rm -rf {} + \
+    && bun install --frozen-lockfile --production --filter @frak-labs/shopify-app
+
 # ---- Runtime -------------------------------------------------------------
 # The React Router server build (build/server/index.js) is NOT bundled — it still
 # imports from node_modules and from the workspace packages at runtime. So we ship
-# the hoisted root node_modules plus the symlink targets (sdk/*, packages/*) and
+# the pruned root node_modules plus the symlink targets (sdk/*, packages/*) and
 # the built app. services/backend is intentionally excluded (type-only at build).
 FROM oven/bun:${BUN_VERSION}
 WORKDIR /app
 
-COPY --from=app-builder --chown=bun:bun /app/package.json /app/bun.lock ./
-COPY --from=app-builder --chown=bun:bun /app/node_modules ./node_modules
-COPY --from=app-builder --chown=bun:bun /app/sdk ./sdk
-COPY --from=app-builder --chown=bun:bun /app/packages ./packages
-COPY --from=app-builder --chown=bun:bun /app/apps/shopify ./apps/shopify
+COPY --from=runtime-deps --chown=bun:bun /app/package.json /app/bun.lock ./
+COPY --from=runtime-deps --chown=bun:bun /app/node_modules ./node_modules
+COPY --from=runtime-deps --chown=bun:bun /app/sdk ./sdk
+COPY --from=runtime-deps --chown=bun:bun /app/packages ./packages
+COPY --from=runtime-deps --chown=bun:bun /app/apps/shopify ./apps/shopify
 
 USER bun
 WORKDIR /app/apps/shopify
