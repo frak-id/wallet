@@ -113,3 +113,4 @@ export function frakCodeUrl(code: string): string {
     const walletUrl = process.env.FRAK_WALLET_URL ?? "https://wallet.frak.id";
     return `${walletUrl}/r/${code}`.toUpperCase();
 }
+// probe: measuring affected-only CI, not for merge
