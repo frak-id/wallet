@@ -23,7 +23,7 @@
     "start": "bun ./server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "react-router typegen && tsc --noEmit",
+    "typecheck": "react-router typegen && tsc --noEmit --incremental --tsBuildInfoFile ../../node_modules/.cache/tsc/shopify.tsbuildinfo",
     "vite": "vite"
   },
   "dependencies": {

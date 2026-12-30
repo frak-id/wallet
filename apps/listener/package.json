@@ -21,7 +21,7 @@
     "format": "biome check --write .",
     "bundle:check": "sst shell bunx vite-bundle-visualizer",
     "chunk:closure": "node scripts/chunk-closure.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile ../../node_modules/.cache/tsc/listener.tsbuildinfo",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage"
