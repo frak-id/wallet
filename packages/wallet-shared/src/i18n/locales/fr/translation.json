@@ -724,6 +724,8 @@
             "fundingTitle": "Obtenir des USDC sur Arbitrum avec Bitpont",
             "fundingNotice": "Utilisez votre propre portefeuille externe. Vérifiez les frais et gardez des ETH pour le réseau. Bitpont peut percevoir une commission. Une fois l’opération confirmée, envoyez les USDC natifs sur Arbitrum One à votre adresse Frak vérifiée, puis revenez vérifier le transfert.",
             "swapArbitrumEth": "Échanger des ETH sur Arbitrum One",
+            "bridgeBnbUsdc": "Transférer des Binance-Peg USDC depuis BNB Smart Chain",
+            "bridgeOptimismUsdc": "Transférer des USDC depuis Optimism",
             "bridgeBaseUsdc": "Transférer des USDC depuis Base",
             "amountPositive": "Le montant doit être positif",
             "amountToSend": "Montant à envoyer",

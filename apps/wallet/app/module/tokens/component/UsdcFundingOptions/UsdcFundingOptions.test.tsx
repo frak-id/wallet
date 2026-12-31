@@ -45,6 +45,8 @@ describe("USDC funding options", () => {
         ).toEqual([
             "https://www.bitpont.com/swap/arbitrum/eth/usdc/#swap-workspace",
             "https://www.bitpont.com/bridge/base/usdc/arbitrum/usdc/#bridgeTicket",
+            "https://www.bitpont.com/bridge/evm-56/usdc/arbitrum/usdc/#bridgeTicket",
+            "https://www.bitpont.com/bridge/optimism/usdc/arbitrum/usdc/#bridgeTicket",
         ]);
         expect(screen.getByText("wallet.tokens.fundingNotice")).toBeTruthy();
     });

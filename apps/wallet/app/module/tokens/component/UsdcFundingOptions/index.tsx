@@ -39,6 +39,12 @@ export function UsdcFundingOptions({ amount, token }: Props) {
                 <ExternalLink href="https://www.bitpont.com/bridge/base/usdc/arbitrum/usdc/#bridgeTicket">
                     {t("wallet.tokens.bridgeBaseUsdc")}
                 </ExternalLink>
+                <ExternalLink href="https://www.bitpont.com/bridge/evm-56/usdc/arbitrum/usdc/#bridgeTicket">
+                    {t("wallet.tokens.bridgeBnbUsdc")}
+                </ExternalLink>
+                <ExternalLink href="https://www.bitpont.com/bridge/optimism/usdc/arbitrum/usdc/#bridgeTicket">
+                    {t("wallet.tokens.bridgeOptimismUsdc")}
+                </ExternalLink>
             </Stack>
         </details>
     );
