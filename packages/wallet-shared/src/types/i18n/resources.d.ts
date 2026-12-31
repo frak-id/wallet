@@ -2076,7 +2076,13 @@ export default interface Resources {
         "amountLessThanBalance": "Amount must be less than balance",
         "amountPositive": "Amount must be positive",
         "amountToSend": "Amount to send",
-        "sendTitle": "Transfer to a crypto wallet"
+        "bridgeBnbUsdc": "Bridge Binance-Peg USDC from BNB Smart Chain",
+        "bridgeOptimismUsdc": "Bridge USDC from Optimism",
+        "bridgeBaseUsdc": "Bridge USDC from Base",
+        "fundingNotice": "Use your own external wallet. Check fees and keep ETH for gas. Bitpont may earn a fee. After settlement, send native USDC on Arbitrum One to your verified Frak address, then return to review the transfer.",
+        "fundingTitle": "Get USDC on Arbitrum with Bitpont",
+        "sendTitle": "Transfer to a crypto wallet",
+        "swapArbitrumEth": "Swap ETH on Arbitrum One"
       },
       "transferEmpty": {
         "description": "Share products with your friends to start earning money.",
