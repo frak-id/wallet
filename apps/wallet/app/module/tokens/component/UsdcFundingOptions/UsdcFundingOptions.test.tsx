@@ -49,6 +49,18 @@ describe("USDC funding options", () => {
         expect(screen.getByText("wallet.tokens.fundingNotice")).toBeTruthy();
     });
 
+    it("checks a leading decimal against the exact USDC balance", () => {
+        const balance = { ...token, rawBalance: "0x7a11f" as const };
+        const { container, rerender } = render(
+            <UsdcFundingOptions amount=".5" token={balance} />
+        );
+        expect(container.querySelector("details")).toBeTruthy();
+        rerender(<UsdcFundingOptions amount=".499999" token={balance} />);
+        expect(container.firstChild).toBeNull();
+        rerender(<UsdcFundingOptions amount=".5000001" token={balance} />);
+        expect(container.firstChild).toBeNull();
+    });
+
     it.each(["", "0", "-1", "0.999999", "1", "1.0000009", "2e3", "Infinity"])(
         "hides options for %s",
         (amount) => {

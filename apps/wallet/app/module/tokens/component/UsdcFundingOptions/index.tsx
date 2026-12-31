@@ -19,7 +19,7 @@ export function UsdcFundingOptions({ amount, token }: Props) {
         !isAddressEqual(token.token, currentStablecoins.usdc) ||
         token.decimals !== 6 ||
         !amount ||
-        !/^\d+(?:\.\d{1,6})?$/.test(amount) ||
+        !/^(?:\d+|\d*\.\d{1,6})$/.test(amount) ||
         !/^0x[0-9a-f]+$/i.test(token.rawBalance) ||
         parseUnits(amount, 6) <= BigInt(token.rawBalance)
     ) {
